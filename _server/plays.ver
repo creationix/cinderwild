@@ -23,19 +23,16 @@ table Play key id {
   index by_updated(updated)
 }
 
-/// A seed someone typed may hold their name, so only a random one (eight
-/// hex digits), craft or custom is taken. Verso can't read part of a JSON
-/// document yet, so this reads what follows each "seed": in the log.
-fn seed_ok(rest: String) -> Bool {
-  if rest.starts_with("null") { return true }
-  if !rest.starts_with("\"") { return false }
-  let seed = rest.split("\"").get(1).or("")
-  seed == "craft" || seed == "custom" || (seed.len() == 8 && seed.split("").all(c => "0123456789abcdef".contains(c)))
-}
+/// The part of a log that's checked: the rest of it is passed over.
+private record LogWorld { seed: Option<String> = None }
+private record LogShape { world: Option<LogWorld> = None }
 
+/// A seed someone typed may hold their name, so only a random one (eight
+/// hex digits), craft or custom is taken.
 fn seeds_ok(log: String) -> Bool {
-  let parts = log.split("\"seed\":")
-  log.starts_with("{") && parts.slice(1, parts.count()).all(rest => seed_ok(rest))
+  let Some(shape) = LogShape.pick_json(log) else { return false }
+  let seed = shape.world.and_then(w => w.seed).or("custom")
+  seed == "craft" || seed == "custom" || (seed.len() == 8 && seed.split("").all(c => "0123456789abcdef".contains(c)))
 }
 
 action submit_play(id: PlayId, build: Build, channel: Channel, log: PlayLog) -> Result<Bool, Refused> {

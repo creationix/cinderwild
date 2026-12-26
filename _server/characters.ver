@@ -19,11 +19,13 @@ record Saved { generation: Int, sequence: Int }
 
 fn playing(user: User, slot: Int) -> Bool { Player[user.id, slot].is_some() }
 
-/// Verso can't read part of a JSON document yet, so this checks its outline:
-/// an object of at most 32 KB with feet and a pack of items and equipment.
+/// The parts of a save that are checked: the rest of it is passed over.
+private record SavePack { items: List<(String, Int)>, equipped: List<String> }
+private record SaveShape { feet: (Float, Float, Float), pack: SavePack }
+
+/// At most 32 KB, with feet of three numbers and a pack of items and equipment.
 fn save_shape(snapshot: String) -> Bool {
-  snapshot.len() <= 32768 && snapshot.starts_with("{") && snapshot.ends_with("}") &&
-    snapshot.contains("\"feet\":[") && snapshot.contains("\"items\":[") && snapshot.contains("\"equipped\":[")
+  snapshot.len() <= 32768 && SaveShape.pick_json(snapshot).is_some()
 }
 
 /// Takes the character over in this world for this session, and gives its last save.
