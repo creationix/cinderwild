@@ -2,7 +2,21 @@
 // or the button requests capture again. Menus only suspend that choice.
 export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
   const button = document.getElementById('mouse-mode')
-  const locked = () => document.pointerLockElement === canvas
+  // Some browsers offer capture but don't have it: Chrome on Android before 144
+  // answers UnknownError. There the cursor hides and its movement steers.
+  let steering = false, unsupported = false
+  const edge = {x:0,y:0}
+  const held = () => document.pointerLockElement === canvas
+  const locked = () => steering || held()
+  function steer (on) {
+    steering = on
+    edge.x = edge.y = 0
+    document.body.classList.toggle('steering',on)
+  }
+  function release () {
+    steer(false)
+    if (held()) document.exitPointerLock()
+  }
   let desktop = matchMedia('(any-pointer:fine)').matches
   let free = !canvas.requestPointerLock
   // Refusals in a row. The browser may refuse one click, such as just after
@@ -13,7 +27,7 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     button.hidden = !desktop || suspended
     button.setAttribute('aria-pressed',String(locked()))
     button.textContent = !canvas.requestPointerLock ? 'Free cursor · Drag to look'
-      : pending ? 'Capturing mouse…' : locked() ? 'Mouse captured · M to release'
+      : pending ? 'Capturing mouse…' : steering ? 'Mouse look · M for the cursor' : locked() ? 'Mouse captured · M to release'
       : refused ? 'Mouse capture refused · '+reason+' · M to retry'
       : free ? 'Free cursor · M to capture' : 'Capture mouse · M'
     button.title = locked() ? 'Press M to use the cursor' : 'Click or press M to capture the mouse'
@@ -23,8 +37,13 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     if (locked() || !pending) return
     pending = false
     clearTimeout(timer)
-    free = true
     reason = error?.name || 'no answer'
+    if (!error || reason==='UnknownError') {
+      unsupported = true
+      if (!suspended && desktop) steer(true)
+      return display()
+    }
+    free = true
     // Goes with the play log, when that's shared.
     if (++refused===1) window.reportError?.(new Error('Mouse capture: '+reason+' '+(error?.message || '')))
     display()
@@ -32,8 +51,12 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
   function capture () {
     if (locked() || pending || !canvas.requestPointerLock || blocked?.()) return
     clear?.()
-    pending = true
     free = false
+    if (unsupported) {
+      steer(true)
+      return display()
+    }
+    pending = true
     display()
     clearTimeout(timer)
     timer = setTimeout(failed,2000)
@@ -46,14 +69,15 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     clear?.()
     if (locked()) {
       free = true
-      document.exitPointerLock()
+      release()
+      display()
     } else capture()
   }
   function suspend () {
     clear?.()
     if (!suspended) restore = locked() || pending
     suspended = true
-    if (locked()) document.exitPointerLock()
+    release()
     display()
   }
   function resume (allow = true) {
@@ -63,15 +87,17 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     display()
   }
   // The promise, where there is one, also says why. Let it answer first.
-  document.addEventListener('pointerlockerror', () => setTimeout(failed))
+  document.addEventListener('pointerlockerror', () => setTimeout(() => failed({name:'pointerlockerror'}),50))
   document.addEventListener('pointerlockchange', () => {
     pending = false
     const previous = active
-    active = locked()
+    active = held()
     clearTimeout(timer)
     if (active) {
       refused = 0
       free = false
+      unsupported = false
+      steer(false)
     }
     if (active && suspended) document.exitPointerLock()
     if (!active && previous) {
@@ -93,15 +119,23 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     if (e.pointerType==='mouse' && refused && refused<4) free = !canvas.requestPointerLock
     if (e.pointerType && desktop !== (e.pointerType==='mouse')) {
       desktop = e.pointerType==='mouse'
+      if (!desktop) steer(false)
       display()
     }
   },true)
   // A mouse connected during play shows itself by moving.
   window.addEventListener('pointermove',e=>{
+    if (steering) {
+      // A cursor stopped by the edge of the screen still pushes the view round.
+      const push = at => Math.sign(at)*Math.max(0,Math.abs(at)-.94)/.06
+      edge.x = push(e.clientX*2/(innerWidth-1)-1)
+      edge.y = push(e.clientY*2/(innerHeight-1)-1)
+    }
     if (e.pointerType!=='mouse' || desktop) return
     desktop = true
     display()
   })
+  document.documentElement.addEventListener('mouseleave',() => { edge.x = edge.y = 0 })
   button.hidden = !desktop
-  return { locked, capture, suspend, resume, display, get free () { return free } }
+  return { locked, edge, capture, suspend, resume, display, get free () { return free } }
 }

@@ -261,6 +261,9 @@
       right:12px; padding:6px 10px; border-radius:8px; border:1px solid #9fbacb;
       background:#142332ed; color:white; cursor:pointer; font:700 13px system-ui;
     }
+    /* The hidden cursor is still over the page: only the world takes its clicks. */
+    .steering *:not(canvas) { pointer-events:none!important }
+    .steering canvas { pointer-events:auto; cursor:none!important }
     #mouse-mode[aria-pressed=true] { color:#9fffd6; border-color:#7dcba8; }
     #camera {
       position:absolute; right:max(12px,env(safe-area-inset-right)); top:max(9px,env(safe-area-inset-top));

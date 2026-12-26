@@ -475,6 +475,7 @@ export function controls (canvas, scene, drag) {
   window.addEventListener('blur', clearInput)
 
   const direction = vec3.create()
+  let lastLook
   read.pause = () => openPause()
   read.menu = pad => {
     if (scene.coop?.ended) {
@@ -580,6 +581,9 @@ export function controls (canvas, scene, drag) {
       if (pad.confirm) options()[cursor]?.click()
       if (pad.cancel) closePalette()
     }
+    const {edge} = mouse, turn = Math.min(50,now-(lastLook ?? now))
+    lastLook = now
+    if (edge.x || edge.y) drag(edge.x*turn*.35,edge.y*turn*.15)
     gear.hold(tool === 'build' ? selected()?.id : undefined)
     if (pad.use || pad.mine) scene.unlockAudio()
     center.hidden = pad.touch || (!padMode && !locked()) || !palette.hidden

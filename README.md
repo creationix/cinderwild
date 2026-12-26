@@ -18,6 +18,8 @@ means Cardboard. The choice lasts for the tab. With it on, Play requests VR
 from its own gesture and falls back to screen controls if refused. Direct game links still work.
 On a tablet, typing or moving a mouse puts the touch controls away until the
 next touch, and the gamepad guide waits for a gamepad's own button or stick.
+Chrome on Android before 144 can't capture the mouse, so its movement turns
+the view instead, and pushing against a screen edge keeps turning.
 
 ## The Shattered Sky
 
