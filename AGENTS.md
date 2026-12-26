@@ -1,4 +1,4 @@
-<!-- From https://revision.studio/usage.md, version df11f19c. -->
+<!-- From https://revision.studio/usage.md, version 6021cdd0. -->
 ## This studio
 
 revision.studio is Tim Caswell's personal studio: every project is his own game or app, made with his coding agents. revision serves them.
@@ -37,7 +37,7 @@ Fetch only relevant guides with `curl -fsSL` before the work.
 - https://revision.studio/usage/phone.md for touch and installation.
 - https://revision.studio/usage/data.md for SQL and sign-in.
 - https://revision.studio/usage/verso.md for Verso, including offline writes.
-- https://revision.studio/usage/multiplayer.md for rooms and peers.
+- https://revision.studio/usage/multiplayer.md for rooms, peers and voice.
 - https://revision.studio/usage/editor.md for a site's own editor and MCP for ChatGPT.
 - https://revision.studio/usage/privacy.md for data and store rules.
 - https://revision.studio/usage/telemetry.md for sending usage data or game logs, and players' feedback.
