@@ -171,14 +171,15 @@ export function makeCombatView (gl, game, seed) {
     const gems = !dead && gear.gemUntil > game.now
     const digging = game.mining?.tool
     const notice = digging ? (game.mining.harvest ? 'Mining · '+digging : 'Pickaxe needed for drops') : gear.until > game.now && !dead && !hurt && !reward ? gear.message : !dead && !reward && gear.survival ? game.quest?.title || '' : ''
+    const alert = !dead && game.weather?.alert
     const air = stats.airUntil != null && !dead ? Math.ceil(stats.air*10) : -1
     const [x,y,z] = avatar.feet
     const bx = Math.floor(x)-(inRealm(x) ? realmX : 0), by = Math.floor(y), bz = Math.floor(z)
-    const key = [bx,by,bz,gear.version, reward?.id, gems, gear.healed, gear.equipped.size, air, dead, hurt, healed, stats.hearts, stats.gems, notice, gear.open, gear.cursor, gear.reading,gear.line,gear.earlier,gear.page,gear.result, stats.wood, stats.stone, gear.selected].join()
+    const key = [bx,by,bz,alert?.text,gear.version, reward?.id, gems, gear.healed, gear.equipped.size, air, dead, hurt, healed, stats.hearts, stats.gems, notice, gear.open, gear.cursor, gear.reading,gear.line,gear.earlier,gear.page,gear.result, stats.wood, stats.stone, gear.selected].join()
     if (key !== last) {
       last = key
       const badges = !dead && gear.equipped.size > 0 && !reward
-      const height = (dead ? 74 : 158) + (gear.selected ? 46 : 0) + (air >= 0 ? 46 : 0) +
+      const height = (dead ? 74 : 158) + (alert ? 48 : 0) + (gear.selected ? 46 : 0) + (air >= 0 ? 46 : 0) +
         (reward ? 106 : badges ? 44 : 0) + (gems ? 58 : 0) + (notice ? 48 : 0)
       if (ctx.canvas.height !== height) ctx.canvas.height = height
       else ctx.clearRect(0,0,420,height)
@@ -214,6 +215,15 @@ export function makeCombatView (gl, game, seed) {
         ctx.fillText('Seed '+seed,210,138,400)
       }
       let row = dead ? 74 : 158
+      if (alert) {
+        const rain = alert.kind==='rain'
+        ctx.fillStyle = rain ? '#2c5a86' : alert.kind==='storm' ? '#ffb02e' : '#d8322f'
+        ctx.fillRect(0,row,420,48)
+        ctx.fillStyle = alert.kind==='storm' ? '#2b1a05' : '#ffffff'
+        ctx.font = 'bold 32px system-ui'
+        ctx.fillText(alert.text,210,row+25,400)
+        row += 48
+      }
       if (gear.selected) {
         ctx.fillStyle = '#142332'
         ctx.fillRect(0,row,420,46)

@@ -20,6 +20,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   const { liquids,mobs,gear } = game
   let forecast = makeForecast(seed,forced)
   let now = 0, next = 0, nextStream = 0, nextBolt = 0, nextTear = 0, thrown = 0, howl = 0, frozen = 0
+  let alert, chimed = ''
   let kind = 'clear', power = 0, due = 0, passed = 0, said = '', twister = null, feet
   const streams = [], bolts = []
   const kindAt = (x,y,z) => world.kindAt(x,y,z)
@@ -260,7 +261,14 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       mobs.stats.current[2] += (-dz*.6+dx)/d*force
     }
   }
+  // Chime as a warning begins and again just before the danger arrives.
+  function chime () {
+    const id = alert && alert.kind!=='rain' ? alert.kind+(alert.seconds<=10) : ''
+    if (id!==chimed && id && home(feet)) sound('alert')
+    chimed = id
+  }
   function announce () {
+    chime()
     const text = twister ? 'Tornado · Get under cover!' : power<.05 ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and streams run'
     if (text===said) return
     said = text
@@ -273,6 +281,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     kind = f.kind
     power = f.power
     api.twisterId = f.twister
+    alert = forecast.alert(time)
     while (bolts.length && at-bolts[0].at>500) bolts.shift()
   }
   function update (time,body) {
@@ -339,6 +348,14 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     get calm () { return kind==='rain' && power>.25 },
     get storm () { return kind==='storm' && power>.25 },
     get gloom () { return power*(kind==='storm' ? .95 : .7) },
+    // The line on the display: a countdown, then the tornado itself.
+    get alert () {
+      if (feet && !home(feet)) return
+      if (twister) return {kind:'tornado',text:'🌪 Tornado! Take cover'}
+      if (!alert) return
+      const time = Math.floor(alert.seconds/60)+':'+String(alert.seconds%60).padStart(2,'0')
+      return {kind:alert.kind,text:{rain:'🌧 Rain in ',storm:'⛈ Storm in ',tornado:'🌪 Tornado in '}[alert.kind]+time}
+    },
     // One soft pulse for each strike, never a flicker.
     flash (at) {
       const b = bolts[bolts.length-1]

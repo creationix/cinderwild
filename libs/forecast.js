@@ -44,6 +44,20 @@ export function makeForecast (seed,forced) {
     }
     return {kind:'clear',power:0,twister:0}
   }
-  return {at,events}
+  // What is about to start: a minute's warning, or half that for a tornado.
+  // An hour on the world clock is 30 seconds of play.
+  function alert (hours) {
+    if (forced) return
+    const until = start => (((start-hours)%cycle)+cycle)%cycle
+    let next
+    for (const e of events) {
+      const left = until(e.day*24), twist = e.twister ? until(e.day*24+e.hours*.3) : Infinity
+      if (twist<1) return {kind:'tornado',seconds:Math.ceil(twist*30)}
+      // Rain that a storm already covers never shows.
+      if (left<2 && (!next || left*30<next.seconds) && at(hours+left+.01).kind===e.kind) next = {kind:e.kind,seconds:Math.ceil(left*30)}
+    }
+    return next
+  }
+  return {at,alert,events}
 }
 export const kinds = ['rain','storm','tornado']

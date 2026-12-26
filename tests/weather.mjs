@@ -33,6 +33,26 @@ for (const seed of ['craft','a','b','8494d654','lantern','77','zz']) {
     assert.deepEqual(at(h+28*24).kind,f.kind)
   }
   assert.ok(seen>10)
+  // Everything that starts was announced: a full minute for rain and storms,
+  // half a minute for a tornado, counting down to the moment itself.
+  const clock = makeForecast(seed)
+  let told = '', was = {kind:'clear',twister:0}, count = 0, before
+  for (let h=0;h<28*24;h+=1/30) {
+    const f = at(h), a = clock.alert(h)
+    if (f.twister && !was.twister) { assert.ok(before?.kind==='tornado' && before.seconds<=2 && told==='tornado'); count++ }
+    // Rain left over when a storm ends is already falling.
+    else if (f.kind!=='clear' && f.kind!==was.kind && !(was.kind==='storm' && f.kind==='rain')) {
+      assert.ok(before?.kind===f.kind && before.seconds<=2,seed+' '+f.kind+' '+JSON.stringify(before))
+      count++
+    }
+    if (a && a.kind!==before?.kind) {
+      if (before===undefined) assert.ok(a.seconds>=(a.kind==='tornado' ? 29 : 59),a.kind+' '+a.seconds)
+      told = a.kind
+    }
+    before = a
+    was = f
+  }
+  assert.ok(count>=10)
 }
 assert.ok(tornadoes>=storms*.4)
 
@@ -232,4 +252,5 @@ const busy = { power:1,kind:'storm',roof:()=>8,bolts:[0,1,2,3].map(i=>({p:[i,8,9
 weatherView((...b)=>{ boxes++; assert.ok(b.every(Number.isFinite)) },busy,[0,10,0],1100)
 assert.ok(boxes>200 && boxes<=weatherBoxes,boxes+' of '+weatherBoxes)
 weatherView(()=>assert.fail('dry'),{power:0,kind:'clear',roof:()=>8,bolts:[],twister:null},[0,10,0],1100)
+assert.equal(makeForecast('a','storm').alert(8),undefined)
 console.log('Rain, storms and tornadoes follow the forecast')

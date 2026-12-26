@@ -487,6 +487,9 @@ here are game days of 12 real minutes.
   monsters, animals and people. Ground, rock and chests stay put. Take
   cover under a roof or below ground.
 
+The display counts down the last minute before rain or a storm and the last
+30 seconds before a tornado. Storms and tornadoes chime as well.
+
 Open /fly/?weather=rain, `storm` or `tornado` to keep that weather on. In a
 shared world the host's choice applies to everyone. With reduced motion set,
 lightning doesn't light up the sky. The glowing forest has no weather.
