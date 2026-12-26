@@ -1,5 +1,6 @@
 import { blocks } from './blocks.js'
 import { makeForecast, kinds } from './forecast.js'
+import { findStreams } from './streams.js'
 import { inRealm } from './realm-place.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
@@ -13,8 +14,8 @@ const icy = set('snow ice')
 export const snowLine = 24
 export const throwRange = 3.4
 const liftTime = 1000
-const sides = [[1,0],[-1,0],[0,1],[0,-1]]
-const maxStreams = 10, maxLength = 40
+// Cells of rain water at once, over every stream.
+const mostWater = 700
 const beat = 500
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n))
 
@@ -52,71 +53,38 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     return [Math.floor(p[0]+Math.sin(angle)*r),Math.floor(p[2]+Math.cos(angle)*r)]
   }
 
-  // Follow the ground downhill: across each level to the nearest drop, then
-  // over it. The stream ends in a pond, on lava, in the cold or on the flat.
-  function trace (x,z) {
-    let y = ground(x,z)
-    if (y===undefined || y>=snowLine || liquids.get(x,y,z)) return
-    const path = [[x,y,z]], seen = new Set([x+','+z])
-    let drops = 0
-    while (path.length<maxLength) {
-      const reached = new Map([[x+','+z,null]]), queue = [[x,z,0]]
-      let end
-      for (const [a,b,d] of queue) {
-        if (d>=6 || end) break
-        for (const [i,j] of sides) {
-          const u = a+i, v = b+j, id = u+','+v
-          if (reached.has(id) || seen.has(id)) continue
-          const h = ground(u,v)
-          if (h===undefined || h>y || world.solid(u,y,v)) continue
-          reached.set(id,[a,b])
-          if (h<y) { end = [u,v,h]; break }
-          queue.push([u,v,d+1])
-        }
-      }
-      if (!end) break
-      const [u,v,h] = end, across = []
-      for (let at=reached.get(u+','+v);at && (at[0]!==x || at[1]!==z);at=reached.get(at[0]+','+at[1])) across.unshift(at)
-      for (const [a,b] of across) {
-        seen.add(a+','+b)
-        path.push([a,y,b])
-      }
-      seen.add(u+','+v)
-      drops++
-      for (let b=y;b>=h;b--) {
-        if (liquids.get(u,b,v)) return path.length>4 ? path : undefined
-        path.push([u,b,v])
-      }
-      x = u; y = h; z = v
-    }
-    return drops && path.length>4 ? path.slice(0,maxLength) : undefined
-  }
+  // Streams stay where they first ran. New ones join them, and one that left
+  // the area goes on when somebody follows it.
+  const isWater = (x,y,z) => liquids.get(x,y,z)?.type==='water'
   function flow (wet) {
-    if (wet && streams.length<maxStreams && now>=nextStream) {
-      nextStream = now+1500
-      for (let i=0;i<4;i++) {
-        const at = spot(30), path = at && trace(...at)
-        if (!path) continue
-        streams.push({path,wet:0,dry:0})
-        break
+    if (wet && now>=nextStream && afloat()<mostWater) {
+      const list = players(), p = list[Math.floor(random()*list.length)]
+      nextStream = now+5000
+      if (p) for (const s of findStreams({ground:(x,z)=>{ const y = ground(x,z); return y<snowLine ? y : undefined },water:isWater},
+        Math.floor(p[0]),Math.floor(p[2]),streams.filter(s=>s.open && s.wet>=s.cells.length).map(s=>s.open))) {
+        if (afloat()+s.cells.length>mostWater && streams.length) continue
+        const old = s.after && streams.find(o=>o.open===s.after || o.open?.join()===s.after.join())
+        if (old) old.open = undefined
+        streams.push({cells:s.cells,open:s.open,wet:0,dry:0})
       }
     }
     for (let i=streams.length;i--;) {
-      const s = streams[i], [x,,z] = s.path[0]
-      if (!world.loaded(x,z)) s.over = true
-      if (wet && !s.over) for (let k=0;k<4 && s.wet<s.path.length;k++) {
-        liquids.trickle(...s.path[s.wet],5-3.5*s.wet/s.path.length)
-        s.wet++
+      const s = streams[i], c = s.cells
+      if (!s.over && !c.some((v,k)=>k%6===0 && world.loaded(v.x,v.z) && players().some(p=>Math.hypot(p[0]-v.x,p[2]-v.z)<72))) s.over = true
+      if (wet && !s.over) for (let k=0;k<8 && s.wet<c.length;k++) {
+        const {x,y,z,level,way} = c[s.wet++]
+        liquids.trickle(x,y,z,level,way)
       } else {
         // It drains from the top once the rain stops.
-        for (let k=0;k<4 && s.dry<s.wet;k++) {
-          const p = s.path[s.dry++]
-          if (liquids.get(...p)?.rain) liquids.remove(...p)
+        for (let k=0;k<5 && s.dry<s.wet;k++) {
+          const {x,y,z} = c[s.dry++]
+          if (liquids.get(x,y,z)?.rain) liquids.remove(x,y,z)
         }
         if (s.dry>=s.wet) streams.splice(i,1)
       }
     }
   }
+  const afloat = () => streams.reduce((n,s)=>n+s.cells.length,0)
   function snow () {
     for (let i=0;i<3 && frozen<500;i++) {
       const at = spot(34)
@@ -414,7 +382,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     passed = 0
     said = ''
   }
-  const api = { sense,update,strike,bolt,trace,exposed,shared,receive,reset,streams,bolts,
+  const api = { sense,update,strike,bolt,exposed,shared,receive,reset,streams,bolts,
     get kind () { return kind }, get power () { return power }, get twister () { return twister },
     // Rain keeps every creature from appearing. A storm lets monsters out.
     get calm () { return kind==='rain' && power>.25 },

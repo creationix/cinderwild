@@ -81,6 +81,12 @@ export function makeLiquids (world) {
             const rate = water ? 2.3 : 1.05
             speed = Math.max(speed, rate)
             if (get(x,y+1,z) && !world.solid(x,y-1,z)) down = -rate
+            // A rain stream knows which way it runs.
+            if (cell.rain) {
+              const way = horizontal[cell.flow]
+              if (way) { dx += way[0]; dz += way[2] }
+              continue
+            }
             for (const [a,,b] of horizontal) {
               const n = get(x+a,y,z+b)
               if (n?.type !== cell.type) continue
@@ -167,9 +173,9 @@ export function makeLiquids (world) {
   }
   // A rain stream follows a path of its own. It never spreads, can't be
   // scooped up and isn't saved. It still carries a swimmer and hardens lava.
-  function trickle (x,y,z,level) {
+  function trickle (x,y,z,level,flow) {
     if (!editable(y) || get(x,y,z) || world.solid(x,y,z) || cells.size>liquidLimit*.8) return
-    cells.set(key(x,y,z),{x,y,z,type:'water',level,source:false,rain:true})
+    cells.set(key(x,y,z),{x,y,z,type:'water',level,source:false,rain:true,flow})
     version++
     for (const [a,b,c] of neighbors) if (get(x+a,y+b,z+c)?.type==='lava') schedule(lava,x+a,y+b,z+c)
   }

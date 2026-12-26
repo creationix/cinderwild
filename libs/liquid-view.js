@@ -41,17 +41,24 @@ uniform float glow;
 out vec4 color;
 void main() {
   bool lava = kind < 0.;
+  // 4 to 7 is a stream running along +X, -X, +Z or -Z.
+  bool stream = kind > 3.5;
   vec2 pixel = floor(uv * 16.) / 16.;
   float t = time * (lava ? .65 : 1.6);
   float wave = shade < .9
     ? sin(pixel.x*14. + sin(pixel.y*4. + t*4.)) + sin(pixel.y*7. + t*5.)
     : sin(pixel.x*8. + t + sin(pixel.y*12. - t)) + sin(pixel.y*17. - t*1.6);
+  if (stream && shade > .9) {
+    vec2 way = kind < 4.5 ? vec2(1.,0.) : kind < 5.5 ? vec2(-1.,0.) : kind < 6.5 ? vec2(0.,1.) : vec2(0.,-1.);
+    float along = dot(pixel,way), across = dot(pixel,abs(way.yx));
+    wave = sin(across*9. + sin(along*2. - t*2.5)) + sin(along*3.5 - t*7. + 1.6*sin(across*7.));
+  }
   vec3 c = lava ? mix(vec3(.89, .13, .01), vec3(1., .54, .02), wave*.25+.5)
                 : mix(vec3(.015, .33, .81), vec3(.06, .79, 1.), wave*.2+.5);
   if (wave > 1.55) c = lava ? vec3(1., .86, .19) : vec3(.55, .96, 1.);
   vec2 d = abs(fract(pixel) - .5);
-  bool lit = kind > 2.5;
-  if (abs(kind) > 1. && !lit && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
+  bool lit = kind > 2.5 && !stream;
+  if (abs(kind) > 1. && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
   float fog = smoothstep(horizon*.53, horizon, depth);
   if (!lava) c *= tint;
   if (lit) {
@@ -92,7 +99,7 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = face
       data[n++] = bottom
       data[n++] = top
-      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
+      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.rain && cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
     }
     for (const cell of flow.cells.values()) {
       const { x, y, z } = cell

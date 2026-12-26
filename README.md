@@ -472,7 +472,8 @@ sees the same sky without extra messages. It repeats every 28 days. Days
 here are game days of 12 real minutes.
 
 - **Rain** comes every 3 to 5 days for about four minutes. The sky darkens
-  and streams run downhill, then drain when it clears. From Y 24 up the
+  and water gathers in the valleys. Small streams join larger ones and run on
+  to a pond or a hollow, then drain when it clears. From Y 24 up the
   ground turns to snow and ponds to ice, and stays that way. Rain puts out
   fire under open sky or trees, but not lava. A stream that reaches flowing
   lava hardens it, as any water does. No animal or monster appears until it
@@ -500,7 +501,7 @@ shared world the host's choice applies to everyone. With reduced motion set,
 lightning doesn't light up the sky. The glowing forest has no weather.
 `libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
 `libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
-the howl. Run `node tests/weather.mjs`.
+the howl. `libs/streams.js` finds where the water runs. Run `node tests/weather.mjs`.
 
 ### Animals
 

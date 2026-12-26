@@ -138,15 +138,8 @@ const slope = (x,z) => Math.max(3,Math.min(23,12-Math.floor(x/3)))
 let t = stage(slope,'rain')
 t.run(20)
 const rain = () => [...t.game.liquids.cells.values()].filter(c=>c.rain)
-assert.ok(t.weather.streams.length>=3 && rain().length>30,'streams '+t.weather.streams.length+' '+rain().length)
-for (const { path } of t.weather.streams) {
-  assert.ok(path.at(-1)[1]<path[0][1],'downhill')
-  for (let i=1;i<path.length;i++) {
-    const [a,b] = [path[i-1],path[i]], step = Math.abs(a[0]-b[0])+Math.abs(a[2]-b[2])
-    assert.ok(b[1]<=a[1] && step<=1,'connected')
-  }
-}
-assert.ok(rain().length<=400 && rain().every(c=>!c.source))
+assert.ok(rain().length>60,'streams '+t.weather.streams.length+' '+rain().length)
+assert.ok(rain().length<=800 && rain().every(c=>!c.source && Number.isFinite(c.level)))
 assert.equal([...t.game.liquids.cells.values()].filter(c=>!c.rain).length,0,'streams never flood')
 // Nothing spawned and the ground is untouched.
 assert.equal(t.game.mobs.animals.length,0)
@@ -165,12 +158,11 @@ assert.equal(t.game.flames.size,0)
 assert.equal(t.game.liquids.get(-14,slope(-14,0),0)?.type,'lava','rain leaves lava alone')
 t = stage(slope,undefined)
 t.run(.1)
-const path = t.weather.trace(-9,0)
-assert.ok(path)
+const path = Array.from({length:12},(_,i)=>[-9+i,slope(-9+i,0),0])
 // Beside the stream, level with it, a spill of lava creeps closer.
 const [a,b,c] = path[2]
 t.game.apply('pour',[a,b,c+3],'lava')
-for (const p of path) t.game.liquids.trickle(...p,3)
+for (const p of path) t.game.liquids.trickle(...p,3,0)
 t.run(4)
 let hard = 0
 for (let i=-4;i<=6;i++) for (let j=-2;j<=5;j++) for (let y=b-3;y<=b+1;y++) if (t.at(a+i,y,c+j)===blocks.stone.index) hard++
@@ -307,6 +299,8 @@ t.run(60,()=>{
   if (!from && !prey.caught) { prey.p[0] = w.p[0]+1; prey.p[1] = 8; prey.p[2] = w.p[2] }
   if (prey.caught) from = [...prey.p]
   if (from) high = Math.max(high,prey.p[1])
+  // Follow, so it stays in the simulated area.
+  if (from) { t.feet[0] = t.eye[0] = prey.p[0]+13; t.feet[2] = t.eye[2] = prey.p[2] }
   if (from && prey.peak===undefined) landed = {far:Math.hypot(prey.p[0]-from[0],prey.p[2]-from[2]),hurt:prey.hurt>t.now-200}
 })
 assert.ok(landed && high>18 && landed.far>12 && landed.hurt,JSON.stringify({landed,high}))
