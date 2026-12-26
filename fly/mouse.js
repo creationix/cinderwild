@@ -5,20 +5,28 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
   const locked = () => document.pointerLockElement === canvas
   let desktop = matchMedia('(any-pointer:fine)').matches
   let free = !canvas.requestPointerLock
+  // Refusals in a row. The browser may refuse one click, such as just after
+  // Escape, and take the next, so a few more clicks ask again.
+  let refused = 0, reason = '', timer
   let pending = false, active = false, suspended = false, restore = false
   function display () {
     button.hidden = !desktop || suspended
     button.setAttribute('aria-pressed',String(locked()))
     button.textContent = !canvas.requestPointerLock ? 'Free cursor · Drag to look'
       : pending ? 'Capturing mouse…' : locked() ? 'Mouse captured · M to release'
+      : refused ? 'Mouse capture refused · '+reason+' · M to retry'
       : free ? 'Free cursor · M to capture' : 'Capture mouse · M'
     button.title = locked() ? 'Press M to use the cursor' : 'Click or press M to capture the mouse'
     change?.()
   }
-  function failed () {
+  function failed (error) {
     if (locked() || !pending) return
     pending = false
+    clearTimeout(timer)
     free = true
+    reason = error?.name || 'no answer'
+    // Goes with the play log, when that's shared.
+    if (++refused===1) window.reportError?.(new Error('Mouse capture: '+reason+' '+(error?.message || '')))
     display()
   }
   function capture () {
@@ -27,11 +35,14 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     pending = true
     free = false
     display()
-    try { canvas.requestPointerLock()?.catch(failed) } catch { failed() }
+    clearTimeout(timer)
+    timer = setTimeout(failed,2000)
+    try { canvas.requestPointerLock()?.catch(failed) } catch (error) { failed(error) }
   }
   function toggle () {
     if (blocked?.() || pending) return
     desktop = true
+    refused = 0
     clear?.()
     if (locked()) {
       free = true
@@ -51,11 +62,17 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     restore = false
     display()
   }
-  document.addEventListener('pointerlockerror', failed)
+  // The promise, where there is one, also says why. Let it answer first.
+  document.addEventListener('pointerlockerror', () => setTimeout(failed))
   document.addEventListener('pointerlockchange', () => {
     pending = false
     const previous = active
     active = locked()
+    clearTimeout(timer)
+    if (active) {
+      refused = 0
+      free = false
+    }
     if (active && suspended) document.exitPointerLock()
     if (!active && previous) {
       clear?.()
@@ -73,11 +90,18 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
   })
   button.onclick = () => { button.blur(); toggle() }
   window.addEventListener('pointerdown',e=>{
+    if (e.pointerType==='mouse' && refused && refused<4) free = !canvas.requestPointerLock
     if (e.pointerType && desktop !== (e.pointerType==='mouse')) {
       desktop = e.pointerType==='mouse'
       display()
     }
   },true)
+  // A mouse connected during play shows itself by moving.
+  window.addEventListener('pointermove',e=>{
+    if (e.pointerType!=='mouse' || desktop) return
+    desktop = true
+    display()
+  })
   button.hidden = !desktop
   return { locked, capture, suspend, resume, display, get free () { return free } }
 }

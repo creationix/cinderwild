@@ -35,6 +35,24 @@ export function makeGamepad (guide) {
     state.fast = state.jump = state.toggle = false
   }
 
+  // Android reports some Bluetooth keyboards and mice as gamepads. Wait for a
+  // gamepad's own button or stick, not just a connection or the arrow keys,
+  // which arrive as a D-pad. A click hands control back to the mouse.
+  const resting = new Map()
+  function awake (pad) {
+    const key = pad.index+pad.id
+    const down = pad.buttons.slice(0,12).map(button => button.pressed)
+    const rest = resting.get(key)
+    if (!rest) resting.set(key,{down,axes:pad.axes.slice(0,4)})
+    return down.some((pressed,i) => pressed && (rest ? !rest.down[i] : pad.mapping==='standard')) ||
+      !!rest?.axes.some((value,i) => Math.abs(pad.axes[i]-value)>.5)
+  }
+  window.addEventListener('pointerdown',event => {
+    if (event.pointerType!=='mouse') return
+    resting.clear()
+    if (index!==-1) reset()
+  },true)
+
   window.addEventListener('gamepaddisconnected', event => {
     if (event.gamepad.index === index) reset()
   })
@@ -59,8 +77,8 @@ export function makeGamepad (guide) {
     let pad = pads[index]
     if (!pad?.connected) {
       if (index !== -1) reset()
-      pad = pads.find(p => p?.connected && p.mapping === 'standard') ||
-        pads.find(p => p?.connected && p.axes.length >= 4)
+      const ready = pads.filter(p => p?.connected && (p.mapping === 'standard' || p.axes.length >= 4) && awake(p))
+      pad = ready.find(p => p.mapping === 'standard') || ready[0]
       if (!pad) return state
       index = pad.index
       const sony = /playstation|dualshock|dualsense|054c|wireless controller.*sony/i.test(pad.id)

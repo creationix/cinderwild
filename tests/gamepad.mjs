@@ -60,4 +60,27 @@ button(0)
 assert.equal(poll(1320).confirm,true)
 views.dialogue.open=false
 assert.equal(poll(1340).jump,false)
+
+// A Bluetooth keyboard Android calls a gamepad: arrow keys are its D-pad, and
+// an unused axis rests at an end. Only a real button or stick wakes it.
+{
+  const fake = {id:'Keyboard',index:0,connected:true,mapping:'',axes:[0,0,-1,-1],buttons:Array.from({length:17},()=>({pressed:false}))}
+  navigator.getGamepads = () => [fake]
+  const listeners = {}
+  window.addEventListener = (type,listener) => { listeners[type]=listener }
+  const guide = {hidden:true,querySelectorAll:()=>Array.from({length:14},()=>({classList:{remove () {}}})),querySelector:()=>({})}
+  const {poll} = makeGamepad(guide)
+  poll(0)
+  fake.buttons[12].pressed = true
+  assert.equal(poll(10).lookX,0)
+  assert.equal(guide.hidden,true)
+  fake.buttons[0].pressed = true
+  assert.equal(poll(20).jump,true)
+  assert.equal(guide.hidden,false)
+  fake.buttons[0].pressed = false
+  listeners.pointerdown({pointerType:'mouse'})
+  assert.equal(guide.hidden,true)
+  poll(30)
+  assert.equal(guide.hidden,true)
+}
 console.log('Gamepad shoulder edges, menu repeat and held action suppression passed')

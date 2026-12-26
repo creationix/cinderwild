@@ -124,7 +124,12 @@ export function touchControls (canvas, playground, scene) {
       jumped=!toggle
     }
   },true)
+  // A keyboard or mouse on a tablet puts the touch controls away until the next touch.
+  window.addEventListener('keydown',e=>{
+    if (/^(Key|Digit|Space|Shift|Control|Arrow)/.test(e.code) && !playground.blocked()) mode(false)
+  })
   window.addEventListener('pointermove',e=>{
+    if (e.pointerType==='mouse') return mode(false)
     const finger = touches.get(e.pointerId)
     if (finger) {
       finger.x=e.clientX
