@@ -9,6 +9,8 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
   const held = () => document.pointerLockElement === canvas
   const locked = () => steering || held()
   function steer (on) {
+    // The Android app can capture the mouse itself. It answers through nativeMouse.
+    if (on!==steering) window.CraftMouse?.capture(on)
     steering = on
     edge.x = edge.y = 0
     document.body.classList.toggle('steering',on)
@@ -135,6 +137,12 @@ export function mouseLook (canvas, { change, lost, clear, blocked } = {}) {
     desktop = true
     display()
   })
+  if (window.CraftMouse) window.nativeMouse = (type,a,b) => {
+    if (!steering) return
+    if (type==='move') document.dispatchEvent(new MouseEvent('mousemove',{movementX:a,movementY:b}))
+    else if (type==='wheel') canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:a,bubbles:true,cancelable:true}))
+    else canvas.dispatchEvent(new PointerEvent(type,{pointerType:'mouse',button:a,bubbles:true,cancelable:true}))
+  }
   document.documentElement.addEventListener('mouseleave',() => { edge.x = edge.y = 0 })
   button.hidden = !desktop
   return { locked, edge, capture, suspend, resume, display, get free () { return free } }

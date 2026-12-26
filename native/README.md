@@ -25,6 +25,10 @@ Use the D-pad and A to select. Start pauses gameplay. Back closes menus.
 Right stick orbits
 the host while watching in 3D, and R3 resets the camera.
 
+On phones and tablets the app asks for the screen's fastest refresh rate and
+captures a mouse through Android, since a web view can't: fly/mouse.js calls
+CraftMouse.capture, and Main.java answers with nativeMouse.
+
 The Android APK also runs on phones. It selects the touch menu on phones
 and the remote menu on TVs. Install with adb install -r on the target device.
 

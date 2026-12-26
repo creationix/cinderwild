@@ -51,7 +51,11 @@ public final class Main extends Activity {
     boolean test = installer == null || installer.endsWith(".packageinstaller");
     settings.setUserAgentString(settings.getUserAgentString() + (tv ? " CraftTV" : " CraftPhone") + (test ? " CraftTest" : ""));
     view.setSoundEffectsEnabled(false);
-    view.setSystemUiVisibility(5894);
+    if (!tv) {
+      fastest();
+      view.addJavascriptInterface(new Mouse(),"CraftMouse");
+      view.setOnCapturedPointerListener((v,e)->captured(e));
+    }
     view.setWebViewClient(new WebViewClient() {
       public boolean shouldOverrideUrlLoading(WebView web, WebResourceRequest r) {
         if (!r.isForMainFrame()) return false;
@@ -84,6 +88,7 @@ public final class Main extends Activity {
       public void onPageStarted(WebView web, String url, android.graphics.Bitmap icon) {
         menu=false;
         controls=false;
+        capture(false);
         hat=0;
       }
       public void onReceivedError(WebView web, WebResourceRequest r, WebResourceError e) {
@@ -112,8 +117,79 @@ public final class Main extends Activity {
     });
     view.setWebChromeClient(new WebChromeClient());
     setContentView(view);
+    // The bars can come back by themselves, such as when an input device connects.
+    getWindow().getDecorView().setOnApplyWindowInsetsListener((v,insets)->{
+      if (android.os.Build.VERSION.SDK_INT>=30 && insets.isVisible(WindowInsets.Type.systemBars())) v.post(this::hideBars);
+      return v.onApplyWindowInsets(insets);
+    });
+    hideBars();
     view.requestFocus();
     home();
+  }
+
+  private void hideBars() {
+    view.setSystemUiVisibility(5894);
+    if (android.os.Build.VERSION.SDK_INT<30) return;
+    WindowInsetsController bars = getWindow().getInsetsController();
+    if (bars==null) return;
+    bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    bars.hide(WindowInsets.Type.systemBars());
+  }
+  // Android runs an app at 60 Hz unless it asks for the screen's full rate.
+  private void fastest() {
+    Display display = getWindowManager().getDefaultDisplay();
+    Display.Mode now = display.getMode(), best = now;
+    for (Display.Mode mode : display.getSupportedModes()) {
+      if (mode.getPhysicalWidth()==now.getPhysicalWidth() && mode.getPhysicalHeight()==now.getPhysicalHeight() &&
+        mode.getRefreshRate()>best.getRefreshRate()) best = mode;
+    }
+    WindowManager.LayoutParams window = getWindow().getAttributes();
+    window.preferredDisplayModeId = best.getModeId();
+    getWindow().setAttributes(window);
+  }
+
+  // The web view can't lock the pointer, so fly/mouse.js asks for it here.
+  private boolean captureWanted, moving;
+  private float moveX, moveY;
+  private final class Mouse {
+    @JavascriptInterface public void capture(boolean on) { runOnUiThread(()->Main.this.capture(on && controls)); }
+  }
+  private void capture(boolean on) {
+    captureWanted=on;
+    moveX=moveY=0;
+    if (on) view.requestPointerCapture();
+    else view.releasePointerCapture();
+  }
+  private void flushMove() {
+    if (moveX==0 && moveY==0) return;
+    float density = getResources().getDisplayMetrics().density;
+    send("nativeMouse?.('move',"+moveX/density+","+moveY/density+")");
+    moveX=moveY=0;
+  }
+  private boolean captured(MotionEvent e) {
+    // A touchpad reports fingers, not movement. Give it its cursor back.
+    if (!e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
+      capture(false);
+      return true;
+    }
+    int action = e.getActionMasked();
+    if (action==ACTION_MOVE || action==ACTION_HOVER_MOVE) {
+      for (int i=0;i<e.getHistorySize();i++) {
+        moveX+=e.getHistoricalX(i);
+        moveY+=e.getHistoricalY(i);
+      }
+      moveX+=e.getX();
+      moveY+=e.getY();
+      if (!moving) {
+        moving=true;
+        view.postOnAnimation(()->{ moving=false; flushMove(); });
+      }
+    } else if (action==ACTION_BUTTON_PRESS || action==ACTION_BUTTON_RELEASE) {
+      int button = e.getActionButton()==BUTTON_PRIMARY ? 0 : e.getActionButton()==BUTTON_TERTIARY ? 1 : e.getActionButton()==BUTTON_SECONDARY ? 2 : 3;
+      flushMove();
+      send("nativeMouse?.('"+(action==ACTION_BUTTON_PRESS ? "pointerdown" : "pointerup")+"',"+button+")");
+    } else if (action==ACTION_SCROLL) send("nativeMouse?.('wheel',"+(-100*e.getAxisValue(AXIS_VSCROLL))+")");
+    return true;
   }
 
   private void send(String js) { if (controls) view.evaluateJavascript("window."+js, null); }
@@ -192,6 +268,10 @@ public final class Main extends Activity {
   public void onWindowFocusChanged(boolean focus) {
     super.onWindowFocusChanged(focus);
     if (!focus) hat=0;
+    if (focus && view!=null) {
+      hideBars();
+      if (captureWanted) view.requestPointerCapture();
+    }
     if (tv && !focus && view!=null) send("tvClear?.()");
   }
   protected void onPause() { view.onPause(); super.onPause(); }
