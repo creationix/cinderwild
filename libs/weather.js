@@ -145,11 +145,12 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       return 'crystal'
     }
     if (ground(x,z)!==y || liquids.get(x,y,z)) return 'nothing'
-    if (roll<.2) {
+    // About one chest in a storm.
+    if (roll<.05) {
       game.volley.set(x,y,z,blocks.treasure)
       return 'treasure'
     }
-    if (roll<.55 && feet && mobs.haunt(x,y,z,feet,now)) return 'wraiths'
+    if (roll<.4 && feet && mobs.haunt(x,y,z,feet,now)) return 'wraiths'
     return 'nothing'
   }
   function lightning () {
@@ -382,10 +383,10 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     announce()
     const here = feet && home(feet), open = here && exposed(...feet)
     const outside = here ? feet[1]<0 ? .12 : open ? 1 : .45 : 0
-    ambience(power*outside*(kind==='storm' ? 1 : .7),here ? roar() : 0,open)
+    ambience(power*outside*(kind==='storm' ? 1 : .7),here ? howl() : 0,open)
   }
-  // How loud the train is: far off through the warning, deafening up close.
-  function roar () {
+  // How loud the howl is: far off through the warning, deafening up close.
+  function howl () {
     if (!twister) return alert?.kind==='tornado' ? .12*(1-alert.seconds/30) : 0
     return clamp(1.05-Math.hypot(...feet.map((v,i)=>v-twister.p[i]))/75,.1,1)**2
   }

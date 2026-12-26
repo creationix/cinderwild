@@ -1,47 +1,64 @@
-// The sounds that last: rain, and the freight train roar of a tornado.
-// Both are made here from noise and loop without a seam.
+// The sounds that last: rain, and the haunting howl of a tornado, like a
+// freight train far off in the dark. Both are made here from noise and loop
+// without a seam.
 
-// A deep rumble, a wind above it and the steady clatter of wheels on a track.
-export const roarSeconds = 4, beats = 20
-export function roar (rate,random=Math.random) {
-  const length = roarSeconds*rate, extra = Math.round(rate*.3), raw = new Float32Array(length+extra)
+// Each voice is noise squeezed to a narrow band, so it moans like wind in a
+// chimney. It glides and swells a whole number of times in each loop:
+// [pitch, glide, glides, swells, start, loudness]. The pitches clash a little,
+// as a train's horn does.
+const voices = [[98,.1,1,2,0,.8],[147,.13,2,3,2.1,1],[208,.12,1,2,4,1.1],[294,.16,2,3,1.2,1],[415,.14,3,2,5.2,.8],[587,.18,2,3,3.3,.45]]
+export const howlSeconds = 14, howlRate = 16000
+// Yields often, so a game can make it a little at a time.
+export function* makeHowl (random=Math.random) {
+  const rate = howlRate, length = howlSeconds*rate, extra = rate, size = length+extra
+  const data = new Float32Array(length), turn = 2*Math.PI/howlSeconds
   const smooth = hz => { const k = 1-Math.exp(-2*Math.PI*hz/rate); let y = 0; return x => y += (x-y)*k }
-  const deep = smooth(130), deeper = smooth(190), low = smooth(230), mid = smooth(750), high = smooth(2400), wide = smooth(1000)
-  for (let i=0;i<raw.length;i++) {
-    const white = random()*2-1, t = i/rate
-    const beat = t*beats/roarSeconds, near = beat%1
-    // Two quick knocks and a rest, louder on every fourth beat.
-    const knock = Math.exp(-near*9)+(near>.36 ? .6*Math.exp(-(near-.36)*11) : 0)
-    const clatter = knock*(Math.floor(beat)%4 ? .75 : 1.15)
-    const swell = 1+.2*Math.sin(2*Math.PI*t/roarSeconds)
-    raw[i] = swell*(deeper(deep(white))*5.5+(mid(white)-low(white))*(.75+2.6*clatter)+(high(white)-wide(white))*(.22+.35*clatter))
+  // Level each layer, then blend its tail into its start so the loop is smooth.
+  function* add (loud,make) {
+    const raw = new Float32Array(size)
+    let sum = 0
+    for (let i=0;i<size;i++) {
+      sum += (raw[i] = make(random()*2-1,i/rate))**2
+      if (i%8000===0) yield
+    }
+    const scale = loud/Math.sqrt(sum/size)
+    for (let i=0;i<length;i++) {
+      const k = i/extra
+      data[i] += scale*(k<1 ? raw[i]*Math.sqrt(k)+raw[length+i]*Math.sqrt(1-k) : raw[i])
+    }
   }
-  // Blend the tail into the start so the loop has no click.
-  const data = raw.slice(0,length)
-  for (let i=0;i<extra;i++) {
-    const k = i/extra
-    data[i] = raw[i]*Math.sqrt(k)+raw[length+i]*Math.sqrt(1-k)
+  const deep = smooth(70), deeper = smooth(110), low = smooth(120), body = smooth(420), thin = smooth(700), air = smooth(1900)
+  yield* add(1,x=>deeper(deep(x)))
+  yield* add(.6,(x,t)=>(body(x)-low(x))*(1+.3*Math.sin(turn*t*2)))
+  yield* add(.13,(x,t)=>(air(x)-thin(x))*(1+.6*Math.sin(turn*t*3+1)))
+  for (const [hz,glide,glides,swells,start,loud] of voices) {
+    let a = 0, b = 0
+    yield* add(loud,(x,t)=>{
+      const pitch = hz*(1+glide*Math.sin(turn*t*glides+start)+.02*Math.sin(turn*t*(glides+5)+start*2))
+      const f = 2*Math.sin(Math.PI*pitch/rate)
+      a += f*b
+      b += f*(x-a-b/28)
+      return b*(.22+.78*(.5+.5*Math.sin(turn*t*swells+start*1.7))**1.5)
+    })
   }
   let peak = 0
   for (const v of data) peak = Math.max(peak,Math.abs(v))
   for (let i=0;i<length;i++) data[i] *= .95/peak
   return data
 }
-function hiss (rate) {
-  return Float32Array.from({length:rate*2},()=>Math.random()*2-1)
-}
+const hiss = rate => Float32Array.from({length:rate*2},()=>Math.random()*2-1)
 
 export function weatherAudio (audio,output) {
-  function loop (make,type,q,loudest) {
+  function loop (data,rate,type,q,loudest) {
     let gain, tone, due = 0, quiet = true
     return (level,frequency) => {
       const now = audio.currentTime
       if ((!level && quiet) || now<due) return
       due = now+.2
       if (!gain) {
-        const data = make(audio.sampleRate), source = audio.createBufferSource()
-        source.buffer = audio.createBuffer(1,data.length,audio.sampleRate)
-        source.buffer.copyToChannel(data,0)
+        const source = audio.createBufferSource(), sound = data(rate)
+        source.buffer = audio.createBuffer(1,sound.length,rate)
+        source.buffer.copyToChannel(sound,0)
         source.loop = true
         tone = audio.createBiquadFilter()
         tone.type = type
@@ -60,10 +77,15 @@ export function weatherAudio (audio,output) {
       gain.gain.setTargetAtTime(0,now+1.5,.3)
     }
   }
-  const rain = loop(hiss,'bandpass',.4,.11), train = loop(roar,'lowpass',.5,.8)
-  // Levels run from 0 to 1. Walls muffle the roar but don't stop it.
+  const rain = loop(hiss,audio.sampleRate,'bandpass',.4,.11), wail = loop(()=>made,howlRate,'lowpass',.5,.9)
+  const making = makeHowl()
+  let made
+  // Levels run from 0 to 1. Walls muffle the howl but don't stop it.
   return (wet,wind,open) => {
     rain(wet,1500)
-    train(wind,open ? 5000 : 520)
+    // Two milliseconds a frame, so slow devices don't wait long or stutter.
+    const until = performance.now()+2
+    while (wind && !made && performance.now()<until) made = making.next().value
+    if (made) wail(wind,open ? 5000 : 520)
   }
 }

@@ -7,7 +7,7 @@ import { makePlayer } from '../libs/player.js'
 import { makeDay } from '../libs/day.js'
 import { blocks } from '../libs/blocks.js'
 import { maskSize } from '../libs/height.js'
-import { roar,roarSeconds,beats } from '../libs/weather-audio.js'
+import { makeHowl,howlSeconds,howlRate } from '../libs/weather-audio.js'
 import { realmX } from '../libs/realm-place.js'
 
 // The calendar: rain every 3 to 5 days, storms every 4 to 6, a tornado only
@@ -72,11 +72,16 @@ for (const hour of [0,12]) {
   assert.ok(sky.fog[1]>sky.fog[0]*1.3 && sky.fog[1]>sky.fog[2]*1.3,'green at '+hour)
 }
 
-// The roar: mostly low, with a beat, no click where it loops, never clipped.
+// The howl: deep and steady, with no beat, no click where it loops and no
+// clipping. Its loudness only ever drifts.
 {
   let dice = 5
-  const rate = 24000, data = roar(rate,()=>(dice = dice*16807%2147483647)/2147483647), n = data.length
-  assert.equal(n,rate*roarSeconds)
+  const making = makeHowl(()=>(dice = dice*16807%2147483647)/2147483647)
+  let data, slices = 0
+  while (!data) { data = making.next().value; slices++ }
+  assert.ok(slices>100 && slices<400,'made within a few seconds, '+slices)
+  const n = data.length
+  assert.equal(n,howlRate*howlSeconds)
   let peak = 0, step = 0, sum = 0
   for (let i=0;i<n;i++) {
     peak = Math.max(peak,Math.abs(data[i]))
@@ -85,10 +90,10 @@ for (const hour of [0,12]) {
   }
   assert.ok(peak<=.951 && Math.sqrt(sum/n)>.1,'loud but not clipped')
   assert.ok(Math.abs(data[0]-data[n-1])<=step)
-  const period = rate*roarSeconds/beats, loud = [0,0]
-  // The knock is in the middle band. Steps between samples leave the rumble out.
-  for (let i=1;i<n;i++) { const p = i%period/period, v = (data[i]-data[i-1])**2; if (p<.15) loud[0] += v; else if (p>.8) loud[1] += v }
-  assert.ok(loud[0]/.15>1.5*loud[1]/.2,'the wheels knock '+loud)
+  // Above the rumble, no half second is much louder than the one before.
+  const loud = [], part = howlRate/2
+  for (let i=1;i<n;i++) loud[Math.floor(i/part)] = (loud[Math.floor(i/part)] || 0)+(data[i]-data[i-1])**2
+  loud.forEach((v,i)=>{ const r = Math.sqrt(v/loud.at(i-1)); assert.ok(r<1.8 && r>.55,'steady '+i+' '+r) })
 }
 
 // Ground from a height function, with anything else set by hand.
@@ -202,16 +207,24 @@ t.run(.1)
 t.set(12,7,0,blocks.granite)
 assert.equal(t.weather.strike(12,0),'crystal')
 assert.equal(t.at(12,7,0),blocks.crystal.index)
-assert.equal(t.weather.strike(12,5,.1),'treasure')
+assert.equal(t.weather.strike(12,5,.04),'treasure')
 assert.equal(t.at(12,8,5),blocks.treasure.index)
 assert.equal(t.weather.strike(12,-5,.9),'nothing')
 t.set(9,8,9,blocks.oakPlanks)
-assert.equal(t.weather.strike(9,9,.1),'nothing','a building is only struck')
+assert.equal(t.weather.strike(9,9,.04),'nothing','a building is only struck')
 assert.equal(t.weather.bolts.length,4)
-assert.equal(t.weather.strike(14,14,.4),'wraiths')
+assert.equal(t.weather.strike(14,14,.3),'wraiths')
 const ghosts = t.game.mobs.animals.filter(m=>m.ghost)
 assert.ok(ghosts.length && ghosts.every(m=>m.hostile && m.loot===1))
 assert.ok(t.weather.flash(t.now)>.9 && t.weather.flash(t.now+500)===0)
+// A chest is a rare find: one strike in twenty on soil.
+{
+  const s = stage(()=>8,'storm',{live:true})
+  s.run(.1)
+  let chests = 0
+  for (let i=0;i<400;i++) if (s.weather.strike(-30+i%20*3,-30+Math.floor(i/20)*3)==='treasure') chests++
+  assert.ok(chests>=8 && chests<=34,chests+' chests in 400 strikes')
+}
 // Strikes keep their distance from people.
 let close = Infinity, many = 0, last
 t.run(120,()=>{ const b = t.weather.bolts.at(-1); if (b && b!==last) { last = b; many++; close = Math.min(close,Math.hypot(b.p[0]-.5,b.p[2]-.5)) } })
@@ -298,7 +311,7 @@ t.run(60,()=>{
 })
 assert.ok(landed && high>18 && landed.far>12 && landed.hurt,JSON.stringify({landed,high}))
 
-// The roar swells as a tornado nears, drops indoors and stops with it.
+// The howl swells as a tornado nears, drops indoors and stops with it.
 t = stage(()=>8,undefined)
 t.game.coop = { hosting:false,players:new Map() }
 t.run(.1)

@@ -479,8 +479,8 @@ here are game days of 12 real minutes.
   clears.
 - **Thunderstorms** come every 4 to 6 days. They do what rain does under a
   darker sky, but monsters come out, even by day. A strike on bare stone
-  leaves a crystal. On soil it leaves a treasure chest, wakes storm wraiths
-  or does nothing. Lightning keeps at least seven blocks from players.
+  leaves a crystal. On soil it may wake storm wraiths or, rarely, leave a
+  treasure chest. Lightning keeps at least seven blocks from players.
 - **Tornadoes** come only in a storm. Once five days have passed since the
   last one, the next storm brings one for about 75 seconds. It crosses the
   ground in a random direction, rips up trees and buildings, and lifts
@@ -489,7 +489,7 @@ here are game days of 12 real minutes.
   alone, but lightning strikes around it with small explosions, and those
   fires hold out against the rain for a while. Take cover under a roof or
   below ground. The sky turns green through the warning, and the tornado
-  roars like a freight train, louder as it nears
+  howls like a distant freight train, louder as it nears
   and muffled indoors.
 
 The display counts down the last minute before rain or a storm and the last
@@ -500,7 +500,7 @@ shared world the host's choice applies to everyone. With reduced motion set,
 lightning doesn't light up the sky. The glowing forest has no weather.
 `libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
 `libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
-the roar. Run `node tests/weather.mjs`.
+the howl. Run `node tests/weather.mjs`.
 
 ### Animals
 
