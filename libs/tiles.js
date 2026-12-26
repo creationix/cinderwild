@@ -107,6 +107,19 @@ extraTiles.push(
   tile((x,y,n) => shade(n<6 ? 0x563d41 : n>37 ? 0xc59581 : 0xa15f52,n)),
   tile((x,y,n) => shade(n>39 ? 0x6c8279 : n<9 ? 0x142022 : 0x263737,n*.65))
 )
+// The glowing forest. The shader keeps its brightest pixels lit at night.
+const moss = (x,y,n) => n>41 ? 0x7dffe0 : n<2 ? 0xc79bff : shade(0x17605f,n*.8)
+const cap = (rgb,spot) => tile((x,y,n) => {
+  const a = Math.hypot((x+5)%16-7,(y+3)%16-7), b = Math.hypot((x+13)%16-5,(y+12)%16-4)
+  return a<3.2 || b<1.9 ? spot : shade(rgb,n*.7-(a<4.2 || b<2.9 ? 22 : 0))
+})
+extraTiles.push(
+  tile(moss),
+  tile((x,y,n) => y<3+((x*7+3)%5>>1) ? moss(x,y,n) : shade(0x70503b,n*.5)),
+  tile((x,y,n) => (x+(y>>2)*3)%8===0 && n>12 ? 0x69f2ff : shade(x%4===0 ? 0x2b2350 : 0x3d3268,n*.5)),
+  tile((x,y,n) => n>36 ? 0xd4ffe9 : n>22 ? 0x4ff0c0 : shade(0x128f8d,n)),
+  cap(0x2f74dc,0xd6f6ff), cap(0xdc4cc4,0xffe3fb), cap(0xdc8c2c,0xfff6c8)
+)
 const icons = new Map()
 export function tileIcon (layer) {
   if (!icons.has(layer)) {

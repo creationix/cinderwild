@@ -12,6 +12,7 @@ import { materials } from './materials.js'
 import { liquidLimit } from './liquids.js'
 import { fireLimit } from './fire.js'
 import { overlapsPlayer } from './player.js'
+import { launcher } from './launchers.js'
 
 // Validate incoming work against the same coordinate domain as player poses.
 const coordinateLimit = 1e7
@@ -133,6 +134,7 @@ export async function connect (code, seed, observer, shared = true, open = false
   function away (id) {
     players.delete(id)
     tickets.delete(id)
+    casts.delete(id)
     game?.mobs.leave?.(id)
     if (id === host) {
       synced = false
@@ -263,6 +265,29 @@ export async function connect (code, seed, observer, shared = true, open = false
     }
     game.apply(op, p, a, b)
   }
+  // A shot's flight is only for show. Where it lands arrives as a cast.
+  function show (data) {
+    const [spell,origin,way] = Array.isArray(data) ? data : []
+    if (!launcher(spell) || !validPoint(origin) || !validPoint(way) || Math.abs(Math.hypot(...way)-1)>.01) return
+    game.volley?.launch(spell,origin,way)
+    if (hosting) mirror({shot:[spell,origin,way]})
+  }
+  const casts = new Map()
+  function receiveCast (id, peer, data) {
+    const spell = launcher(data?.id)
+    if (!spell || peer.respawning || !impactCell(data.p) || !impactCell(data.near) ||
+        Math.max(...data.near.map((n,i)=>Math.abs(n-data.p[i])))>1) return
+    // A shot can land its range away, and a meteor beside that.
+    if (Math.hypot(...data.p.map((n,i)=>n-peer.eye[i]))>(spell.id==='star' ? 110 : spell.range+20)) return
+    // A drill reports every block it bores. Nothing honest reports faster.
+    const seen = casts.get(id) || {at:0,left:0}
+    seen.left = Math.min(24,seen.left+(game.now-seen.at)*.03)
+    seen.at = game.now
+    casts.set(id,seen)
+    if (seen.left<1) return
+    seen.left--
+    game.volley.strike({id:spell.id,p:data.p,near:data.near,home:typeof data.home==='string' ? data.home : undefined},id)
+  }
   function receivePose (id, data) {
     if (!validPoint(data?.feet) || !validPoint(data.eye) || !Number.isFinite(data.yaw)) return
     const old = players.get(id)
@@ -296,6 +321,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       game.rebuild()
       return
     }
+    if (data.shot) return show(data.shot)
     if (id===host && synced && (data.count>offset || data.start>offset)) sync()
     if (data.feet) {
       if (!receivePose(id,data)) return
@@ -339,6 +365,8 @@ export async function connect (code, seed, observer, shared = true, open = false
         room.send(id,{councilReply:{ticket,...(typeof result==='string'?{error:result}:result)},towns:game.town.shared})
       } else if (typeof data.attack==='string' && peer) {
         game.mobs.remoteHit(id,peer,data.attack,handTools.find(t=>t.id===data.tool)?.id,game.now)
+      } else if (data.cast && peer) {
+        receiveCast(id,peer,data.cast)
       } else if (data.quest && peer?.survival) {
         game.quest?.accept(data.quest,data.value,players.get(id).feet,id)
       } else if (Number.isInteger(data.sync) && data.sync >= 0 && data.sync <= log.length) {
@@ -404,7 +432,7 @@ export async function connect (code, seed, observer, shared = true, open = false
         p:m.p, type:m.type, x:m.x, yaw:m.yaw, stride:m.stride, speed:m.speed,
         hostile:m.hostile, aquatic:m.aquatic, grounded:m.grounded, hp:m.hp, r:m.r, height:m.height,
         aim:m.aim, fuse:!!m.fuse, charge:m.charge>game.now ? 1e12 : 0, exposed:m.exposed>game.now ? 1e12 : 0,
-        burning:m.burning>game.now ? 1e12 : 0, warning:m.warning>game.now ? 1e12 : 0
+        burning:m.burning>game.now ? 1e12 : 0, frozen:m.frozen>game.now ? 1e12 : 0, warning:m.warning>game.now ? 1e12 : 0
       }))
       if (watched) pose.loot = game.drops.map(({item,p})=>({item,p}))
       // Build-room spectators already hear each player. A read-only room
@@ -436,6 +464,12 @@ export async function connect (code, seed, observer, shared = true, open = false
     game = blast
     world.remote = !hosting
     game.coop = { hosting, players, command, seat,
+      shot (...shot) {
+        if (observer || !online || !synced) return
+        if (room.members.size>1) room.broadcast({shot})
+        if (hosting) mirror({shot})
+      },
+      cast (cast) { if (!observer && online && synced) room.send(host,{cast}) },
       attack (attack,tool) { if (!observer && online && synced) room.send(host,{attack,tool}) },
       council (council) { if (!observer && online && synced) room.send(host,{council}) },
       hurt (id,hit,pull) { room.send(id,{hit,pull}) },

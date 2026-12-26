@@ -91,7 +91,14 @@ export const blocks = {
   shale: all(67),
   marble: all(68),
   granite: all(69),
-  gabbro: all(70)
+  gabbro: all(70),
+  // The glowing forest realm.
+  moonGrass: [72, 72, 71, DIRT_BLOCK, 72, 72],
+  moonwood: all(73),
+  glowLeaves: all(74),
+  blueCap: all(75),
+  pinkCap: all(76),
+  goldCap: all(77)
 }
 
 export const transLevel = {

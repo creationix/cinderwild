@@ -4,7 +4,7 @@ import { floorY, ceiling, index, word, bit } from './height.js'
 export const blastRadius = 4
 
 const cracked = new Map([
-  [blocks.grass.index,blocks.dirt.index],
+  [blocks.grass.index,blocks.dirt.index], [blocks.moonGrass.index,blocks.dirt.index],
   [blocks.sandstone.index,blocks.sand.index],
   ...[blocks.stone,blocks.limestone,blocks.shale,blocks.marble,blocks.granite,blocks.gabbro]
     .map(b=>[b.index,blocks.cobblestone.index]),

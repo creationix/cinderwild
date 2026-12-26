@@ -72,7 +72,13 @@ export function makeFire (world, charges, sound, liquids) {
     world.clearFuel?.(x, y, z)
   }
 
-  function blast ([x, y, z], radius, now) {
+  // Put out flames without using up the wood under them.
+  function douse ([x, y, z], radius) {
+    for (const [id,{p}] of flames) if (Math.hypot(p[0]-x,p[1]-y,p[2]-z)<=radius) flames.delete(id)
+  }
+
+  // A cold blast clears its crater but leaves the edge unlit.
+  function blast ([x, y, z], radius, now, cold) {
     if (!world.flammable) return
     for (const [id,{p}] of flames) {
       const dx=p[0]-x, dy=p[1]-y, dz=p[2]-z
@@ -85,8 +91,8 @@ export function makeFire (world, charges, sound, liquids) {
     craterRows(x,y,z,radius,true,(lo,hi,b,c,left,right)=>{
       if (!columns) {
         for (let a=lo;a<=hi;a++) {
-          if (a<left || a>right) ignite(a,b,c,now)
-          else world.clearFuel?.(a,b,c)
+          if (a>=left && a<=right) world.clearFuel?.(a,b,c)
+          else if (!cold) ignite(a,b,c,now)
         }
         return
       }
@@ -100,7 +106,7 @@ export function makeFire (world, charges, sound, liquids) {
           const {fuel,kinds}=col
           for (let a=lo;a<=end;a++) {
             if (a>=left && a<=right) fuel[base+a]&=~mask
-            else {
+            else if (!cold) {
               const k=kinds[first+a-start]
               if ((fuel[base+a]&mask) || k===snow || k===ice) ignite(a,b,c,now)
             }
@@ -151,5 +157,5 @@ export function makeFire (world, charges, sound, liquids) {
       }
     }
   }
-  return { flames, touches, ignite, update, blast, remove, columnReady, reset }
+  return { flames, touches, ignite, update, blast, douse, remove, columnReady, reset }
 }

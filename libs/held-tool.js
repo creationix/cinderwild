@@ -1,9 +1,14 @@
+import { held } from './launchers.js'
+import { heldLauncher } from './volley-view.js'
+
 export function strikePose (game,eye,yaw) {
   const job = game.mining
   const attack = game.mobs.stats?.swing - game.now
-  if (!job && !(attack>0)) return
   const tool = job?.held || game.gear.held
-  if (!job) return {tool,phase:1-attack/340,pitch:0,aim:0}
+  // A launcher stays up and points where the player looks.
+  const ready = !job && held(tool)
+  if (!job && !ready && !(attack>0)) return
+  if (!job) return {tool,phase:attack>0 ? 1-attack/340 : 0,pitch:ready && game.looking || 0,aim:0}
   const [x,y,z] = job.p
   const dx = x+.5-eye[0], dz = z+.5-eye[2]
   const phase = ((game.now-job.start)%350)/Math.min(350,job.duration)
@@ -15,15 +20,21 @@ export function strikePose (game,eye,yaw) {
 // Tool coordinates pivot at the palm. The long axis is +Y, the edge faces +Z.
 // Tracked controllers supply the actual swing in XR.
 export function heldTool (box,id,x,y,z,yaw,pitch,stroke,tracked) {
-  const tilt = pitch + (tracked ? .85 : .18+stroke*1.04)
+  const spell = held(id), gun = spell && spell.sound!=='cast' && spell.sound!=='frost'
+  // Launchers point where they shoot. A shot kicks a gun up and dips a wand.
+  const tilt = pitch + (spell ? tracked ? 1.57 : gun ? 1.3-stroke*.4 : .85+stroke*.6 : tracked ? .85 : .18+stroke*1.04)
+  const size = spell ? .72 : 1
   const c = Math.cos(tilt), s = Math.sin(tilt)
   const u = Math.cos(yaw), v = Math.sin(yaw)
   const edge = 0xd6faff, steel = 0x78b0c9, dark = 0x304861
   const brass = 0xffbc4b, oak = 0xb16936
   function part (up,out,w,h,l,color,angle=0) {
+    up *= size
+    out *= size
     const forward = s*up+c*out
-    box(x+v*forward,y+c*up-s*out,z+u*forward,w,h,l,color,yaw,tilt+angle)
+    box(x+v*forward,y+c*up-s*out,z+u*forward,w*size,h*size,l*size,color,yaw,tilt+angle)
   }
+  if (spell) return heldLauncher(part,id)
   if (id==='shears') {
     for (const side of [-1,1]) {
       const gap = side*(.097-.064*stroke)

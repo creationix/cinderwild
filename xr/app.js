@@ -132,9 +132,10 @@ const hud = mat4.create()
 const wrist=wristPanel()
 const panel = mat4.fromScaling(mat4.create(),[2.5,2.5,1])
 panel[14] = -2.5
-const eyePos = new Float32Array(3)
-const light1Pos = new Float32Array(3)
-const light2Pos = new Float32Array(3)
+// Plain numbers: 32 bits would round to quarter blocks in the glowing forest.
+const eyePos = [0,0,0]
+const light1Pos = [0,0,0]
+const light2Pos = [0,0,0]
 
 // Called every time the XRSession requests that a new frame be drawn.
 function onXRFrame (time, frame) {

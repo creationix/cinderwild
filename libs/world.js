@@ -6,7 +6,8 @@ import terrain, { index } from './chunk-data.js'
 const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
   blocks.barrel, blocks.barrelOpen, blocks.bookshelf, blocks.craftingTable,
-  blocks.loom, blocks.musicBox, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair
+  blocks.loom, blocks.musicBox, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair,
+  blocks.moonwood, blocks.glowLeaves
 ].map(block => block.index + 1))
 
 const key = (x, z) => x + ',' + z

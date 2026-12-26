@@ -11,7 +11,7 @@ const patterns = [['roots','slam'],['wave','slam'],['slam','beam'],['beam','slam
 const range = [[3.2,5],[3.6,5.5],[3.2,5],[3.6,5],[3.4,5],[3.8,6],[4.6,6.5],[4.6,6.5],[4.6,6.5]]
 export function encounter (game,sound,send) {
   const gear=game.gear
-  const api={tick,attack,reset,trail:[]}
+  const api={tick,attack,shot,reset,trail:[]}
   let now=0, begin, rush, lead, next, ready, exposed, sealed, hit, stage, round, cooldown, feet, at, from, to, side=1, give=1
   function reset () {
     api.active=api.warn=false
@@ -162,6 +162,17 @@ export function encounter (game,sound,send) {
     // Hovering is less exact than standing, so a tyrant can be hit from further off.
     if (d>(api.id>5 ? 6.5 : 5.1) || dx*direction[0]+dy*direction[1]+dz*direction[2]<d*.62 ||
       (obstacle && Math.hypot(...obstacle.p.map((n,i)=>n+.5-input.origin[i]))<d-1.6)) return false
+    return blow(api.shell==='Fire' ? input.ignite : api.shell==='Pickaxe' ? input.mine && gear.held==='pick' :
+      api.shell==='Water' && input.build && materials[input.material]?.name==='Water' && gear.count('Water'),
+    input.mine || input.finger,gear.held==='sword' ? 3 : gear.held ? 2 : 1,true)
+  }
+  // Fire breaks a shell of roots, water or ice a molten one and a drill or cannonball rock.
+  function shot ({does,hot,hit},time) {
+    now=time
+    const suits={Fire:hot || does==='fire' || does==='lava',Water:['water','frost','ice'].includes(does),Pickaxe:does==='drill' || does==='rock'}
+    blow(!!suits[api.shell],true,Math.max(1,Math.min(3,hit-1)))
+  }
+  function blow (ok,hits,damage,melee) {
     if (now<ready) return true
     if (!api.open) {
       // A broken shell grows back, and takes a moment to harden before it can break again.
@@ -169,10 +180,8 @@ export function encounter (game,sound,send) {
         gear.notice('The shell is growing back · Dodge!',now)
         return true
       }
-      const ok=api.shell==='Fire' ? input.ignite : api.shell==='Pickaxe' ? input.mine && gear.held==='pick' :
-        api.shell==='Water' && input.build && materials[input.material]?.name==='Water' && gear.count('Water')
       if (ok) {
-        if (api.shell==='Pickaxe') gear.wear(now)
+        if (melee && api.shell==='Pickaxe') gear.wear(now)
         exposed=now+3200*give
         sealed=exposed+2600
         ready=now+280
@@ -181,10 +190,9 @@ export function encounter (game,sound,send) {
       } else gear.notice(guardians[api.id][2],now)
       return true
     }
-    if (!(input.mine || input.finger) || now<cooldown) return true
-    const damage=gear.held==='sword' ? 3 : gear.held ? 2 : 1
+    if (!hits || now<cooldown) return true
     cooldown=now+520
-    gear.wear(now)
+    if (melee) gear.wear(now)
     sound('counter')
     send('hit',api.id*4+damage)
     return true

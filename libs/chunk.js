@@ -110,6 +110,8 @@ const frag = `#version 300 es
       color *= mix(vec3(1.),vec3(.39,.29,.32)+nearby*vec3(.72,.6,.46),depth);
     }
     if (uv.z == 37. && textureColor.g > .46) color = textureColor.rgb;
+    if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) color = textureColor.rgb;
+    if (uv.z >= 74.) color = max(color,textureColor.rgb*.86);
     if ((uv.z >= 38. && uv.z <= 39.) || uv.z == 52. || uv.z == 53.) color = max(color,textureColor.rgb*.96);
     outColor = vec4(mix(color, haze, fog), 1.0);
   }

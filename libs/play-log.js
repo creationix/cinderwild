@@ -1,4 +1,5 @@
 import { sharing, hosted } from './sharing.js'
+import { inRealm } from './realm-place.js'
 
 // A short summary of each session, sent to Tim to fix and balance the game:
 // where the story stalls, how fights and deaths go, how fast it ran and
@@ -59,7 +60,7 @@ export function playLog (game) {
     const step = Math.hypot(feet[0]-spot[0],feet[2]-spot[1])
     if (step<3) walked += step
     spot = [feet[0],feet[2]]
-    far = Math.max(far,Math.hypot(feet[0]-origin[0],feet[2]-origin[1]))
+    if (!inRealm(feet[0])) far = Math.max(far,Math.hypot(feet[0]-origin[0],feet[2]-origin[1]))
     players = Math.max(players,game.coop?.players.size || 0)
 
     const state = progress()

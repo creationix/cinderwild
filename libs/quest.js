@@ -3,6 +3,7 @@ import { ingredients, handTools } from './gear.js'
 import { targetHeight } from './landmarks.js'
 import { blocks } from './blocks.js'
 import { encounter } from './guardian.js'
+import { inRealm } from './realm-place.js'
 
 const distance = (p,q) => Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
 const fresh = () => ({tasks:0,towers:0,wins:0,hp:guardians[0][4]})
@@ -107,6 +108,7 @@ export function adventure (game,world,map,sound) {
     if (!done(state.tasks,i)) send('task',i)
   }
   function event (name,p) {
+    if (name==='dream') badge('dream')
     if (name==='boom') {
       burst=now-lastBoom>2000 ? 1 : burst+1
       lastBoom=now
@@ -285,6 +287,10 @@ export function adventure (game,world,map,sound) {
         title=lead.title
         target=lead.p
       }
+    }
+    if (inRealm(p[0])) {
+      title='The glowing forest'
+      target=null
     }
     if (!fight.active && target) {
       const angle=Math.atan2(p[0]-target[0],p[2]-target[2])-yaw

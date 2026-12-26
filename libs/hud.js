@@ -1,3 +1,4 @@
+import { inRealm, realmX } from './realm-place.js'
 import { pages } from './quest-book.js'
 import { recipes } from './gear.js'
 import { maxHearts } from './mobs.js'
@@ -172,7 +173,7 @@ export function makeCombatView (gl, game, seed) {
     const notice = digging ? (game.mining.harvest ? 'Mining · '+digging : 'Pickaxe needed for drops') : gear.until > game.now && !dead && !hurt && !reward ? gear.message : !dead && !reward && gear.survival ? game.quest?.title || '' : ''
     const air = stats.airUntil != null && !dead ? Math.ceil(stats.air*10) : -1
     const [x,y,z] = avatar.feet
-    const bx = Math.floor(x), by = Math.floor(y), bz = Math.floor(z)
+    const bx = Math.floor(x)-(inRealm(x) ? realmX : 0), by = Math.floor(y), bz = Math.floor(z)
     const key = [bx,by,bz,gear.version, reward?.id, gems, gear.healed, gear.equipped.size, air, dead, hurt, healed, stats.hearts, stats.gems, notice, gear.open, gear.cursor, gear.reading,gear.line,gear.earlier,gear.page,gear.result, stats.wood, stats.stone, gear.selected].join()
     if (key !== last) {
       last = key

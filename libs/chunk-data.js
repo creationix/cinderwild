@@ -8,6 +8,8 @@ import { blocks } from './blocks.js'
 import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
 import { settlements } from './settlements.js'
 import { landscape, entranceDistance } from './landscape.js'
+import { realmTerrain } from './realm.js'
+import { inRealm } from './realm-place.js'
 
 const tile = {}
 for (const [name, block] of Object.entries(blocks)) tile[name] = ((block.index + 1) << 5) | 24
@@ -35,7 +37,7 @@ export default function terrain (seed, open = false) {
     return random(a,b,302)<.5 ? 3 : 4
   }
   const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open)
-  generate.sites = sites
+  generate.sites = (i,j) => inRealm(i*64) ? [] : sites(i,j)
   generate.open = open
   generate.height = height
   // The cottages of the village around a square, for its people's mornings.
@@ -49,7 +51,8 @@ export default function terrain (seed, open = false) {
     const result = []
     function add (x,z,y,r) {
       if (x >= left-13 && x <= left+28 && z >= back-13 && z <= back+28) {
-        result.push({ x,z,y,r, stretch: .82 + random(x,z,85)*.17 })
+        // Some ponds glow at night, starting with the one nearest the start.
+        result.push({ x,z,y,r, stretch: .82 + random(x,z,85)*.17, glow:(x===-9 && z===-7) || random(x,z,86)<.3 })
       }
     }
     add(21,21,8,4.25)
@@ -73,12 +76,16 @@ export default function terrain (seed, open = false) {
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
     return height(x,z)<=15 && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
-  generate.cave = cavesNear
-  generate.site = landmark
+  generate.cave = (x,z) => inRealm(x) ? undefined : cavesNear(x,z)
+  generate.site = (x,z) => inRealm(x) ? undefined : landmark(x,z)
+  const realm = realmTerrain(random,tile,strata,dx,dz)
+  generate.arrive = realm.arrive
+  // The glowing pools around a point, in this world or the realm.
+  generate.lakes = (x,z) => inRealm(x) ? realm.pools(x-8,z-8) : pondsNear(x-8,z-8).filter(p=>p.glow)
   // Crates are entities. The host can stream them for a distant guest
   // without generating or meshing the guest's terrain.
   generate.powder = (i,j,add) => {
-    for (const site of sites(i,j)) stock(site,add)
+    for (const site of generate.sites(i,j)) stock(site,add)
   }
   function stock (site,add) {
     const {x,y,z,type} = site
@@ -128,6 +135,7 @@ export default function terrain (seed, open = false) {
   }
 
   function generate (cx, cz, water, flowers, lava) {
+    if (inRealm(cx*16)) return realm.build(cx,cz,water)
     const data = new Uint16Array(layers*256)
     const left = cx * 16
     const back = cz * 16

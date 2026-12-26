@@ -1,5 +1,6 @@
 import { blocks } from './blocks.js'
 import { materials } from './materials.js'
+import { launchers } from './launchers.js'
 
 export const recipes = [
   { id: 'pick', name:'Pickaxe', uses:64, effect: 'Harvest rock and metals at 2× speed', icon: '⛏', cost: {handle:1, wood:3} },
@@ -8,13 +9,14 @@ export const recipes = [
   { id:'axe', name:'Axe', uses:64, effect:'Cut wood twice as fast', icon:'🪓', cost: {handle:1, stone:4} },
   { id:'shovel', name:'Shovel', uses:64, effect:'Dig soil, sand and snow at 2× speed', icon:'♠', cost: {handle:1, wood:2} },
   { id:'shears', name:'Shears', uses:64, effect:'Cut leaves and fabric at 5× speed', icon:'✂', cost: {cord:1, copper:2} },
-  { id: 'magnet', name: 'Loot magnet', effect: 'Collect loot within 5 blocks', icon: '🧲', cost: {coil:2, gems:4}, creativeCost:{gems:2} }
+  { id: 'magnet', name: 'Loot magnet', effect: 'Collect loot within 5 blocks', icon: '🧲', cost: {coil:2, gems:4}, creativeCost:{gems:2} },
+  ...launchers
 ]
 export const handTools = recipes.filter(r => r.uses)
 const parts = [
   { id:'cord', name:'Cord', effect:'Bind handles, tools and fuses', icon:'➰', cost:{fiber:3} },
-  { id:'handle', name:'Handle', effect:'Fit a pickaxe, axe, sword or shovel', icon:'🪵', cost:{cord:1, wood:2} },
-  { id:'coil', name:'Coil', effect:'Power a shield or loot magnet', icon:'🌀', cost:{copper:2, crystal:1} }
+  { id:'handle', name:'Handle', effect:'Fit a tool, a weapon or a wand', icon:'🪵', cost:{cord:1, wood:2} },
+  { id:'coil', name:'Coil', effect:'Power a shield, a magnet or a strong spell', icon:'🌀', cost:{copper:2, crystal:1} }
 ]
 const partNames = new Set(parts.map(r=>r.name))
 // Each player picks how hard monsters and guardians are for them. `harm`
@@ -36,12 +38,12 @@ export const choices = [...parts, ...recipes,
   { id:'mode', name:'Game mode', effect:'Switch between Creative and Survival', icon:'🌎', cost:{} }
 ]
 const wood = new Set([blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.bookshelf,
-  blocks.craftingTable, blocks.barrel, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair, blocks.loom, blocks.musicBox].map(b => b.index))
+  blocks.craftingTable, blocks.barrel, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair, blocks.loom, blocks.musicBox, blocks.moonwood].map(b => b.index))
 const stone = new Set([blocks.stone, blocks.sandstone, blocks.limestone, blocks.shale, blocks.marble, blocks.granite, blocks.gabbro,
   blocks.stoneBrick, blocks.mossBrick, blocks.slateBrick, blocks.basalt, blocks.cobblestone, blocks.furnace, blocks.furnaceOn].map(b => b.index))
 const baseResource = kind => wood.has(kind) ? 'wood' : stone.has(kind) ? 'stone' : null
 const resources = new Map(materials.map(({name,kind})=>[name,
-  baseResource(kind) || (['Leaves','Fir','Hay'].includes(name) ? 'fiber' :
+  baseResource(kind) || (['Leaves','Fir','Hay','Glow leaves'].includes(name) ? 'fiber' :
   ['Copper','Patina'].includes(name) ? 'copper' :
   ['Sand','Crystal'].includes(name) ? name.toLowerCase() : null)]))
 for (const part of parts) resources.set(part.name,part.id)
@@ -160,7 +162,7 @@ export function makeGear (stats, sound) {
       delete durability[id]
       if (gear.held === id) gear.held = undefined
       gear.reward = null
-      notice(handTools.find(r => r.id === id).name + ' broke · Craft a new one', now)
+      notice(handTools.find(r => r.id === id).name + (launchers.some(r => r.id===id) ? ' is out of shots · Craft another' : ' broke · Craft a new one'), now)
       sound('hit')
     }
     save()

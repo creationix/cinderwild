@@ -81,7 +81,13 @@ data textures = [
   [67, 67, 67, 67, 67, 67],
   [68, 68, 68, 68, 68, 68],
   [69, 69, 69, 69, 69, 69],
-  [70, 70, 70, 70, 70, 70]
+  [70, 70, 70, 70, 70, 70],
+  [72, 72, 71, 13, 72, 72],
+  [73, 73, 73, 73, 73, 73],
+  [74, 74, 74, 74, 74, 74],
+  [75, 75, 75, 75, 75, 75],
+  [76, 76, 76, 76, 76, 76],
+  [77, 77, 77, 77, 77, 77]
 ]
 
 // A slice walks a along the first face axis and b along the second.
@@ -102,9 +108,9 @@ data sides: *[6]Side = [
 export func chunk_ptr() -> u32 => chunk as u32
 export func mesh_ptr() -> u32 => mesh as u32
 
-func kind_of(voxel: u16) -> u32#57 {
+func kind_of(voxel: u16) -> u32#63 {
   let kind = (voxel >> 5) as u32 - 1
-  assert kind < 57
+  assert kind < 63
   return kind
 }
 

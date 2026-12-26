@@ -37,6 +37,7 @@ uniform float time;
 uniform vec3 tint;
 uniform vec3 haze;
 uniform float horizon;
+uniform float glow;
 out vec4 color;
 void main() {
   bool lava = kind < 0.;
@@ -49,10 +50,17 @@ void main() {
                 : mix(vec3(.015, .33, .81), vec3(.06, .79, 1.), wave*.2+.5);
   if (wave > 1.55) c = lava ? vec3(1., .86, .19) : vec3(.55, .96, 1.);
   vec2 d = abs(fract(pixel) - .5);
-  if (abs(kind) > 1. && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
+  bool lit = kind > 2.5;
+  if (abs(kind) > 1. && !lit && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
   float fog = smoothstep(horizon*.53, horizon, depth);
   if (!lava) c *= tint;
-  color = vec4(mix(c*shade, haze, fog), lava ? 1. : .68);
+  if (lit) {
+    // Slow bands of teal and violet, bright enough to see from the hills.
+    float band = .5+.5*sin(pixel.x*.7 + pixel.y*.5 + time*.7 + wave*.4);
+    vec3 shine = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
+    c = mix(c, shine, glow);
+  }
+  color = vec4(mix(c*shade, haze, fog), lava ? 1. : lit ? mix(.68,.86,glow) : .68);
 }`
 
 export function makeLiquidView (gl, game, world) {
@@ -84,7 +92,7 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = face
       data[n++] = bottom
       data[n++] = top
-      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.source && !cell.natural ? 2 : 1)
+      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
     }
     for (const cell of flow.cells.values()) {
       const { x, y, z } = cell
@@ -121,6 +129,7 @@ export function makeLiquidView (gl, game, world) {
     gl.uniform3fv(uniforms.tint, sky.tint)
     gl.uniform3fv(uniforms.haze, sky.fog)
     gl.uniform1f(uniforms.horizon,world.horizon)
+    gl.uniform1f(uniforms.glow,Math.min(1,Math.max(0,(.12-sky.sun[1])*5)))
     gl.uniform1f(uniforms.time, (game.now % 60000) / 1000)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)

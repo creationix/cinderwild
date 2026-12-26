@@ -10,12 +10,16 @@ import { orientation } from './orientation.js'
 import { materials } from './materials.js'
 import { makeFire } from './fire.js'
 import { makeSweep, overlapsPlayer } from './player.js'
+import { makeVolley } from './volley.js'
+import { held as launcherOf } from './launchers.js'
 
 // Fall distance comes from actual impact speed. Each doubling of speed
 // beyond a 32-block drop adds another 12 blocks of radius, without a cap.
+// Sprinting down a cave stair lands six to nine blocks lower and jumping
+// down one up to twelve, so only a fall well past those breaks the ground.
+export const craterFall = 18
 export function craterRadius (blocks) {
-  if (blocks < 6) return 0
-  if (blocks < 18) return 1
+  if (blocks < craterFall) return 0
   if (blocks < 32) return 2
   return Math.floor(3 + 6 * Math.log2(blocks / 32))
 }
@@ -107,7 +111,8 @@ export function makeBlast (world, sound = () => {}) {
     burst(p, now, true)
     if (game.mining && distance(p, game.mining.p) <= radius) game.mining = null
   }
-  function explode (p, now, radius, impact = false, guest) {
+  // `style` is what a shot blew up with: fire, rock or ice. A fall and TNT burn.
+  function explode (p, now, radius, impact = false, guest, style) {
     const center = p.map(Math.round)
     const edit = [...center,radius]
     if (impact) edit.push('impact')
@@ -117,8 +122,8 @@ export function makeBlast (world, sound = () => {}) {
     if (guest!==undefined) world.publish?.()
     liquids.blast(center,radius)
     game.town?.disaster(center,radius)
-    fire.blast(center,radius,now)
-    detonate(p,now,radius,!impact || guest!==undefined)
+    fire.blast(center,radius,now,style==='rock' || style==='ice')
+    detonate(p,now,radius,!impact || guest!==undefined || !!style)
     for (const other of charges) {
       const gap = distance(p,other.p)
       if (other.due<=now || gap>radius+1) continue
@@ -135,6 +140,7 @@ export function makeBlast (world, sound = () => {}) {
     get heat () { return Math.max(this.comet || 0,this.wake || 0) }
   }
   mobs.game=game
+  const volley = game.volley = makeVolley(game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt:p=>chargeAt(p),apply,sound })
   const updatePiles = salvage(world,game)
   let lastMine = null, interacting = false
   function reset () {
@@ -145,6 +151,7 @@ export function makeBlast (world, sound = () => {}) {
     mobs.reset()
     fire.reset()
     liquids.reset()
+    volley.reset()
     game.piles.length = drops.length = charges.length = debris.length = fragments.length = 0
     game.mining = game.target = game.preview = null
     lastMine = null
@@ -260,20 +267,16 @@ export function makeBlast (world, sound = () => {}) {
     if (!input?.mine) interacting = false
     game.now = now
     if (!game.guest) stores?.refresh(now,feet,game.coop?.players)
-    if (landing && !mobs.stats.respawn && !liquids.underwater(landing.wetCheck)) {
+    volley.update(now,feet,eye)
+    if (landing && !(now<game.soft) && !mobs.stats.respawn && !liquids.underwater(landing.wetCheck)) {
       const { p } = landing
       const blocks = Math.round(landing.fall)
       if (world.loaded(p[0],p[2])) {
-        if (blocks>=6) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius:craterRadius(blocks)})
+        if (blocks>=craterFall) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius:craterRadius(blocks)})
         if (!gear.has('comet')) mobs.hurtPlayer(now, blocks >= 25 ? 3 : blocks >= 13 ? 2 : blocks >= 5 ? 1 : .5, 'fall')
         // Shockwaves start above the protected bottom layer. Even if a
         // shield absorbs the damage, a hard landing still blasts the ground.
-        // A radius-one sphere centered at the feet clips just the top
-        // supporting voxel on flat ground. Deeper hits center in the soil.
-        if (blocks >= 6) {
-          const y = blocks < 10 ? p[1]+1 : Math.max(floorY+1,p[1])
-          command('impact',[p[0],y,p[2]],craterRadius(blocks))
-        }
+        if (blocks >= craterFall) command('impact',[p[0],Math.max(floorY+1,p[1]),p[2]],craterRadius(blocks))
       }
     }
     if (input?.drop) {
@@ -327,10 +330,12 @@ export function makeBlast (world, sound = () => {}) {
     if (feet && eye) {
       const stats = mobs.stats
       stats.swimming = !stats.respawn && liquids.underwater(feet, .15)
+      game.dream?.tick(now,feet,world.solid)
       if (!stats.respawn && liquids.underwater(eye)) {
+        if (stats.airUntil == null) game.dream?.under(now,feet)
         stats.airUntil ??= now + 10000
         stats.air = Math.max(0, (stats.airUntil-now)/10000)
-        if (!stats.air) mobs.hurtPlayer(now, 1, 'drown')
+        if (!stats.air && !game.dream?.drown(now,feet)) mobs.hurtPlayer(now, 1, 'drown')
       } else {
         stats.airUntil = null
         stats.air = 1
@@ -371,15 +376,16 @@ export function makeBlast (world, sound = () => {}) {
     // A touch tap uses the held item, except on an enemy, where it swings.
     // Holding a finger on a moving target is no way to time a counter.
     const finger = input.finger
+    const spell = !input.pick && launcherOf(gear.held)
     const slack = finger ? .3 : 0
     const tapped = m => m.type==='villager' ? game.town : finger && m.hostile
     if (camera) {
       // Find the surface under the cursor, then cast again from the player's
       // eyes. A camera peeking around a corner cannot reach through the wall.
-      const target = aim(camera, direction, solid)
+      const target = aim(camera, direction, solid, spell ? 60 : 24)
       const body = (mine || use) && mobs.target(camera, direction, target, 24, slack)
       const creature = body && (mine || tapped(body.nearest)) ? body : null
-      let range = 24
+      let range = spell ? 60 : 24
       if (creature) range = creature.limit
       else if (target?.distance != null) range = target.distance
       else if (target) {
@@ -389,6 +395,14 @@ export function makeBlast (world, sound = () => {}) {
       const ray = Array.from(camera, (v,i) => v + direction[i]*(range+.001) - origin[i])
       const length = Math.hypot(...ray)
       if (length > .001) direction = ray.map(v => v/length)
+    }
+    if (spell) {
+      game.looking = Math.asin(Math.max(-1,Math.min(1,direction[1])))
+      game.target = game.mining = null
+      // A click still talks to a neighbor or pets an animal in arm's reach.
+      if (use && !mine && mobs.interact(origin,direction,aim(origin,direction,solid,4.5),now,interacting,4.5,m=>!m.hostile,slack)) interacting = true
+      else if ((mine || use) && !interacting) volley.shoot(now,spell,origin,direction,eye)
+      return
     }
     const limit = gear.survival ? reach(origin,direction,eye) : 24
     const hit = aim(origin, direction, solid, limit)

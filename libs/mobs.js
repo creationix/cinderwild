@@ -9,6 +9,7 @@ import { makeGear, harm, slack } from './gear.js'
 import { blocks } from './blocks.js'
 import { makeSweep } from './player.js'
 import { households } from './council.js'
+import { inRealm } from './realm-place.js'
 
 export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, snapper:6, bandit:8, ram:10 }
 // Allow both groups during the change of light.
@@ -129,7 +130,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
-      if (type!=='villager' && kind !== blocks.grass.index && kind !== blocks.dirt.index &&
+      if (type!=='villager' && kind !== blocks.grass.index && kind !== blocks.moonGrass.index && kind !== blocks.dirt.index &&
           !(type==='fox' && (kind===blocks.snow.index || kind===blocks.stone.index))) return
     }
     x += 0.5
@@ -258,7 +259,10 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     }
     const cx = Math.floor(eye[0] / 16), cz = Math.floor(eye[2] / 16)
     // Leave space for land threats when multiple ponds border the player.
-    if (night && animals.length<limit) {
+    // Animals live among the monsters in the glowing forest, and nothing bites in its pools.
+    const realm = inRealm(eye[0])
+    if (realm) limit += 4
+    if (night && !realm && animals.length<limit) {
       const before=animals.length
       for (let i=-1; i<=1 && before===animals.length; i++) for (let j=-1; j<=1 && before===animals.length; j++) pondSpawn(cx+i,cz+j,eye,now)
     }
@@ -278,7 +282,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263)
           h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
           const a = x * 16 + 3 + h % 10, b = z * 16 + 3 + (h >>> 8) % 10
-          const group = night ? predators : species
+          const group = night && !(realm && h&4096) ? predators : species
           spawn(a, b, group[(h >>> 16) % group.length], (night ? 'night' : 'day') + x + ',' + z, eye, now)
         }
       }
@@ -452,7 +456,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const rate = (fleeing || chasing || guiding ? 7 : 3.2) * dt
       m.yaw += Math.max(-rate, Math.min(rate, turn))
       const sx = Math.sin(m.yaw), sz = Math.cos(m.yaw)
-      let walk = m.moving && Math.abs(turn) < 0.9
+      let walk = m.moving && Math.abs(turn) < 0.9 && !(m.frozen>now)
       if (walk && m.aquatic && !water(p[0]+sx*.7,y,p[2]+sz*.7)) {
         if (!m.charge) m.goal = Math.atan2(m.x-p[0],m.z-p[2])
         walk = false
@@ -479,10 +483,10 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       if (m.charge) m.speed = walk ? m.rush : 0
       else m.speed += (speed - m.speed) * Math.min(1, dt * 9)
       const travelSpeed = now < m.recoil ? -3 : m.speed
-      let mx = m.sweep(0, (sx * travelSpeed + m.current[0]) * dt)
+      let mx = m.sweep(0, (sx * travelSpeed + m.current[0] + (m.push?.[0] || 0)) * dt)
       if (m.aquatic && !water(p[0]+mx,y,z)) mx = 0
       p[0] += mx
-      let mz = m.sweep(2, (sz * travelSpeed + m.current[2]) * dt)
+      let mz = m.sweep(2, (sz * travelSpeed + m.current[2] + (m.push?.[1] || 0)) * dt)
       if (m.aquatic && !water(p[0],y,p[2]+mz)) mz = 0
       p[2] += mz
       m.stride += Math.hypot(mx, mz) * (m.type === 'chicken' ? 12 : 7)
@@ -497,18 +501,19 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const travel = m.sweep(1, dy)
       p[1] += travel
       m.grounded = dy < 0 && travel !== dy
+      if (m.grounded) m.push = null
       if (travel !== dy) m.vy = 0
     }
   }
 
   // Clip the aim ray against each body, stopping at the first terrain hit.
   const merchant={type:'villager',p:[13.5,9,15.5],r:.43,height:1.89,petUntil:0,resident:0,role:0}
-  function target (origin, direction, hit, limit = 24, slack = 0) {
+  function target (origin, direction, hit, limit = 24, slack = 0, only) {
     let nearest
     for (let index=api.game?.town?.market?-1:0;index<animals.length;index++) {
       const m=index<0?merchant:animals[index]
       if (index<0) m.home??=api.game.town.towns[0].name+'/0'
-      if (m.dead) continue
+      if (m.dead || (only && !only(m))) continue
       let enter = 0, exit = limit
       for (let axis = 0; axis < 3; axis++) {
         const d = direction[axis], o = origin[axis]
@@ -599,7 +604,40 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     try { strike(m,now,remote,visitor,damage,sound,player.eye) }
     finally { caller=null }
   }
-  const api={ merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
+  // A shot counts for whoever fired it, near or far.
+  function wound (m,amount,now,owner) {
+    const player = owner!==undefined && api.game.coop?.players.get(owner)
+    m.angry = true
+    caller = player ? {id:owner,look:player.look} : null
+    try { damage(m,amount,now) }
+    finally { caller = null }
+  }
+  function near ([x,y,z],r,visit) {
+    for (const m of animals) {
+      const dx=m.p[0]-x-.5, dy=m.p[1]+m.height*.5-y-.5, dz=m.p[2]-z-.5, d=Math.hypot(dx,dy,dz)
+      if (!m.dead && d<=r+m.r) visit(m,dx,dz,d)
+    }
+  }
+  function freeze (p,r,now) {
+    near(p,r,m=>{
+      if (!m.hostile) return
+      if (m.fuse) defuse(m,now,sound)
+      m.frozen = m.stunned = now+3500
+      m.warning = m.charge = m.burning = 0
+      m.speed = 0
+    })
+  }
+  function shove (p,r,now) {
+    near(p,r,(m,dx,dz,d)=>{
+      const flat = Math.hypot(dx,dz) || 1, force = 14*(1-d/(r*1.6))
+      m.push = [dx/flat*force,dz/flat*force]
+      m.vy = 8
+      m.grounded = false
+      m.warning = m.charge = 0
+      m.stunned = now+900
+    })
+  }
+  const api={ wound, freeze, shove, merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
     guard (m,now) {m.ward=now+350;damage(m,1,now)},
     leave:id=>visitors.delete(id) }
   return api

@@ -20,6 +20,8 @@ import { effects } from './blast-audio.js'
 import makeSky from './sky.js'
 import makeWorld from './chunk.js'
 import { makeCombatView } from './hud.js'
+import { dreams } from './dream.js'
+import { inRealm } from './realm-place.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -52,6 +54,7 @@ export default async function makeScene (gl, observer) {
   const gen=terrain(seed,open)
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
   const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
+  blast.dream=dreams(blast,gen)
   let state, warned = false
   function banner (place) {
     const el=document.createElement('div')
@@ -165,11 +168,13 @@ export default async function makeScene (gl, observer) {
   return {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
-      day.update(now, coop?.hostHour)
+      day.update(now, coop?.hostHour, inRealm(eye[0]))
       if (observer) {
         quest.observe(now)
         day.restored=quest.chapter()===5
+        blast.night = day.night
         blast.now = now
+        blast.volley.update(now)
         while (blast.fragments.length && now-blast.fragments[0].born>1400) blast.fragments.shift()
         while (blast.debris.length && now-blast.debris[0].born>1100) blast.debris.shift()
         world.update(eye,blast.scatter,blast.columnReady,blast.liquids.columnGone)
@@ -228,7 +233,7 @@ export default async function makeScene (gl, observer) {
     },
     solid: world.solid,
     draw (viewProjection, positions) {
-      day.restored=quest.chapter()===5
+      day.restored=quest.chapter()===5 || day.realm
       day.lamp=blast.gear.tier>=3
       world.draw(viewProjection, positions, day)
       sky.draw(viewProjection, day)

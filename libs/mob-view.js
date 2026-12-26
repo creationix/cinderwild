@@ -2,6 +2,9 @@ import { villagers } from './council.js'
 import { ranged } from './tactics.js'
 import { skyView } from './sky-view.js'
 import { comet } from './comet.js'
+import { volleyView, boxesPerShot } from './volley-view.js'
+import { shotLimit } from './volley.js'
+import { fireflies, motes } from './volley-view.js'
 import { attacks } from './combat.js'
 import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
@@ -46,7 +49,7 @@ void main() { color = vec4(rgb,1.); }`
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['heading',4]],
-    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72) + 480)
+    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72) + 480 + shotLimit * boxesPerShot + motes + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s
@@ -282,7 +285,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         if (strike) Object.assign(body,strike)
       } else if (body.strike) {
         Object.assign(body,body.strike)
-        body.phase = (body.phase+Math.min(110,now-body.at)/350)%1
+        if (body.phase) body.phase = (body.phase+Math.min(110,now-body.at)/350)%1
       }
       const heat = id==='self' ? game.heat : body.comet
       const hidden = body.armOnly && body.phase==null
@@ -365,6 +368,15 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         player(id, { ...remote, feet, hands, yaw, eye }, false)
       }
     }
+    if (game.volley && !casting) {
+      x = -eyePos[0]
+      y = -eyePos[1]
+      z = -eyePos[2]
+      c = 1
+      s = 0
+      volleyView(box,game.volley,game.now)
+      if (game.dream && sky?.night) fireflies(box,eyePos,now,!!sky.realm,game.dream.lakes(Math.floor(eyePos[0]),Math.floor(eyePos[2])))
+    }
     const talking=game.town?.chat.current?.actor
     if (!casting) heads.clear()
     for (const body of game.mobs.animals) {
@@ -385,6 +397,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       c = Math.cos(angle)
       s = Math.sin(angle)
       if (!m.dead && m.burning > game.now) flames(m.height)
+      if (!m.dead && m.frozen > game.now) for (let i=0;i<4;i++) {
+        const a = i*Math.PI/2+.7, h = m.height*(.45+.13*(i%3))
+        box(Math.cos(a)*m.r*1.15,h*.5,Math.sin(a)*m.r*1.15,.3,-h,.3,i%2 ? 0xa8ecff : 0xe6fbff,a,.12)
+      }
       const wave = Math.sin(m.stride) * Math.min(1, m.speed * 1.5)
       if (m.hostile) {
         monster(m, wave, casting)

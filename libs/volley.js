@@ -1,0 +1,283 @@
+import { aim } from './ray.js'
+import { blocks } from './blocks.js'
+import { editable, floorY, ceiling } from './height.js'
+import { overlapsPlayer } from './player.js'
+import { launcher } from './launchers.js'
+
+// Shots in flight. The device that fired one decides where it lands and asks
+// the host to change the world there, so a slow connection never moves a hit.
+// Everyone else flies a copy that only looks and sounds the part.
+export const shotLimit = 32
+const tick = 1/60
+const fade = 420
+const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
+const wool = ['ruby','tangerine','lemon','lime','teal','blue','violet','pink'].map(n => blocks[n].index)
+const brittle = new Set(['glass','ice','leaves','glowLeaves','fir','pumpkin','lantern','aquaLamp','roseTile','starTile'].map(n => blocks[n].index))
+const loose = new Set(['leaves','glowLeaves','fir','hay','snow'].map(n => blocks[n].index))
+
+// Every cell within r of the center, nearest layer first.
+function ball ([x,y,z],r,visit) {
+  const n = Math.ceil(r)
+  for (let b=-n;b<=n;b++) for (let a=-n;a<=n;a++) for (let c=-n;c<=n;c++) {
+    const d = Math.hypot(a,b,c)
+    if (d<=r && editable(y+b)) visit(x+a,y+b,z+c,d)
+  }
+}
+
+export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt,apply,sound }) {
+  const shots = []
+  let ready = 0, feet, eye
+  const solid = (x,y,z) => occupied(x,y,z)
+  solid.step = world.solid.step
+  // Ice shots stop on the surface of water and lava instead of the bottom.
+  const surface = (x,y,z) => !!liquids.get(x,y,z) || occupied(x,y,z)
+  surface.step = world.solid.step
+
+  function launch (id,origin,direction,mine) {
+    const spell = launcher(id)
+    if (!spell) return
+    if (shots.length>=shotLimit) shots.shift()
+    const shot = { spell,mine,p:[...origin],v:direction.map(n=>n*spell.speed),gone:0,trail:[],time:game.now ?? 0,seed:Math.random()*9 }
+    shots.push(shot)
+    if (mine) game.coop?.shot?.(id,shot.p,[...direction])
+    sound(spell.sound)
+    return shot
+  }
+
+  // `from` is the eye on a screen and the hand in a headset.
+  function shoot (now,spell,from,direction,reach) {
+    if (now<ready) return
+    ready = now+spell.wait
+    mobs.stats.swing = now+340
+    let origin = Array.from(from), way = Array.from(direction)
+    // On a screen it leaves the hand, then crosses the middle of the view.
+    if (reach && Math.hypot(...origin.map((n,i)=>n-reach[i]))<.05) {
+      const flat = Math.hypot(way[0],way[2]) || 1
+      const hand = [origin[0]+way[0]*.4-way[2]/flat*.26,origin[1]+way[1]*.4-.24,origin[2]+way[2]*.4+way[0]/flat*.26]
+      const seen = aim(origin,way,solid,spell.range)
+      const far = seen ? Math.hypot(...seen.p.map((n,i)=>n+.5-origin[i])) : spell.range
+      if (far>2.5 && !occupied(...hand.map(Math.floor))) {
+        const line = hand.map((n,i)=>origin[i]+way[i]*far-n)
+        const length = Math.hypot(...line)
+        origin = hand
+        way = line.map(n=>n/length)
+      }
+    }
+    launch(spell.id,origin,way,true)
+    gear.wear(now)
+  }
+
+  function seek (shot) {
+    const speed = shot.spell.speed
+    let best, near = 14
+    for (const m of mobs.animals) {
+      if (!m.hostile || m.dead) continue
+      const to = [m.p[0]-shot.p[0],m.p[1]+m.height*.5-shot.p[1],m.p[2]-shot.p[2]]
+      const d = Math.hypot(...to)
+      if (d<near && (to[0]*shot.v[0]+to[1]*shot.v[1]+to[2]*shot.v[2])>.3*d*speed) {
+        near = d
+        best = to.map(n=>n/d*speed)
+      }
+    }
+    if (!best) return
+    for (let i=0;i<3;i++) shot.v[i] += (best[i]-shot.v[i])*.16
+    const size = speed/Math.hypot(...shot.v)
+    for (let i=0;i<3;i++) shot.v[i] *= size
+  }
+
+  function advance (shot,now) {
+    const { spell,p,v } = shot
+    // A hidden tab resumes the flight instead of finishing it in one frame.
+    shot.time = Math.max(shot.time,now-250)
+    while (!shot.done && shot.time+tick*1000<=now) {
+      shot.time += tick*1000
+      if (spell.seek) seek(shot)
+      v[1] -= spell.drop*tick
+      const speed = Math.hypot(...v), length = speed*tick
+      const way = v.map(n=>n/speed)
+      if (!world.loaded(Math.floor(p[0]),Math.floor(p[2]))) { shot.done = now; return }
+      const hit = aim(p,way,spell.wet ? surface : solid,length)
+      const body = mobs.target(p,way,hit,length,.2,m=>m.hostile)
+      const boss = shot.mine && guardian(shot,now)
+      shot.trail.unshift([...p])
+      if (shot.trail.length>9) shot.trail.pop()
+      if (body) {
+        for (let i=0;i<3;i++) p[i] += way[i]*body.limit
+        land(shot,p.map(Math.floor),p.map(Math.floor),body.nearest,now)
+      } else if (boss) land(shot,p.map(Math.floor),p.map(Math.floor),null,now)
+      else if (hit && spell.does==='drill') {
+        // It keeps going, cutting the tunnel as it passes.
+        shot.bored ??= shot.gone
+        if (shot.mine) cast({id:spell.id,p:hit.p,near:hit.near})
+        if (shot.gone-shot.bored>10 || !editable(hit.p[1])) shot.done = now
+      } else if (hit) land(shot,hit.p,hit.near,null,now)
+      if (shot.done) return
+      for (let i=0;i<3;i++) p[i] += way[i]*length
+      shot.gone += length
+      if (spell.hot && liquids.get(...p.map(Math.floor))?.type==='water') {
+        sound('fire')
+        shot.done = now
+      } else if (shot.gone>=spell.range) shot.done = now
+    }
+  }
+
+  // Guardians keep their own rules: a shell needs the right kind of shot.
+  function guardian (shot,now) {
+    const fight = game.quest?.fight
+    if (!fight?.active || !fight.p) return false
+    const [x,y,z] = fight.p
+    const to = [x+.5-shot.p[0],y+1.6-shot.p[1],z+.5-shot.p[2]]
+    if (Math.hypot(...to)>1.9) return false
+    fight.shot(shot.spell,now)
+    return true
+  }
+
+  function land (shot,p,near,m,now) {
+    const { spell } = shot
+    shot.done = now
+    sound(spell.does==='frost' || spell.does==='ice' ? 'frost' : spell.does==='water' || spell.does==='lava' ? 'pour' : 'smack')
+    if (spell.does==='gust') leap(shot.p,spell.r)
+    if (!shot.mine) return
+    cast({id:spell.id,p,near,home:m?.home})
+    if (spell.next) {
+      // Fall from as high as the open space above allows.
+      const at = [near[0]+.5,near[1]+.5,near[2]+.5]
+      const roof = aim(at,[0,1,0],solid,40)
+      const height = Math.max(1,Math.min(38,roof ? roof.near[1]-near[1] : 38))
+      const lean = roof ? 0 : 9
+      const line = [-lean,-height,-lean*.5], length = Math.hypot(...line)
+      launch(spell.next,[at[0]-line[0],at[1]-line[1],at[2]-line[2]],line.map(n=>n/length),true)
+    }
+  }
+
+  // Each device moves its own player, so a leap never waits for the host.
+  function leap (p,r) {
+    if (!feet) return
+    const away = [feet[0]-p[0],feet[1]+.9-p[1],feet[2]-p[2]]
+    const d = Math.hypot(...away)
+    if (d>=r) return
+    const push = 7*(1-d/(r*1.4))/(d || 1)
+    gear.pull = [feet[0]+away[0]*push,feet[1]+Math.max(4.5,away[1]*push+3),feet[2]+away[2]*push,.5]
+    game.soft = game.now+3000
+  }
+
+  function cast (order) {
+    if (game.guest) game.coop.cast?.(order)
+    else strike(order)
+  }
+
+  const crowded = (x,y,z) => {
+    if (feet && overlapsPlayer(x,y,z,feet,eye)) return true
+    if (game.coop) for (const q of game.coop.players.values()) if (overlapsPlayer(x,y,z,q.feet,q.eye)) return true
+    return mobs.animals.some(m=>!m.dead && Math.abs(x+.5-m.p[0])<.5+m.r && Math.abs(z+.5-m.p[2])<.5+m.r &&
+      y<m.p[1]+m.height && y+1>m.p[1])
+  }
+  const kindAt = (x,y,z) => world.kindAt?.(x,y,z)
+  const safe = (x,y,z) => world.loaded(x,z) && kindAt(x,y,z)!==blocks.treasure.index && !chargeAt([x,y,z])
+  function clear (x,y,z) {
+    if (!safe(x,y,z) || !world.solid(x,y,z)) return
+    fire.remove(x,y,z)
+    if (world.melt) world.melt(x,y,z)
+    else world.edits.push([x,y,z,0])
+  }
+  function set (x,y,z,block) {
+    if (!safe(x,y,z) || kindAt(x,y,z)===block.index) return
+    if (world.solid(x,y,z)) {
+      fire.remove(x,y,z)
+      world.edits.push([x,y,z,0])
+    } else {
+      if (crowded(x,y,z)) return
+      liquids.remove(x,y,z)
+    }
+    world.place(x,y,z,block.index,24)
+  }
+  function chill (p,r,shell) {
+    ball(p,r,(x,y,z,d)=>{
+      if (d<shell) return
+      const wet = liquids.get(x,y,z)
+      if (wet) set(x,y,z,wet.type==='water' ? blocks.ice : blocks.stone)
+      else if (world.solid(x,y,z) && (shell || !surface(x,y+1,z)) && kindAt(x,y,z)!==blocks.ice.index) {
+        set(x,y,z,shell && (x*7+y*3+z*5)%3 ? blocks.ice : blocks.snow)
+      }
+    })
+    fire.douse(p,r+1)
+    mobs.freeze(p,r+1,game.now)
+  }
+  function tree ([x,y,z]) {
+    for (let i=0;i<8 && !world.solid(x,y-1,z);i++) y--
+    if (!world.solid(x,y-1,z) || crowded(x,y,z)) return
+    const height = 4+((x*31+z*17)&3)
+    let top = y
+    while (top<y+height && editable(top) && !occupied(x,top,z)) top++
+    if (top<y+2) return
+    for (let b=y;b<top;b++) set(x,b,z,blocks.oakLog)
+    ball([x,top,z],2.6,(a,b,c)=>{ if (b>=top-1 && !occupied(a,b,c)) set(a,b,c,blocks.leaves) })
+  }
+
+  // Only the host gets here. `owner` is the guest who fired, if any.
+  function strike ({id,p,near,home},owner) {
+    const spell = launcher(id), now = game.now
+    if (!spell) return
+    const m = home!==undefined && mobs.animals.find(a=>a.home===home && a.hostile && !a.dead)
+    if (m) {
+      mobs.wound(m,spell.hit,now,owner)
+      if (spell.does==='ignite') {
+        m.burning = now+3400
+        m.nextBurn = now+650
+      }
+    }
+    const center = [p[0],Math.max(floorY+1,Math.min(ceiling,p[1])),p[2]]
+    switch (spell.does) {
+      case 'fire': case 'rock': case 'ice':
+        explode(center,now,spell.r,true,undefined,spell.does)
+        if (spell.does==='ice') chill(center,spell.r+1.4,spell.r+.01)
+        break
+      case 'pierce':
+        if (!m && brittle.has(kindAt(...p))) {
+          clear(...p)
+          sound('break','glass')
+        }
+        break
+      case 'ignite':
+        if (chargeAt(p)) apply('light',p)
+        else if (!m) {
+          fire.ignite(...p,now,near)
+          for (const [a,b,c] of steps) if (world.flammable?.(p[0]+a,p[1]+b,p[2]+c)) fire.ignite(p[0]+a,p[1]+b,p[2]+c,now)
+        }
+        break
+      case 'frost': chill(p,spell.r,0); break
+      case 'lava': case 'water':
+        if (editable(near[1]) && world.loaded(near[0],near[2])) apply('pour',near,spell.does)
+        break
+      case 'mud':
+        ball(near,spell.r,(x,y,z)=>{ if (!occupied(x,y,z)) set(x,y,z,blocks.dirt) })
+        break
+      case 'drill':
+        if (chargeAt(p)) apply('light',p)
+        ball(p,spell.r,clear)
+        break
+      case 'paint':
+        ball(p,spell.r,(x,y,z)=>{
+          if (!world.solid(x,y,z) || steps.every(([a,b,c])=>world.solid(x+a,y+b,z+c))) return
+          set(x,y,z,{index:wool[(x+y+z)&7]})
+        })
+        break
+      case 'tree': tree(near); break
+      case 'gust':
+        mobs.shove(p,spell.r,now)
+        ball(p,3,(x,y,z)=>{ if (loose.has(kindAt(x,y,z))) clear(x,y,z) })
+    }
+  }
+
+  function update (now,body,head) {
+    feet = body
+    eye = head
+    // Landing can launch another shot, so walk the list from the end.
+    for (let i=shots.length-1;i>=0;i--) {
+      const shot = shots[i]
+      if (!shot.done) advance(shot,now)
+      else if (now-shot.done>fade) shots.splice(i,1)
+    }
+  }
+  return { shots,shoot,launch,strike,update,fade, reset () { shots.length = 0; ready = 0 } }
+}

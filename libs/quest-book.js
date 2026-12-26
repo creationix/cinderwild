@@ -40,7 +40,8 @@ export const badges = {
   sky:['🗼','Skyscraper','Build at Y 63'], family:['🏕','Family reunion','Play with four people'],
   team:['⚔','Teamwork','Defeat a guardian in co-op'], guardian:['🛡','Shard keeper','Defeat a guardian'],
   steward:['🏡','Steward','Open a guild hall in the valley'], trade:['🛒','Road maker','Connect three towns'], dawn:['🏮','Lightkeeper','Hold a lantern festival'],
-  victory:['👑','Skykeeper','Restore the sky'], storm:['🌩','Stormchaser','Defeat the three sky tyrants']
+  victory:['👑','Skykeeper','Restore the sky'], storm:['🌩','Stormchaser','Defeat the three sky tyrants'],
+  dream:['🌌','Dreamwalker','Follow the light under a lake that glows at night']
 }
 export const traders = [
   ['⚒','Smith','Repair equipped tool', {stone:3},'repair'],

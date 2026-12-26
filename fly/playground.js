@@ -1,5 +1,6 @@
 import { blocks as tiles } from '../libs/blocks.js'
 import { handTools, levels } from '../libs/gear.js'
+import { held as launcher } from '../libs/launchers.js'
 import { toolArt } from './tool-art.js'
 import { mouseLook } from './mouse.js'
 import { tileIcon } from '../libs/tiles.js'
@@ -88,11 +89,11 @@ export function controls (canvas, scene, drag) {
     slots[active].button.setAttribute('aria-expanded', String(show))
     if (show) {
       palette.dataset.slot = 'Slot ' + (active + 1) + ' / ' + slots.length + (padMode ? ' · LB/RB to switch' : '')
-      if (!keepCursor) cursor = Math.max(0,options().indexOf(palette.children[slots[active].material]))
+      if (!keepCursor) cursor = Math.max(0,options().indexOf(buttons[slots[active].material]))
       if (padMode) pointAtMaterial(cursor)
       else if (!keepCursor) palette.scrollTop = 0
-      for (let i = 0; i < palette.children.length; i++) {
-        palette.children[i].setAttribute('aria-pressed', String(i === slots[active].material))
+      for (let i = 0; i < buttons.length; i++) {
+        buttons[i].setAttribute('aria-pressed', String(i === slots[active].material))
       }
     }
     if (!show) palette.querySelector('.cursor')?.classList.remove('cursor')
@@ -122,7 +123,9 @@ export function controls (canvas, scene, drag) {
     active = index
     select('build')
   }
-  for (const [i, { name }] of materials.entries()) {
+  // Launchers lead the pack, ahead of dozens of blocks.
+  const buttons = []
+  for (const [i, { name, id }] of materials.entries()) {
     const button = document.createElement('button')
     const icon = document.createElement('span')
     icon.className = 'tile'
@@ -133,10 +136,13 @@ export function controls (canvas, scene, drag) {
       select('build')
       closePalette()
     }
-    palette.appendChild(button)
+    buttons.push(button)
+    if (!launcher(id)) palette.append(button)
   }
+  palette.prepend(...buttons.filter((b,i)=>launcher(materials[i].id)))
   palette.appendChild(empty)
   const selected = () => materials[slots[active].material]
+  const repeats = () => selected()?.kind!==undefined || launcher(selected()?.id)
   let tool = 'build'
   let pointer, tap, reset = false, padMode = false
   let x = 0, y = 0
@@ -261,6 +267,8 @@ export function controls (canvas, scene, drag) {
       hint.textContent = 'Empty slot · Open your pack to choose an item'
     } else if (tool === 'build' && selected()?.name === 'Grass') {
       hint.textContent = 'Grass · Nearby animals will follow you'
+    } else if (!padMode && tool === 'build' && launcher(selected()?.id)) {
+      hint.textContent = selected().name + ' · ' + (desktop ? 'Click' : 'Tap') + ' to shoot, hold to keep shooting'
     } else if (desktop && !padMode) {
       hint.textContent = locked()
         ? 'Left click to mine, fight or pet · Right click to use · E inventory · Esc pause'
@@ -434,7 +442,7 @@ export function controls (canvas, scene, drag) {
       }
       if (e.button === 1) tap = { action: 'pick', x: 0, y: 0 }
       if (e.button === 0) mining = true
-      if (e.button === 2 && tool === 'build' && selected()?.kind!==undefined) repeatAt = performance.now() + 350
+      if (e.button === 2 && tool === 'build' && repeats()) repeatAt = performance.now() + 350
       if (e.button === 0 || e.button === 2) {
         tap = { action: e.button === 0 ? 'mine' : tool, x: 0, y: 0, material: slots[active].material }
       }
@@ -551,8 +559,8 @@ export function controls (canvas, scene, drag) {
       }
       for (const slot of slots) badge(slot.button,materials[slot.material])
       for (const [i,item] of materials.entries()) {
-        palette.children[i].hidden = !available(item)
-        badge(palette.children[i],item)
+        buttons[i].hidden = !available(item)
+        badge(buttons[i],item)
       }
       const count = options().length
       empty.hidden = count>0
@@ -603,7 +611,7 @@ export function controls (canvas, scene, drag) {
     vec3.set(direction, u * aspect * scale, v * scale, -1)
     vec3.normalize(direction, direction)
     vec3.transformQuat(direction, direction, rotation)
-    const repeating = now >= repeatAt && tool === 'build' && selected()?.kind!==undefined
+    const repeating = now >= repeatAt && tool === 'build' && repeats()
     if (repeating) repeatAt = now + 250
     const use = pad.use && !pad.mine ? tool : tap?.action
     const action = { origin, direction, finger,

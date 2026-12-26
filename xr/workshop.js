@@ -2,7 +2,10 @@ import { choices, sources, levels } from '../libs/gear.js'
 
 const groups=[
   ['Equipment','Fire TNT Bucket Pickaxe Stone_sword Axe Shovel Shears Water Lava'],
+  ['Weapons','Bow Fire_crossbow Hand_cannon Rocket_launcher Mud_mortar Drill_gun'],
+  ['Magic','Fireball_wand Magic_missile Frost_wand Blizzard_staff Lava_staff Water_staff Gust_wand Rainbow_wand Tree_wand Meteor_staff'],
   ['Nature','Grass Dirt Leaves Fir Hay Pumpkin Snow Ice Sand Log Spruce Cherry'],
+  ['Glowing','Moon_grass Moonwood Glow_leaves Blue_cap Pink_cap Gold_cap'],
   ['Rock','Stone Cobble Basalt Sandstone Limestone Shale Marble Granite Gabbro Crystal'],
   ['Building','Planks Timber Glass Step Masonry Moss Slate Brick Quartz Copper Patina Gold'],
   ['Decor','Books Barrel Furnace Firebox Bench Loom Jukebox Checker Parquet Lantern IceLight Rosette'],
@@ -15,7 +18,7 @@ const rows=[...choices,monsters]
 
 export function workshop (gear,items,available,select) {
   const categories=groups.map(([name,names])=>({
-    name,slots:names.split(' ').map(n=>items.indexOf(n.replace('_',' ')))
+    name,slots:names.split(' ').map(n=>items.indexOf(n.replaceAll('_',' ')))
   }))
   const parents=[]
   let pack,group=0,index=0

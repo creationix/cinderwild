@@ -315,10 +315,11 @@ The fire streams away from the motion: it starts at the head and runs
 down past the boots in a climb, and runs out behind in level flight.
 Other players see it too. Run `node tests/comet.mjs`.
 In Survival, drops up to three blocks are safe. Four blocks cost half a
-heart, five cost one, thirteen cost two and twenty-five cost three. A six-block fall punches a one-block hole.
+heart, five cost one, thirteen cost two and twenty-five cost three. From 18 blocks
+the landing blasts a crater, so running down a cave stair never does.
 Falls crack the surviving rim of the crater. Stone and masonry become
 cobblestone, basalt becomes stone and grass becomes dirt. TNT skips this step.
-Deeper craters start at 10, 18 and 32 blocks. Free fall keeps accelerating.
+The crater is wider from 32 blocks. Free fall keeps accelerating.
 Beyond 32 blocks, doubling the drop adds six blocks to the radius, with
 no hard cap. A 128-block fall blasts a radius of 15. The HUD shows your
 feet's X, Y (height) and Z below the hearts. On seed `craft`, drop from
@@ -422,6 +423,23 @@ The nearest pond is east of spawn around x=21, z=21.
 When your eyes go underwater you have ten seconds of air. After that,
 you lose hearts until you surface. Hold Space, A or the upward touch
 control to swim toward the surface. Breathing air refills the meter.
+
+### The glowing forest
+
+About a third of the ponds glow at night, always including the one near
+where you start, at X −9, Z −7. Run out of air in one while it glows and you
+wake in a forest of giant mushrooms, moonwood and crystals instead of
+losing hearts. It is always night there, and animals live among the
+monsters. Look for a chest between four crystals. The only ways back are to
+drown in one of its pools, which returns you to the shore you left, or to
+die, which returns you to the cottage. By day a glowing pond is only a pond.
+
+The forest is part of the same world, two million blocks east, so saves,
+building and shared games work there. The coordinates on screen leave that
+distance out. `libs/realm-place.js` says where it is, `libs/realm.js` grows it
+and `libs/dream.js` moves players. Run `node tests/realm.mjs`.
+
+### Liquid limits
 
 The simulation processes a bounded queue per liquid and caps active liquid
 at 3,072 cells. Unloaded terrain keeps only its sources until it streams back.
@@ -550,6 +568,43 @@ on the tool counts down from 64. Each completed block or successful
 attack costs one use. Craft a replacement after the tool breaks.
 Creative tools last indefinitely. Supplies and gear survive respawning.
 Rebuilding clears them.
+
+### Launchers
+
+Bows, cannons, wands and staffs each throw something you can watch fly.
+In Survival craft them like any other tool. Each holds a number of shots,
+then breaks. In Creative they come first in the pack and never run out.
+Mine or use shoots, and holding it keeps shooting. Within arm's reach, use
+still talks to people and pets animals.
+
+| Launcher | Survival cost | Shots | Range | Effect |
+|---|---|---|---|---|
+| Bow | 2 cords + 3 wood | 48 | 48 | Arrows arc far and break glass, ice and leaves |
+| Fire crossbow | 2 cords + 1 handle + 1 copper | 32 | 44 | Burning bolts set what they hit on fire |
+| Hand cannon | 1 handle + 4 copper + 2 sand | 20 | 40 | Heavy balls blast rock and dirt apart |
+| Rocket launcher | 1 coil + 5 copper + 4 sand + 1 gem | 10 | 60 | A huge fiery blast. Stand well back |
+| Mud mortar | 2 copper + 3 wood + 2 sand | 24 | 32 | Lobs a mound of dirt for walls and bridges |
+| Drill gun | 1 handle + 1 coil + 4 copper | 24 | 36 | Bores a tunnel ten blocks deep |
+| Fireball wand | 1 handle + 2 crystals + 1 gem | 24 | 40 | Bursts into flames and burns what is near |
+| Magic missile | 1 handle + 2 crystals + 2 gems | 32 | 44 | Flies straight and chases monsters |
+| Frost wand | 1 handle + 3 crystals | 32 | 40 | Freezes water, lava, fire and monsters |
+| Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 44 | A big ice blast that leaves a frozen crater |
+| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 32 | Leaves a spring of lava where it lands |
+| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 32 | Leaves a spring of water where it lands |
+| Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 30 | Throws monsters. Aim at your feet to leap |
+| Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 40 | Paints the world in stripes of color |
+| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a whole tree where it lands |
+| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 56 | Calls a meteor down on what it touches |
+
+Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Shots
+fade at the end of their range, in blocks. They count against guardian
+shells: fire as Fire, water and ice as Water, drills and rock as Pickaxe.
+
+In a shared world the shooter's device decides what a shot hits and the
+host applies it, so everyone sees the same change. More than about 96
+blocks from the host only the explosions change the ground. Add a launcher
+as one row in `libs/launchers.js`. `libs/volley.js` flies them and
+`libs/volley-view.js` draws them. Run `node tests/launchers.mjs`.
 
 ### Sound credits
 

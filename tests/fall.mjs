@@ -25,9 +25,9 @@ for (const dt of [1/90,1/30,.1]) {
   assert.deepEqual(fall(3,dt),[5,[]])
   assert.deepEqual(fall(4,dt),[4.5,[]])
   assert.deepEqual(fall(5,dt),[4,[]])
-  assert.deepEqual(fall(6,dt),[4,[[0,9,0,1,'impact']]])
-  assert.deepEqual(fall(10,dt),[4,[[0,8,0,1,'impact']]])
-  assert.deepEqual(fall(13,dt),[3,[[0,8,0,1,'impact']]])
+  assert.deepEqual(fall(6,dt),[4,[]])
+  assert.deepEqual(fall(13,dt),[3,[]])
+  assert.deepEqual(fall(17,dt),[3,[]])
   assert.deepEqual(fall(18,dt),[3,[[0,8,0,2,'impact']]])
   assert.deepEqual(fall(25,dt),[2,[[0,8,0,2,'impact']]])
   assert.deepEqual(fall(32,dt),[2,[[0,8,0,3,'impact']]])
@@ -86,3 +86,23 @@ assert.equal(far.due,Infinity)
 impactGame.scatter(0,0,[0,1,14,0,0,15])
 assert.ok(impactGame.fragments[0].vx>0,'debris at a large crater edge flies outward')
 console.log('Landing fire, lethal mob damage, shield, debris and TNT chain passed')
+
+// Sprinting or jumping down a long stair is an ordinary landing.
+import { blocks } from '../libs/blocks.js'
+for (const hop of [false,true]) {
+  const height=x=>x<0 ? 60 : Math.max(8,60-Math.floor(x))
+  const solid=(x,y,z)=>y<=height(x)
+  solid.step=(x,y,z)=>x>=0 && y===height(x) && y>8 ? 9 : undefined
+  const stairs={solid,loaded:()=>true,edits:[],kindAt:()=>blocks.stair.index,flammable:()=>true}
+  const run=makeBlast(stairs), q=makePlayer(solid,-.5,61,.5)
+  let deepest=0
+  for (let i=0;i<400;i++) {
+    const landing=q.move(1/60,10.5/60,0,hop && i%2===0)
+    if (landing) deepest=Math.max(deepest,landing.fall)
+    run.mobs.stats.hearts=5
+    run.update(i*1000/60,null,q.feet,q.eye,landing)
+  }
+  assert.ok(deepest>6,'the stair drops far enough to have set off the old blast')
+  assert.deepEqual([stairs.edits,run.flames.size],[[],0])
+}
+console.log('Running and jumping down a stair leaves it alone')
