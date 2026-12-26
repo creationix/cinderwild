@@ -342,7 +342,7 @@ export function makeBlast (world, sound = () => {}) {
       }
     }
     if (world.columns && eye && !game.guest) {
-      mobs.update(now,eye,materials[input?.material]?.name==='Grass',feet,game.night,false,game.sun)
+      mobs.update(now,eye,materials[input?.material]?.name==='Grass',feet,game.night || !!game.weather?.storm,false,game.sun)
     } else if (eye && mobs.stats.trail) mobs.track(now,eye)
     if (mobs.stats.respawn) {
       game.mining = game.target = null

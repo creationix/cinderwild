@@ -165,6 +165,14 @@ export function makeLiquids (world) {
       }
     }
   }
+  // A rain stream follows a path of its own. It never spreads, can't be
+  // scooped up and isn't saved. It still carries a swimmer and hardens lava.
+  function trickle (x,y,z,level) {
+    if (!editable(y) || get(x,y,z) || world.solid(x,y,z) || cells.size>liquidLimit*.8) return
+    cells.set(key(x,y,z),{x,y,z,type:'water',level,source:false,rain:true})
+    version++
+    for (const [a,b,c] of neighbors) if (get(x+a,y+b,z+c)?.type==='lava') schedule(lava,x+a,y+b,z+c)
+  }
   function pour (x, y, z, type) {
     const old = get(x, y, z)
     if (old && old.type !== type) {
@@ -249,11 +257,16 @@ export function makeLiquids (world) {
         if (old) remove(x, y, z)
         continue
       }
+      if (old?.rain) {
+        if (!world.solid(x,y-1,z) && !get(x,y-1,z)) remove(x,y,z)
+        continue
+      }
       let level = -1
-      if (old?.source || get(x, y + 1, z)?.type === type) level = flow.range
+      const above = get(x, y + 1, z)
+      if (old?.source || (above?.type === type && !above.rain)) level = flow.range
       else for (const [a, , c] of horizontal) {
         const n = get(x + a, y, z + c)
-        if (n?.type === type && n.level > 0 && world.solid(n.x, y - 1, n.z)) {
+        if (n?.type === type && !n.rain && n.level > 0 && world.solid(n.x, y - 1, n.z)) {
           level = Math.max(level, n.level - 1)
         }
       }
@@ -308,7 +321,7 @@ export function makeLiquids (world) {
     water.next = lava.next = 0
     version++
   }
-  return { restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
+  return { trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
     get version () { return version },
     wet: (x, y, z) => touches(x, y, z, 'water'),
     hot: (x, y, z) => touches(x, y, z, 'lava') || get(x, y, z)?.type === 'lava' }

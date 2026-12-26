@@ -23,6 +23,7 @@ const frag = `#version 300 es
   uniform float aurora;
   uniform vec3 moon;
   uniform vec3 fog;
+  uniform float gloom;
 
   void main (void) {
     vec3 d = normalize(texCoord);
@@ -65,6 +66,11 @@ const frag = `#version 300 es
       sky+=mix(vec3(.05,.7,.42),vec3(.56,.18,.9),.5+.5*sin(3.*a))*
         exp(-abs(band)*9.)*(.75+.22*sin(90.*a+aurora))*(1.-daylight*.54)*smoothstep(-.1,.25,d.y);
     }
+    // Clouds close over everything, a little lighter toward the horizon.
+    if (gloom > 0.) {
+      float lump = dot(clouds,vec3(.33))-.6;
+      sky = mix(sky, fog*(1.-.42*horizon+lump*.5*horizon), min(1.,gloom*1.05));
+    }
     fragColor = vec4(sky,1.);
   }
 `
@@ -75,7 +81,7 @@ const frag = `#version 300 es
 export default async function makeSky (gl, url) {
   const { program, uniforms } = createProgram(gl, vert, frag)
   const cubemap = createCubeMap(gl, await loadImage(url))
-  function draw (viewProjection, { sun, fog, restored, moonAt }) {
+  function draw (viewProjection, { sun, fog, restored, moonAt, gloom = 0 }) {
     gl.useProgram(program)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubemap)
@@ -84,6 +90,7 @@ export default async function makeSky (gl, url) {
     gl.uniform3fv(uniforms.sun, sun)
     gl.uniform3fv(uniforms.moon, moonAt)
     gl.uniform3fv(uniforms.fog, fog)
+    gl.uniform1f(uniforms.gloom, gloom)
     gl.uniform1f(uniforms.aurora, restored ? 1+performance.now()*.0004 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 36)
   }

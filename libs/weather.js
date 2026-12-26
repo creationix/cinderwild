@@ -1,0 +1,349 @@
+import { blocks } from './blocks.js'
+import { makeForecast, kinds } from './forecast.js'
+import { inRealm } from './realm-place.js'
+
+const set = names => new Set(names.split(' ').map(n => blocks[n].index))
+const rock = set('stone limestone shale marble granite gabbro basalt sandstone')
+const soil = set('grass dirt sand')
+const natural = new Set([...rock,...soil,...set('snow ice crystal treasure')])
+const foliage = set('leaves fir')
+const tree = set('leaves fir oakLog spruce')
+const icy = set('snow ice')
+// Water freezes from this height up, as flowing water already does.
+export const snowLine = 24
+export const throwRange = 3.4
+const sides = [[1,0],[-1,0],[0,1],[0,-1]]
+const maxStreams = 10, maxLength = 40
+const beat = 500
+
+export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
+  const { liquids,mobs,gear } = game
+  let forecast = makeForecast(seed,forced)
+  let now = 0, next = 0, nextStream = 0, nextBolt = 0, nextTear = 0, thrown = 0, howl = 0, frozen = 0
+  let kind = 'clear', power = 0, due = 0, passed = 0, said = '', twister = null, feet
+  const streams = [], bolts = []
+  const kindAt = (x,y,z) => world.kindAt(x,y,z)
+  const home = p => p && !inRealm(p[0])
+
+  // The first open cell above the ground, looking down through any trees.
+  // Undefined on a building, which sheds no stream and grows no snow.
+  function ground (x,z) {
+    if (!world.loaded(x,z)) return
+    let y = world.roof(x,z)
+    while (y>1 && (!world.solid(x,y-1,z) || foliage.has(kindAt(x,y-1,z)))) y--
+    return y>1 && natural.has(kindAt(x,y-1,z)) ? y : undefined
+  }
+  // Only a roof keeps rain out. It drips through trees, so a burning one
+  // goes out all the way down.
+  function exposed (x,y,z) {
+    x = Math.floor(x); z = Math.floor(z)
+    for (let b=world.roof(x,z)-1;b>Math.floor(y);b--) if (world.solid(x,b,z) && !tree.has(kindAt(x,b,z))) return false
+    return true
+  }
+  const players = () => [feet,...(game.coop ? Array.from(game.coop.players.values(),p=>p.feet) : [])].filter(home)
+  function spot (reach,least=0) {
+    const list = players()
+    if (!list.length) return
+    const p = list[Math.floor(random()*list.length)]
+    const angle = random()*Math.PI*2, r = least+Math.sqrt(random())*(reach-least)
+    return [Math.floor(p[0]+Math.sin(angle)*r),Math.floor(p[2]+Math.cos(angle)*r)]
+  }
+
+  // Follow the ground downhill: across each level to the nearest drop, then
+  // over it. The stream ends in a pond, on lava, in the cold or on the flat.
+  function trace (x,z) {
+    let y = ground(x,z)
+    if (y===undefined || y>=snowLine || liquids.get(x,y,z)) return
+    const path = [[x,y,z]], seen = new Set([x+','+z])
+    let drops = 0
+    while (path.length<maxLength) {
+      const reached = new Map([[x+','+z,null]]), queue = [[x,z,0]]
+      let end
+      for (const [a,b,d] of queue) {
+        if (d>=6 || end) break
+        for (const [i,j] of sides) {
+          const u = a+i, v = b+j, id = u+','+v
+          if (reached.has(id) || seen.has(id)) continue
+          const h = ground(u,v)
+          if (h===undefined || h>y || world.solid(u,y,v)) continue
+          reached.set(id,[a,b])
+          if (h<y) { end = [u,v,h]; break }
+          queue.push([u,v,d+1])
+        }
+      }
+      if (!end) break
+      const [u,v,h] = end, across = []
+      for (let at=reached.get(u+','+v);at && (at[0]!==x || at[1]!==z);at=reached.get(at[0]+','+at[1])) across.unshift(at)
+      for (const [a,b] of across) {
+        seen.add(a+','+b)
+        path.push([a,y,b])
+      }
+      seen.add(u+','+v)
+      drops++
+      for (let b=y;b>=h;b--) {
+        if (liquids.get(u,b,v)) return path.length>4 ? path : undefined
+        path.push([u,b,v])
+      }
+      x = u; y = h; z = v
+    }
+    return drops && path.length>4 ? path.slice(0,maxLength) : undefined
+  }
+  function flow (wet) {
+    if (wet && streams.length<maxStreams && now>=nextStream) {
+      nextStream = now+1500
+      for (let i=0;i<4;i++) {
+        const at = spot(30), path = at && trace(...at)
+        if (!path) continue
+        streams.push({path,wet:0,dry:0})
+        break
+      }
+    }
+    for (let i=streams.length;i--;) {
+      const s = streams[i], [x,,z] = s.path[0]
+      if (!world.loaded(x,z)) s.over = true
+      if (wet && !s.over) for (let k=0;k<4 && s.wet<s.path.length;k++) {
+        liquids.trickle(...s.path[s.wet],5-3.5*s.wet/s.path.length)
+        s.wet++
+      } else {
+        // It drains from the top once the rain stops.
+        for (let k=0;k<4 && s.dry<s.wet;k++) {
+          const p = s.path[s.dry++]
+          if (liquids.get(...p)?.rain) liquids.remove(...p)
+        }
+        if (s.dry>=s.wet) streams.splice(i,1)
+      }
+    }
+  }
+  function snow () {
+    for (let i=0;i<3 && frozen<500;i++) {
+      const at = spot(34)
+      if (!at) return
+      const [x,z] = at, y = ground(x,z)
+      if (y===undefined) continue
+      let top = y
+      while (liquids.get(x,top,z)?.type==='water') top++
+      if (Math.max(y,top)<snowLine) continue
+      if (top>y) game.volley.set(x,top-1,z,blocks.ice)
+      else if (!liquids.get(x,y,z) && !icy.has(kindAt(x,y-1,z)) && kindAt(x,y-1,z)!==blocks.treasure.index &&
+          kindAt(x,y-1,z)!==blocks.crystal.index) game.volley.set(x,y-1,z,blocks.snow)
+      else continue
+      frozen++
+    }
+  }
+
+  // Stone turns to crystal. Anywhere else a strike may leave a chest, wake
+  // storm wraiths or do nothing at all.
+  function strike (x,z,roll=random()) {
+    const y = world.roof(x,z)
+    if (y<1 || !world.loaded(x,z)) return
+    bolt([x+.5,y,z+.5])
+    game.coop?.bolt?.([x+.5,y,z+.5])
+    if (rock.has(kindAt(x,y-1,z))) {
+      game.volley.set(x,y-1,z,blocks.crystal)
+      return 'crystal'
+    }
+    if (ground(x,z)!==y || liquids.get(x,y,z)) return 'nothing'
+    if (roll<.2) {
+      game.volley.set(x,y,z,blocks.treasure)
+      return 'treasure'
+    }
+    if (roll<.55 && feet && mobs.haunt(x,y,z,feet,now)) return 'wraiths'
+    return 'nothing'
+  }
+  function lightning () {
+    if (now<nextBolt) return
+    nextBolt = now+6000+random()*8000
+    for (let i=0;i<6;i++) {
+      const at = spot(34,9)
+      if (!at || !world.loaded(...at)) continue
+      if (players().some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<7)) continue
+      // Trees soak up a strike, so look a few times for open ground.
+      if (i<4 && foliage.has(kindAt(at[0],world.roof(...at)-1,at[1]))) continue
+      return strike(...at)
+    }
+  }
+  function bolt (p) {
+    bolts.push({p,at:now,seed:random()*99})
+    if (bolts.length>4) bolts.shift()
+    if (!feet || !home(feet)) return
+    const d = Math.hypot(p[0]-feet[0],p[2]-feet[2])
+    due = now+d*9
+  }
+
+  function spin () {
+    if (!twister) return
+    const [x,y,z] = twister.p
+    for (const m of mobs.animals) {
+      const dx = m.p[0]-x, dz = m.p[2]-z, d = Math.hypot(dx,dz) || 1
+      if (m.dead || m.aquatic || d>11 || Math.abs(m.p[1]-y)>14 || !exposed(...m.p)) continue
+      if (d<throwRange && m.grounded) {
+        m.vy = 15
+        m.grounded = false
+        m.stunned = now+1600
+        m.warning = m.charge = 0
+        m.push = [(dx-dz)/d*10,(dz+dx)/d*10]
+      } else if (m.grounded) m.push = [(-dx*.7-dz)/d*3.4,(-dz*.7+dx)/d*3.4]
+    }
+  }
+  // Rip loose blocks off from the top. Bare ground holds.
+  function tear () {
+    if (now<nextTear) return
+    nextTear = now+150
+    const cx = Math.floor(twister.p[0]), cz = Math.floor(twister.p[2])
+    let left = 16
+    for (let i=0;i<30 && left;i++) {
+      const a = random()*Math.PI*2, r = Math.sqrt(random())*3.6
+      const x = cx+Math.round(Math.sin(a)*r), z = cz+Math.round(Math.cos(a)*r)
+      if (!world.loaded(x,z)) continue
+      for (let y=world.roof(x,z)-1,n=0;y>0 && n<4 && left;y--) {
+        const k = kindAt(x,y,z)
+        if (k<0 || k===undefined) continue
+        if (natural.has(k)) break
+        game.volley.clear(x,y,z)
+        n++
+        left--
+        if (n<2 && game.fragments.length<200) game.fragments.push({p:[x,y,z],kind:k,born:now,split:.9+random()*.4,
+          vx:-(z-cz)*3+random()*4-2,vz:(x-cx)*3+random()*4-2,vy:26+random()*14,spin:3+random()*4})
+      }
+    }
+  }
+  function advance (id,dt) {
+    if (!id) {
+      twister = null
+      return
+    }
+    if (twister?.id!==id) {
+      // One twister for each id. It starts out of reach and passes nearby.
+      if (passed===id) return
+      const list = players()
+      if (!list.length) return
+      const p = list[Math.floor(random()*list.length)], a = random()*Math.PI*2
+      const x = p[0]+Math.sin(a)*36, z = p[2]+Math.cos(a)*36
+      if (!world.loaded(Math.floor(x),Math.floor(z))) return
+      passed = id
+      twister = {id,p:[x,ground(Math.floor(x),Math.floor(z)) ?? p[1],z],turn:a+Math.PI+(random()-.5)*1.3,born:now}
+    }
+    const p = twister.p
+    twister.turn += Math.sin(now*.0007+id)*.25*dt
+    p[0] += Math.sin(twister.turn)*3.2*dt
+    p[2] += Math.cos(twister.turn)*3.2*dt
+    const x = Math.floor(p[0]), z = Math.floor(p[2])
+    if (!world.loaded(x,z)) {
+      twister = null
+      return
+    }
+    const y = ground(x,z)
+    if (y!==undefined) p[1] += (y-p[1])*Math.min(1,dt*3)
+    tear()
+  }
+  // Every device moves its own player, so a throw never waits for the host.
+  function sweep () {
+    if (!twister || !feet || mobs.stats.respawn) return
+    const [x,y,z] = twister.p
+    const dx = feet[0]-x, dz = feet[2]-z, d = Math.hypot(dx,dz) || 1
+    if (d<40 && now>=howl) {
+      howl = now+1100
+      sound('gust')
+    }
+    if (d>11 || feet[1]<y-4 || feet[1]>y+16 || !exposed(...feet)) return
+    if (d<throwRange && now>=thrown) {
+      thrown = now+3200
+      const a = random()*Math.PI*2
+      gear.pull = [feet[0]+Math.sin(a)*7,feet[1]+9,feet[2]+Math.cos(a)*7,1]
+      gear.notice('The tornado threw you!',now)
+    }
+    // The wind drags at anyone near. Inside the funnel it lifts, even in flight.
+    if (mobs.stats.current) {
+      const inside = d<throwRange, force = inside ? 11 : 3.2*(1-d/13)
+      if (inside) mobs.stats.current[1] += 7
+      mobs.stats.current[0] += (-dx*.6-dz)/d*force
+      mobs.stats.current[2] += (-dz*.6+dx)/d*force
+    }
+  }
+  function announce () {
+    const text = twister ? 'Tornado · Get under cover!' : power<.05 ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and streams run'
+    if (text===said) return
+    said = text
+    if (text && home(feet)) gear.notice(text,now)
+  }
+
+  // What the sky is doing. Drawn even by someone who only watches.
+  function sense (time,at) {
+    const f = forecast.at(time)
+    kind = f.kind
+    power = f.power
+    api.twisterId = f.twister
+    while (bolts.length && at-bolts[0].at>500) bolts.shift()
+  }
+  function update (time,body) {
+    const dt = Math.min(.1,Math.max(0,(time-now)/1000))
+    now = time
+    feet = body
+    if (due && now>=due) {
+      due = 0
+      sound('thunder')
+    }
+    const wet = power>.25
+    if (!game.guest) {
+      advance(power>.5 ? api.twisterId : 0,dt)
+      spin()
+      if (kind==='storm' && power>.6) lightning()
+      else nextBolt = now+2500
+      if (!wet) frozen = 0
+      if (now>=next) {
+        next = now+beat
+        flow(wet)
+        if (wet) {
+          snow()
+          for (const [id,{p}] of game.flames) if (home(p) && exposed(...p)) game.flames.delete(id)
+        }
+      }
+      if (wet) for (const m of mobs.animals) if (m.burning>now && dries(m.p)) m.burning = 0
+    } else if (twister) {
+      if (now-twister.heard>1500) twister = null
+      else for (let i=0;i<3;i++) twister.p[i] += (twister.to[i]-twister.p[i])*Math.min(1,dt*8)
+    }
+    if (feet && home(feet)) {
+      sweep()
+      if (wet && mobs.stats.burning>now && dries(feet)) mobs.stats.burning = 0
+    }
+    announce()
+    const outside = feet && home(feet) ? feet[1]<0 ? .12 : exposed(...feet) ? 1 : .45 : 0
+    ambience(power*outside*(kind==='storm' ? 1 : .7))
+  }
+  // Rain puts out a burning body, but not one still standing in lava.
+  const dries = p => home(p) && exposed(...p) && !liquids.hot(...p.map(Math.floor))
+  // The host sends the twister, which it steers, and any weather it forced.
+  function shared () { return {twister:twister?.p,weather:forced} }
+  function receive (data) {
+    if (data.weather!==forced && (data.weather===undefined || kinds.includes(data.weather))) {
+      forced = data.weather
+      forecast = makeForecast(seed,forced)
+    }
+    const p = data.twister
+    if (!Array.isArray(p) || p.length!==3 || !p.every(Number.isFinite)) return
+    twister ??= {p:[...p],born:now}
+    if (Math.hypot(twister.p[0]-p[0],twister.p[2]-p[2])>20) twister.p = [...p]
+    twister.to = p
+    twister.heard = now
+  }
+  function reset () {
+    streams.length = bolts.length = 0
+    twister = null
+    passed = 0
+    said = ''
+  }
+  const api = { sense,update,strike,bolt,trace,exposed,shared,receive,reset,streams,bolts,
+    get kind () { return kind }, get power () { return power }, get twister () { return twister },
+    // Rain keeps every creature from appearing. A storm lets monsters out.
+    get calm () { return kind==='rain' && power>.25 },
+    get storm () { return kind==='storm' && power>.25 },
+    get gloom () { return power*(kind==='storm' ? .95 : .7) },
+    // One soft pulse for each strike, never a flicker.
+    flash (at) {
+      const b = bolts[bolts.length-1]
+      return b ? Math.max(0,1-(at-b.at)/420)**2 : 0
+    },
+    roof:(x,z) => world.roof(x,z) }
+  return api
+}

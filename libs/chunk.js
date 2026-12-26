@@ -1,4 +1,4 @@
-import { floorY, ceiling, editable, index, bit, word } from './height.js'
+import { floorY, ceiling, editable, index, bit, word, surface } from './height.js'
 import { openFloor } from './crater.js'
 import { blocks as kindsByName } from './blocks.js'
 import { makeFlowers } from './flowers.js'
@@ -351,6 +351,11 @@ export default async function makeWorld (gl, seed, open = false) {
     const slot = index(x,y,z)
     return y < ceiling && !!(column.occupancy[word(slot)] & bit(slot))
   }
+  // The first open cell above everything in this column.
+  function roof (x, z) {
+    const column = at(x,z)
+    return column ? surface(column.occupancy,(x&15)+(z&15)*16) : ceiling
+  }
   function kindAt (x, y, z) {
     const column = at(x,z)
     if (!column || y<floorY || y>=ceiling) return
@@ -388,6 +393,6 @@ export default async function makeWorld (gl, seed, open = false) {
     expires=0
     edits.length = published = 0
   }
-  const api = { seed, open, cast:shadows && cast, get horizon () { return radius*16-12 }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt }
+  const api = { seed, open, cast:shadows && cast, get horizon () { return radius*16-12 }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt, roof }
   return api
 }

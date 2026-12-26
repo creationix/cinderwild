@@ -130,7 +130,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
-      if (type!=='villager' && kind !== blocks.grass.index && kind !== blocks.moonGrass.index && kind !== blocks.dirt.index &&
+      if (type!=='villager' && surface===undefined && kind !== blocks.grass.index && kind !== blocks.moonGrass.index && kind !== blocks.dirt.index &&
           !(type==='fox' && (kind===blocks.snow.index || kind===blocks.stone.index))) return
     }
     x += 0.5
@@ -156,6 +156,21 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const count=animals.length
     spawn(Math.floor(m.p[0])+2,Math.floor(m.p[2]),'hopper',m.home+'/spawn',eye,now)
     return animals.length>count
+  }
+
+  // Storm wraiths are archers in another shape, so they fight, take hits
+  // and cross a shared game the same way.
+  function haunt (x,y,z,eye,now) {
+    let count = 0
+    for (const [a,b] of [[1,0],[-1,1]]) {
+      if (animals.length>=mobLimit+hostileLimit || animals.filter(m=>m.hostile).length>=hostileLimit+1) break
+      const home = 'wraith'+(x+a)+','+(z+b), before = animals.length
+      spawn(x+a,z+b,'archer',home,eye,now,solid(x+a,y-1,z+b) ? y : undefined)
+      if (animals.length===before) continue
+      Object.assign(animals[before],{ghost:true,loot:1})
+      count++
+    }
+    return count
   }
 
   function water (x,y,z) {
@@ -199,7 +214,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     for (const [id,until] of healReady) if (now>=until) healReady.delete(id)
     // The departing group must not use up the incoming group's slots.
     let limit = (night ? hostileLimit : mobLimit) + animals.filter(m=>m.hostile!==night).length
-    if (!night && animals.length<limit) guides(eye,now)
+    const calm = api.game?.weather?.calm
+    if (!night && !calm && animals.length<limit) guides(eye,now)
     if (peaceful) return
     const life=api.game?.town
     // People stand on whatever ground is left, even the floor of a crater.
@@ -257,6 +273,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const steps=[[0,0],[1,0],[0,1],[-1,0],[0,-1],[4,0],[0,4],[-4,0],[0,-4]]
       house('@'+place.key,steps.map(([a,b])=>[x+a,z+b,y]),{role,name,place})
     }
+    if (calm) return
     const cx = Math.floor(eye[0] / 16), cz = Math.floor(eye[2] / 16)
     // Leave space for land threats when multiple ponds border the player.
     // Animals live among the monsters in the glowing forest, and nothing bites in its pools.
@@ -370,7 +387,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         animals.splice(i,1)
         continue
       }
-      const sunlight = !night && m.hostile && sunlit(m,sun,now)
+      const sunlight = !night && !(api.game?.weather?.power>.25) && m.hostile && sunlit(m,sun,now)
       if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight)) {
         damage(m, 1, now)
         if (m.dead) continue
@@ -637,7 +654,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.stunned = now+900
     })
   }
-  const api={ wound, freeze, shove, merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
+  const api={ haunt, wound, freeze, shove, merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
     guard (m,now) {m.ward=now+350;damage(m,1,now)},
     leave:id=>visitors.delete(id) }
   return api

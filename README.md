@@ -465,6 +465,34 @@ From 06:00 direct sunlight sets monsters on fire. In shade the flames
 burn for up to 3.4 more seconds. Water puts them out immediately. At 18:00 friendly creatures walk away and disappear once
 out of view. Monsters start spawning while they leave. Co-op stays peaceful.
 
+### Weather
+
+The seed and the clock decide the weather, so everyone in a shared world
+sees the same sky without extra messages. It repeats every 28 days. Days
+here are game days of 12 real minutes.
+
+- **Rain** comes every 3 to 5 days for about four minutes. The sky darkens
+  and streams run downhill, then drain when it clears. From Y 24 up the
+  ground turns to snow and ponds to ice, and stays that way. Rain puts out
+  fire under open sky or trees, but not lava. A stream that reaches flowing
+  lava hardens it, as any water does. No animal or monster appears until it
+  clears.
+- **Thunderstorms** come every 4 to 6 days. They do what rain does under a
+  darker sky, but monsters come out, even by day. A strike on bare stone
+  leaves a crystal. On soil it leaves a treasure chest, wakes storm wraiths
+  or does nothing. Lightning keeps at least seven blocks from players.
+- **Tornadoes** come only in a storm. Once five days have passed since the
+  last one, the next storm brings one for about 75 seconds. It crosses the
+  ground in a random direction, rips up trees and buildings, and throws
+  monsters, animals and people. Ground, rock and chests stay put. Take
+  cover under a roof or below ground.
+
+Open /fly/?weather=rain, `storm` or `tornado` to keep that weather on. In a
+shared world the host's choice applies to everyone. With reduced motion set,
+lightning doesn't light up the sky. The glowing forest has no weather.
+`libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
+`libs/weather-view.js` draws it. Run `node tests/weather.mjs`.
+
 ### Animals
 
 During daylight, look for foxes away from spawn. Each 96×96 region

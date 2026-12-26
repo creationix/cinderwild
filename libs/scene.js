@@ -22,6 +22,8 @@ import makeWorld from './chunk.js'
 import { makeCombatView } from './hud.js'
 import { dreams } from './dream.js'
 import { inRealm } from './realm-place.js'
+import { makeWeather } from './weather.js'
+import { kinds as forecasts } from './forecast.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -55,6 +57,10 @@ export default async function makeScene (gl, observer) {
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
   const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
   blast.dream=dreams(blast,gen)
+  // ?weather=rain, storm or tornado keeps it that way, for trying it out.
+  const weather=blast.weather=makeWeather(blast,world,seed,{sound:audio?.play,ambience:audio?.ambience,
+    forced:forecasts.find(k=>k===params.get('weather') && (!coop || coop.hosting))})
+  const still=matchMedia('(prefers-reduced-motion: reduce)')
   let state, warned = false
   function banner (place) {
     const el=document.createElement('div')
@@ -168,13 +174,15 @@ export default async function makeScene (gl, observer) {
   return {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
-      day.update(now, coop?.hostHour, inRealm(eye[0]))
+      weather.sense(coop?.hostHour ?? day.time ?? 0,now)
+      day.update(now, coop?.hostHour, inRealm(eye[0]), weather.gloom, still.matches ? 0 : weather.flash(now))
       if (observer) {
         quest.observe(now)
         day.restored=quest.chapter()===5
         blast.night = day.night
         blast.now = now
         blast.volley.update(now)
+        weather.update(now)
         while (blast.fragments.length && now-blast.fragments[0].born>1400) blast.fragments.shift()
         while (blast.debris.length && now-blast.debris[0].born>1100) blast.debris.shift()
         world.update(eye,blast.scatter,blast.columnReady,blast.liquids.columnGone)
@@ -194,6 +202,7 @@ export default async function makeScene (gl, observer) {
         day = makeDay(hour>=0 && hour<24 ? hour : 8)
         town.reset()
         town.save()
+        weather.reset()
         blast.rebuild()
         if (!open) {
           // An older world moves to the open layout. Let the erased save
@@ -212,6 +221,7 @@ export default async function makeScene (gl, observer) {
         quest.tick(now,feet,viewYaw??yaw-Math.PI)
       }
       blast.update(now, action, feet, eye, landing)
+      if (landed && !blast.coop?.waiting) weather.update(now,feet)
       town.save()
       if (ready) state.tick(now,day.time)
       updateWorld(eye)

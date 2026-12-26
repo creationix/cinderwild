@@ -11,6 +11,7 @@ const cues = {
   cannon: [['crack',.42,1.15],['bass',.5,1.2,.01],['metal',.16,.7,.05]],
   cast: [['coins',.2,1.5],['hiss',.16,1.3,.02],['cloth',.2,1.4]],
   frost: [['glass',.2,1.5],['clink',.2,1.75,.06],['hiss',.1,1.8,.02]],
+  thunder: [['crack',.3,.5],['bass',.8,.45,.05],['rock',.34,.4,.16],['bass',.5,.36,.55]],
   gust: [['cloth',.4,.6],['hiss',.22,.7,.02]],
   windup: [['draw',.27,.8],['latch',.18,1.24,.08]],
   opening: [['cloth',.25,.75],['clink',.15,1.35,.05]],
@@ -80,5 +81,26 @@ export function effects () {
     const layers = (kind==='break' && breaks[material]) || cues[kind]
     if (layers) for (const args of layers) layer(...args)
   }
-  return { unlock, play, dispose () { closed=true; audio?.close() } }
+  // One loop of soft noise for the rain. `level` runs from 0 to 1.
+  let rain, wanted = 0
+  function ambience (level) {
+    if (!audio || closed || (!rain && !level) || Math.abs(level-wanted)<.02) return
+    wanted = level
+    if (!rain) {
+      const buffer = audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate), data = buffer.getChannelData(0)
+      for (let i=0;i<data.length;i++) data[i] = Math.random()*2-1
+      const source = audio.createBufferSource(), tone = audio.createBiquadFilter()
+      source.buffer = buffer
+      source.loop = true
+      tone.type = 'bandpass'
+      tone.frequency.value = 1500
+      tone.Q.value = .4
+      rain = audio.createGain()
+      rain.gain.value = 0
+      source.connect(tone).connect(rain).connect(output)
+      source.start()
+    }
+    rain.gain.setTargetAtTime(level*.11,audio.currentTime,.5)
+  }
+  return { unlock, ambience, play, dispose () { closed=true; audio?.close() } }
 }

@@ -5,6 +5,7 @@ import { comet } from './comet.js'
 import { volleyView, boxesPerShot } from './volley-view.js'
 import { shotLimit } from './volley.js'
 import { fireflies, motes } from './volley-view.js'
+import { weatherView, weatherBoxes } from './weather-view.js'
 import { attacks } from './combat.js'
 import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
@@ -49,7 +50,7 @@ void main() { color = vec4(rgb,1.); }`
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['heading',4]],
-    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72) + 480 + shotLimit * boxesPerShot + motes + (mobLimit + hostileLimit) * 4)
+    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72) + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s
@@ -126,6 +127,25 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       box(0,1.03,.21,.09,.26,.025,accent)
       box(-.19,1.09,.22,.055,.17,.03,0xffffff)
       box(-.19,1.09,.22,.17,.055,.03,0xffffff)
+    }
+  }
+
+  // A tattered cloak that hovers, with sparks turning around it.
+  function wraith (m,warning,hit) {
+    const t = game.now*.004+m.x, float = .28+.1*Math.sin(t)
+    const cloak = hit ? 0xff8ea0 : 0x39427e, glow = warning ? 0xfff2a0 : 0x86dcff
+    box(0,1.5+float,0,.62,.52,.58,cloak)
+    box(0,1.47+float,.26,.42,.34,.1,0x10132c)
+    for (const side of [-1,1]) {
+      box(side*.11,1.51+float,.32,.1,-.09,.04,glow)
+      box(side*.42,1.02+float,.24,.16,.18,.5,cloak,0,-.3)
+      box(side*.42,.98+float,.52,.13,-.13,.13,glow)
+    }
+    box(0,1.03+float,0,.74,.5,.5,cloak)
+    for (let i=0;i<5;i++) box((i-2)*.15,.6+float-.1*(i%2)+.05*Math.sin(t*2+i),0,.14,.46,.36,i%2 ? 0x2d3468 : cloak)
+    for (let i=0;i<4;i++) {
+      const a = t*1.7+i*Math.PI/2
+      box(Math.sin(a)*.72,1.1+float+.35*Math.sin(t+i*2),Math.cos(a)*.72,.07,-.2,.07,glow,a,a)
     }
   }
 
@@ -218,6 +238,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       return
     }
     if (attacks[m.type]?.fuse) beetle(m,wave,hit)
+    else if (m.ghost) wraith(m,warning,hit)
     else if (m.type === 'bandit' || ranged(m.type)) person(m,wave)
     else if (m.aquatic) snapper(m,wave)
     else beast(m,wave,ram,scale,width,front,skin,trim,mouth,warning)
@@ -375,7 +396,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       c = 1
       s = 0
       volleyView(box,game.volley,game.now)
-      if (game.dream && sky?.night) fireflies(box,eyePos,now,!!sky.realm,game.dream.lakes(Math.floor(eyePos[0]),Math.floor(eyePos[2])))
+      if (game.weather && !sky?.realm) weatherView(box,game.weather,eyePos,game.now)
+      if (game.dream && sky?.night && !sky.gloom) fireflies(box,eyePos,now,!!sky.realm,game.dream.lakes(Math.floor(eyePos[0]),Math.floor(eyePos[2])))
     }
     const talking=game.town?.chat.current?.actor
     if (!casting) heads.clear()

@@ -322,11 +322,16 @@ export async function connect (code, seed, observer, shared = true, open = false
       return
     }
     if (data.shot) return show(data.shot)
+    if (data.bolt) {
+      if (id===host && !hosting && validPoint(data.bolt)) game.weather?.bolt(data.bolt)
+      return
+    }
     if (id===host && synced && (data.count>offset || data.start>offset)) sync()
     if (data.feet) {
       if (!receivePose(id,data)) return
       if (id===host && data.story) game.quest?.receive(data.story,!!observer)
       if (id === host && Number.isFinite(data.hour)) hostHour = data.hour
+      if (id === host) game.weather?.receive(data)
       if (id===host && Array.isArray(data.animals)) {
         const animals=game.mobs.animals
         const incoming=data.animals.slice(0,24).filter(m=>validPoint(m?.p) && typeof m.home==='string')
@@ -421,7 +426,7 @@ export async function connect (code, seed, observer, shared = true, open = false
     next = now + 100
     sentHeight=eye[1]
     const pose = { count:hosting ? log.length : undefined, strike:strikePose(game,eye,yaw), hour, viewYaw, viewPitch, look:game.look, survival:game.gear.survival, level:game.gear.level, eye: Array.from(eye), feet: Array.from(feet), yaw, hands, seat, using, burning: game.mobs.stats.burning > game.now }
-    if (hosting) pose.story=game.quest?.state
+    if (hosting) Object.assign(pose,{story:game.quest?.state},game.weather?.shared())
     // Peers draw the wake of a fall or of fast flight from one figure.
     if (game.heat) pose.comet = game.heat
     pose.magnet = game.gear.equipped.has('magnet')
@@ -430,7 +435,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       pose.animals = game.mobs.animals.filter(m=>!m.dead).map(m=>({
         home:m.home,resident:m.resident,role:m.role,name:m.name,goal:m.goal,ward:m.ward>game.now?1e12:0,healing:m.heartUntil>game.now,shot:m.shot>game.now?1e12:0,
         p:m.p, type:m.type, x:m.x, yaw:m.yaw, stride:m.stride, speed:m.speed,
-        hostile:m.hostile, aquatic:m.aquatic, grounded:m.grounded, hp:m.hp, r:m.r, height:m.height,
+        ghost:m.ghost, hostile:m.hostile, aquatic:m.aquatic, grounded:m.grounded, hp:m.hp, r:m.r, height:m.height,
         aim:m.aim, fuse:!!m.fuse, charge:m.charge>game.now ? 1e12 : 0, exposed:m.exposed>game.now ? 1e12 : 0,
         burning:m.burning>game.now ? 1e12 : 0, frozen:m.frozen>game.now ? 1e12 : 0, warning:m.warning>game.now ? 1e12 : 0
       }))
@@ -468,6 +473,11 @@ export async function connect (code, seed, observer, shared = true, open = false
         if (observer || !online || !synced) return
         if (room.members.size>1) room.broadcast({shot})
         if (hosting) mirror({shot})
+      },
+      bolt (bolt) {
+        if (!hosting || !online) return
+        if (room.members.size>1) room.broadcast({bolt})
+        mirror({bolt})
       },
       cast (cast) { if (!observer && online && synced) room.send(host,{cast}) },
       attack (attack,tool) { if (!observer && online && synced) room.send(host,{attack,tool}) },

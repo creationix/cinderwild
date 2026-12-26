@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict'
+import { makeForecast } from '../libs/forecast.js'
+import { makeWeather, snowLine } from '../libs/weather.js'
+import { weatherView, weatherBoxes } from '../libs/weather-view.js'
+import { makeBlast } from '../libs/blast.js'
+import { makeDay } from '../libs/day.js'
+import { blocks } from '../libs/blocks.js'
+import { maskSize } from '../libs/height.js'
+import { realmX } from '../libs/realm-place.js'
+
+// The calendar: rain every 3 to 5 days, storms every 4 to 6, a tornado only
+// in a storm and never within five days of the last one.
+let tornadoes = 0, storms = 0
+for (const seed of ['craft','a','b','8494d654','lantern','77','zz']) {
+  const { at,events } = makeForecast(seed)
+  assert.deepEqual(makeForecast(seed).events,events)
+  for (const [kind,lo,hi] of [['rain',3,5],['storm',4,6]]) {
+    const days = events.filter(e=>e.kind===kind).map(e=>e.day)
+    days.push(days[0]+28)
+    for (let i=1;i<days.length;i++) assert.ok(days[i]-days[i-1]>lo-.02 && days[i]-days[i-1]<hi+.02,seed+' '+kind+' '+(days[i]-days[i-1]))
+  }
+  const wild = events.filter(e=>e.twister).map(e=>e.day)
+  assert.ok(wild.length)
+  storms += events.filter(e=>e.kind==='storm').length
+  tornadoes += wild.length
+  wild.push(wild[0]+28)
+  for (let i=1;i<wild.length;i++) assert.ok(wild[i]-wild[i-1]>=5-.02,seed+' tornado '+(wild[i]-wild[i-1]))
+  assert.equal(at(8).kind,'clear','a new world starts dry')
+  let seen = 0
+  for (let h=0;h<28*24;h+=.1) {
+    const f = at(h)
+    if (f.twister) { seen++; assert.equal(f.kind,'storm') }
+    assert.deepEqual(at(h+28*24).kind,f.kind)
+  }
+  assert.ok(seen>10)
+}
+assert.ok(tornadoes>=storms*.4)
+
+// Clouds darken the day, and a storm more than rain.
+const day = makeDay(12)
+const glow = gloom => { day.update(0,12,false,gloom); return day.tint[0]+day.tint[1]+day.tint[2]+day.fog[0]+day.fog[1]+day.fog[2] }
+assert.ok(glow(0)>glow(.6) && glow(.6)>glow(.95))
+
+// Ground from a height function, with anything else set by hand.
+function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
+  const cells = new Map(), key = (...p)=>p.join()
+  const at = (x,y,z) => cells.get(key(x,y,z)) ?? (y<height(x,z) ? y===height(x,z)-1 ? top.index : blocks.dirt.index : -1)
+  const wood = new Set([blocks.oakLog.index,blocks.oakPlanks.index,blocks.leaves.index])
+  const world = { edits:[],loaded:(x)=>Math.abs(x)<70 || Math.abs(x-realmX)<70,solid:(x,y,z)=>y<0 || at(x,y,z)>=0,kindAt:at,
+    roof (x,z) { for (let y=63;y>=0;y--) if (at(x,y,z)>=0) return y+1; return 0 },
+    flammable:(x,y,z)=>wood.has(at(x,y,z)),
+    melt:(x,y,z)=>{ cells.set(key(x,y,z),-1); world.edits.push([x,y,z,0]) },
+    place:(x,y,z,kind,turn)=>{ cells.set(key(x,y,z),kind); world.edits.push([x,y,z,0,kind,turn]) } }
+  // Creatures look for ground in the real column masks. Here it is flat.
+  const mask = new Uint32Array(maskSize), kinds = new Uint8Array(96*256).fill(blocks.grass.index+1)
+  mask.fill(255,0,256)
+  const column = {kinds,occupancy:mask}
+  if (live) world.columns = {get:()=>column,values:()=>[column],has:()=>true}
+  const set = (x,y,z,b)=>cells.set(key(x,y,z),b ? b.index : -1)
+  let rolls = 7
+  const random = () => (rolls = (rolls*16807)%2147483647)/2147483647
+  const game = makeBlast(world)
+  if (game.gear.survival!==survival) game.gear.toggleMode(0)
+  const weather = game.weather = makeWeather(game,world,'test',{forced,random})
+  const feet = [.5,height(0,0),.5], eye = [.5,feet[1]+1.62,.5]
+  let now = 1000
+  return { game,world,weather,set,at,feet,eye,get now () { return now },
+    run (seconds,each) {
+      for (let i=0;i<seconds*30;i++) {
+        now += 1000/30
+        // The harness applies its edits at once, the way the worker would.
+        for (const [x,y,z,r,kind] of world.edits.splice(0)) if (!r) cells.set(key(x,y,z),kind ?? -1)
+        weather.sense(now/30000,now)
+        game.update(now,null,feet,eye)
+        weather.update(now,feet)
+        each?.()
+      }
+    } }
+}
+const slope = (x,z) => Math.max(3,Math.min(23,12-Math.floor(x/3)))
+
+// Streams run down a hillside, each cell level with or below the last.
+let t = stage(slope,'rain')
+t.run(20)
+const rain = () => [...t.game.liquids.cells.values()].filter(c=>c.rain)
+assert.ok(t.weather.streams.length>=3 && rain().length>30,'streams '+t.weather.streams.length+' '+rain().length)
+for (const { path } of t.weather.streams) {
+  assert.ok(path.at(-1)[1]<path[0][1],'downhill')
+  for (let i=1;i<path.length;i++) {
+    const [a,b] = [path[i-1],path[i]], step = Math.abs(a[0]-b[0])+Math.abs(a[2]-b[2])
+    assert.ok(b[1]<=a[1] && step<=1,'connected')
+  }
+}
+assert.ok(rain().length<=400 && rain().every(c=>!c.source))
+assert.equal([...t.game.liquids.cells.values()].filter(c=>!c.rain).length,0,'streams never flood')
+// Nothing spawned and the ground is untouched.
+assert.equal(t.game.mobs.animals.length,0)
+
+// Rain puts out a burning tree but not lava. Its stream turns lava to stone.
+t = stage(slope,'rain')
+for (let y=13;y<17;y++) t.set(-3,y,6,blocks.oakLog)
+t.set(-3,17,6,blocks.leaves)
+for (const x of [20,21,22]) for (let y=5;y<9;y++) t.set(x,y,20,blocks.oakPlanks)
+t.run(1)
+t.game.apply('fire',[-3,14,6],[-2,14,6])
+t.game.apply('pour',[-14,slope(-14,0),0],'lava')
+assert.ok(t.game.flames.size>0)
+t.run(3)
+assert.equal(t.game.flames.size,0)
+assert.equal(t.game.liquids.get(-14,slope(-14,0),0)?.type,'lava','rain leaves lava alone')
+t = stage(slope,undefined)
+t.run(.1)
+const path = t.weather.trace(-9,0)
+assert.ok(path)
+// Beside the stream, level with it, a spill of lava creeps closer.
+const [a,b,c] = path[2]
+t.game.apply('pour',[a,b,c+3],'lava')
+for (const p of path) t.game.liquids.trickle(...p,3)
+t.run(4)
+let hard = 0
+for (let i=-4;i<=6;i++) for (let j=-2;j<=5;j++) for (let y=b-3;y<=b+1;y++) if (t.at(a+i,y,c+j)===blocks.stone.index) hard++
+assert.ok(hard>0,'flowing lava hardens beside a stream')
+// Under a roof a fire keeps burning.
+t = stage(()=>8,'rain')
+for (let x=2;x<7;x++) for (let z=2;z<7;z++) t.set(x,13,z,blocks.stone)
+t.set(4,8,4,blocks.oakLog)
+t.run(1)
+t.game.apply('fire',[4,8,4],[4,9,4])
+t.run(1.2)
+assert.equal(t.game.flames.size,1)
+// Flat ground makes no streams.
+assert.equal(t.weather.streams.length,0)
+
+// On a mountain the ground turns to snow and ponds to ice.
+t = stage(()=>snowLine+4,'rain',{top:blocks.stone})
+for (let x=-9;x<9;x++) for (let z=4;z<16;z++) {
+  t.set(x,snowLine+3,z,null)
+  t.game.liquids.pour(x,snowLine+3,z,'water')
+}
+t.run(60)
+let snow = 0, ice = 0
+for (let x=-36;x<36;x++) for (let z=-36;z<36;z++) {
+  const k = t.at(x,snowLine+3,z)
+  if (k===blocks.snow.index) snow++
+  if (k===blocks.ice.index) ice++
+}
+assert.ok(snow>50 && ice>3,'snow '+snow+' ice '+ice)
+
+// Lightning: crystal on stone, and on soil a chest, wraiths or nothing.
+t = stage(()=>8,'storm',{live:true})
+t.run(.1)
+t.set(12,7,0,blocks.granite)
+assert.equal(t.weather.strike(12,0),'crystal')
+assert.equal(t.at(12,7,0),blocks.crystal.index)
+assert.equal(t.weather.strike(12,5,.1),'treasure')
+assert.equal(t.at(12,8,5),blocks.treasure.index)
+assert.equal(t.weather.strike(12,-5,.9),'nothing')
+t.set(9,8,9,blocks.oakPlanks)
+assert.equal(t.weather.strike(9,9,.1),'nothing','a building is only struck')
+assert.equal(t.weather.bolts.length,4)
+assert.equal(t.weather.strike(14,14,.4),'wraiths')
+const ghosts = t.game.mobs.animals.filter(m=>m.ghost)
+assert.ok(ghosts.length && ghosts.every(m=>m.hostile && m.loot===1))
+assert.ok(t.weather.flash(t.now)>.9 && t.weather.flash(t.now+500)===0)
+// Strikes keep their distance from people.
+let close = Infinity, many = 0, last
+t.run(120,()=>{ const b = t.weather.bolts.at(-1); if (b && b!==last) { last = b; many++; close = Math.min(close,Math.hypot(b.p[0]-.5,b.p[2]-.5)) } })
+assert.ok(many>=7 && many<=22 && close>=6,many+' strikes, nearest '+close)
+
+// A tornado rips up a wooden house and a tree, throws people and creatures,
+// and leaves bare ground alone.
+t = stage(()=>8,'tornado',{survival:false,live:true})
+for (let x=-20;x<=20;x+=5) for (let z=-20;z<=20;z+=5) if (x || z) for (let y=8;y<13;y++) t.set(x,y,z,y<12 ? blocks.oakLog : blocks.leaves)
+const count = () => { let n = 0; for (let x=-20;x<=20;x+=5) for (let z=-20;z<=20;z+=5) for (let y=8;y<13;y++) if (t.at(x,y,z)>=0) n++; return n }
+const before = count()
+let tossed = false
+let far = 0, start, pulled = false, lifted = false
+t.run(100,()=>{
+  const w = t.weather.twister
+  if (!w) return
+  start ??= [...w.p]
+  far = Math.max(far,Math.hypot(w.p[0]-start[0],w.p[2]-start[2]))
+  // Stand in its way to be thrown.
+  if (!pulled) { t.feet[0] = w.p[0]+1; t.feet[2] = w.p[2]; t.eye[0] = t.feet[0]; t.eye[2] = t.feet[2] }
+  if (t.game.gear.pull) pulled = true
+  const m = t.game.mobs.animals[0]
+  if (m && !tossed) { m.p[0] = w.p[0]+1; m.p[2] = w.p[2]; if (m.vy>10) tossed = true }
+  if (t.game.mobs.stats.current?.[1]>=7) lifted = true
+})
+assert.ok(far>20,'it travels '+far)
+assert.ok(count()<before,'trees torn '+before+' to '+count())
+assert.ok(pulled && lifted,'throws people')
+assert.ok(tossed,'throws creatures')
+for (let x=-30;x<30;x++) for (let z=-30;z<30;z++) assert.ok(t.at(x,7,z)>=0,'the ground holds')
+
+// Rain keeps every creature away. A storm keeps animals away and lets
+// monsters out, even at noon.
+for (const [forced,animals,monsters] of [[undefined,true,false],['rain',false,false],['storm',false,true]]) for (const night of [false,true]) {
+  if (night && forced==='storm') continue
+  t = stage(()=>8,forced,{live:true})
+  t.game.night = night
+  t.run(4)
+  const wild = t.game.mobs.animals
+  assert.equal(wild.some(m=>!m.hostile),animals && !night,forced+' animals')
+  assert.equal(wild.some(m=>m.hostile),monsters || (night && !forced),forced+' monsters '+night)
+}
+
+// Underground and in the glowing forest there is no weather to feel.
+t = stage(()=>8,'storm',{live:true})
+t.feet[0] = t.eye[0] = realmX+.5
+t.run(30)
+assert.equal(t.weather.bolts.length+t.weather.streams.length,0)
+
+// A guest changes nothing and follows the host's tornado.
+t = stage(slope,undefined)
+t.game.coop = { hosting:false,players:new Map() }
+t.run(.1)
+t.weather.receive({weather:'tornado',twister:[20,8,0]})
+t.run(1)
+assert.equal(t.weather.kind,'storm')
+assert.deepEqual(t.weather.twister.p.map(Math.round),[20,8,0])
+t.run(2)
+assert.equal(t.weather.twister,null,'it goes when the host stops sending it')
+t.weather.receive({weather:'hail'})
+t.weather.receive({weather:'rain',twister:['x',0,0]})
+t.run(5)
+assert.equal(t.world.edits.length+t.game.liquids.cells.size,0)
+
+// The drawing stays inside its share of the batch.
+let boxes = 0
+const busy = { power:1,kind:'storm',roof:()=>8,bolts:[0,1,2,3].map(i=>({p:[i,8,9],at:1000,seed:i})),twister:{p:[9,8,9],born:0} }
+weatherView((...b)=>{ boxes++; assert.ok(b.every(Number.isFinite)) },busy,[0,10,0],1100)
+assert.ok(boxes>200 && boxes<=weatherBoxes,boxes+' of '+weatherBoxes)
+weatherView(()=>assert.fail('dry'),{power:0,kind:'clear',roof:()=>8,bolts:[],twister:null},[0,10,0],1100)
+console.log('Rain, storms and tornadoes follow the forecast')
