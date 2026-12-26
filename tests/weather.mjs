@@ -350,4 +350,76 @@ weatherView((...b)=>{ boxes++; assert.ok(b.every(Number.isFinite)) },busy,[0,10,
 assert.ok(boxes>200 && boxes<=weatherBoxes,boxes+' of '+weatherBoxes)
 weatherView(()=>assert.fail('dry'),{power:0,kind:'clear',roof:()=>8,bolts:[],twister:null},[0,10,0],1100)
 assert.equal(makeForecast('a','storm').alert(8),undefined)
+// High water freezes in any weather, and again after somebody melts it. Low
+// water stays open, and so does water beside lava or under a roof.
+{
+  const y = snowLine+3
+  t = stage(x=>x<20 ? snowLine+4 : 9,undefined,{top:blocks.stone})
+  for (const [x,z] of [[5,5],[10,5],[15,5]]) t.set(x,y,z,null)
+  t.set(25,8,5,null)
+  t.run(.1)
+  t.game.liquids.pour(5,y,5,'water')
+  t.game.liquids.pour(15,y,5,'water')
+  t.game.liquids.pour(25,8,5,'water')
+  t.set(15,y+3,5,blocks.stone)
+  t.run(8)
+  assert.equal(t.at(5,y,5),-1,'not at once')
+  t.run(28)
+  assert.equal(t.at(5,y,5),blocks.ice.index)
+  assert.equal(t.at(15,y,5),-1,'sheltered')
+  assert.equal(t.at(25,8,5),-1,'low')
+  assert.ok(t.game.apply('fire',[5,y,5],[5,y+1,5])===undefined)
+  t.run(.2)
+  assert.equal(t.at(5,y,5),-1)
+  assert.equal(t.game.liquids.get(5,y,5)?.type,'water')
+  t.run(36)
+  assert.equal(t.at(5,y,5),blocks.ice.index,'it comes back')
+}
+
+// Creative sets the weather. A choice waits a moment, so passing one by is
+// harmless, and the forecast returns with Survival.
+{
+  t = stage(()=>8,undefined,{live:true,survival:false})
+  const w = t.weather, gear = t.game.gear
+  t.run(.1)
+  assert.equal(gear.weather,w)
+  for (let i=0;i<4;i++) w.cycle()
+  assert.equal(w.choice,'tornado')
+  t.run(.5)
+  assert.equal(w.kind,'clear')
+  w.cycle(); w.cycle(); w.cycle()
+  assert.equal(w.choice,'rain')
+  t.run(2)
+  assert.equal(w.kind,'rain')
+  assert.ok(w.power>0 && w.power<.5,'comes on gently '+w.power)
+  t.run(3)
+  assert.equal(w.power,1)
+  assert.equal(w.shared().weather,'rain')
+  gear.toggleMode(t.now)
+  t.run(.2)
+  assert.equal(w.choice,'natural')
+  w.cycle()
+  assert.equal(w.choice,'natural','not in Survival')
+  // A guest's choice lasts while they are here and in Creative.
+  const guest = {survival:false,feet:[3,8,3],eye:[3,9.6,3]}
+  t.game.coop = {hosting:true,players:new Map([['g',guest]])}
+  w.set('storm','g')
+  t.run(4)
+  assert.equal(w.kind,'storm')
+  w.set('hail','g')
+  assert.equal(w.choice,'storm')
+  t.game.coop.players.clear()
+  t.run(.2)
+  assert.equal(w.choice,'natural')
+  // As a guest it asks the host.
+  const sent = []
+  gear.toggleMode(t.now)
+  t.game.coop = {hosting:false,players:new Map(),weather:n=>sent.push(n)}
+  w.cycle()
+  t.run(2)
+  assert.deepEqual(sent,['clear'])
+  assert.equal(w.choice,'clear')
+  w.receive({weather:'clear'})
+  assert.equal(w.choice,'clear')
+}
 console.log('Rain, storms and tornadoes follow the forecast')

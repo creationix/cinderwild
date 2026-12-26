@@ -34,6 +34,7 @@ export function makeForecast (seed,forced) {
 
   // `hours` is the world clock. A storm hides any rain it overlaps.
   function at (hours) {
+    if (forced==='clear') return {kind:'clear',power:0,twister:0}
     if (forced) return {kind:forced==='rain' ? 'rain' : 'storm',power:1,
       twister:forced==='tornado' ? 1+Math.floor(hours/3) : 0}
     for (const e of events) {
@@ -60,4 +61,4 @@ export function makeForecast (seed,forced) {
   }
   return {at,alert,events}
 }
-export const kinds = ['rain','storm','tornado']
+export const kinds = ['clear','rain','storm','tornado']

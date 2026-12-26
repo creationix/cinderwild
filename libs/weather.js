@@ -17,6 +17,7 @@ const liftTime = 1000
 // Cells of rain water at once, over every stream.
 const mostWater = 700
 const beat = 500
+export const choices = {natural:'Natural',clear:'Clear',rain:'Rain',storm:'Thunderstorm',tornado:'Tornado'}
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n))
 
 export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
@@ -26,6 +27,9 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   let alert, chimed = '', green = 0, sensed
   let kind = 'clear', power = 0, due = 0, passed = 0, said = '', twister = null, feet
   const streams = [], bolts = [], embers = []
+  // Creative sets the weather. `pending` is a choice about to take effect and
+  // `by` the player who made it, or 0 for this device.
+  let pending, by, easing = false, cold = new Map(), nextFreeze = 0
   const kindAt = (x,y,z) => world.kindAt(x,y,z)
   const home = p => p && !inRealm(p[0])
 
@@ -94,12 +98,30 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       let top = y
       while (liquids.get(x,top,z)?.type==='water') top++
       if (Math.max(y,top)<snowLine) continue
+      if (top>y && game.dream?.glows(x,z)) continue
       if (top>y) game.volley.set(x,top-1,z,blocks.ice)
       else if (!liquids.get(x,y,z) && !icy.has(kindAt(x,y-1,z)) && kindAt(x,y-1,z)!==blocks.treasure.index &&
           kindAt(x,y-1,z)!==blocks.crystal.index) game.volley.set(x,y-1,z,blocks.snow)
       else continue
       frozen++
     }
+  }
+
+  // Open water this high turns to ice after a while, whatever the weather, so
+  // ice that somebody melts comes back. Only springs and ponds count: what
+  // runs from them drains once they freeze. A glowing lake stays open.
+  function freeze () {
+    if (now<nextFreeze) return
+    nextFreeze = now+1500
+    const still = new Map()
+    for (const {x,y,z,type,source} of liquids.cells.values()) {
+      if (y<snowLine || !source || type!=='water' || !home([x]) || isWater(x,y+1,z) || !world.loaded(x,z)) continue
+      if (liquids.hot(x,y,z) || game.dream?.glows(x,z) || !exposed(x,y,z)) continue
+      const id = x+','+y+','+z, since = cold.get(id) ?? now
+      if (now-since<15000+(x*7+z*13&15)*1000) still.set(id,since)
+      else game.volley.set(x,y,z,blocks.ice)
+    }
+    cold = still
   }
 
   // Stone turns to crystal. Anywhere else a strike may leave a chest, wake
@@ -296,7 +318,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   }
   function announce () {
     chime()
-    const text = twister ? 'Tornado · Get under cover!' : power<.05 ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and streams run'
+    const text = twister ? 'Tornado · Get under cover!' : power<.05 || kind==='clear' ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and streams run'
     if (text===said) return
     said = text
     if (text && home(feet)) gear.notice(text,now)
@@ -306,7 +328,11 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   function sense (time,at) {
     const f = forecast.at(time)
     kind = f.kind
-    power = f.power
+    // A change somebody made comes on over three seconds.
+    const most = Math.max(0,at-(sensed ?? at))/3000
+    if (easing) power += clamp(f.power-power,-most,most)
+    else power = f.power
+    if (power===f.power) easing = false
     api.twisterId = f.twister
     alert = forecast.alert(time)
     // The sky turns green through the warning and clears once the tornado goes.
@@ -323,8 +349,19 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       due = 0
       sound('thunder')
     }
+    if (pending && now>=pending.due) {
+      if (!pending.sent && !gear.survival) {
+        if (game.guest) game.coop.weather?.(pending.name)
+        else set(pending.name,0)
+      }
+      pending.sent = true
+      if (!game.guest || now>pending.due+2500) pending = undefined
+    }
     const wet = power>.25
     if (!game.guest) {
+      // The forecast returns once whoever set the weather leaves Creative.
+      if (by!==undefined && (by===0 ? gear.survival : game.coop?.players.get(by)?.survival!==false)) set('natural')
+      freeze()
       advance(power>.5 ? api.twisterId : 0,dt)
       spin()
       blaze()
@@ -362,11 +399,29 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   const dries = p => home(p) && exposed(...p) && !liquids.hot(...p.map(Math.floor))
   // The host sends the twister, which it steers, and any weather it forced.
   function shared () { return {twister:twister?.p,weather:forced} }
+  function force (name) {
+    if (name===forced || !(name===undefined || kinds.includes(name))) return
+    forced = name
+    forecast = makeForecast(seed,forced)
+    easing = true
+    passed = 0
+  }
+  // Only the host calls this, for itself or for a guest in Creative.
+  function set (name,id) {
+    if (!choices[name]) return
+    by = name==='natural' ? undefined : id
+    force(name==='natural' ? undefined : name)
+  }
+  const choice = () => pending?.name ?? forced ?? 'natural'
+  // Step to the next choice. It waits a moment, so passing by one is harmless.
+  function cycle () {
+    if (gear.survival) return
+    const names = Object.keys(choices)
+    pending = {name:names[(names.indexOf(choice())+1)%names.length],due:now+1200}
+  }
   function receive (data) {
-    if (data.weather!==forced && (data.weather===undefined || kinds.includes(data.weather))) {
-      forced = data.weather
-      forecast = makeForecast(seed,forced)
-    }
+    if (pending?.sent && (data.weather ?? 'natural')===pending.name) pending = undefined
+    force(data.weather)
     const p = data.twister
     if (!Array.isArray(p) || p.length!==3 || !p.every(Number.isFinite)) return
     twister ??= {p:[...p],born:now}
@@ -382,7 +437,9 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     passed = 0
     said = ''
   }
-  const api = { sense,update,strike,bolt,exposed,shared,receive,reset,streams,bolts,
+  const api = gear.weather = { sense,update,set,cycle,
+    get choice () { return choice() }, get label () { return choices[choice()] },
+    strike,bolt,exposed,shared,receive,reset,streams,bolts,
     get kind () { return kind }, get power () { return power }, get twister () { return twister },
     // Rain keeps every creature from appearing. A storm lets monsters out.
     get calm () { return kind==='rain' && power>.25 },

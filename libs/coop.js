@@ -372,6 +372,9 @@ export async function connect (code, seed, observer, shared = true, open = false
         game.mobs.remoteHit(id,peer,data.attack,handTools.find(t=>t.id===data.tool)?.id,game.now)
       } else if (data.cast && peer) {
         receiveCast(id,peer,data.cast)
+      } else if (typeof data.weather==='string' && !data.eye) {
+        // Creative sets the weather for the world, as it does the blocks.
+        if (peer?.survival===false) game.weather?.set(data.weather,id)
       } else if (data.quest && peer?.survival) {
         game.quest?.accept(data.quest,data.value,players.get(id).feet,id)
       } else if (Number.isInteger(data.sync) && data.sync >= 0 && data.sync <= log.length) {
@@ -474,6 +477,7 @@ export async function connect (code, seed, observer, shared = true, open = false
         if (room.members.size>1) room.broadcast({shot})
         if (hosting) mirror({shot})
       },
+      weather (name) { if (online && synced && !observer) room.send(host,{weather:name}) },
       bolt (bolt) {
         if (!hosting || !online) return
         if (room.members.size>1) room.broadcast({bolt})

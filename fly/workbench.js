@@ -48,6 +48,7 @@ export function workbench (scene, release, capture, slot, equip) {
   })
 
   function paint () {
+    showSky()
     const { wood, stone, gems, fiber, cord, handle, coil, copper, crystal, sand } = gear.stats
     stock.textContent = gear.survival ? 'Wood '+wood+' · Fiber '+fiber+' · Stone '+stone+' · Sand '+sand+' · Gems '+gems+
       '\nCopper '+copper+' · Crystal '+crystal+' · Cord '+cord+' · Handles '+handle+' · Coils '+coil : 'Unlimited tools · Stone '+stone+' · Gems '+gems
@@ -68,7 +69,17 @@ export function workbench (scene, release, capture, slot, equip) {
         status==='Equipped' ? 'Always active' : status==='Not needed' ? 'Survival only' : 'Cost · '+cost
     })
   }
-  const quests=dialog.querySelector('#quests')
+  const sky=dialog.querySelector('#weather'), quests=dialog.querySelector('#quests')
+  function showSky () {
+    sky.hidden = gear.survival || !gear.weather
+    sky.textContent = 'Weather · '+gear.weather?.label
+  }
+  sky.onfocus = () => { feedback.textContent = scene.coop ? 'Sets the weather for everyone in this world.' : 'Sets the weather. Natural follows the forecast.' }
+  sky.onclick = () => {
+    gear.weather.cycle()
+    showSky()
+    feedback.textContent = gear.weather.choice==='tornado' ? 'Tornadoes wreck trees and buildings for good, and keep coming until you change this.' : gear.weather.label+' · Starts in a moment'
+  }
   const book=journal(dialog,gear,()=>{
     dialog.classList.remove('reading')
     paint()
@@ -98,7 +109,8 @@ export function workbench (scene, release, capture, slot, equip) {
   // The mode switch sits above the recipe grid. Follow its actual column count.
   function navigate (step) {
     if (book.open) return book.navigate(step)
-    if (document.activeElement===quests) return buttons[step<0 ? mode : 0].focus()
+    const top = sky.hidden ? [quests] : [sky,quests], place = top.indexOf(document.activeElement)
+    if (place>=0) return top[1] && Math.abs(step)===1 ? top[1-place].focus() : buttons[step<0 ? mode : 0].focus()
     if (gear.cursor===mode && step<0) return quests.focus()
     const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length
     const i = gear.cursor

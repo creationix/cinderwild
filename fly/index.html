@@ -401,7 +401,11 @@
       #workbench b { grid-column:2 }
       #workbench output { font-size:13px }
     }
-    #workbench #quests { color:#ffde8c; margin-left:auto; margin-right:.5em }
+    #workbench header h2 { margin-right:auto }
+    #workbench #quests { color:#ffde8c; margin-right:.5em }
+    #workbench #weather { color:#a9e4ff; margin-right:.5em }
+    #workbench #weather[hidden] { display:none }
+    @media(max-width:520px) { #workbench header { flex-wrap:wrap; row-gap:.5em } #workbench #weather { order:1; width:100%; margin:0; text-align:center } }
     #workbench #journal { display:none }
     #workbench.reading > :not(#journal) { display:none }
     #workbench.reading[open] { display:block; width:min(94vw,950px) }
@@ -595,7 +599,7 @@
     <section aria-label="Your replies"></section>
   </dialog>
   <dialog id="workbench" aria-labelledby="work-title">
-    <header><h2 id="work-title">Craft &amp; mode</h2><button type="button" id="quests">✦ Quests · J</button><button type="button">Close</button></header>
+    <header><h2 id="work-title">Craft &amp; mode</h2><button type="button" id="weather" hidden></button><button type="button" id="quests">✦ Quests · J</button><button type="button">Close</button></header>
     <output></output>
     <small id="peer-modes" hidden></small>
     <section></section>

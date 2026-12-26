@@ -12,9 +12,11 @@ const groups=[
   ['Colors','Ruby Orange Yellow Lime Teal Blue Violet Pink Stars']
 ]
 
-// The headset has no pause menu, so its last row sets how hard monsters are.
+// The headset has no pause menu, so its last rows set the weather and how hard
+// monsters are.
+const weather={name:'Weather',effect:'Creative sets it for everyone here',cost:{}}
 const monsters={name:'Monsters',effect:'How hard they and guardians are for you',cost:{}}
-const rows=[...choices,monsters]
+const rows=[...choices,weather,monsters]
 
 export function workshop (gear,items,available,select) {
   const categories=groups.map(([name,names])=>({
@@ -67,6 +69,10 @@ export function workshop (gear,items,available,select) {
     }
     if (!confirm) return
     const recipe=rows[gear.cursor]
+    if (recipe===weather) {
+      gear.weather?.cycle()
+      return refresh()
+    }
     if (recipe===monsters) return gear.setLevel((gear.level+1)%levels.length,now)
     const child=component(recipe)
     if (gear.status(recipe)==='Need more' && child>=0) {
@@ -102,7 +108,7 @@ export function workshop (gear,items,available,select) {
       text('X  Craft       Y  Close',24,495,670,gold,24)
       return
     }
-    const selected=rows[gear.cursor], status=selected===monsters?levels[gear.level]:gear.status(selected)
+    const selected=rows[gear.cursor], status=selected===weather?gear.survival?'Creative only':gear.weather?.label || '':selected===monsters?levels[gear.level]:gear.status(selected)
     text('Craft',22,44,290,mint,32)
     text('Right grip   Pack       X   Quests',302,42,394,gold)
     const first=Math.max(0,Math.min(gear.cursor-3,rows.length-7))
@@ -125,7 +131,7 @@ export function workshop (gear,items,available,select) {
     } else text(status,283,195,400,mint)
     const child=component(selected)
     const action=status==='Need more' ? child<0?'Gather the missing materials':'Right trigger   ›   Make '+choices[child].name :
-      selected===monsters?'Right trigger   ›   Change level':selected.id==='mode'?'Right trigger   ›   Switch mode':status==='Craft'?'Right trigger   ›   Craft':'Equip items from the Pack'
+      selected===weather?gear.survival?'Switch to Creative to change it':'Right trigger   ›   Change weather':selected===monsters?'Right trigger   ›   Change level':selected.id==='mode'?'Right trigger   ›   Switch mode':status==='Craft'?'Right trigger   ›   Craft':'Equip items from the Pack'
     text(action,22,460,677,mint)
     text(parents.length?'Making a part for '+choices[parents[parents.length-1]].name:'Stick or left trigger / grip to browse   ·   Y to close',22,496,675,gold,24)
   }

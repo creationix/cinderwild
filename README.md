@@ -496,8 +496,14 @@ here are game days of 12 real minutes.
 The display counts down the last minute before rain or a storm and the last
 30 seconds before a tornado. Storms and tornadoes chime as well.
 
-Open /fly/?weather=rain, `storm` or `tornado` to keep that weather on. In a
-shared world the host's choice applies to everyone. With reduced motion set,
+Creative can set the weather in the crafting menu: Natural, Clear, Rain,
+Thunderstorm or Tornado. It applies to everyone in a shared world, whoever
+sets it, and the forecast returns when that player leaves or switches to
+Survival. Open /fly/?weather=clear, `rain`, `storm` or `tornado` to start that
+way.
+
+Ponds and springs at Y 24 and up freeze within 15 to 30 seconds in any weather,
+so melted ice comes back. Glowing lakes stay open. With reduced motion set,
 lightning doesn't light up the sky. The glowing forest has no weather.
 `libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
 `libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
