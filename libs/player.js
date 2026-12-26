@@ -129,7 +129,7 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       feet[1]=dest[1]
       feet[2]=dest[2]+.5
       velocity=0
-      gear.pull=null
+      gear.pull=gear.toss=null
       for (let j=0;j<3;j++) eye[j]=feet[j]+(j===1 ? height : 0)
       return
     }
@@ -144,6 +144,17 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
         dx+=a*step
         dz+=c*step
         velocity=Math.min(10,12*b/gap)
+      }
+    }
+    // A throw: one push upward, then the same sideways speed until landing.
+    if (gear?.toss) {
+      const t=gear.toss
+      if (flight!==null || swimming) gear.toss=null
+      else {
+        if (t[1]) velocity=t[1]
+        t[1]=0
+        dx+=t[0]*seconds
+        dz+=t[2]*seconds
       }
     }
     const hop = autoJump && !swimming && (dx || dz)
@@ -206,6 +217,7 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       feet[1] += dy
       if (flight === null && dy !== requested && requested < 0) {
         grace = 0.07
+        if (gear?.toss) gear.toss=null
         // Use speed at contact, not at the end of the time step. Express
         // it as equivalent free-fall distance so thresholds are in blocks.
         const speed2 = Math.min(velocity*velocity, previous*previous - 2*gravity*dy)

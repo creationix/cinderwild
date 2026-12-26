@@ -14,7 +14,8 @@ export function makeDay (start = 8) {
   const sky = { sun, tint, fog, moonAt, update }
   // The realm keeps one long night of its own while the clock runs on.
   // `gloom` is how far clouds cover the sky and `flash` how lightning lights it.
-  function update (now, hostHour, realm = false, gloom = 0, flash = 0) {
+  // `green` is the cast of a sky with a tornado in it.
+  function update (now, hostHour, realm = false, gloom = 0, flash = 0, green = 0) {
     sky.realm = realm
     epoch ??= now
     // A host sends its whole clock, so guests see the same moon.
@@ -44,10 +45,10 @@ export function makeDay (start = 8) {
     fog[2] = .17+.75*light-.19*dusk
     sky.gloom = realm ? 0 : gloom
     if (!realm) {
-      const grey = [.33,.37,.43]
+      const grey = [.33-.13*green,.37+.09*green,.43-.21*green], cast = [.8,1.06,.76]
       for (let i=0;i<3;i++) {
-        tint[i] = tint[i]*(1-.5*gloom)+.45*flash
-        fog[i] += ((.03+grey[i]*light)-fog[i])*gloom*.9
+        tint[i] = tint[i]*(1-.5*gloom)*(1+(cast[i]-1)*green)+.45*flash
+        fog[i] += ((.03+(i===1 ? .05*green : 0)+grey[i]*light)-fog[i])*gloom*.9
         fog[i] += (.8-fog[i])*.5*flash
       }
       return

@@ -3,9 +3,11 @@ import { makeForecast } from '../libs/forecast.js'
 import { makeWeather, snowLine } from '../libs/weather.js'
 import { weatherView, weatherBoxes } from '../libs/weather-view.js'
 import { makeBlast } from '../libs/blast.js'
+import { makePlayer } from '../libs/player.js'
 import { makeDay } from '../libs/day.js'
 import { blocks } from '../libs/blocks.js'
 import { maskSize } from '../libs/height.js'
+import { roar,roarSeconds,beats } from '../libs/weather-audio.js'
 import { realmX } from '../libs/realm-place.js'
 
 // The calendar: rain every 3 to 5 days, storms every 4 to 6, a tornado only
@@ -61,6 +63,34 @@ const day = makeDay(12)
 const glow = gloom => { day.update(0,12,false,gloom); return day.tint[0]+day.tint[1]+day.tint[2]+day.fog[0]+day.fog[1]+day.fog[2] }
 assert.ok(glow(0)>glow(.6) && glow(.6)>glow(.95))
 
+// A tornado turns the sky green, by day and by night.
+for (const hour of [0,12]) {
+  const sky = makeDay(hour)
+  sky.update(0,hour,false,.95,0,0)
+  assert.ok(sky.fog[2]>=sky.fog[1],'a storm is grey')
+  sky.update(0,hour,false,.95,0,1)
+  assert.ok(sky.fog[1]>sky.fog[0]*1.3 && sky.fog[1]>sky.fog[2]*1.3,'green at '+hour)
+}
+
+// The roar: mostly low, with a beat, no click where it loops, never clipped.
+{
+  let dice = 5
+  const rate = 24000, data = roar(rate,()=>(dice = dice*16807%2147483647)/2147483647), n = data.length
+  assert.equal(n,rate*roarSeconds)
+  let peak = 0, step = 0, sum = 0
+  for (let i=0;i<n;i++) {
+    peak = Math.max(peak,Math.abs(data[i]))
+    sum += data[i]**2
+    if (i) step = Math.max(step,Math.abs(data[i]-data[i-1]))
+  }
+  assert.ok(peak<=.951 && Math.sqrt(sum/n)>.1,'loud but not clipped')
+  assert.ok(Math.abs(data[0]-data[n-1])<=step)
+  const period = rate*roarSeconds/beats, loud = [0,0]
+  // The knock is in the middle band. Steps between samples leave the rumble out.
+  for (let i=1;i<n;i++) { const p = i%period/period, v = (data[i]-data[i-1])**2; if (p<.15) loud[0] += v; else if (p>.8) loud[1] += v }
+  assert.ok(loud[0]/.15>1.5*loud[1]/.2,'the wheels knock '+loud)
+}
+
 // Ground from a height function, with anything else set by hand.
 function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
   const cells = new Map(), key = (...p)=>p.join()
@@ -74,17 +104,17 @@ function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
   // Creatures look for ground in the real column masks. Here it is flat.
   const mask = new Uint32Array(maskSize), kinds = new Uint8Array(96*256).fill(blocks.grass.index+1)
   mask.fill(255,0,256)
-  const column = {kinds,occupancy:mask}
+  const column = {kinds,occupancy:mask,fuel:new Uint32Array(maskSize).fill(~0)}
   if (live) world.columns = {get:()=>column,values:()=>[column],has:()=>true}
   const set = (x,y,z,b)=>cells.set(key(x,y,z),b ? b.index : -1)
-  let rolls = 7
+  let rolls = 7, heard
   const random = () => (rolls = (rolls*16807)%2147483647)/2147483647
   const game = makeBlast(world)
   if (game.gear.survival!==survival) game.gear.toggleMode(0)
-  const weather = game.weather = makeWeather(game,world,'test',{forced,random})
+  const weather = game.weather = makeWeather(game,world,'test',{forced,random,ambience:(...a)=>{ heard = a }})
   const feet = [.5,height(0,0),.5], eye = [.5,feet[1]+1.62,.5]
   let now = 1000
-  return { game,world,weather,set,at,feet,eye,get now () { return now },
+  return { game,world,weather,set,at,feet,eye,get now () { return now },get heard () { return heard },
     run (seconds,each) {
       for (let i=0;i<seconds*30;i++) {
         now += 1000/30
@@ -204,8 +234,8 @@ t.run(100,()=>{
   if (!pulled) { t.feet[0] = w.p[0]+1; t.feet[2] = w.p[2]; t.eye[0] = t.feet[0]; t.eye[2] = t.feet[2] }
   if (t.game.gear.pull) pulled = true
   const m = t.game.mobs.animals[0]
-  if (m && !tossed) { m.p[0] = w.p[0]+1; m.p[2] = w.p[2]; if (m.vy>10) tossed = true }
-  if (t.game.mobs.stats.current?.[1]>=7) lifted = true
+  if (m && !tossed) { m.p[0] = w.p[0]+1; m.p[2] = w.p[2]; if (m.caught) tossed = true }
+  if (t.game.gear.toss) lifted = true
 })
 assert.ok(far>20,'it travels '+far)
 assert.ok(count()<before,'trees torn '+before+' to '+count())
@@ -224,6 +254,66 @@ for (const [forced,animals,monsters] of [[undefined,true,false],['rain',false,fa
   assert.equal(wild.some(m=>!m.hostile),animals && !night,forced+' animals')
   assert.equal(wild.some(m=>m.hostile),monsters || (night && !forced),forced+' monsters '+night)
 }
+
+// Lightning around a tornado explodes and lights fires the rain can't put out
+// at once. It stays clear of people, and the fires do go out.
+t = stage(()=>8,'tornado',{live:true,survival:false})
+for (let x=-40;x<=40;x+=3) for (let z=-40;z<=40;z+=3) if (Math.hypot(x,z)>6) for (let y=8;y<12;y++) t.set(x,y,z,blocks.oakLog)
+const blasts = [], explode = t.game.explode
+t.game.explode = (p,at,r,...more) => { blasts.push({p,r,near:Math.hypot(p[0]-t.feet[0],p[2]-t.feet[2]),off:Math.hypot(p[0]-t.weather.twister.p[0],p[2]-t.weather.twister.p[2])}); explode(p,at,r,...more) }
+let fires = 0
+t.run(25,()=>{ if (blasts.length) fires = Math.max(fires,t.game.flames.size) })
+assert.ok(blasts.length>=4 && blasts.length<=13,blasts.length+' blasts')
+assert.ok(blasts.every(b=>b.r===2 && b.near>=7 && b.off<18))
+assert.ok(fires>0,'fires')
+
+// A thrown body: up from ten blocks or so, over in an arc, then a normal fall.
+{
+  const gear = { toss:[20,20,0] }, body = makePlayer((x,y)=>y<8,0,17,0)
+  let top = 0, landing
+  for (let i=0;i<300 && !landing;i++) { landing = body.move(1/60,0,0,false,null,1.62,false,undefined,false,false,gear); top = Math.max(top,body.feet[1]) }
+  assert.ok(top>22 && body.feet[0]>25 && body.feet[0]<45,[top,body.feet[0]].join())
+  assert.ok(landing.fall>13 && landing.fall<18,'hurts, no crater '+landing.fall)
+  assert.equal(gear.toss,null)
+  // Flying off ends the throw.
+  gear.toss = [20,20,0]
+  body.move(1/60,0,0,false,0,1.62,false,undefined,false,false,gear)
+  assert.equal(gear.toss,null)
+}
+
+// A creature is lifted, thrown far and hurt by the landing.
+t = stage(()=>8,'tornado',{live:true,survival:false})
+let prey, from, high = 0, landed
+t.run(60,()=>{
+  const w = t.weather.twister
+  // Near enough that the throw doesn't carry it out of the simulated area.
+  if (!w || landed || (!from && Math.hypot(w.p[0]-t.feet[0],w.p[2]-t.feet[2])>16)) return
+  prey ??= t.game.mobs.animals.find(m=>!m.aquatic && !m.dead)
+  if (!prey) return
+  prey.hp = Math.max(prey.hp,9)
+  if (!from && !prey.caught) { prey.p[0] = w.p[0]+1; prey.p[1] = 8; prey.p[2] = w.p[2] }
+  if (prey.caught) from = [...prey.p]
+  if (from) high = Math.max(high,prey.p[1])
+  if (from && prey.peak===undefined) landed = {far:Math.hypot(prey.p[0]-from[0],prey.p[2]-from[2]),hurt:prey.hurt>t.now-200}
+})
+assert.ok(landed && high>18 && landed.far>12 && landed.hurt,JSON.stringify({landed,high}))
+
+// The roar swells as a tornado nears, drops indoors and stops with it.
+t = stage(()=>8,undefined)
+t.game.coop = { hosting:false,players:new Map() }
+t.run(.1)
+assert.equal(t.heard[1],0)
+const listen = x => { t.weather.receive({weather:'tornado',twister:[x,8,0]}); t.run(1); return t.heard[1] }
+const far60 = listen(60), near30 = listen(30), near5 = listen(5)
+assert.ok(far60>0 && near30>far60*2 && near5>near30*1.5,[far60,near30,near5].join())
+assert.equal(t.heard[2],true)
+t.set(0,12,0,blocks.stone)
+t.run(.1)
+assert.equal(t.heard[2],false)
+assert.ok(t.weather.green>.5)
+t.weather.receive({})
+t.run(20)
+assert.ok(t.heard[1]===0 && t.weather.green<.01)
 
 // Underground and in the glowing forest there is no weather to feel.
 t = stage(()=>8,'storm',{live:true})

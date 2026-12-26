@@ -483,9 +483,14 @@ here are game days of 12 real minutes.
   or does nothing. Lightning keeps at least seven blocks from players.
 - **Tornadoes** come only in a storm. Once five days have passed since the
   last one, the next storm brings one for about 75 seconds. It crosses the
-  ground in a random direction, rips up trees and buildings, and throws
-  monsters, animals and people. Ground, rock and chests stay put. Take
-  cover under a roof or below ground.
+  ground in a random direction, rips up trees and buildings, and lifts
+  monsters, animals and people before it throws them far in a high arc. The
+  landing hurts like any fall. The wind leaves ground, rock and chests
+  alone, but lightning strikes around it with small explosions, and those
+  fires hold out against the rain for a while. Take cover under a roof or
+  below ground. The sky turns green through the warning, and the tornado
+  roars like a freight train, louder as it nears
+  and muffled indoors.
 
 The display counts down the last minute before rain or a storm and the last
 30 seconds before a tornado. Storms and tornadoes chime as well.
@@ -494,7 +499,8 @@ Open /fly/?weather=rain, `storm` or `tornado` to keep that weather on. In a
 shared world the host's choice applies to everyone. With reduced motion set,
 lightning doesn't light up the sky. The glowing forest has no weather.
 `libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
-`libs/weather-view.js` draws it. Run `node tests/weather.mjs`.
+`libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
+the roar. Run `node tests/weather.mjs`.
 
 ### Animals
 

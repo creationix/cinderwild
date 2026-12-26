@@ -175,7 +175,7 @@ export default async function makeScene (gl, observer) {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
       weather.sense(coop?.hostHour ?? day.time ?? 0,now)
-      day.update(now, coop?.hostHour, inRealm(eye[0]), weather.gloom, still.matches ? 0 : weather.flash(now))
+      day.update(now, coop?.hostHour, inRealm(eye[0]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green)
       if (observer) {
         quest.observe(now)
         day.restored=quest.chapter()===5

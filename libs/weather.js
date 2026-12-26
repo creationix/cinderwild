@@ -12,17 +12,19 @@ const icy = set('snow ice')
 // Water freezes from this height up, as flowing water already does.
 export const snowLine = 24
 export const throwRange = 3.4
+const liftTime = 1000
 const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 const maxStreams = 10, maxLength = 40
 const beat = 500
+const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n))
 
 export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
   const { liquids,mobs,gear } = game
   let forecast = makeForecast(seed,forced)
-  let now = 0, next = 0, nextStream = 0, nextBolt = 0, nextTear = 0, thrown = 0, howl = 0, frozen = 0
-  let alert, chimed = ''
+  let now = 0, next = 0, nextStream = 0, nextBolt = 0, nextTear = 0, nextBlaze = 0, caught = 0, thrown = 0, frozen = 0
+  let alert, chimed = '', green = 0, sensed
   let kind = 'clear', power = 0, due = 0, passed = 0, said = '', twister = null, feet
-  const streams = [], bolts = []
+  const streams = [], bolts = [], embers = []
   const kindAt = (x,y,z) => world.kindAt(x,y,z)
   const home = p => p && !inRealm(p[0])
 
@@ -137,8 +139,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   function strike (x,z,roll=random()) {
     const y = world.roof(x,z)
     if (y<1 || !world.loaded(x,z)) return
-    bolt([x+.5,y,z+.5])
-    game.coop?.bolt?.([x+.5,y,z+.5])
+    flashAt([x+.5,y,z+.5])
     if (rock.has(kindAt(x,y-1,z))) {
       game.volley.set(x,y-1,z,blocks.crystal)
       return 'crystal'
@@ -163,6 +164,11 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       return strike(...at)
     }
   }
+  // Seen here and by everyone sharing the world.
+  function flashAt (p) {
+    bolt(p)
+    game.coop?.bolt?.(p)
+  }
   function bolt (p) {
     bolts.push({p,at:now,seed:random()*99})
     if (bolts.length>4) bolts.shift()
@@ -171,19 +177,57 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     due = now+d*9
   }
 
+  // While a tornado is down, lightning also lands around it. Each strike is a
+  // small explosion that sets fire to whatever burns.
+  function blaze () {
+    if (!twister || now<nextBlaze) return
+    nextBlaze = now+2000+random()*2500
+    for (let i=0;i<14;i++) {
+      const a = random()*Math.PI*2, r = 5+random()*12
+      const x = Math.floor(twister.p[0]+Math.sin(a)*r), z = Math.floor(twister.p[2]+Math.cos(a)*r)
+      if (!world.loaded(x,z) || players().some(p=>Math.hypot(p[0]-x,p[2]-z)<8)) continue
+      const y = world.roof(x,z)-1
+      if (y<2 || (i<9 && !world.flammable(x,y,z))) continue
+      flashAt([x+.5,y+1,z+.5])
+      embers.push({p:[x,y,z],until:now+8000})
+      if (embers.length>8) embers.shift()
+      game.explode([x,y,z],now,2,true,undefined,'fire')
+      return [x,y,z]
+    }
+  }
+  // Fresh lightning burns too hot for the rain, for a while.
+  const fierce = p => embers.some(e=>now<e.until && Math.hypot(...p.map((v,i)=>v-e.p[i]))<4.5)
+
+  // Lifted for a second, then thrown out in a high arc.
+  function fling (m) {
+    const a = random()*Math.PI*2
+    m.caught = 0
+    m.flung = now+4000
+    m.vy = 17
+    m.push = [Math.sin(a)*18,Math.cos(a)*18]
+    m.stunned = now+3000
+  }
   function spin () {
+    for (const m of mobs.animals) if (m.caught && (!twister || now>=m.caught)) fling(m)
     if (!twister) return
     const [x,y,z] = twister.p
     for (const m of mobs.animals) {
       const dx = m.p[0]-x, dz = m.p[2]-z, d = Math.hypot(dx,dz) || 1
-      if (m.dead || m.aquatic || d>11 || Math.abs(m.p[1]-y)>14 || !exposed(...m.p)) continue
-      if (d<throwRange && m.grounded) {
-        m.vy = 15
+      if (m.dead || m.aquatic) continue
+      if (m.caught) {
+        m.vy = 9
+        m.push = [-dx*3-dz/d*6,-dz*3+dx/d*6]
+        continue
+      }
+      if (d>11 || Math.abs(m.p[1]-y)>14 || !m.grounded || !exposed(...m.p)) continue
+      if (d<throwRange && !(now<m.flung)) {
+        m.caught = now+liftTime
+        m.peak = m.p[1]
+        m.vy = 9
         m.grounded = false
-        m.stunned = now+1600
+        m.stunned = now+4000
         m.warning = m.charge = 0
-        m.push = [(dx-dz)/d*10,(dz+dx)/d*10]
-      } else if (m.grounded) m.push = [(-dx*.7-dz)/d*3.4,(-dz*.7+dx)/d*3.4]
+      } else m.push = [(-dx*.7-dz)/d*3.4,(-dz*.7+dx)/d*3.4]
     }
   }
   // Rip loose blocks off from the top. Bare ground holds.
@@ -239,19 +283,33 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   }
   // Every device moves its own player, so a throw never waits for the host.
   function sweep () {
-    if (!twister || !feet || mobs.stats.respawn) return
-    const [x,y,z] = twister.p
-    const dx = feet[0]-x, dz = feet[2]-z, d = Math.hypot(dx,dz) || 1
-    if (d<40 && now>=howl) {
-      howl = now+1100
-      sound('gust')
+    if (!feet || mobs.stats.respawn) {
+      caught = 0
+      gear.toss = null
+      return
     }
+    if (caught && (!twister || now>=caught)) {
+      const a = random()*Math.PI*2
+      caught = 0
+      thrown = now+5000
+      gear.pull = null
+      gear.toss = [Math.sin(a)*20,20,Math.cos(a)*20]
+      gear.notice('The tornado threw you!',now)
+      return
+    }
+    if (!twister || gear.toss) return
+    const [x,y,z] = twister.p
+    if (caught) {
+      // Circle up the funnel. The pull is renewed until the throw.
+      const a = now*.007
+      gear.pull = [x+Math.sin(a)*2,feet[1]+6,z+Math.cos(a)*2,.3]
+      return
+    }
+    const dx = feet[0]-x, dz = feet[2]-z, d = Math.hypot(dx,dz) || 1
     if (d>11 || feet[1]<y-4 || feet[1]>y+16 || !exposed(...feet)) return
     if (d<throwRange && now>=thrown) {
-      thrown = now+3200
-      const a = random()*Math.PI*2
-      gear.pull = [feet[0]+Math.sin(a)*7,feet[1]+9,feet[2]+Math.cos(a)*7,1]
-      gear.notice('The tornado threw you!',now)
+      caught = now+liftTime
+      gear.notice('The tornado has you!',now)
     }
     // The wind drags at anyone near. Inside the funnel it lifts, even in flight.
     if (mobs.stats.current) {
@@ -282,6 +340,10 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     power = f.power
     api.twisterId = f.twister
     alert = forecast.alert(time)
+    // The sky turns green through the warning and clears once the tornado goes.
+    const goal = f.twister ? 1 : alert?.kind==='tornado' ? 1-alert.seconds/30 : 0
+    green += (goal-green)*(1-Math.exp(-Math.max(0,at-(sensed ?? at))/3000))
+    sensed = at
     while (bolts.length && at-bolts[0].at>500) bolts.shift()
   }
   function update (time,body) {
@@ -296,6 +358,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     if (!game.guest) {
       advance(power>.5 ? api.twisterId : 0,dt)
       spin()
+      blaze()
       if (kind==='storm' && power>.6) lightning()
       else nextBolt = now+2500
       if (!wet) frozen = 0
@@ -304,7 +367,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
         flow(wet)
         if (wet) {
           snow()
-          for (const [id,{p}] of game.flames) if (home(p) && exposed(...p)) game.flames.delete(id)
+          for (const [id,{p}] of game.flames) if (home(p) && !fierce(p) && exposed(...p)) game.flames.delete(id)
         }
       }
       if (wet) for (const m of mobs.animals) if (m.burning>now && dries(m.p)) m.burning = 0
@@ -317,8 +380,14 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (wet && mobs.stats.burning>now && dries(feet)) mobs.stats.burning = 0
     }
     announce()
-    const outside = feet && home(feet) ? feet[1]<0 ? .12 : exposed(...feet) ? 1 : .45 : 0
-    ambience(power*outside*(kind==='storm' ? 1 : .7))
+    const here = feet && home(feet), open = here && exposed(...feet)
+    const outside = here ? feet[1]<0 ? .12 : open ? 1 : .45 : 0
+    ambience(power*outside*(kind==='storm' ? 1 : .7),here ? roar() : 0,open)
+  }
+  // How loud the train is: far off through the warning, deafening up close.
+  function roar () {
+    if (!twister) return alert?.kind==='tornado' ? .12*(1-alert.seconds/30) : 0
+    return clamp(1.05-Math.hypot(...feet.map((v,i)=>v-twister.p[i]))/75,.1,1)**2
   }
   // Rain puts out a burning body, but not one still standing in lava.
   const dries = p => home(p) && exposed(...p) && !liquids.hot(...p.map(Math.floor))
@@ -337,7 +406,9 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     twister.heard = now
   }
   function reset () {
-    streams.length = bolts.length = 0
+    streams.length = bolts.length = embers.length = 0
+    caught = 0
+    gear.toss = null
     twister = null
     passed = 0
     said = ''
@@ -348,6 +419,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     get calm () { return kind==='rain' && power>.25 },
     get storm () { return kind==='storm' && power>.25 },
     get gloom () { return power*(kind==='storm' ? .95 : .7) },
+    get green () { return green*power },
     // The line on the display: a countdown, then the tornado itself.
     get alert () {
       if (feet && !home(feet)) return

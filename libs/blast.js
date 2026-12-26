@@ -4,7 +4,7 @@ import { salvage } from './salvage.js'
 import { editable, slotY, floorY } from './height.js'
 import { powderStores } from './powder.js'
 import { miningPlan, materialSound } from './mining.js'
-import { makeMobs } from './mobs.js'
+import { fallDamage, makeMobs } from './mobs.js'
 import { makeLiquids } from './liquids.js'
 import { orientation } from './orientation.js'
 import { materials } from './materials.js'
@@ -133,7 +133,7 @@ export function makeBlast (world, sound = () => {}) {
     }
   }
   const pendingMines = new Map()
-  const game = { stairAt:world.solid.step, piles:[], confirmMine, apply, burst, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
+  const game = { stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
     // A guest asks the host to change the world. Everyone else changes it here.
     get guest () { return !!this.coop && !this.coop.hosting },
     // One figure for the fire of a comet fall or of fast flight.
@@ -273,7 +273,7 @@ export function makeBlast (world, sound = () => {}) {
       const blocks = Math.round(landing.fall)
       if (world.loaded(p[0],p[2])) {
         if (blocks>=craterFall) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius:craterRadius(blocks)})
-        if (!gear.has('comet')) mobs.hurtPlayer(now, blocks >= 25 ? 3 : blocks >= 13 ? 2 : blocks >= 5 ? 1 : .5, 'fall')
+        if (!gear.has('comet')) mobs.hurtPlayer(now, fallDamage(blocks), 'fall')
         // Shockwaves start above the protected bottom layer. Even if a
         // shield absorbs the damage, a hard landing still blasts the ground.
         if (blocks >= craterFall) command('impact',[p[0],Math.max(floorY+1,p[1]),p[2]],craterRadius(blocks))

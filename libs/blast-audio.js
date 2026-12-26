@@ -1,4 +1,5 @@
 import { sounds } from './sounds.js'
+import { weatherAudio } from './weather-audio.js'
 
 // One compressed bank, decoded once after a gesture. Each layer uses
 // [clip, volume, playback rate, delay in seconds].
@@ -82,26 +83,11 @@ export function effects () {
     const layers = (kind==='break' && breaks[material]) || cues[kind]
     if (layers) for (const args of layers) layer(...args)
   }
-  // One loop of soft noise for the rain. `level` runs from 0 to 1.
-  let rain, wanted = 0
-  function ambience (level) {
-    if (!audio || closed || (!rain && !level) || Math.abs(level-wanted)<.02) return
-    wanted = level
-    if (!rain) {
-      const buffer = audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate), data = buffer.getChannelData(0)
-      for (let i=0;i<data.length;i++) data[i] = Math.random()*2-1
-      const source = audio.createBufferSource(), tone = audio.createBiquadFilter()
-      source.buffer = buffer
-      source.loop = true
-      tone.type = 'bandpass'
-      tone.frequency.value = 1500
-      tone.Q.value = .4
-      rain = audio.createGain()
-      rain.gain.value = 0
-      source.connect(tone).connect(rain).connect(output)
-      source.start()
-    }
-    rain.gain.setTargetAtTime(level*.11,audio.currentTime,.5)
+  let weather
+  function ambience (...levels) {
+    if (!audio || closed || audio.state!=='running') return
+    weather ??= weatherAudio(audio,output)
+    weather(...levels)
   }
   return { unlock, ambience, play, dispose () { closed=true; audio?.close() } }
 }

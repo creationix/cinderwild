@@ -22,6 +22,9 @@ const predators = ['hopper','ram','bandit','archer','shaman','bandit','ember','s
 const enemies = [[14, 13, 'hopper'], [3, 18, 'ram'], [7, 27, 'bandit'], [23,16,'archer'], [0,24,'shaman']]
 export const maxHearts = 5
 
+// Hearts lost by falling this many blocks, for people and thrown creatures.
+export const fallDamage = blocks => blocks >= 25 ? 3 : blocks >= 13 ? 2 : blocks >= 5 ? 1 : .5
+
 export function makeMobs (world, liquids, solid = world.solid, reward = () => {}, sound = () => {}, fire, explode) {
   const animals = []
   let caller
@@ -520,6 +523,17 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.grounded = dy < 0 && travel !== dy
       if (m.grounded) m.push = null
       if (travel !== dy) m.vy = 0
+      // Only a creature the wind threw has a peak to fall from.
+      if (m.peak!==undefined) {
+        m.peak = Math.max(m.peak,p[1])
+        // A pond breaks a fall. A trickle of rain doesn't.
+        const wet = m.vy<0 && water(...p) && !api.game?.liquids.get(...p.map(Math.floor))?.rain, fall = Math.round(m.peak-p[1])
+        if (m.grounded || wet) m.peak = undefined
+        if (m.grounded && !wet && fall>3) {
+          caller = null
+          damage(m,fallDamage(fall),now)
+        }
+      }
     }
   }
 
