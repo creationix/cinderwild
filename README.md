@@ -12,8 +12,10 @@ The public page at `/` links to the player lobby at `/app/`. Install
 Craft there and wait for **Ready offline** before disconnecting.
 Revision caches the game, including the worker, WebAssembly and textures.
 Solo play uses local saves. Sign-in, sharing and multiplayer need a connection.
-Play checks for immersive VR, requests it from the Play gesture and falls
-back to screen controls if unavailable. Direct game links still work.
+Where immersive VR is available the lobby shows a **VR mode** button. It starts
+on in headset browsers and off elsewhere, including Android phones, where VR
+means Cardboard. The choice lasts for the tab. With it on, Play requests VR
+from its own gesture and falls back to screen controls if refused. Direct game links still work.
 
 ## The Shattered Sky
 
@@ -590,7 +592,7 @@ a friend once they have played Craft too, by their first player's name.
 Previously shared room codes remain usable until that session ends.
 
 Family & friends lists your own sessions and paired friends’ sessions. Each
-hosted Playground offers Play and Watch. Play detects VR automatically. A guest’s own perspective
+hosted Playground offers Play and Watch. Play follows the lobby’s VR mode. A guest’s own perspective
 offers Watch only. The game list refreshes every
 five seconds and entries expire after a minute without a heartbeat.
 Craft's server code is Verso, in `_server/`: players, character saves in

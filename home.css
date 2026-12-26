@@ -25,7 +25,7 @@ canvas { display:block; width:100%; touch-action:pan-y }
 .eyebrow { font-size:12px; color:#9ee8dc; font-weight:800; letter-spacing:1.4px; text-transform:uppercase }
 #name { margin:3px 0 12px; font-size:clamp(21px,4vw,30px); line-height:1.16; overflow-wrap:anywhere }
 .start a { overflow-wrap:anywhere }
-.start { display:grid; gap:12px; width:31% }
+.start { display:grid; gap:12px; width:31%; padding-block:16px }
 .card { margin-top:16px }
 p,small,#notice,#version { color:#b4c6d6 }
 .card p,dialog p,#account-note,#notice:not(:empty) { margin:14px 0 10px }
@@ -63,7 +63,7 @@ output { color:#97f1c6; font:bold 20px monospace; display:block; margin:12px 0 }
   .card,dialog { padding:16px }
   .intro { flex-wrap:wrap; padding:8px 14px 16px }
   #portrait { width:40% }
-  .start { width:100%; grid-template-columns:1fr }
+  .start { width:100%; grid-template-columns:1fr; padding-block:0 }
   .join input[name=coop] { flex-basis:100% }
   .join button { flex:auto }
   .layout { display:block; margin:12px 0 }
@@ -134,7 +134,7 @@ output { color:#97f1c6; font:bold 20px monospace; display:block; margin:12px 0 }
 .tv #portrait { width:24vh }
 .tv #name { font-size:5vh }
 .tv .eyebrow { font-size:2.3vh }
-.tv .start { width:30%; gap:1.5vh }
+.tv .start { width:30%; gap:1.5vh; padding-block:0 }
 .tv #account-note,.tv #live>small { display:none }
 .tv main .card { padding:3vh }
 .tv #games { margin-top:2vh }

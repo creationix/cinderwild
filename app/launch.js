@@ -1,5 +1,5 @@
 import { lastSeed } from '../libs/world-seed.js'
-import { detectVR, requestVR } from './device.js'
+import { detectVR, requestVR, wantsVR } from './device.js'
 import { setBusy, updateWhenIdle } from '../update.js'
 
 const $ = selector => document.querySelector(selector)
@@ -14,7 +14,11 @@ showWorld()
 let immersive = false, entering = false
 setBusy(() => entering || !!$('dialog[open]'))
 document.addEventListener('close',updateWhenIdle,true)
+// The choice lasts as long as the tab, so a phone never stays stuck in VR.
+const useVR = () => wantsVR(navigator,sessionStorage.getItem('craft.vr'))
 function showOptions () {
+  $('#vr').hidden = !immersive
+  $('#vr').textContent = 'VR mode: '+(useVR() ? 'On' : 'Off')
   $('#multiplayer').hidden = !navigator.onLine
   $('#live').hidden = !navigator.onLine || $('#switch').hidden
 }
@@ -22,13 +26,17 @@ const detection = detectVR(navigator,supported => {
   immersive = supported
   showOptions()
 })
+$('#vr').onclick = () => {
+  sessionStorage.setItem('craft.vr',useVR() ? 'off' : 'on')
+  showOptions()
+}
 window.addEventListener('offline',showOptions)
 window.addEventListener('online',() => { if (!entering && !$('dialog[open]')) location.reload() })
 
 // Request in the original Play gesture. Navigating to another document
 // first would require another button press to start an immersive session.
 async function enter (event,search) {
-  if (!immersive) return
+  if (!immersive || !useVR()) return
   event.preventDefault()
   if (entering) return
   entering = true
