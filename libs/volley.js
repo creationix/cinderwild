@@ -279,5 +279,5 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       else if (now-shot.done>fade) shots.splice(i,1)
     }
   }
-  return { shots,shoot,launch,strike,update,fade,set,clear,tree, reset () { shots.length = 0; ready = 0 } }
+  return { shots,shoot,launch,strike,update,fade,set,clear,safe,tree, reset () { shots.length = 0; ready = 0 } }
 }

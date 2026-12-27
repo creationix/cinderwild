@@ -24,6 +24,7 @@ import { dreams } from './dream.js'
 import { inRealm } from './realm-place.js'
 import { makeWeather } from './weather.js'
 import { makeRegrow } from './regrow.js'
+import { makeTopple } from './topple.js'
 import { kinds as forecasts } from './forecast.js'
 import { graphics, makePace, stepDown } from './graphics.js'
 import { makeGlow } from './glow.js'
@@ -65,7 +66,7 @@ export default async function makeScene (gl, observer) {
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{sound:audio?.play,ambience:audio?.ambience,
     forced:forecasts.find(k=>k===params.get('weather') && (!coop || coop.hosting))})
-  const regrow=blast.regrow=makeRegrow(blast,world)
+  const regrow=blast.regrow=makeRegrow(blast,world), topple=makeTopple(blast,world)
   const still=matchMedia('(prefers-reduced-motion: reduce)')
   let state, warned = false
   function banner (place) {
@@ -90,7 +91,9 @@ export default async function makeScene (gl, observer) {
   }
   function updateWorld (eye) {
     try { world.save?.flush() } catch { world.save = world.sourceChanged = null; saveFailed() }
+    topple.watch(blast.now)
     world.update(eye,blast.scatter,blast.columnReady,blast.liquids.columnGone)
+    if (!world.edits.length) topple.sent()
   }
   if (!observer) {
     const {owner,localOwner,slot,look} = await account
@@ -215,6 +218,7 @@ export default async function makeScene (gl, observer) {
         town.save()
         weather.reset()
         regrow.reset()
+        topple.reset()
         blast.rebuild()
         if (!open) {
           // An older world moves to the open layout. Let the erased save
@@ -236,6 +240,7 @@ export default async function makeScene (gl, observer) {
       if (landed && !blast.coop?.waiting) {
         weather.update(now,feet)
         regrow.update(now)
+        topple.update(now)
       }
       town.save()
       if (ready) state.tick(now,day.time)
