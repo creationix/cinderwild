@@ -35,7 +35,7 @@ function stage (height=10,middle=0) {
     },
     run (seconds,each) { for (let i=0;i<seconds*4;i++) { now += 250; game.now = now; regrow.update(now); each?.() } } }
 }
-const floor = (t,x,z) => { let y = 63; while (t.at(x,y,z)<0 || [blocks.leaves.index,blocks.oakLog.index].includes(t.at(x,y,z))) y--; return y }
+const floor = (t,x,z) => { let y = 63; while (t.at(x,y,z)<0 || [blocks.leaves.index,blocks.oakLog.index,blocks.strippedOak.index].includes(t.at(x,y,z))) y--; return y }
 const bareIn = (t,r,cx=0) => { let n = 0; for (let x=cx-r;x<=cx+r;x++) for (let z=-r;z<=r;z++) if (Math.hypot(x-cx,z)<=r && t.at(x,floor(t,x,z),z)!==blocks.grass.index) n++; return n }
 
 // A TNT crater waits, then turns green from the rim without filling in.
@@ -46,7 +46,7 @@ assert.ok(bare>30)
 t.run(quiet/1000-2)
 assert.equal(t.changed.length,0,'nothing grows right after a blast')
 let most = 0
-t.run(20,()=>{ const chunks = new Set(t.changed.splice(0).map(([x,,z])=>(x>>4)+','+(z>>4))); most = Math.max(most,chunks.size) })
+t.run(4,()=>{ const chunks = new Set(t.changed.splice(0).map(([x,,z])=>(x>>4)+','+(z>>4))); most = Math.max(most,chunks.size) })
 assert.ok(bareIn(t,4)>0 && bareIn(t,4)<bare,'slowly')
 t.run(200,()=>{ const chunks = new Set(t.changed.filter(c=>c[3]===blocks.grass.index).splice(0).map(([x,,z])=>(x>>4)+','+(z>>4))); t.changed.length = 0; most = Math.max(most,chunks.size) })
 assert.equal(bareIn(t,4),0)
@@ -62,7 +62,7 @@ t.run(1500)
 assert.ok(home.every(p=>t.at(...p)===blocks.cobblestone.index && t.at(p[0],p[1]+1,p[2])<0))
 assert.ok(bareIn(t,14)<=25,'only the build is bare, '+bareIn(t,14))
 let trunks = 0
-for (let x=-14;x<=14;x++) for (let z=-14;z<=14;z++) if (t.at(x,floor(t,x,z)+1,z)===blocks.oakLog.index) trunks++
+for (let x=-14;x<=14;x++) for (let z=-14;z<=14;z++) if ([blocks.oakLog.index,blocks.strippedOak.index].includes(t.at(x,floor(t,x,z)+1,z))) trunks++
 assert.ok(trunks>2 && trunks<40,'trees '+trunks)
 // Fresh blasts start the wait again, and a new world forgets its craters.
 t.explode([0,floor(t,8,8),8],4,false)

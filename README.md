@@ -383,9 +383,9 @@ X −122, Y 164, Z −58 to take out the observatory.
 Landing blasts hurt monsters and nearby players, ignite wood and set off
 TNT. The jumper takes fall damage only. Water cushions falls. A ready shield or
 temporary immunity can save your hearts while the ground still explodes.
-Craters turn green again but never fill in. After 45 seconds without another
+Craters turn green again but never fill in. After 12 seconds without another
 blast nearby, grass creeps over the bare dirt and rock from the rim, flowers
-open and a few saplings grow into trees within a minute or two of sprouting. From Y 24 up
+open and a few saplings grow into trees within half a minute of sprouting. From Y 24 up
 snow covers the ground instead, and moon grass grows in the glowing forest beyond the lakes.
 A TNT crater takes under two minutes, a 14-block one about six. A block
 of leaves set on grass in a crater grows into a tree too. Blocks people placed
@@ -770,7 +770,7 @@ still talks to people and pets animals.
 | Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 32 | Drops three blocks of water where it lands |
 | Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 30 | Throws monsters. Aim at your feet to leap |
 | Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 40 | Paints the world in stripes of color |
-| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a whole tree where it lands |
+| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a tree where it lands, or a branch from a wall, trunk or ceiling |
 | Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 56 | Calls a meteor down on what it touches |
 
 Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Shots

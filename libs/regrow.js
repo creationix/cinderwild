@@ -10,9 +10,9 @@ const green = set('grass moonGrass')
 const earth = new Set([...bare,...green,...set('sand snow')])
 const foliage = set('leaves fir glowLeaves')
 // A blasted place is left alone this long before anything grows.
-export const quiet = 45000
-const beat = 2500
-const idle = 60000
+export const quiet = 12000
+const beat = 600
+const idle = 20000
 
 // Craters turn green instead of filling in, so tunnels and digging stay. The
 // host grows a few blocks at a time, all in one chunk, because every change
@@ -77,12 +77,12 @@ export function makeRegrow (game,world,random=Math.random) {
       // A lone block of leaves on the grass is a sapling, whoever put it there.
       if (kind===blocks.grass.index && world.kindAt(x,y+1,z)===blocks.leaves.index && room(x,y+1,z,2)) {
         const id = x+','+y+','+z
-        if (!bushes.has(id)) bushes.set(id,now+60000+random()*60000)
+        if (!bushes.has(id)) bushes.set(id,now+15000+random()*20000)
         waiting = true
         if (now<bushes.get(id)) continue
         bushes.delete(id)
         game.volley.clear(x,y+1,z)
-        game.volley.tree([x,y+1,z])
+        game.volley.tree([x,y+1,z],true,random)
         return true
       }
       if (!bare.has(kind) || game.liquids.get(x,y+1,z)) continue
@@ -109,7 +109,7 @@ export function makeRegrow (game,world,random=Math.random) {
     const ready = [...areas.values()].filter(a=>now>=a.ready && world.loaded(a.x*16,a.z*16))
     if (!ready.length) return
     const area = ready[Math.floor(random()*ready.length)]
-    if (!grow(area,now,Math.min(6,2+ready.length))) area.ready = now+idle
+    if (!grow(area,now,Math.min(9,3+ready.length))) area.ready = now+idle
   }
   // A dent in a crater for the rain to fill, or undefined. The lake stops well
   // below the rim, which leaves the banks to the flowers.
