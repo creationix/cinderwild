@@ -47,9 +47,9 @@ Fetch only relevant guides with `curl -fsSL` before the work.
 
 ## Cinderwild
 
-The game was called Craft until December 2026. Its page is https://cinderwild.com/. The slug, stored names and the `craft` seed keep the old name, and so do the crafting menu's labels.
+The game was called Craft until December 2026. Its page is https://cinderwild.com/. Stored names and the `craft` seed keep the old name, and so do the crafting menu's labels.
 
-Revision slug: `craft`. Keep serving from the repository root: `/`, `/fly/`, `/xr/`, `/libs/`, `/imgs/`, `/vendor/`.
+Revision slug: `cinderwild`, renamed from `craft`, which still works for git and agents. Keep serving from the repository root: `/`, `/fly/`, `/xr/`, `/libs/`, `/imgs/`, `/vendor/`.
 
 Zoom: `/fly/` and `/xr/` behave like a native app and never zoom. The landing page is mostly links, so pinch zoom stays there.
 

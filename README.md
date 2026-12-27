@@ -7,7 +7,7 @@ Cinderwild, called Craft until December 2026, is a voxel sandbox and adventure g
 Chunk meshing is compiled from Encantis (`libs/mesh.ents`) to `libs/mesh.wasm`. Rebuild it with `sh dev/mesh.sh`, which pins the Encantis version (0.9.0).
 
 Revision serves `master` from the `revision` remote at https://cinderwild.com/ and
-https://craft.revision.site/. Stored names, the project's slug and the `craft` seed
+https://cinderwild.revision.site/. Stored names and the `craft` seed
 keep the old name.
 
 The public page at `/` links to the player lobby at `/app/`. Install
