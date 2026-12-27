@@ -26,7 +26,8 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   vec3 earth = mix(vec3(.34,.20,.22),vec3(.60,.38,.29),a);
   if (layer==78 || layer==79) grass = mix(vec3(.62,.46,.20),vec3(.93,.76,.36),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
   if (layer==80 || layer==81) grass = mix(vec3(.33,.31,.27),vec3(.68,.38,.62),smoothstep(.2,.7,a*.6+.4*dab(w*.31+4.)));
-  if (layer==11 || layer==78 || layer==80) return grass;
+  // Turf thins out to earth where the ground is too steep to hold it.
+  if (layer==11 || layer==78 || layer==80) return mix(earth,grass,smoothstep(.12,.36,n.y+.3*(dab(w*1.3)-.5)));
   if (layer==82 || layer==83) {
     // Beds of red rock run level through every cliff, with sand on the flats.
     highp float bed = w.y*.62+1.1*dab(w*.11);
@@ -41,7 +42,7 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
     float crack = 1.-abs(dab(w*.8)-.5)*2., fine = 1.-abs(dab(w*2.3+5.)-.5)*2.;
     return mix(vec3(.20,.09,.10),mix(vec3(1.,.30,.05),vec3(1.,.80,.30),smoothstep(.82,.98,crack)),smoothstep(.62,.86,crack*.75+fine*.3));
   }
-  if (layer==89) return mix(vec3(.19,.17,.21),vec3(.38,.34,.37),a);
+  if (layer==89) return mix(vec3(.19,.17,.21),vec3(.38,.34,.37),a)*(.72+.28*smoothstep(.2,.5,n.y+.2*(dab(w*.7)-.5)));
   if (layer==88) return mix(vec3(.16,.36,.24),vec3(.42,.62,.34),.5+.5*sin((w.x+w.z)*25.))*(.8+.3*a);
   if (layer==87) {
     float mark = smoothstep(.62,.72,dab(vec3(w.x*2.5,w.y*6.,w.z*2.5)));

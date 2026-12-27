@@ -1,4 +1,4 @@
-import { blocks, blockNames } from './blocks.js'
+import { blocks, blockNames, turf } from './blocks.js'
 import { faceMap } from './orientation.js'
 import { floorY, layers } from './height.js'
 
@@ -17,25 +17,27 @@ const natural = {
 }
 const trunk = { oakLog:[.26,0,0], moonwood:[.26,0,0], strippedOak:[.2,0,0], birch:[.26,0,0], cactus:[.34,0,0] }
 const built = { cobblestone:[.16,.2,0], hay:[.2,0,0], pumpkin:[.3,0,0], stoneBrick:[.1,.5,0], mossBrick:[.12,.4,0], slateBrick:[.09,.5,0], redBrick:[.09,.5,0] }
-const kinds = blockNames.map(name => {
-  const [rho,hard,wobble,melt = 0] = natural[name] || trunk[name] || built[name] || [.07,.5,0]
-  return { rho, hard, wobble, melt, natural:!!natural[name], through:name==='glass' || name==='stair', skins:blocks[name] }
-})
-// Ponds hold up their banks as if they were ground.
-kinds.push({ ...kinds[blocks.sand.index],through:true })
-export const pondVoxel = kinds.length<<5
 // Crowns carry loose tufts of leaves, which break up their outline.
 const crowns = ['leaves','fir','glowLeaves','amberLeaves','scarletLeaves','blossom']
+const kinds = blockNames.map(name => {
+  const [rho,hard,wobble,melt = 0] = natural[name] || trunk[name] || built[name] || [.07,.5,0]
+  const crown = crowns.includes(name)
+  return { rho, hard, wobble, melt, crown, turf:turf.split(' ').includes(name), natural:!!natural[name], ground:melt>0 && !crown, open:crown || !!trunk[name], through:name==='glass' || name==='stair', skins:blocks[name] }
+})
+// Ponds hold up their banks as if they were ground.
+kinds.push({ ...kinds[blocks.sand.index],ground:false,through:true })
+export const pondVoxel = kinds.length<<5
 const leafy = new Set(crowns.map(n => blocks[n][0]))
 // What makes a roof over a cave. A tall tree doesn't: the ground under it shows.
 const roof = new Set(blockNames.filter(n => natural[n] && !crowns.includes(n)).map(n => blocks[n].index+1))
-const W = 18, H = layers+2, area = W*W
-const cellAt = (x,y,z) => x+1+(z+1)*W+(y+1)*area
+const W = 20, H = layers+2, area = W*W
+const cellAt = (x,y,z) => x+2+(z+2)*W+(y+1)*area
 const strides = [1,area,W]
 const axes = [[1,2],[1,2],[2,0],[2,0],[0,1],[0,1]]
 const voxels = new Uint16Array(area*H)
 const edges = new Float32Array(area*H*3*8), edgeDone = new Uint8Array(area*H*3)
 const corners = new Float32Array(area*H*11), cornerDone = new Uint8Array(area*H)
+const slopes = new Float32Array(area*H*7), slopeDone = new Uint8Array(area*H)
 let left = 0, back = 0
 const mid = 1-Math.SQRT1_2
 
@@ -43,6 +45,45 @@ function hash (x,y,z,k) {
   let h = Math.imul(x,374761393)^Math.imul(y,1103515245)^Math.imul(z,668265263)^Math.imul(k,2246822519)
   h = Math.imul(h^(h>>>15),0x2c1b3c6d)
   return ((h^(h>>>13))>>>0)/4294967296*2-1
+}
+// Open ground lies on a smooth slope, fitted through the four blocks each way
+// around a lattice point: how much it counts, how far to move and which way
+// the slope faces. Walls, water and overhangs keep the shapes below.
+function slope (cell) {
+  const o = cell*7
+  if (slopeDone[cell]) return o
+  slopeDone[cell] = 1
+  slopes.fill(0,o,o+7)
+  const Y = Math.floor(cell/area)
+  if (Y<3 || Y>H-3) return o
+  let count = 0, melt = 0, x = 0, y = 0, z = 0
+  for (let k=-2;k<2;k++) for (let i=-2;i<2;i++) {
+    let open = false
+    for (let j=-2;j<2;j++) {
+      const value = voxels[cell+i+k*W+j*area], kind = value && kinds[(value>>5)-1]
+      if (!value || kind.open) {
+        // A trunk or a crown at the point itself holds it still.
+        if (value && i>-2 && i<1 && j>-2 && j<1 && k>-2 && k<1) return o
+        open = true
+        continue
+      }
+      if (open || !kind.ground) return o
+      count++
+      melt += kind.melt
+      x -= i+.5
+      y -= j+.5
+      z -= k+.5
+    }
+  }
+  const long = Math.hypot(x,y,z)
+  if (!long) return o
+  const n = [x/long,y/long,z/long], off = (count-32)/16*Math.max(...n.map(Math.abs))
+  slopes[o] = Math.max(0,Math.min(1,(melt/count-.5)/.3))
+  for (let i=0;i<3;i++) {
+    slopes[o+1+i] = Math.max(-.95,Math.min(.95,n[i]*off))
+    slopes[o+4+i] = n[i]
+  }
+  return o
 }
 // Each edge of the lattice, from the four blocks around it: one block alone
 // wears away, three leave a corner that fills in a little, and where two
@@ -74,7 +115,8 @@ function edge (cell,dim) {
   // u and v point to the open side.
   if (!free) rho = Math.min(rho,.16)
   const flow = free ? melt/count : 0
-  const push = count===1 ? -(rho*mid*(1-flow)+.25*flow) : count===3 ? rho*.16*(1-flow)+.25*flow : count===2 && seam ? -.018 : 0
+  const step = 1-Math.min(slopes[slope(cell)],slopes[slope(cell+strides[dim])])
+  const push = step*(count===1 ? -(rho*mid*(1-flow)+.25*flow) : count===3 ? rho*.16*(1-flow)+.25*flow : count===2 && seam ? -.018 : 0)
   edges[o+p] = push*u
   edges[o+q] = push*v
   edges[o+3+p] = u/far
@@ -118,7 +160,7 @@ function corner (cell) {
   // The ground beside a wall may slope, but never drags the wall along.
   const most = free ? 1 : .05
   const d = near.map((n,i) => Math.max(-most,Math.min(most,n+away[i]))), all = d[0] && d[1] && d[2] ? 1.4 : 1
-  const X = left+cell%W-1, Z = back+Math.floor(cell/W)%W-1, Y = Math.floor(cell/area)
+  const X = left+cell%W-2, Z = back+Math.floor(cell/W)%W-2, Y = Math.floor(cell/area)
   // The middle of every crossing between ground and air near this point.
   const flow = free ? melt/count : 0, net = [0,0,0]
   if (flow) {
@@ -143,11 +185,11 @@ function corner (cell) {
     }
     for (let q=0;q<3;q++) shore[q] /= crossings
   }
-  const far = Math.hypot(x,y,z) || 1
+  const far = Math.hypot(x,y,z) || 1, S = slope(cell), smooth = slopes[S]
   for (let i=0;i<3;i++) {
-    corners[o+i] = d[i]*all*(1-flow)+net[i]*flow
-    corners[o+3+i] = [x,y,z][i]/far
-    if (free) corners[o+8+i] = shore[i]+(line ? 0 : hash(X,Y,Z,i)*wobble/count)
+    corners[o+i] = (d[i]*all*(1-flow)+net[i]*flow)*(1-smooth)
+    corners[o+3+i] = [x,y,z][i]/far*(1-smooth)+slopes[S+4+i]*smooth
+    if (free) corners[o+8+i] = slopes[S+1+i]*smooth+shore[i]+(line ? 0 : hash(X,Y,Z,i)*wobble/count)
   }
   corners[o+6] = Math.max(.06,rho/count)
   corners[o+7] = hard/count
@@ -165,9 +207,9 @@ function room (more) {
 const small = v => Math.max(-127,Math.min(127,Math.round(v)))
 // Sixteen bytes a vertex: the cube's own place, texture and shade, then how
 // far to move and the way the surface faces.
-export const stride = 16, pushScale = .6/127
+export const stride = 16, pushScale = 1/127
 
-// `read(x,y,z)` gives a voxel for X and Z from -1 to 16. Far away only the
+// `read(x,y,z)` gives a voxel for X and Z from -2 to 17. Far away only the
 // open ground is made, with its corners moved and no worn edges.
 const tops = new Int16Array(W*W)
 export function roundMesh (read,cx,cz,far = false) {
@@ -176,8 +218,9 @@ export function roundMesh (read,cx,cz,far = false) {
   n = 0
   edgeDone.fill(0)
   cornerDone.fill(0)
+  slopeDone.fill(0)
   voxels.fill(17<<5)
-  for (let y=0;y<=layers;y++) for (let z=-1;z<=16;z++) for (let x=-1;x<=16;x++) {
+  for (let y=0;y<=layers;y++) for (let z=-2;z<=17;z++) for (let x=-2;x<=17;x++) {
     voxels[cellAt(x,y,z)] = y===layers ? 0 : read(x,y+floorY,z)
   }
   if (far) for (let z=0;z<W;z++) for (let x=0;x<W;x++) {
@@ -185,7 +228,7 @@ export function roundMesh (read,cx,cz,far = false) {
     while (y>0 && !roof.has(voxels[x+z*W+(y+1)*area]>>5)) y--
     tops[x+z*W] = y
   }
-  const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,ao:0 })), ao = [0,0,0,0]
+  const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,ao:0,smooth:0 })), ao = [0,0,0,0]
   for (let y=0;y<layers;y++) for (let z=0;z<16;z++) for (let x=0;x<16;x++) {
     const cell = cellAt(x,y,z), value = voxels[cell]
     if (!value) continue
@@ -197,7 +240,7 @@ export function roundMesh (read,cx,cz,far = false) {
       if ((!y && side===3) || ahead && !kinds[(ahead>>5)-1].through) continue
       if (far) {
         const fy = y+(N===1 ? out : 0)
-        if (fy+floorY<3 || tops[x+1+(N===0 ? out : 0)+(z+1+(N===2 ? out : 0))*W]>fy+10) continue
+        if (fy+floorY<3 || tops[x+2+(N===0 ? out : 0)+(z+2+(N===2 ? out : 0))*W]>fy+10) continue
       }
       const [A,B] = axes[side], a1 = strides[A], b1 = strides[B]
       const base = cell+(out>0 ? strides[N] : 0)
@@ -210,6 +253,20 @@ export function roundMesh (read,cx,cz,far = false) {
         ao[i] = p+q===2 ? 0 : 3-p-q-block(front+s+t)
         // A slope hides less light than a step.
         ao[i] += (3-ao[i])*kind.melt*.6
+      }
+      const lie = c.map(o => slope(o/11)), smooth = lie.map(o => slopes[o])
+      // Snow, turf or sand runs on down a slope. The painter bares the rock
+      // where it gets too steep, so no line shows between blocks.
+      let skin = kind
+      if (kind.ground && N!==1 && Math.min(...smooth)>.5) for (let k=1;k<5;k++) {
+        const above = voxels[cell+k*area], next = above && kinds[(above>>5)-1]
+        if (!next || !next.ground) break
+        skin = next
+      }
+      // Turf needs a gentler slope than snow does, so a cliff keeps its stone.
+      if (skin.turf && Math.min(...smooth)>.5 && lie.reduce((sum,o) => sum+slopes[o+5],0)<1.2) {
+        const under = kinds[(voxels[cell-area]>>5)-1]
+        skin = kind.turf && under?.ground ? under : kind
       }
       let worn = false
       for (const i of e) if (edges[i] || edges[i+1] || edges[i+2]) worn = true
@@ -237,12 +294,16 @@ export function roundMesh (read,cx,cz,far = false) {
           g.d[k] = (from ? from[at+k] : 0)+(t===0 ? low : t===1 ? high : low+(high-low)*t)
           g.n[k] = worn && from ? from[at+3+k] : k===N ? out : 0
         }
-        if (g.n[N]*out<=.05) { g.n[0] = g.n[1] = g.n[2] = 0; g.n[N] = out }
-        g.hard = kind.hard
-        g.ao = (ao[0]*(1-s)+ao[1]*s)*(1-t)+(ao[2]*(1-s)+ao[3]*s)*t
+        const over = v => (v[0]*(1-s)+v[1]*s)*(1-t)+(v[2]*(1-s)+v[3]*s)*t
+        g.smooth = over(smooth)
+        if (g.smooth) for (let k=0;k<3;k++) g.n[k] = g.n[k]*(1-g.smooth)+over(lie.map(o => slopes[o+4+k]))*g.smooth
+        else if (g.n[N]*out<=.05) { g.n[0] = g.n[1] = g.n[2] = 0; g.n[N] = out }
+        g.hard = skin.hard
+        g.ao = over(ao)
+        g.ao += (3-g.ao)*g.smooth*.8
       }
       const rotation = value&31, mapping = rotation<24 ? faceMap[rotation*6+side] : side
-      const layer = kind.skins[mapping&7], marks = side|(mapping>>3&1)<<3
+      const layer = skin.skins[skin===kind ? mapping&7 : 2], marks = side|(mapping>>3&1)<<3
       const put = g => {
         view.setInt16(n,Math.round(g.p[0]*256),true)
         view.setInt16(n+2,Math.round((g.p[1]+floorY)*256),true)
@@ -250,7 +311,8 @@ export function roundMesh (read,cx,cz,far = false) {
         view.setUint8(n+6,layer)
         view.setUint8(n+7,Math.round(g.ao*85))
         for (let k=0;k<3;k++) view.setInt8(n+8+k,small(g.d[k]/pushScale))
-        view.setInt8(n+11,marks)
+        // 32 marks a slope, which has no edges to catch the light.
+        view.setInt8(n+11,marks|(g.smooth>.5 ? 32 : 0))
         for (let k=0;k<3;k++) view.setInt8(n+12+k,small(g.n[k]*127))
         view.setInt8(n+15,small(g.hard*127))
         n += stride

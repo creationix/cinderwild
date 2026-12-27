@@ -52,3 +52,27 @@ for (let i=0;i<mesh.length/stride;i++) if (view.getUint8(i*stride+6)===blocks.oa
   assert.ok(under>=256*6,'ground under a tree: '+under)
   assert.equal(cave,0,'no cave faces')
 }
+
+// Stairs of open ground come out as one even slope, facing one way, and the
+// turf runs down it. A cliff of the same ground keeps its stone.
+{
+  const at = n => (blocks[n].index+1)<<5|24
+  const hill = (x,y,z) => y<Math.floor(x/2)+4 ? at(y<Math.floor(x/2)+3 ? 'stone' : 'grass') : 0
+  const m = roundMesh(hill,0,0), v = new DataView(m.buffer,m.byteOffset)
+  let least = Infinity, most = -Infinity
+  for (let i=0;i<m.length/stride;i++) {
+    const o = i*stride, [x,y,z] = [0,1,2].map(k => v.getInt16(o+k*2,true)/256+v.getInt8(o+8+k)*pushScale)
+    if (x<2 || x>14 || z<2 || z>14 || y<floorY+2) continue
+    least = Math.min(least,y-x/2)
+    most = Math.max(most,y-x/2)
+    const n = [12,13,14].map(k => v.getInt8(o+k)/127)
+    assert.ok(n[0]<-.25 && n[1]>.75 && Math.abs(n[2])<.1,'faces up the hill: '+n)
+    assert.ok([blocks.grass[0],blocks.grass[2]].includes(v.getUint8(o+6)),'turf all the way down')
+  }
+  assert.ok(most-least<.75,'steps of a block shrink: '+(most-least))
+  const cliff = roundMesh((x,y,z) => y<(x<8 ? 4 : 20) ? at(y===3 && x<8 || y===19 ? 'grass' : 'stone') : 0,0,0)
+  const w = new DataView(cliff.buffer,cliff.byteOffset)
+  let stone = 0
+  for (let i=0;i<cliff.length/stride;i++) if (w.getUint8(i*stride+6)===blocks.stone[0] && w.getInt16(i*stride+2,true)>8*256) stone++
+  assert.ok(stone>1000,'bare cliff: '+stone)
+}
