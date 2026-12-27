@@ -59,7 +59,7 @@ const vert = `#version 300 es
   }
 `
 
-// The same surface, worn round. Far from the player it goes back to cubes.
+// The same surface, worn round. Farther off it is all facets.
 const roundVert = `#version 300 es
   precision highp float;
   uniform mat4 viewProjection;
@@ -86,11 +86,10 @@ const roundVert = `#version 300 es
     vec3 plain = side<2 ? vec3(out1,0.,0.) : side<4 ? vec3(0.,out1,0.) : vec3(0.,0.,out1);
     vec2 skinAt = side<2 ? vec2(-at.z*out1,-at.y) : side<4 ? vec2(at.x*out1,at.z) : vec2(at.x*out1,-at.y);
     if ((marks&8)!=0) skinAt = skinAt.yx;
-    float near = 1.-smoothstep(reach*.72,reach,length((at+offset).xz));
-    position = at+offset+push.xyz*${pushScale}*near;
-    normal = mix(plain,face.xyz/127.,near);
+    position = at+offset+push.xyz*${pushScale};
+    normal = face.xyz/127.;
     bend = distance(plain,normal);
-    hard = face.w/127.*near;
+    hard = max(face.w/127.,smoothstep(reach*.8,reach,length(position.xz)));
     uv = vec3(skinAt,skin.x);
     world = at+offset+whole;
     elevation = position.y+cameraY;
@@ -106,6 +105,7 @@ const frag = `#version 300 es
   uniform vec3 tint;
   uniform float lamp;
   uniform float gleam;
+  uniform bool facets;
   ${air}
 #ifdef SHADOWS
   uniform highp sampler2DShadow sunDepth;
@@ -156,6 +156,10 @@ const frag = `#version 300 es
     vec3 facet = normalize(cross(dFdx(position),dFdy(position)));
     normal = normalize(mix(normal,facet,hard*.8));
 #endif
+#if defined(SOFT) && !defined(ROUND)
+    vec3 normal = normal;
+    if (facets) normal = normalize(cross(dFdx(position),dFdy(position)));
+#endif
 #ifdef SOFT
     if (glassEdges<0) textureColor.rgb = painted(textureColor.rgb,uv,world,normal);
 #endif
@@ -174,7 +178,7 @@ const frag = `#version 300 es
     float shade = 0.;
 #ifdef SHADOWS
 #ifdef ROUND
-    const float lift = .17;
+    const float lift = .07;
 #else
     const float lift = .038;
 #endif
@@ -420,7 +424,6 @@ export default async function makeWorld (gl, seed, open = false) {
       for (const [id, column] of columns) {
         const distance = Math.hypot(column.x-x,column.z-z)
         activate(column,distance<=6,columnReady,columnGone)
-        if (column.round && distance>graphics().round+1) smooth(column)
         if (distance>radius+1) {
           if (far && column.edited) far.remember(column,surface)
           release(column)
@@ -471,7 +474,9 @@ export default async function makeWorld (gl, seed, open = false) {
     }
     ready({ program,uniforms })
     terrain(viewProjection,eyePos,attributes.data,uniforms.offset,Infinity,true)
+    if (soft) gl.uniform1i(uniforms.facets,1)
     far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
+    if (soft) gl.uniform1i(uniforms.facets,0)
     if (worn) {
       ready(worn)
       gl.uniform1f(worn.uniforms.reach,graphics().round*16-14)
@@ -480,23 +485,24 @@ export default async function makeWorld (gl, seed, open = false) {
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
-  function rounded (viewProjection,eyePos,{ spot,skin,push,face },offsetLocation) {
-    const all = [spot,skin,push,face]
+  function rounded (viewProjection,eyePos,{ spot,skin,push,face },offsetLocation,reach=Infinity) {
+    const all = [spot,skin,push,face].filter(a => a!==undefined)
     for (const a of all) gl.enableVertexAttribArray(a)
     for (const { x,z,round } of columns.values()) {
       if (!round?.count) continue
       offset[0] = x*16-eyePos[0]
       offset[1] = -eyePos[1]
       offset[2] = z*16-eyePos[2]
+      if (Math.abs(offset[0]+8)>reach+8 || Math.abs(offset[2]+8)>reach+8) continue
       let seen = false
       for (let y=floorY;y<ceiling && !seen;y+=16) seen = visible(viewProjection,offset[0],offset[1]+y,offset[2])
       if (!seen) continue
       gl.uniform3fv(offsetLocation,offset)
       gl.bindBuffer(gl.ARRAY_BUFFER,round.buffer)
       gl.vertexAttribPointer(spot,3,gl.SHORT,false,stride,0)
-      gl.vertexAttribPointer(skin,2,gl.UNSIGNED_BYTE,false,stride,6)
+      if (skin!==undefined) gl.vertexAttribPointer(skin,2,gl.UNSIGNED_BYTE,false,stride,6)
       gl.vertexAttribPointer(push,4,gl.BYTE,false,stride,8)
-      gl.vertexAttribPointer(face,4,gl.BYTE,false,stride,12)
+      if (face!==undefined) gl.vertexAttribPointer(face,4,gl.BYTE,false,stride,12)
       gl.drawArrays(gl.TRIANGLES,0,round.count)
     }
     for (const a of all) gl.disableVertexAttribArray(a)
@@ -534,7 +540,7 @@ export default async function makeWorld (gl, seed, open = false) {
   function cast (now,day,body,framebuffer,mobs) {
     // Headsets keep the small shadows they have always had.
     if (!graphics().shadows && !xr) return
-    shadows.update(now,day,body,framebuffer,terrain,mobs)
+    shadows.update(now,day,body,framebuffer,terrain,mobs,worn && rounded)
   }
 
   function dispose () {

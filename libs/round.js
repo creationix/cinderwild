@@ -5,19 +5,23 @@ import { floorY, layers } from './height.js'
 // Worn shapes for the ground near a player. Collision, building and saves
 // keep their cubes: this only moves corners a little. Each lattice point is
 // placed once, from the eight blocks around it, so the skin never tears.
-// How far a material wears [radius], how faceted it breaks [0 to 1], and how
-// unevenly it lies.
+// Natural ground also melts: steps between its blocks turn into slopes.
+// For each material: how far it wears [radius], how faceted it breaks
+// [0 to 1], how unevenly it lies and how much it melts [0 to 1].
 const natural = {
-  grass:[.30,0,.085], dirt:[.22,.25,.08], stone:[.20,.85,.10], snow:[.36,0,.08], sand:[.30,0,.06], leaves:[.38,.1,.13], fir:[.34,.15,.12],
-  basalt:[.16,.9,.09], granite:[.2,.85,.1], gabbro:[.18,.9,.1], shale:[.14,.9,.09], limestone:[.24,.5,.09], marble:[.2,.7,.08], sandstone:[.24,.4,.08],
-  ice:[.16,.8,.05], crystal:[.2,1,.1], moonGrass:[.30,0,.085], glowLeaves:[.38,0,.12], blueCap:[.40,0,.06], pinkCap:[.40,0,.06], goldCap:[.40,0,.06]
+  grass:[.46,0,.09,.95], dirt:[.42,.3,.09,.85], stone:[.44,.9,.13,.9], snow:[.47,.35,.10,1], sand:[.46,0,.07,.95], leaves:[.42,.1,.17,.75], fir:[.40,.2,.16,.7],
+  basalt:[.4,.9,.12,.8], granite:[.42,.9,.12,.8], gabbro:[.42,.9,.12,.8], shale:[.4,.9,.12,.8], limestone:[.42,.6,.11,.85], marble:[.42,.7,.1,.8], sandstone:[.42,.5,.1,.85],
+  ice:[.3,.8,.05,.5], crystal:[.2,1,.1,0], moonGrass:[.46,0,.09,.95], glowLeaves:[.42,0,.15,.75], blueCap:[.44,0,.07,.9], pinkCap:[.44,0,.07,.9], goldCap:[.44,0,.07,.9]
 }
 const trunk = { oakLog:[.26,0,0], moonwood:[.26,0,0], strippedOak:[.2,0,0] }
 const built = { cobblestone:[.16,.2,0], hay:[.2,0,0], pumpkin:[.3,0,0], stoneBrick:[.1,.5,0], mossBrick:[.12,.4,0], slateBrick:[.09,.5,0], redBrick:[.09,.5,0] }
 const kinds = blockNames.map(name => {
-  const [rho,hard,wobble] = natural[name] || trunk[name] || built[name] || [.07,.5,0]
-  return { rho, hard, wobble, natural:!!natural[name], through:name==='glass' || name==='stair', skins:blocks[name] }
+  const [rho,hard,wobble,melt = 0] = natural[name] || trunk[name] || built[name] || [.07,.5,0]
+  return { rho, hard, wobble, melt, natural:!!natural[name], through:name==='glass' || name==='stair', skins:blocks[name] }
 })
+// Ponds hold up their banks as if they were ground.
+kinds.push({ ...kinds[blocks.sand.index],through:true })
+export const pondVoxel = kinds.length<<5
 const W = 18, H = layers+2, area = W*W
 const cellAt = (x,y,z) => x+1+(z+1)*W+(y+1)*area
 const strides = [1,area,W]
@@ -41,7 +45,7 @@ function edge (cell,dim) {
   if (edgeDone[id]) return o
   edgeDone[id] = 1
   const p = (dim+1)%3, q = (dim+2)%3, P = strides[p], Q = strides[q]
-  let count = 0, u = 0, v = 0, rho = 0, hard = 0, first, seam = false
+  let count = 0, u = 0, v = 0, rho = 0, hard = 0, melt = 0, free = true, first, seam = false
   for (let i=0;i<4;i++) {
     const value = voxels[cell-(i&1 ? 0 : P)-(i&2 ? 0 : Q)]
     if (!value) continue
@@ -51,6 +55,8 @@ function edge (cell,dim) {
     v += i&2 ? -1 : 1
     rho += k.rho
     hard += k.hard
+    melt += k.melt
+    if (!k.natural) free = false
     if (first!==undefined && first!==kind && !(k.natural && kinds[first-1].natural)) seam = true
     first = kind
   }
@@ -59,7 +65,9 @@ function edge (cell,dim) {
   rho /= count
   const far = Math.hypot(u,v) || 1
   // u and v point to the open side.
-  const push = count===1 ? -rho*mid : count===3 ? rho*.16 : count===2 && seam ? -.018 : 0
+  if (!free) rho = Math.min(rho,.16)
+  const flow = free ? melt/count : 0
+  const push = count===1 ? -(rho*mid*(1-flow)+.25*flow) : count===3 ? rho*.16*(1-flow)+.25*flow : count===2 && seam ? -.018 : 0
   edges[o+p] = push*u
   edges[o+q] = push*v
   edges[o+3+p] = u/far
@@ -72,7 +80,7 @@ function corner (cell) {
   const o = cell*11
   if (cornerDone[cell]) return o
   cornerDone[cell] = 1
-  let count = 0, x = 0, y = 0, z = 0, rho = 0, hard = 0, wobble = 0, free = true
+  let count = 0, x = 0, y = 0, z = 0, rho = 0, hard = 0, wobble = 0, melt = 0, free = true, solid = 0
   for (let i=0;i<8;i++) {
     const value = voxels[cell-(i&1 ? 0 : 1)-(i&2 ? 0 : area)-(i&4 ? 0 : W)]
     if (!value) continue
@@ -84,6 +92,8 @@ function corner (cell) {
     rho += k.rho
     hard += k.hard
     wobble += k.wobble
+    melt += k.melt
+    solid |= 1<<i
     if (!k.natural) free = false
   }
   corners.fill(0,o,o+11)
@@ -98,9 +108,21 @@ function corner (cell) {
   }
   const d = near.map((n,i) => n+away[i]), all = d[0] && d[1] && d[2] ? 1.4 : 1
   const X = left+cell%W-1, Z = back+Math.floor(cell/W)%W-1, Y = Math.floor(cell/area)
+  // The middle of every crossing between ground and air near this point.
+  const flow = free ? melt/count : 0, net = [0,0,0]
+  if (flow) {
+    let crossings = 0
+    for (let i=0;i<8;i++) for (let k=0;k<3;k++) {
+      const other = i^(1<<k)
+      if (other<i || (solid>>i&1)===(solid>>other&1)) continue
+      crossings++
+      for (let q=0;q<3;q++) if (q!==k) net[q] += i>>q&1 ? .5 : -.5
+    }
+    if (crossings) for (let q=0;q<3;q++) net[q] /= crossings
+  }
   const far = Math.hypot(x,y,z) || 1
   for (let i=0;i<3;i++) {
-    corners[o+i] = d[i]*all
+    corners[o+i] = d[i]*all*(1-flow)+net[i]*flow
     corners[o+3+i] = [x,y,z][i]/far
     if (free) corners[o+8+i] = hash(X,Y,Z,i)*wobble/count
   }
@@ -120,10 +142,12 @@ function room (more) {
 const small = v => Math.max(-127,Math.min(127,Math.round(v)))
 // Sixteen bytes a vertex: the cube's own place, texture and shade, then how
 // far to move and the way the surface faces.
-export const stride = 16, pushScale = .4/127
+export const stride = 16, pushScale = .6/127
 
-// `read(x,y,z)` gives a voxel for X and Z from -1 to 16.
-export function roundMesh (read,cx,cz) {
+// `read(x,y,z)` gives a voxel for X and Z from -1 to 16. Far away only the
+// open ground is made, with its corners moved and no worn edges.
+const tops = new Int16Array(W*W)
+export function roundMesh (read,cx,cz,far = false) {
   left = cx*16
   back = cz*16
   n = 0
@@ -132,6 +156,11 @@ export function roundMesh (read,cx,cz) {
   voxels.fill(17<<5)
   for (let y=0;y<=layers;y++) for (let z=-1;z<=16;z++) for (let x=-1;x<=16;x++) {
     voxels[cellAt(x,y,z)] = y===layers ? 0 : read(x,y+floorY,z)
+  }
+  if (far) for (let z=0;z<W;z++) for (let x=0;x<W;x++) {
+    let y = layers-1
+    while (y>0 && !voxels[x+z*W+(y+1)*area]) y--
+    tops[x+z*W] = y
   }
   const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,ao:0 })), ao = [0,0,0,0]
   for (let y=0;y<layers;y++) for (let z=0;z<16;z++) for (let x=0;x<16;x++) {
@@ -143,6 +172,10 @@ export function roundMesh (read,cx,cz) {
       const N = side>>1, out = side&1 ? -1 : 1, front = cell+out*strides[N]
       const ahead = voxels[front]
       if ((!y && side===3) || ahead && !kinds[(ahead>>5)-1].through) continue
+      if (far) {
+        const fy = y+(N===1 ? out : 0)
+        if (fy+floorY<3 || tops[x+1+(N===0 ? out : 0)+(z+1+(N===2 ? out : 0))*W]>fy+10) continue
+      }
       const [A,B] = axes[side], a1 = strides[A], b1 = strides[B]
       const base = cell+(out>0 ? strides[N] : 0)
       const c = [corner(base),corner(base+a1),corner(base+b1),corner(base+a1+b1)]
@@ -152,11 +185,13 @@ export function roundMesh (read,cx,cz) {
       for (let i=0;i<4;i++) {
         const s = i&1 ? a1 : -a1, t = i&2 ? b1 : -b1, p = block(front+s), q = block(front+t)
         ao[i] = p+q===2 ? 0 : 3-p-q-block(front+s+t)
+        // A slope hides less light than a step.
+        ao[i] += (3-ao[i])*kind.melt*.6
       }
       let worn = false
       for (const i of e) if (edges[i] || edges[i+1] || edges[i+2]) worn = true
       for (const i of c) if (corners[i] || corners[i+1] || corners[i+2]) worn = true
-      const steps = worn ? 4 : 2
+      const steps = worn && !far ? 4 : 2
       for (let j=0;j<steps;j++) for (let i=0;i<steps;i++) {
         const g = grid[i+j*4], endA = i===0 || i===steps-1, endB = j===0 || j===steps-1, hiA = i>=steps/2, hiB = j>=steps/2
         const near = c[(hiA ? 1 : 0)+(hiB ? 2 : 0)], ea = e[hiB ? 1 : 0], eb = e[hiA ? 3 : 2]

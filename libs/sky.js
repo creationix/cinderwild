@@ -140,7 +140,7 @@ const frag = `#version 300 es
       vec2 at = d.xz/d.y*19.;
       float veil = smoothstep(.035,.16,d.y)*(1.-smoothstep(.0,.9,gloom));
 #ifdef SOFT
-      float under = smoothstep(.56,.70,bank(at)), side = smoothstep(.56,.70,bank(at*1.07));
+      float under = smoothstep(.55,.72,bank(at)), side = smoothstep(.55,.72,bank(at*1.05));
 #else
       float under = step(.635,bank(at)), side = step(.635,bank(at*1.07));
 #endif

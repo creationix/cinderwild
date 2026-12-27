@@ -13,7 +13,7 @@ const log = blocks.oakLog[0], leaf = blocks.leaves[0], fir = blocks.fir[0]
 const surface = h => h>=24 ? snow : h>=18 ? stone : grass
 
 // `edits` maps a column's "x,z" to its remembered { tops, kinds }.
-export function farTile (generate,tx,tz,step,edits) {
+export function farTile (generate,tx,tz,step,edits,soft = false) {
   const left = tx*tileSize, back = tz*tileSize
   const out = [], ranges = []
   const area = new Map()
@@ -56,16 +56,45 @@ export function farTile (generate,tx,tz,step,edits) {
     quad(4,[x0,y0,z1],[x1,y1,z1],layer,1)
     quad(5,[x0,y0,z0],[x1,y1,z0],layer,1)
   }
+  // Slopes: each corner takes the height between the four samples around it.
+  const topOf = c => c.h+(c.wet ? -.1 : 1)
+  const point = (i,j) => {
+    let sum = 0
+    for (const [a,b] of [[-1,-1],[0,-1],[-1,0],[0,0]]) {
+      const c = cell(i+a,j+b)
+      if (c.wet) return topOf(c)
+      sum += topOf(c)
+    }
+    return sum/4
+  }
+  function slope (i,j) {
+    const c = cell(i,j), layer = c.wet ? waterLayer : c.layer ?? surface(c.h)
+    const x0 = i*step+inset, z0 = j*step, h = [point(i,j),point(i+1,j),point(i,j+1),point(i+1,j+1)]
+    const at = k => out.push(x0+(k&1)*step,h[k],z0+(k>>1)*step,(layer&63) | (layer&64)<<15 | 2<<16 | 3<<19)
+    for (const k of Math.abs(h[0]-h[3])<Math.abs(h[1]-h[2]) ? [0,3,1,0,2,3] : [0,2,1,1,2,3]) at(k)
+    // Skirts hide the seam where finer or real ground begins.
+    const skirt = (p,q,side) => {
+      for (const [k,d] of side ? [[p,0],[p,5],[q,0],[q,0],[p,5],[q,5]] : [[p,0],[q,0],[p,5],[q,0],[q,5],[p,5]]) {
+        out.push(x0+(k&1)*step,h[k]-d,z0+(k>>1)*step,(layer&63) | (layer&64)<<15 | 2<<16 | 2<<19)
+      }
+    }
+    if (!i || step===4 && i%per===0) skirt(0,2,true)
+    if (i===n-1 || step===4 && i%per===per-1) skirt(1,3,false)
+    if (!j || step===4 && j%per===0) skirt(0,1,false)
+    if (j===n-1 || step===4 && j%per===per-1) skirt(2,3,true)
+  }
   const per = 16/step
   for (let cz=0;cz<4;cz++) for (let cx=0;cx<4;cx++) {
     const start = out.length/4
     for (let j=cz*per;j<(cz+1)*per;j++) for (let i=cx*per;i<(cx+1)*per;) {
+      if (soft && !cell(i,j).layer) { slope(i++,j); continue }
       const c = cell(i,j), layer = c.wet ? waterLayer : c.layer ?? surface(c.h)
       const top = c.h+(c.wet ? -.1 : 1)
       // One quad for a level run of the same ground.
       let end = i+1
       while (end<(cx+1)*per) {
         const d = cell(end,j)
+        if (soft && !d.layer) break
         if (d.h!==c.h || !d.wet!==!c.wet || (d.layer ?? surface(d.h))!==(c.layer ?? surface(c.h))) break
         end++
       }

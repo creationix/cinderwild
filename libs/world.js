@@ -3,7 +3,7 @@ import { crater, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks } from './blocks.js'
 import terrain, { index } from './chunk-data.js'
 import { seededRandom } from './noise.js'
-import { roundMesh, flatParts } from './round.js'
+import { roundMesh, flatParts, pondVoxel } from './round.js'
 
 const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
@@ -88,7 +88,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
         dirty.delete(c)
       }
       if (d > radius + 2) columns.delete(id)
-      if (d > near + 1) c.round = false
     }
     for (let i = -radius; i <= radius; i++) {
       for (let j = -radius; j <= radius; j++) {
@@ -218,15 +217,28 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
   // Worn shapes for the columns around the player, made after the plain ones.
   let near = 0
   function worn (c, meshes) {
-    c.round = true
-    const round = roundMesh((x,y,z) => y<floorY ? (blocks.stone.index+1)<<5 : meshData(c.x+(x>>4),c.z+(z>>4))[index(x&15,y,z&15)],c.x,c.z)
+    c.round = wanted(c)
+    const around = []
+    for (let j=-1;j<2;j++) for (let i=-1;i<2;i++) {
+      const o = column(c.x+i,c.z+j)
+      around.push(meshData(c.x+i,c.z+j),o.wet ??= new Set(o.pond))
+    }
+    const round = roundMesh((x,y,z) => {
+      const i = ((x>>4)+1+((z>>4)+1)*3)*2, slot = index(x&15,y,z&15)
+      return around[i][slot] || (around[i+1].has(slot) ? pondVoxel : 0)
+    },c.x,c.z,c.round===1)
     return { round, flat:flatParts(meshes) }
   }
+  // 2 is fully worn, 1 is the lighter shape for farther off.
+  function wanted (c) {
+    const far = Math.hypot(c.x-cx,c.z-cz)
+    return far<=near ? 2 : far>near+1 ? 1 : c.round || 1
+  }
   function plain () {
-    let best, d = near+.01
+    let best, d = Infinity
     if (near) for (const c of columns.values()) {
       const far = Math.hypot(c.x-cx,c.z-cz)
-      if (c.drawn && !c.round && far<d) { d = far; best = c }
+      if (c.drawn && far<d && c.round!==wanted(c)) { d = far; best = c }
     }
     return best
   }
@@ -353,7 +365,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       const present = slices & (1 << (index(0,y,0) >> 12))
       meshes.push(present ? build(c,y) : null)
     }
-    const shape = near && c.round ? worn(c,meshes) : null
+    const shape = near ? worn(c,meshes) : null
     const fragments = c.fragments
     c.fragments = null
     return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length || near) }

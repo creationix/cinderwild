@@ -22,7 +22,7 @@ float line (float at, float wide) { return smoothstep(wide,wide*.35,abs(at)); }
 vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   int layer = int(uv.z+.5);
   float a = wash(w);
-  vec3 grass = mix(vec3(.13,.37,.25),vec3(.50,.66,.22),smoothstep(.22,.78,a));
+  vec3 grass = mix(vec3(.21,.44,.24),vec3(.49,.63,.24),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
   vec3 earth = mix(vec3(.34,.20,.22),vec3(.60,.38,.29),a);
   if (layer==11) return grass;
   if (layer==12) {
@@ -38,14 +38,14 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   if (layer==33) return mix(vec3(.72,.82,.98),vec3(1.,.985,.95),smoothstep(.15,.7,a));
   if (layer==35) return mix(vec3(.82,.63,.45),vec3(.98,.86,.62),a*.7+.3*dab(vec3(w.x*2.,w.y*7.,w.z*2.)));
   if (layer==32 || layer==36) {
-    float tuft = smoothstep(.30,.70,dab(w*5.1)*.6+dab(w*2.3)*.4);
-    vec3 low = layer==32 ? vec3(.09,.31,.24) : vec3(.04,.20,.25), high = layer==32 ? vec3(.44,.64,.24) : vec3(.15,.45,.36);
+    float tuft = smoothstep(.15,.85,dab(w*5.1)*.55+dab(w*2.3)*.45);
+    vec3 low = layer==32 ? vec3(.15,.37,.24) : vec3(.07,.25,.28), high = layer==32 ? vec3(.42,.60,.25) : vec3(.16,.43,.37);
     return mix(low,high,tuft*.65+a*.35)*(.85+.25*max(0.,n.y));
   }
   if (layer==6 || layer==44 || layer==8) {
-    float bark = dab(vec3(w.x*7.,w.y*.8,w.z*7.));
+    float bark = dab(vec3(w.x*11.,w.y*.9,w.z*11.));
     vec3 c = layer==8 ? vec3(.80,.58,.38) : layer==44 ? vec3(.44,.30,.27) : vec3(.46,.29,.26);
-    return c*(.62+.55*bark+.12*a);
+    return c*(.74+.34*bark+.12*a);
   }
   if (layer==7 || layer==9) {
     float r = length(fract(uv.xy)-.5);
