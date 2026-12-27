@@ -9,7 +9,7 @@ import { floorY, layers } from './height.js'
 // For each material: how far it wears [radius], how faceted it breaks
 // [0 to 1], how unevenly it lies and how much it melts [0 to 1].
 const natural = {
-  grass:[.46,0,.09,.95], dirt:[.42,.3,.09,.85], stone:[.44,.9,.13,.9], snow:[.47,.35,.10,1], sand:[.46,0,.07,.95], leaves:[.42,.1,.17,.75], fir:[.40,.2,.16,.7],
+  grass:[.46,0,.09,.95], dirt:[.42,.3,.09,.85], stone:[.44,.9,.13,.9], snow:[.47,.35,.10,1], sand:[.46,0,.07,.95], leaves:[.48,0,.10,.55], fir:[.46,.05,.09,.5],
   basalt:[.4,.9,.12,.8], granite:[.42,.9,.12,.8], gabbro:[.42,.9,.12,.8], shale:[.4,.9,.12,.8], limestone:[.42,.6,.11,.85], marble:[.42,.7,.1,.8], sandstone:[.42,.5,.1,.85],
   ice:[.3,.8,.05,.5], crystal:[.2,1,.1,0], moonGrass:[.46,0,.09,.95], glowLeaves:[.42,0,.15,.75], blueCap:[.44,0,.07,.9], pinkCap:[.44,0,.07,.9], goldCap:[.44,0,.07,.9]
 }

@@ -27,15 +27,20 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   if (layer==11) return grass;
   if (layer==12) {
     // Turf hangs over the earth in uneven tongues.
+    // Where a step has melted into a slope, the turf runs on down it.
+    float slope = smoothstep(.22,.42,n.y+.16*(dab(w*2.1)-.5));
     float drop = fract(uv.y), hang = .20+.34*dab(vec3(w.x*4.3,2.,w.z*4.3));
-    return mix(grass*mix(1.,.72,drop/hang),earth*(.72+.28*smoothstep(hang,hang+.25,drop)),smoothstep(hang-.03,hang+.03,drop));
+    return mix(grass*mix(mix(1.,.72,min(1.,drop/hang)),1.,slope),earth*(.72+.28*smoothstep(hang,hang+.25,drop)),smoothstep(hang-.03,hang+.03,drop)*(1.-slope));
   }
   if (layer==13) return earth;
-  if (layer==10) {
+  if (layer==10 || layer==33) {
     float bed = dab(vec3(w.x*.35,w.y*2.1+2.*dab(w*.4),w.z*.35));
-    return mix(vec3(.36,.35,.49),vec3(.66,.62,.68),a*.6+bed*.4);
+    vec3 rock = mix(vec3(.36,.35,.49),vec3(.66,.62,.68),a*.6+bed*.4);
+    if (layer==10) return rock;
+    // Snow slides off what is steep and leaves the rock bare.
+    float lies = smoothstep(.18,.42,n.y+.22*(dab(w*.7)-.5));
+    return mix(rock,mix(vec3(.72,.82,.98),vec3(1.,.985,.95),smoothstep(.15,.7,a)),lies);
   }
-  if (layer==33) return mix(vec3(.72,.82,.98),vec3(1.,.985,.95),smoothstep(.15,.7,a));
   if (layer==35) return mix(vec3(.82,.63,.45),vec3(.98,.86,.62),a*.7+.3*dab(vec3(w.x*2.,w.y*7.,w.z*2.)));
   if (layer==32 || layer==36) {
     float tuft = smoothstep(.15,.85,dab(w*5.1)*.55+dab(w*2.3)*.45);

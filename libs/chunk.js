@@ -59,7 +59,7 @@ const vert = `#version 300 es
   }
 `
 
-// The same surface, worn round. Farther off it is all facets.
+// The same surface, worn round. Farther off its facets soften.
 const roundVert = `#version 300 es
   precision highp float;
   uniform mat4 viewProjection;
@@ -89,7 +89,7 @@ const roundVert = `#version 300 es
     position = at+offset+push.xyz*${pushScale};
     normal = face.xyz/127.;
     bend = distance(plain,normal);
-    hard = max(face.w/127.,smoothstep(reach*.8,reach,length(position.xz)));
+    hard = face.w/127.*(1.-.6*smoothstep(reach*.6,reach*2.,length(position.xz)));
     uv = vec3(skinAt,skin.x);
     world = at+offset+whole;
     elevation = position.y+cameraY;
@@ -155,13 +155,15 @@ const frag = `#version 300 es
     // Stone breaks in facets. Turf, snow and leaves stay smooth.
     vec3 facet = normalize(cross(dFdx(position),dFdy(position)));
     normal = normalize(mix(normal,facet,hard*.8));
+    vec3 lie = facet;
 #endif
 #if defined(SOFT) && !defined(ROUND)
     vec3 normal = normal;
     if (facets) normal = normalize(cross(dFdx(position),dFdy(position)));
+    vec3 lie = normal;
 #endif
 #ifdef SOFT
-    if (glassEdges<0) textureColor.rgb = painted(textureColor.rgb,uv,world,normal);
+    if (glassEdges<0) textureColor.rgb = painted(textureColor.rgb,uv,world,lie);
 #endif
     // Turn the light around outside edges, as if they were worn round. It fades
     // before the edge gets thinner than a pixel.
