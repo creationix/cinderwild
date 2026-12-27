@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createWorld } from '../libs/world.js'
 import terrain, { index } from '../libs/chunk-data.js'
-import { farTile, tileSize } from '../libs/far-mesh.js'
+import { farTile, tileSize, inset } from '../libs/far-mesh.js'
 import { stepFor } from '../libs/far.js'
 import { waterLayer } from '../libs/tiles.js'
 import { blocks } from '../libs/blocks.js'
@@ -40,12 +40,13 @@ for (const step of [4,8,16]) {
     if ((meta>>16&7)!==2) continue
     if (layer===waterLayer) { water++; continue }
     if (![blocks.grass[2],blocks.stone[0],blocks.snow[0]].includes(layer)) continue
-    const x = 4*tileSize+vertices[i]+step/2, z = 4*tileSize+vertices[i+2]+step/2
+    const x = 4*tileSize+vertices[i]-inset+step/2, z = 4*tileSize+vertices[i+2]+step/2
     assert.equal(vertices[i+1],generate.height(x,z)+1)
     tops++
   }
   assert.ok(tops>8)
   assert.ok([...vertices].every(Number.isFinite))
+  assert.ok(vertices.every((v,i) => i%4 || (v>=0 && v<128)))
 }
 
 // A tower built before its column unloaded still stands in the distance.
