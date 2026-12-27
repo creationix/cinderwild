@@ -33,5 +33,6 @@
   "boom-ice": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "ice"], "after": 300},
   "boom-rock": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "rock"], "after": 350},
   "boom-tnt": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [290, 297, 4, "fire"], "after": 420},
-  "barrage": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "barrage": true}
+  "barrage": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "barrage": true},
+  "forest-aloft": {"seed": "valley", "layout": "2", "hour": 15.5, "feet": [0, 58, 0], "flying": true, "camera": {"at": [7, 64, 9], "yaw": 38, "pitch": -45}}
 }

@@ -39,3 +39,16 @@ assert.equal(open.length,0,open.length+' open edges, first at '+open[0]?.at)
 for (let i=0;i<mesh.length/stride;i++) if (view.getUint8(i*stride+6)===blocks.oakPlanks[0]) {
   for (let k=0;k<3;k++) assert.ok(Math.abs(view.getInt8(i*stride+8+k)*pushScale)<.08)
 }
+
+// Far away the ground under a tall tree is still there, and a cave is not.
+{
+  const at = n => (blocks[n].index+1)<<5|24
+  const tree = (x,y,z) => y<=8 ? y===-9 || y===-8 ? 0 : at(y===8 ? 'grass' : 'stone') : y<=36 && x>=4 && x<=11 && z>=4 && z<=11 && y>28 ? at('fir') : 0
+  const far = roundMesh(tree,0,0,true), v = new DataView(far.buffer ?? far,far.byteOffset ?? 0,far.byteLength)
+  let under = 0, cave = 0
+  for (let i=0;i<v.byteLength/stride;i++) if (v.getUint8(i*stride+6)===blocks.grass[2]) {
+    under++
+  } else if (v.getUint8(i*stride+6)===blocks.stone[0]) cave++
+  assert.ok(under>=256*6,'ground under a tree: '+under)
+  assert.equal(cave,0,'no cave faces')
+}
