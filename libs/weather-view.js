@@ -4,8 +4,8 @@ import { funnel, radius, sway, tall } from './twister.js'
 // Drawn with the animals' batch: drops around the viewer, a bolt or two and
 // what a tornado carries. Each drop keeps its place in the world as the viewer moves.
 export const drops = 360
-const pieces = 84, trees = 4, litter = 54
-export const weatherBoxes = drops*2+pieces+trees*4+litter+4*18
+const pieces = 84, litter = 54
+export const weatherBoxes = drops*2+pieces+litter+4*18
 const wrap = (n,size) => ((n%size)+size)%size-size/2
 
 export function weatherView (box,weather,eye,now) {
@@ -48,7 +48,7 @@ export function weatherView (box,weather,eye,now) {
 
 const part = (i,k) => { const n = Math.sin(i*127.1+k*311.7)*43758.5; return n-Math.floor(n) }
 // What the wind has picked up: planks, earth and leaves climbing the funnel,
-// whole trees going round it, and litter racing in along the ground.
+// and litter racing in along the ground. wreck.js has the real pieces.
 function wreckage (put,f,t,eye) {
   if (!f) return
   // Nothing passes right in front of the eyes.
@@ -63,18 +63,6 @@ function wreckage (put,f,t,eye) {
     const kind = i%5
     box(x+sx+Math.sin(a)*r,y+up+.3,z+sz+Math.cos(a)*r,s*[1.5,.42,.46,.3,.95][kind],s*[.12,.38,.1,.3,.1][kind],s*[.3,.42,.4,.3,.6][kind],
       [0xb9834f,0x6d4630,0x5e9440,0x8b8b98,0x8a4a34][kind],a+t*2,t*(3+3*part(i,7))+i)
-  }
-  for (let i=0;i<trees;i++) {
-    const rise = (t*.045+i/trees)%1, up = 5+rise*24, h = up/tall, [sx,sz] = sway(h,t)
-    const a = i*2.4+t*(1.9-.3*i), r = radius(h)+3.2+i, s = size*Math.min(1,rise*7,(1-rise)*7)
-    const yaw = a+1.2, tilt = t*(1.1+.3*i)+i
-    // The way its trunk points, so the crown stays on the end.
-    const way = [Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)]
-    const limb = (along,w,tall,color) => box(x+sx+Math.sin(a)*r+way[0]*along*s,y+up+way[1]*along*s,z+sz+Math.cos(a)*r+way[2]*along*s,w*s,tall*s,w*s,color,yaw,tilt)
-    limb(0,.5,3.4,0x6b4632)
-    limb(-1.8,1.1,.5,0x583a2c)
-    limb(1.7,2.7,1.5,0x3f7a3a)
-    limb(2.8,1.7,1.1,0x5b9a42)
   }
   for (let i=0;i<litter;i++) {
     const near = (part(i,1)+t*(.28+.2*part(i,2)))%1, r = 14-11.5*near

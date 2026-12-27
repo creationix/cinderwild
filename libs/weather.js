@@ -1,5 +1,6 @@
 import { blocks } from './blocks.js'
 import { tall } from './twister.js'
+import { makeWreck } from './wreck.js'
 import { makeForecast, kinds } from './forecast.js'
 import { findStreams } from './streams.js'
 import { inRealm } from './realm-place.js'
@@ -228,13 +229,18 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       } else m.push = [(-dx*.7-dz)/d*3.4,(-dz*.7+dx)/d*3.4]
     }
   }
+  // Whole pieces go up with the funnel. See wreck.js.
+  const wreck = game.wreck = makeWreck(game,world,random,(x,y,z) => {
+    const k = kindAt(x,y,z)
+    return y>0 && k>=0 && !natural.has(k) && game.volley.safe(x,y,z)
+  },sound)
   // Rip loose blocks off from the top. Bare ground holds.
   function tear () {
     if (now<nextTear) return
     nextTear = now+150
     const cx = Math.floor(twister.p[0]), cz = Math.floor(twister.p[2])
-    let left = 16
-    for (let i=0;i<30 && left;i++) {
+    let left = 5
+    for (let i=0;i<14 && left;i++) {
       const a = random()*Math.PI*2, r = Math.sqrt(random())*3.6
       const x = cx+Math.round(Math.sin(a)*r), z = cz+Math.round(Math.cos(a)*r)
       if (!world.loaded(x,z)) continue
@@ -373,6 +379,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (by!==undefined && (by===0 ? gear.survival : game.coop?.players.get(by)?.survival!==false)) set('natural')
       freeze()
       advance(power>.5 ? api.twisterId : 0,dt)
+      wreck.update(now,dt,twister)
       spin()
       blaze()
       if (kind==='storm' && power>.6) lightning()
@@ -393,9 +400,12 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
         }
       }
       if (wet) for (const m of mobs.animals) if (m.burning>now && dries(m.p)) m.burning = 0
-    } else if (twister) {
-      if (now-twister.heard>1500) twister = null
-      else for (let i=0;i<3;i++) twister.p[i] += (twister.to[i]-twister.p[i])*Math.min(1,dt*8)
+    } else {
+      wreck.follow(dt)
+      if (twister && now-twister.heard>1500) {
+        twister = null
+        wreck.receive([],now)
+      } else if (twister) for (let i=0;i<3;i++) twister.p[i] += (twister.to[i]-twister.p[i])*Math.min(1,dt*8)
     }
     if (feet && home(feet)) {
       sweep()
@@ -414,7 +424,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   // Rain puts out a burning body, but not one still standing in lava.
   const dries = p => home(p) && exposed(...p) && !liquids.hot(...p.map(Math.floor))
   // The host sends the twister, which it steers, and any weather it forced.
-  function shared () { return {twister:twister?.p,weather:forced} }
+  function shared () { return {twister:twister?.p,weather:forced,wrecks:wreck.wrecks.length ? wreck.shared(now) : undefined} }
   function force (name) {
     if (name===forced || !(name===undefined || kinds.includes(name))) return
     forced = name
@@ -438,6 +448,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   function receive (data) {
     if (pending?.sent && (data.weather ?? 'natural')===pending.name) pending = undefined
     force(data.weather)
+    if (data.wrecks || wreck.wrecks.length) wreck.receive(data.wrecks,now)
     const p = data.twister
     if (!Array.isArray(p) || p.length!==3 || !p.every(Number.isFinite)) return
     twister ??= {p:[...p],born:now}
@@ -450,6 +461,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     caught = 0
     gear.toss = null
     twister = null
+    wreck.reset()
     passed = 0
     said = ''
   }
