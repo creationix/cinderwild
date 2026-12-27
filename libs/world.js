@@ -273,8 +273,19 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     })
   }
 
+  // Someone flying fast needs ground ahead more than a finer shape below.
+  let hurry = false, was, since = 0
+  function pace (eye) {
+    const now = performance.now(), seconds = (now-since)/1000
+    if (was && seconds<.25) return
+    hurry = !!was && seconds<1 && Math.hypot(eye[0]-was[0],eye[2]-was[2])>30*seconds
+    was = [...eye]
+    since = now
+  }
+
   return function next (eye, edits, range = 5, salvage, prediction, close = 0) {
     near = close
+    pace(eye)
     const x = Math.floor(eye[0] / 16), z = Math.floor(eye[2] / 16)
     if (x !== cx || z !== cz || range !== radius) {
       radius = range
@@ -304,7 +315,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     if (c && (!job || job.d>4 || nearest<=job.d)) dirty.delete(c)
     else if (job) {
       // Shape the ground underfoot before going on to the horizon.
-      const rough = job.d>16 && plain()
+      const rough = job.d>16 && !hurry && plain()
       if (rough) return { x:rough.x, z:rough.z, refine:true, ...worn(rough,slabs(rough)), more:true }
       queue.pop()
       c = column(job.x, job.z)
@@ -371,6 +382,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const shape = near ? worn(c,meshes) : null
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length || near) }
+    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }
   }
 }
