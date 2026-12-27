@@ -280,8 +280,9 @@ export function adventure (game,world,map,sound) {
     const boss=stage>=3 && (state.wins<5 || stage>=4) && state.wins<final
     fight.tick(boss ? lair(state.wins) : null,state,feet,now)
     if (fight.active) title=fight.hint
-    else if (game.town && gear.survival && now%12000<4200) {
-      // Every so often the compass swings to a letter or the bell story.
+    else if (game.town && gear.survival && state.tasks%8===7 && now%12000<4200) {
+      // Every so often the compass swings to a letter or the bell story, once
+      // the first tools are made.
       const lead=game.town.lead()
       if (lead) {
         title=lead.title

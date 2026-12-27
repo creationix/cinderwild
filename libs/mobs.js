@@ -13,6 +13,7 @@ import { makeTread } from './tread.js'
 import { households } from './council.js'
 import { inRealm } from './realm-place.js'
 import { native, watched, gust } from './realm-mobs.js'
+import { launchers } from './launchers.js'
 import { kins, wildlife } from './land-mobs.js'
 
 export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, snapper:6, bandit:8, ram:10 }
@@ -21,6 +22,8 @@ export const mobLimit = 14
 export const hostileLimit = 5
 // How long from one wave of hunters to the next, and how long each one lasts.
 const hunts = [70000,42000]
+// Fewer come for a player who is new, and none for a while after waking up.
+const fewer = 2, rest = 12000
 const tau = Math.PI * 2
 const ground = ofKind(turf+' moonGrass dirt redSand ash')
 const meadow = [[6, 17, 'sheep'], [11, 16, 'pig'], [8, 18, 'chicken'], [13, 15, 'villager'], [16, 27, 'villager'], [21, 10, 'villager']]
@@ -37,7 +40,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   const animals = []
   let caller
   const visitors=new Map()
-  let last, night = false, nextSpawn = 0
+  let last, night = false, nextSpawn = 0, fresh = false, restUntil = 0, down = false
   const healReady = new Map()
   const defeated = new Map()
   const stats = { hearts: maxHearts, gems: 0, immune: 0, respawn: 0, hit: 0, pickup: 0, swing: 0 }
@@ -129,7 +132,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     stats.hearts = maxHearts
     stats.gems = stats.immune = stats.respawn = stats.hit = stats.pickup = stats.swing = 0
     last = undefined
-    nextSpawn = 0
+    nextSpawn = restUntil = 0
     healReady.clear()
   }
 
@@ -194,7 +197,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   }
 
   function summon (m,eye,now) {
-    if (animals.filter(a=>a.hostile).length>=hostileLimit) return false
+    if (animals.filter(a=>a.hostile).length>=(fresh ? fewer : hostileLimit)) return false
     const count=animals.length
     spawn(Math.floor(m.p[0])+2,Math.floor(m.p[2]),'hopper',m.home+'/spawn',eye,now)
     return animals.length>count
@@ -255,7 +258,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     for (const [id, until] of defeated) if (now >= until) defeated.delete(id)
     for (const [id,until] of healReady) if (now>=until) healReady.delete(id)
     // The departing group must not use up the incoming group's slots.
-    let limit = (night ? hostileLimit : mobLimit) + animals.filter(m=>m.hostile!==night).length
+    let limit = (!night ? mobLimit : now<restUntil ? 0 : fresh ? fewer : hostileLimit) + animals.filter(m=>m.hostile!==night).length
     const calm = api.game?.weather?.calmAt?.(eye)
     if (!night && !calm && animals.length<limit) guides(eye,now)
     if (peaceful) return
@@ -433,13 +436,33 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     }
     return trail
   }
+  // New is a player with nothing to fight with who hasn't slept under a roof.
+  // Someone who just woke up doesn't find the same monsters around the bed.
+  function settleIn (now,eye) {
+    const story = api.game?.quest?.state
+    fresh = !!story && !(story.tasks&32) && !gear.durability.sword && !launchers.some(r=>gear.durability[r.id])
+    if (down && !stats.respawn) {
+      restUntil = now+rest
+      const others = [...api.game?.coop?.players.values() ?? []]
+      for (let i=animals.length;i--;) {
+        const {hostile,p} = animals[i], near = at => Math.hypot(at[0]-p[0],at[2]-p[2])<24
+        if (hostile && near(eye) && !others.some(o=>near(o.feet))) animals.splice(i,1)
+      }
+    }
+    down = !!stats.respawn
+  }
   function update (now, eye, lure, feet, isNight = false, peaceful = false, sun = [0,1,0]) {
     let trail=track(now,eye)
+    settleIn(now,eye)
     if (isNight !== night || peaceful !== shared) {
       if (peaceful !== shared) animals.length = 0
       shared = peaceful
       night = isNight
       if (night) trail = stats.trail = null
+      if (night && fresh && api.game.night) {
+        restUntil = now+rest
+        gear.notice('Night is here · Get under a roof',now)
+      }
       for (const m of animals) {
         m.departing = night && !m.hostile && m.place?.kind!=='cave'
         if (m.departing) {
@@ -496,7 +519,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const chasing = tactical ? !!prey && !fleeing : m.hostile && (gear.survival || m.angry) && feet && !fleeing && !stats.respawn &&
         distance < (aggressive ? 20 : 13) && (m.aquatic ? liquids.underwater(feet,.1) : Math.abs(feet[1] - p[1]) < 2.1)
       // At night they come looking for the player, in waves with a rest between.
-      const prowling = tactical && !chasing && !fleeing && !m.aquatic && night && now%hunts[0]<hunts[1] && gear.survival && !stats.respawn && distance>4
+      const prowling = tactical && !chasing && !fleeing && !m.aquatic && night && !fresh && now%hunts[0]<hunts[1] && gear.survival && !stats.respawn && distance>4
       if (!chasing) m.warning = m.charge = m.exposed = m.recover = 0
       const following = !m.hostile && m.type !== 'villager' && lure && distance < 13 && !fleeing
       const guiding = trail?.home===m.home && m.type==='fox' && !fleeing && now>=m.petUntil
@@ -528,7 +551,12 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         m.think = now+400
       } else if (chasing) {
         if (tactical) {
-          const ax=prey[0]-p[0],az=prey[2]-p[2]
+          const ax=prey[0]-p[0],az=prey[2]-p[2],apart=Math.hypot(ax,az)
+          // Two bodies don't share a spot: after a leap it backs off a step.
+          if (apart<1 && !m.push && m.grounded && !m.charge && !m.aquatic && Math.abs(prey[1]-p[1])<1.2) {
+            const way=apart>.05 ? [-ax/apart,-az/apart] : [Math.sin(m.x),Math.cos(m.x)]
+            m.push=way.map(n=>n*3.2)
+          }
           const harm=infight(m,now,feet)
           const hit=(time,n)=>{
             if (foe) return harm(foe,2*n)
@@ -710,8 +738,22 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     return nearest && { nearest, limit }
   }
 
+  // A swing also reaches whatever is right up against the player, which may be
+  // too low for the crosshair or hidden behind their own body.
+  function close (origin, direction) {
+    const at = [origin[0],origin[1]-1.6,origin[2]], flat = Math.hypot(direction[0],direction[2]) || 1
+    let nearest, best = 1.7
+    for (const m of animals) {
+      const x = m.p[0]-at[0], z = m.p[2]-at[2], d = Math.hypot(x,z)
+      if (!m.hostile || m.dead || d>=best || Math.abs(m.p[1]-at[1])>1.6 ||
+        (d>.7 && (x*direction[0]+z*direction[2])/(d*flat)<.2) || !clear(m.p,at)) continue
+      nearest = m
+      best = d
+    }
+    return nearest && { nearest,limit:best }
+  }
   function interact (origin, direction, hit, now, held = false, limit = 24, only, slack = 0) {
-    const body = target(origin, direction, hit, limit, slack)
+    const body = target(origin, direction, hit, limit, slack) || (only===null && close(origin,direction))
     const nearest = body?.nearest
     if (!nearest || (only && !only(nearest))) return false
     if (nearest.type==='villager' && body.limit>4.5) {
