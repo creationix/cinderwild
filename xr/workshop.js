@@ -6,6 +6,7 @@ const groups=[
   ['Magic','Fireball_wand Magic_missile Frost_wand Blizzard_staff Lava_staff Water_staff Gust_wand Rainbow_wand Tree_wand Meteor_staff'],
   ['Nature','Grass Dirt Leaves Fir Hay Pumpkin Snow Ice Sand Log Spruce Cherry'],
   ['Far lands','Gold_grass Heather Red_sand Red_rock Amber_leaves Scarlet_leaves Blossom Birch Cactus Ash Magma'],
+  ['Roofs','Thatch Clay_tiles Slate_tiles Jade_tiles'],
   ['Glowing','Moon_grass Moonwood Glow_leaves Blue_cap Pink_cap Gold_cap'],
   ['Rock','Stone Cobble Basalt Sandstone Limestone Shale Marble Granite Gabbro Crystal'],
   ['Building','Planks Timber Glass Step Masonry Moss Slate Brick Quartz Copper Patina Gold'],

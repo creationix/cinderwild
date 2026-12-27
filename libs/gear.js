@@ -43,7 +43,7 @@ const stone = new Set([blocks.stone, blocks.sandstone, blocks.redRock, blocks.ma
   blocks.stoneBrick, blocks.mossBrick, blocks.slateBrick, blocks.basalt, blocks.cobblestone, blocks.furnace, blocks.furnaceOn].map(b => b.index))
 const baseResource = kind => wood.has(kind) ? 'wood' : stone.has(kind) ? 'stone' : null
 const resources = new Map(materials.map(({name,kind})=>[name,
-  baseResource(kind) || (['Leaves','Fir','Hay','Glow leaves','Amber leaves','Scarlet leaves','Blossom','Cactus'].includes(name) ? 'fiber' :
+  baseResource(kind) || (['Leaves','Fir','Hay','Thatch','Glow leaves','Amber leaves','Scarlet leaves','Blossom','Cactus'].includes(name) ? 'fiber' :
   ['Copper','Patina'].includes(name) ? 'copper' :
   ['Sand','Crystal'].includes(name) ? name.toLowerCase() : null)]))
 for (const part of parts) resources.set(part.name,part.id)

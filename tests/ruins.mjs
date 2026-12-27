@@ -5,6 +5,7 @@ import { makeTopple } from '../libs/topple.js'
 import { tipped, ways } from '../libs/ruins.js'
 import { rotations } from '../libs/orientation.js'
 import { blocks } from '../libs/blocks.js'
+import { monuments } from '../libs/monuments.js'
 import { targetTower, tower as watchtower } from '../libs/landmarks.js'
 
 const { oakLog,leaves,oakPlanks,stone,grass,dirt,glass,cobblestone,treasure } = blocks
@@ -192,6 +193,19 @@ for (const [i,h] of lands.entries()) for (let seed=3;seed<11;seed++) {
   s.game.wreck.drop([[40,30,40,treasure.index,24]],s.now)
   s.run(3)
   assert.equal(s.at(40,10,40),treasure.index)
+}
+// And the great buildings, cut through above the door.
+for (const id of ['blossom','giants','moor','cinder']) {
+  const s = stage(), chests = () => s.list([treasure.index]).length
+  landmark(s,monuments[id],18)
+  const before = chests()
+  for (let a=-18;a<=18;a++) for (let c=-18;c<=18;c++) if (s.at(a,16,c)>=0) s.world.melt(a,16,c)
+  const above = s.list(Object.values(blocks).map(b=>b.index)).filter(p=>p[1]>16).length
+  s.run(12)
+  assert.ok(s.drops.reduce((n,d)=>n+d,0)>above*.95,id+' falls: '+s.drops+' of '+above)
+  assert.equal(chests(),before,id+' keeps its chests')
+  assert.equal(s.game.wreck.wrecks.length,0)
+  console.log(id,s.drops.slice(0,5).join(),'slowest frame',Math.round(s.worst))
 }
 // A hill stays, however well it is dug out.
 {

@@ -58,6 +58,12 @@ columns give way one by one as the real ones load, and changed columns keep
 their shape after they unload. Grass, moss and leafy tips come from the seed in
 `libs/world.js` and leave with the block they grow on.
 
+Each land has a great building of its own (`libs/monuments.js`): a gilded tomb in
+the dunes and mesas, a pagoda in the blossom and amber woods, a tree of huts in
+the meadow and among the giants, a feast hall in the snows, an arena on the
+steppe and by the pillars, a ruined abbey on the moor and a foundry in the
+cinders. `tests/monuments.mjs` walks into each and climbs its stairs.
+
 New and rebuilt worlds use layout 4: eleven lands, each a few hundred blocks
 across, with lakes, brooks, marshes, uneven ponds, rivers and falls.
 `libs/lands.js` lists the lands with their ground, trees and shape, and says
