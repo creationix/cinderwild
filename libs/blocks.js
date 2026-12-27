@@ -110,13 +110,19 @@ export const blocks = {
   birch: all(87),
   cactus: all(88),
   ash: all(89),
-  magma: all(90)
+  magma: all(90),
+  // Roofing. Steps of it are drawn as one slope.
+  thatch: all(91),
+  clayTile: all(92),
+  slateTile: all(93),
+  jadeTile: all(94)
 }
 // Names by what they are, for rules that hold for all of a kind.
 export const turf = 'grass goldGrass heather'
 export const foliage = 'leaves fir amberLeaves scarletLeaves blossom'
 // What the land is made of. It's drawn as smooth slopes, and walked as such.
 export const slopes = turf+' dirt stone snow sand basalt granite gabbro shale limestone marble sandstone ice moonGrass redSand redRock ash magma'
+export const roofing = 'thatch clayTile slateTile jadeTile'
 export const ofKind = names => new Set(names.split(' ').map(n => blocks[n].index))
 
 export const blockNames = Object.keys(blocks)

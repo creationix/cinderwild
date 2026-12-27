@@ -1,4 +1,4 @@
-import { blocks, blockNames, turf } from './blocks.js'
+import { blocks, blockNames, turf, roofing } from './blocks.js'
 import { faceMap } from './orientation.js'
 import { floorY, layers } from './height.js'
 
@@ -19,10 +19,12 @@ const trunk = { oakLog:[.26,0,0], moonwood:[.26,0,0], strippedOak:[.2,0,0], birc
 const built = { cobblestone:[.16,.2,0], hay:[.2,0,0], pumpkin:[.3,0,0], stoneBrick:[.1,.5,0], mossBrick:[.12,.4,0], slateBrick:[.09,.5,0], redBrick:[.09,.5,0] }
 // Crowns carry loose tufts of leaves, which break up their outline.
 const crowns = ['leaves','fir','glowLeaves','amberLeaves','scarletLeaves','blossom']
+// Roofs melt like ground, but lie even, and never count as land.
+const pitched = [.3,.1,0,1], tiled = roofing.split(' ')
 const kinds = blockNames.map(name => {
-  const [rho,hard,wobble,melt = 0] = natural[name] || trunk[name] || built[name] || [.07,.5,0]
+  const roof = tiled.includes(name), [rho,hard,wobble,melt = 0] = natural[name] || roof && pitched || trunk[name] || built[name] || [.07,.5,0]
   const crown = crowns.includes(name)
-  return { rho, hard, wobble, melt, crown, turf:turf.split(' ').includes(name), natural:!!natural[name], ground:melt>0 && !crown, open:crown || !!trunk[name], through:name==='glass' || name==='stair', skins:blocks[name] }
+  return { rho, hard, wobble, melt, crown, tiled:roof, turf:turf.split(' ').includes(name), natural:!!natural[name] || roof, ground:melt>0 && !crown && !roof, open:crown || !!trunk[name], through:name==='glass' || name==='stair', skins:blocks[name] }
 })
 // Ponds hold up their banks as if they were ground.
 kinds.push({ ...kinds[blocks.sand.index],ground:false,through:true })
@@ -307,7 +309,8 @@ export function roundMesh (read,cx,cz,far = false) {
       let worn = second>0
       for (const i of e) if (edges[i] || edges[i+1] || edges[i+2]) worn = true
       for (const i of c) if (corners[i] || corners[i+1] || corners[i+2]) worn = true
-      const steps = worn && !far ? 4 : 2
+      // A roof is flat from corner to corner.
+      const steps = worn && !far && !kind.tiled ? 4 : 2
       for (let j=0;j<steps;j++) for (let i=0;i<steps;i++) {
         const g = grid[i+j*4], hiA = i>=steps/2, hiB = j>=steps/2
         const near = c[(hiA ? 1 : 0)+(hiB ? 2 : 0)], ea = e[hiB ? 1 : 0], eb = e[hiA ? 3 : 2]

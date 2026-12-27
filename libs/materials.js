@@ -63,6 +63,10 @@ for (const [name,faces] of [['Snow',blocks.snow],['Basalt',blocks.basalt],
   ['Birch',blocks.birch],
   ['Cactus',blocks.cactus],
   ['Ash',blocks.ash],
-  ['Magma',blocks.magma]]) {
+  ['Magma',blocks.magma],
+  ['Thatch',blocks.thatch],
+  ['Clay tiles',blocks.clayTile],
+  ['Slate tiles',blocks.slateTile],
+  ['Jade tiles',blocks.jadeTile]]) {
   materials.push({ name, faces, kind: faces.index })
 }

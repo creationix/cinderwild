@@ -97,6 +97,19 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
     float joint = max(line(fract(row+.5)-.5,.09),line(fract(across+.5)-.5,.05));
     return mix(mean*(.86+.32*tone+.25*(a-.5)),mean*.55,joint);
   }
+  if (layer>=91 && layer<=94) {
+    // Roofs, in courses up the slope: straw, or round tiles one over another.
+    float side = abs(n.x)>abs(n.z) ? w.z : w.x, up = (abs(n.y)>.9 ? w.x+w.z-side : w.y)*(layer==91 ? 1.1 : 2.6);
+    float row = floor(up), at = up-row;
+    if (layer==91) {
+      float straw = dab(vec3(side*17.,up*1.3,row))*.6+dab(vec3(side*6.,up*.7,4.))*.4;
+      return mix(vec3(.52,.35,.17),vec3(.95,.76,.39),straw*.8+.2*a)*(.62+.38*smoothstep(0.,.3,at+.25*straw));
+    }
+    float x = side*2.2+.5*mod(row,2.), tone = fract(sin(row*41.3+floor(x)*17.7)*437.5), across = fract(x)-.5;
+    vec3 c = layer==92 ? vec3(.80,.38,.26) : layer==93 ? vec3(.45,.45,.54) : vec3(.20,.60,.52);
+    float lip = at-1.1*across*across;
+    return c*(.74+.34*tone+.24*(a-.5)+.16*at)*(.55+.45*smoothstep(-.02,.13,lip))*(1.-.25*line(abs(across)-.5,.07));
+  }
   if (layer==34 || layer==71 || layer==72 || layer==73 || (layer>=64 && layer<=70)) {
     vec3 mean = textureLod(blocks,uv,4.).rgb;
     if (layer>70) return tile;

@@ -23,10 +23,10 @@ const grassy = new Set([grass,tile.goldGrass,tile.heather])
 // cobblestone, then its roofs. Dry lands with no roof here build them flat.
 const local = {
   dunes:'quartz lemon quartz parquet redBrick', mesas:'redBrick tangerine spruce spruce stoneBrick',
-  steppe:'strippedOak oakPlanks oakLog hay redBrick hay', pillars:'stoneBrick quartz oakLog spruce mossBrick mossBrick',
-  blossom:'quartz roseTile cherry cherry stoneBrick teal', snows:'spruce oakLog oakLog spruce stoneBrick snow',
-  moor:'cobblestone stoneBrick oakLog spruce stoneBrick heather', giants:'oakLog spruce oakLog spruce mossBrick spruce',
-  amber:'birch strippedOak birch cherry cobblestone redBrick', cinder:'slateBrick stoneBrick patina copper slateBrick copper'
+  steppe:'strippedOak oakPlanks oakLog hay redBrick thatch', pillars:'stoneBrick quartz oakLog spruce mossBrick slateTile',
+  blossom:'quartz roseTile cherry cherry stoneBrick jadeTile', snows:'spruce oakLog oakLog spruce stoneBrick slateTile',
+  moor:'cobblestone stoneBrick oakLog spruce stoneBrick thatch', giants:'oakLog spruce oakLog spruce mossBrick thatch',
+  amber:'birch strippedOak birch cherry cobblestone clayTile', cinder:'slateBrick stoneBrick patina copper slateBrick slateTile'
 }
 const palettes = every.map(({ id }) => {
   if (!local[id]) return tile
@@ -387,7 +387,7 @@ export default function terrain (seed, open = false) {
 function cottage (u, v, stack, t, variant = 0) {
   const { oakLog,oakPlanks,cobblestone,flat } = t
   const wall = variant === 2 ? t.strippedOak : oakPlanks
-  const roof = t.roof ?? (variant === 1 ? oakLog : variant === 3 ? oakPlanks : t.strippedOak)
+  const roof = t.roof ?? [tile.thatch,tile.clayTile,tile.thatch,tile.slateTile][variant]
   const a = Math.abs(u)
   const b = Math.abs(v)
   if (a <= 4 && b <= 3) {

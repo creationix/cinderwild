@@ -131,6 +131,8 @@ extraTiles.push(...turf(0xb58f35),...turf(0x7d4a7c),
   tile((x,y,n) => shade(0x3b3840,n*.7)),
   tile((x,y,n) => (x*3+y*5+(x*y>>3))%11<3 ? 0x3a2226 : shade(0xff6a14,n*.9))
 )
+extraTiles.push(tile((x,y,n) => shade((x*7+(y>>2)*5)%6 ? 0xc89a45 : 0x8a642c,n*.8-(y%8===7 ? 34 : 0))),
+  ...[0xb5533a,0x56617c,0x2f8f7f].map(rgb => tile((x,y,n) => shade(rgb,n*.5-(y%4===3 || (x+(y>>2)*4)%8===0 ? 40 : 0)))))
 // Distant water. The shader paints it, so its pixels hardly matter.
 export const waterLayer = 32+extraTiles.length
 extraTiles.push(tile(() => 0x2f6fd0))

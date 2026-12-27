@@ -16,7 +16,7 @@ const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 const wool = ['ruby','tangerine','lemon','lime','teal','blue','violet','pink'].map(n => blocks[n].index)
 const brittle = new Set(['glass','ice',...foliage.split(' '),'glowLeaves','pumpkin','lantern','aquaLamp','roseTile','starTile'].map(n => blocks[n].index))
 const soil = new Set((turf+' dirt sand redSand snow ash').split(' ').map(n => blocks[n].index))
-const loose = new Set([...foliage.split(' '),'glowLeaves','hay','snow'].map(n => blocks[n].index))
+const loose = new Set([...foliage.split(' '),'glowLeaves','hay','thatch','snow'].map(n => blocks[n].index))
 
 // Every cell within r of the center, nearest layer first.
 function ball ([x,y,z],r,visit) {

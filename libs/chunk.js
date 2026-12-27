@@ -100,7 +100,7 @@ const roundVert = `#version 300 es
     tuft = vec3(vec2((marks>>5)&1,(marks>>6)&1)*2.-1.,0.);
     if ((marks&16)!=0) { tuft.z = 2.+face.w/127.; hard = 0.; }
     uv = vec3(skinAt,skin.x);
-    world = at+offset+whole;
+    world = position+whole;
     elevation = position.y+cameraY;
     ao = .35+.65*skin.y/255.;
     gl_Position = viewProjection*vec4(position,1.);
