@@ -4,11 +4,13 @@ import { liquidLimit } from './liquids.js'
 
 const mostSpray = 600
 
-// Each instance describes one exposed quad. The four sides only cover the
-// difference in height between neighbors, avoiding internal water walls.
+// Each instance describes one exposed quad. Neighbors share the height of the
+// corner between them, so a surface is one smooth sheet and never needs walls
+// inside it. `rim` holds those heights at -X-Z, +X-Z, -X+Z and +X+Z.
 const vertex = `#version 300 es
 in vec4 cell;
 in vec3 shape;
+in vec4 rim;
 uniform mat4 vp;
 uniform vec3 eye;
 uniform bool molten;
@@ -39,7 +41,8 @@ void main() {
   }
   vec3 p = cubeCorner(face, gl_VertexID, uv) + .5;
   uv = face >= 4 ? p.xz : vec2(face >= 2 ? p.z : p.x, p.y);
-  p.y = mix(shape.x, shape.y, p.y);
+  float lip = p.z < .5 ? (p.x < .5 ? rim.x : rim.y) : (p.x < .5 ? rim.z : rim.w);
+  p.y = p.y < .5 ? shape.x : lip;
   vec3 rel = cell.xyz - eye + p;
   way = rel;
   gl_Position = (shape.z<0.)==molten ? vp * vec4(rel, 1.0) : vec4(2.,2.,2.,1.);
@@ -98,7 +101,7 @@ void main() {
     vec3 r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
     float mirror = .10+.72*pow(1.-abs(look.y),3.);
     c = mix(c, mix(mist(r),haze*vec3(.46,.58,.98),smoothstep(.05,.8,r.y)), mirror);
-    c += gold()*2.2*smoothstep(.965,.998,dot(r,sun));
+    c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
     clear += .24*mirror;
     // Foam where water meets land, and a churning patch below a fall.
     vec2 at = fract(pixel)+.03125;
@@ -123,7 +126,7 @@ void main() {
 
 export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
-  const batch = instances(gl,attributes,[['cell',4],['shape',3]],liquidLimit*6+mostSpray)
+  const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray)
   const { data } = batch
   const flow = game.liquids
   // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
@@ -131,6 +134,7 @@ export function makeLiquidView (gl, game, world) {
   let version = -1, waterVersion = -1, n = 0, molten = false
   const origin = [0, 0, 0]
   const height = flow.height
+  const falling = cell => cell?.type==='water' && (cell.flow===4 || cell.spring)
   // A pond's slots never change, so find the ones with no water above once.
   const surfaces = new WeakMap()
   function surface (pond) {
@@ -146,6 +150,21 @@ export function makeLiquidView (gl, game, world) {
     molten = false
     origin[0] = Math.floor(eye[0])
     origin[2] = Math.floor(eye[2])
+    // The average over the water that meets at a corner, or all the way up
+    // where some of it goes on above.
+    function corner (cell, dx, dz) {
+      let sum = 0, count = 0
+      for (const [a,b] of [[0,0],[dx,0],[0,dz],[dx,dz]]) {
+        const n = flow.get(cell.x+a,cell.y,cell.z+b)
+        if (n?.type !== cell.type || (n.rain && !cell.rain)) continue
+        const h = height(n)
+        if (h >= 1) return 1
+        sum += h
+        count++
+      }
+      return count ? sum/count : .9
+    }
+    const rim = [.9,.9,.9,.9]
     function quad (cell, face, bottom, top, shore = 0) {
       data[n++] = cell.x - origin[0]
       data[n++] = cell.y
@@ -153,23 +172,24 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = face+shore*8
       data[n++] = bottom
       data[n++] = top
-      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.rain && cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
+      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.type==='lava' && cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
+      for (const h of rim) data[n++] = h
     }
     for (const cell of flow.cells.values()) {
       if (cell.type!=='water') molten = true
       const { x, y, z } = cell
       if (!game.loaded(x, z)) continue
       const top = height(cell)
+      if (top >= 1) rim.fill(1)
+      else for (let i=0; i<4; i++) rim[i] = corner(cell, i&1 ? 1 : -1, i&2 ? 1 : -1)
       let shore = 0
       if (cell.type==='water') {
         for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
         // Falling water lands here, on the ground or on a pool.
         for (const [dx,dz] of sides) {
-          const fall = flow.get(x+dx,y+1,z+dz)
-          if (fall?.type==='water' && !fall.source && !cell.rain && !world.solid(x+dx,y,z+dz)) shore |= 16
+          if (!cell.rain && falling(flow.get(x+dx,y+1,z+dz)) && !world.solid(x+dx,y,z+dz)) shore |= 16
         }
-        const above = flow.get(x,y+1,z)
-        if (above?.type==='water' && !above.source && (cell.source || world.solid(x,y-1,z))) {
+        if (!falling(cell) && falling(flow.get(x,y+1,z))) {
           for (let i=0;i<5 && spray<mostSpray;i++,spray++) quad(cell,6,i,0)
         }
       }
@@ -177,15 +197,19 @@ export function makeLiquidView (gl, game, world) {
       if (!flow.get(x, y - 1, z)) quad(cell, 5, 0, top)
       for (let i = 0; i < sides.length; i++) {
         const [dx, dz] = sides[i]
-        const bottom = height(flow.get(x+dx, y, z+dz))
+        const next = flow.get(x+dx, y, z+dz)
+        // Only the edge shows, or the part of a fall above the next surface.
+        if (next?.type === cell.type && (top < 1 || height(next) >= 1)) continue
+        const bottom = height(next)
         if (bottom < top) quad(cell, i, bottom, top)
       }
     }
+    rim.fill(.9)
     // Beyond the active area only the top of each pond is visible.
     for (const c of world.columns.values()) {
       if (c.active || !c.pond?.length) continue
       for (const slot of surface(c.pond)) {
-        if (n+7>data.length) break
+        if (n+11>data.length) break
         const x=c.x*16+(slot&15), y=slotY(slot), z=c.z*16+((slot>>4)&15)
         if (c.kinds[slot] || flow.missing(x,y,z)) continue
         let shore = 0

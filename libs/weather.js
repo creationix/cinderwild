@@ -371,7 +371,13 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (now>=next) {
         next = now+beat
         flow(wet)
+        liquids.raining = wet
         if (wet) {
+          liquids.rain(exposed)
+          for (let i=0;i<4;i++) {
+            const at = game.regrow?.puddle()
+            if (at && home(at) && at[1]<snowLine && liquids.cells.size<mostWater*2 && exposed(...at)) liquids.add(...at,1)
+          }
           snow()
           for (const [id,{p}] of game.flames) if (home(p) && !fierce(p) && exposed(...p)) game.flames.delete(id)
         }

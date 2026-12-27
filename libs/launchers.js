@@ -27,7 +27,7 @@ export const launchers = [
     does:'ice', r:4, hit:4, wet:true, speed:23, drop:3, range:44, wait:1100, form:'ball', size:.6, color:0x5cc6ff, core:0xeafcff, sound:'frost' },
   { id:'lavastaff', name:'Lava staff', icon:'🌋', uses:12, effect:'Leaves a spring of lava where it lands', cost:{handle:1, coil:1, copper:2, stone:4},
     does:'lava', hit:3, speed:18, drop:9, range:32, wait:900, form:'ball', size:.46, color:0xff4a12, core:0xffc02e, sound:'cast' },
-  { id:'waterstaff', name:'Water staff', icon:'💧', uses:16, effect:'Leaves a spring of water where it lands', cost:{handle:1, crystal:2, fiber:3},
+  { id:'waterstaff', name:'Water staff', icon:'💧', uses:16, effect:'Drops three blocks of water where it lands', cost:{handle:1, crystal:2, fiber:3},
     does:'water', hit:1, speed:20, drop:9, range:32, wait:700, form:'ball', size:.46, color:0x2f8cff, core:0xa6dcff, sound:'pour' },
   { id:'gust', name:'Gust wand', icon:'🌪', uses:32, effect:'Throws monsters · Aim at your feet to leap', cost:{handle:1, fiber:6, gems:1},
     does:'gust', r:5, hit:1, speed:30, drop:0, range:30, wait:600, form:'ball', size:.4, color:0xd4fff0, core:0x8ff0d2, sound:'gust' },

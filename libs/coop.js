@@ -9,7 +9,6 @@ import { worldId } from './character-save.js'
 import { roomCode } from './room-code.js'
 import { maxCharges, craterRadius } from './blast.js'
 import { materials } from './materials.js'
-import { liquidLimit } from './liquids.js'
 import { fireLimit } from './fire.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
@@ -80,7 +79,7 @@ export async function connect (code, seed, observer, shared = true, open = false
   let ended, retry
   let online = true, synced = hosting, closed = false, next = 0, version = -1
   let unlist, closeView, world, game, local, lastState, hostHour, offset = 0
-  let townVersion=-1, sentHeight=0
+  let townVersion=-1, sentHeight=0, nextWater=0
   const tickets=new Map()
   const players = new Map(), log = []
   const roster = document.querySelector('#peer-modes')
@@ -204,8 +203,9 @@ export async function connect (code, seed, observer, shared = true, open = false
       flames: Array.from(game.flames.values(), f => [f.p, game.now - f.start, f.surface])
     }
     if (game.town && (full || townVersion!==game.town.version)) data.towns=game.town.shared
-    if (full || version !== game.liquids.version) {
-      data.water = Array.from(game.liquids.cells.values()).filter(cell => !cell.natural)
+    // Moving water changes every tick. Five times a second looks the same.
+    if (full || (version !== game.liquids.version && performance.now()>=nextWater)) {
+      data.pools = game.liquids.pack()
       data.drained = Array.from(game.liquids.drained)
     }
     return data
@@ -228,9 +228,8 @@ export async function connect (code, seed, observer, shared = true, open = false
     for (const f of data.flames.slice(0,fireLimit)) {
       if (cell(f?.[0]) && Number.isFinite(f[1])) game.flames.set(f[0].join(), { p: f[0], start: now-f[1], surface: validPoint(f[2]) ? f[2] : null })
     }
-    if (Array.isArray(data.water)) {
-      game.liquids.replace(Array.isArray(data.drained) ? data.drained : [],
-        data.water.slice(0,liquidLimit).filter(w => w && cell([w.x,w.y,w.z]) && Number.isFinite(w.level)))
+    if (Array.isArray(data.pools)) {
+      game.liquids.replace(Array.isArray(data.drained) ? data.drained : [],game.liquids.unpack(data.pools))
     }
   }
   function command (op, p, a, b) {
@@ -459,13 +458,16 @@ export async function connect (code, seed, observer, shared = true, open = false
     if (hosting && (players.size || watched)) {
       const data = state(false)
       const key = JSON.stringify([data.charges,data.flames,data.piles])
-      if (key !== lastState || data.water || data.towns) {
+      if (key !== lastState || data.pools || data.towns) {
         if (room.members.size>1) room.broadcast(data)
         mirror(data)
       }
       townVersion=game.town?.version
       lastState = key
-      version = game.liquids.version
+      if (data.pools) {
+        version = game.liquids.version
+        nextWater = performance.now()+200
+      }
     }
   }
   function attach (terrain, blast, saved = terrain.saved) {

@@ -30,7 +30,7 @@ for (const [top, normal] of axes.entries()) {
         const bench = block === blocks.craftingTable
         assert.equal(meta & 63, block[bench ? 4 : 5])
         const local = [0,1,2].map(k => normal.reduce((sum, _, j) =>
-          sum + (data[i+j] - 0.5) * m[k*3+j], 0))
+          sum + (data[i+j] % 128 - 0.5) * m[k*3+j], 0))
         assert.equal((meta >> 6) & 31, 0.5 - local[1])
         assert.equal((meta >> 11) & 31, 0.5 + local[0] * (bench ? 1 : -1))
       }
