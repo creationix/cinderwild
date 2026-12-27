@@ -536,7 +536,7 @@ instead of a crater, falls don't hurt, and the ground throws you back up.
 Every launcher but the bow casts something harmless: butterflies, paper
 lanterns, sparks, koi that swim through the air, flowers or a fizzle. The
 heavy ones shoot a koi. None of it uses up shots. Creatures close by float
-for three seconds in a daze, unhurt, so swords, spears and bows do the
+for three seconds in a daze, unhurt, so swords and bows do the
 fighting. `libs/wonders.js` draws it all. Run `node tests/wonders.mjs`.
 
 The caves are as deep as those at home, timbered in moonwood, with growth
