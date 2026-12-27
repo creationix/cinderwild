@@ -1,7 +1,7 @@
 // Explosions keep their looks for a while, light the ground and then go.
 import assert from 'node:assert/strict'
 import { makeBooms, mostBooms, lasts } from '../libs/booms.js'
-import { gatherFires, most } from '../libs/firelight.js'
+import { gatherFires, fireFloats } from '../libs/firelight.js'
 
 const booms = makeBooms()
 booms.add([1,2,3],4,1000,'fire')
@@ -13,7 +13,7 @@ booms.add([0,0,0],3,1000)
 assert.deepEqual(booms.list.map(b=>b.look),[0,1,2,0])
 assert.equal(booms.light(booms.list[1],1000),0,'dust gives no light')
 // The nearest few light the ground, never more than the shaders hold.
-const list = new Float32Array(most*4), game = { booms,flames:new Map(),charges:[] }
+const list = new Float32Array(fireFloats), game = { booms,flames:new Map(),charges:[] }
 gatherFires(game,null,[0,0,0],1000,list)
 assert.ok(list[3]>10 && list.every(Number.isFinite))
 for (let i=0;i<40;i++) booms.add([i,0,0],5,1100)

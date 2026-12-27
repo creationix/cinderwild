@@ -31,7 +31,7 @@ import { graphics, makePace, stepDown } from './graphics.js'
 import { makeGlow } from './glow.js'
 import { makeTwisterView } from './twister-view.js'
 import { makeBoomView } from './boom-view.js'
-import { gatherFires, most } from './firelight.js'
+import { gatherFires, fireFloats } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -180,7 +180,7 @@ export default async function makeScene (gl, observer) {
     }
   }
   const view = makeBlastView(gl, blast, world.blocks)
-  const fires = new Float32Array(most*4)
+  const fires = new Float32Array(fireFloats)
   const slow = makePace()
   let glow
   const combat = !observer ? makeCombatView(gl, blast, seed) : null
@@ -283,7 +283,8 @@ export default async function makeScene (gl, observer) {
       if (glowing) glow ??= makeGlow(gl)
       day.gleam = glowing ? 1 : 0
       day.shafts = glowing && level.shafts ? 1 : 0
-      day.fires = level.fires ? gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires) : fires
+      const dark = positions.eyePos[1]<4 ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
+      day.fires = gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
       world.draw(viewProjection, positions, day)
       sky.draw(viewProjection, day, still.matches)
       mobs.draw(viewProjection, positions, day)

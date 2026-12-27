@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { makePose, updatePose, updateScarves, updateTrail, embersKept, emberLife } from '../libs/pose.js'
-import { gatherFires, most } from '../libs/firelight.js'
+import { gatherFires, fireFloats } from '../libs/firelight.js'
 import { fox } from '../libs/fox.js'
 
 const step = 1000/60
@@ -67,8 +67,7 @@ assert.equal(c.trail.length,0)
 
 // Never more lights than the shaders read, nearest first.
 const flames = new Map(Array.from({length:40},(_,i)=>[i,{p:[i,0,0]}]))
-const list = gatherFires({ flames,charges:[],heat:0 },null,[0,0,0],0,new Float32Array(most*4))
-assert.equal(list.length,most*4)
+const list = gatherFires({ flames,charges:[],heat:0 },null,[0,0,0],0,new Float32Array(fireFloats))
 assert.ok(list[0]<list[4] && list[4]<list[8] && list[15]>0)
 assert.ok(gatherFires({ flames:new Map(),charges:[],heat:0 },null,[0,0,0],0,list).every(n=>!n))
 

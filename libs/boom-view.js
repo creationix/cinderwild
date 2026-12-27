@@ -1,6 +1,7 @@
 import { air, createProgram, setAir } from './gl.js'
 import { lasts, puffs, sparks } from './booms.js'
 import { graphics } from './graphics.js'
+import { makeSmoke, rises } from './smoke.js'
 
 // An explosion: a white-hot heart that swells into rolling fire, cools into
 // smoke and climbs, with a ring of dust along the ground, a shock wave and
@@ -13,8 +14,10 @@ uniform vec3 middle;
 uniform float size;
 uniform float age;
 uniform float seed;
+// When a fire under a column of smoke went out.
+uniform float ended;
 uniform int look;
-// 0 smoke and fire, 1 dust along the ground, 2 sparks, 3 the shock wave, 4 the flash.
+// 0 smoke and fire, 1 dust along the ground, 2 sparks, 3 the shock wave, 4 the flash, 5 the smoke of a fire.
 uniform int part;
 out vec2 at;
 out vec3 position;
@@ -71,6 +74,16 @@ void main () {
     p.y += .25-size*.3;
     wide = size*(.5+3.4*(1.-exp(-age*4.5)));
     life = clamp(1.-age/.62,0.,1.);
+  } else if (part==5) {
+    // Each puff climbs, leans on the wind and spreads, then starts again.
+    float full = ${rises/1000}, t = mod(age+rand(2.)*full,full), from = age-t, k = t/full;
+    p += vec3(sin(a),0.,cos(a))*size*.45*rand(3.);
+    p.y += .5+t*(1.15+.35*rand(4.)+size*.12)-t*t*.04;
+    p.x += t*t*.075+.35*sin(t*1.3+seed)*k;
+    p.z += .5*sin(t*.9+seed*2.+from)*k;
+    wide = (.28+.30*rand(5.)+.10*size)*(1.+k*3.2);
+    life = from<0. || from>ended ? 0. : min(1.,1.15*(1.-k));
+    heat = max(0.,1.-k*4.5);
   } else {
     wide = size*2.6*(.7+age*3.);
     life = clamp(1.-age/.16,0.,1.);
@@ -120,7 +133,7 @@ float dab (vec3 p) {
 void main () {
   float r = length(at), a = 0., shine = 0.;
   vec3 c = vec3(1.);
-  if (part==0 || part==1) {
+  if (part==0 || part==1 || part==5) {
     if (r>1.) discard;
     // A lumpy ball: the noise rolls outward, so it boils.
     float z = sqrt(1.-r*r);
@@ -128,15 +141,18 @@ void main () {
     float broad = dab(ball*1.6+number-vec3(0.,age*.9,age*.5)), fine = dab(ball*4.1+number*2.-age*.7);
     float lump = broad*.65+fine*.35;
     float edge = z*.95+(lump-.5)*1.15;
+    if (part==5) edge = z*.9-.32+(lump-.5)*2.1;
     // Smoke tears open as it thins, from the edges in.
-    a = smoothstep(.12,.46,edge-(1.-life)*.75)*smoothstep(0.,.25,life);
+    a = smoothstep(.12,.46,edge-(1.-life)*(part==5 ? .45 : .75))*smoothstep(0.,.25,life);
     float side = .5+.5*dot(n,normalize(sun+vec3(0.,.4,0.)));
     vec3 dark = look==2 ? vec3(.46,.62,.80) : part==1 || look==1 ? vec3(.42,.31,.27) : vec3(.14,.12,.17);
     vec3 pale = look==2 ? vec3(.93,.98,1.) : part==1 || look==1 ? vec3(.84,.68,.53) : vec3(.55,.49,.52);
     float tone = smoothstep(.25,.85,side*.65+lump*.5);
     c = mix(dark,pale,tone)*mix(tint,vec3(1.),.2)+ember.r*vec3(.9,.45,.2)*side*side*tone;
     if (part==1) a *= .62;
-    float hot = part==1 || look==1 ? 0. : clamp(heat*1.25+(lump-.55)*1.1-(1.-z)*.35,0.,1.);
+    // The fire lights its own smoke from below.
+    if (part==5) { a *= .72*smoothstep(0.,.6,life); c += heat*vec3(.95,.36,.08)*(.6-.4*n.y); }
+    float hot = part!=0 || look==1 ? 0. : clamp(heat*1.25+(lump-.55)*1.1-(1.-z)*.35,0.,1.);
     if (hot>0.) {
       vec3 fire = look==2 ? mix(vec3(.20,.50,1.),vec3(.92,1.,1.),hot) :
         hot>.72 ? mix(vec3(1.,.80,.22),vec3(1.,.98,.82),(hot-.72)/.28) :
@@ -168,9 +184,12 @@ void main () {
 
 export function makeBoomView (gl,game) {
   let made
+  const smoke = makeSmoke()
   function draw (vp,{ eyePos },sky,calm) {
-    const list = game.booms?.list
-    if (!list?.length) return
+    const list = game.booms?.list ?? []
+    smoke.update(game.now,game.flames)
+    const fires = smoke.near(eyePos)
+    if (!list.length && !fires.length) return
     made ??= createProgram(gl,vertex,fragment)
     const { program,uniforms } = made, now = game.now
     const share = Math.min(1,.45+graphics().plants*.6)
@@ -184,6 +203,18 @@ export function makeBoomView (gl,game) {
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
     gl.disable(gl.CULL_FACE)
+    gl.uniform1i(uniforms.part,5)
+    gl.uniform1i(uniforms.look,0)
+    gl.uniform1i(uniforms.mark,0)
+    gl.colorMask(true,true,true,false)
+    for (const { p,n,seed,born,ended } of fires) {
+      gl.uniform3f(uniforms.middle,p[0]-eyePos[0],p[1]-eyePos[1],p[2]-eyePos[2])
+      gl.uniform1f(uniforms.size,Math.min(4,.8+.5*Math.sqrt(n)))
+      gl.uniform1f(uniforms.age,(now-born)/1000)
+      gl.uniform1f(uniforms.ended,Math.min(1e6,(ended-born)/1000))
+      gl.uniform1f(uniforms.seed,seed)
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.round(Math.min(30,12+4*Math.sqrt(n))*share))
+    }
     const far = b => Math.hypot(...b.p.map((v,i) => v-eyePos[i]))
     for (const b of [...list].sort((a,b) => far(b)-far(a))) {
       const age = (now-b.born)/1000

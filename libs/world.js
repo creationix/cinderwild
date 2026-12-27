@@ -10,7 +10,7 @@ const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
   blocks.barrel, blocks.barrelOpen, blocks.bookshelf, blocks.craftingTable,
   blocks.loom, blocks.musicBox, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair,
-  blocks.moonwood, blocks.glowLeaves, blocks.birch, blocks.amberLeaves, blocks.scarletLeaves, blocks.blossom
+  blocks.moonwood, blocks.glowLeaves, blocks.birch, blocks.hay, blocks.amberLeaves, blocks.scarletLeaves, blocks.blossom
 ].map(block => block.index + 1))
 
 // What grows on top of a block, as the plant's number and its chance.

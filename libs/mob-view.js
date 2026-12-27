@@ -19,8 +19,9 @@ import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl
 import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
 
 import { graphics } from './graphics.js'
+import { fireFloats } from './firelight.js'
 import { soft, styled } from './style.js'
-const noFires = new Float32Array(16)
+const noFires = new Float32Array(fireFloats)
 const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, glass:0xbceffe, cloth:0xecc376 }
 
 // One instanced batch for every animal, including feet, faces and hearts.

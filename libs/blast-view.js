@@ -251,9 +251,7 @@ export function makeBlastView (gl, game, terrain) {
       for (let i = 0; i < 3; i++) {
         const rise = (phase * 0.15 + i / 3 + 3) % 1
         const angle = phase * 0.36 + i * 2.1
-        const smoke = rise > 0.72
-        cube(p, (smoke ? 0.29 : 0.36) * (1 - rise * 0.74),
-          smoke ? 4 : 1 + i % 3, 0, Math.sin(angle) * 0.33,
+        cube(p, 0.36 * (1 - rise * 0.8), 1 + i % 3, 0, Math.sin(angle) * 0.33,
           0.47 + rise * 1.15, Math.cos(angle) * 0.33)
       }
     }

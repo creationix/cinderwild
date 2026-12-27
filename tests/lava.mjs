@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { makeBlast } from '../libs/blast.js'
 import { makeVolcano } from '../libs/volcano.js'
 import { makePlayer } from '../libs/player.js'
-import { gatherFires } from '../libs/firelight.js'
+import { gatherFires, fireFloats } from '../libs/firelight.js'
 import { full, lake } from '../libs/lava.js'
 import { blocks } from '../libs/blocks.js'
 import { index } from '../libs/height.js'
@@ -163,7 +163,7 @@ function stage (height,top=blocks.stone) {
 {
   const s = stage(()=>5)
   s.flow.lava.add(0,5,0,16)
-  const list = new Float32Array(16)
+  const list = new Float32Array(fireFloats)
   gatherFires(s.game,null,[0,7,0],1000,list)
   assert.ok(list[3]>4 && Math.hypot(list[0],list[1],list[2])<5)
 }

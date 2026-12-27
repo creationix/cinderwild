@@ -137,7 +137,14 @@ async function take (name) {
       const spots = s.burn.map(([x,z]) => { let y = 60; while (!scene.solid(x,y-1,z)) y--; return [x,y,z] })
       blast.charges.push({ p:spots.pop(),due:Infinity })
       setInterval(() => spots.forEach((p,i) => blast.flames.set('shot'+i,{ p,start:blast.now-2000,spread:true,surface:null })),10)
-      await wait(300)
+      await wait(s.smoke ?? 300)
+    }
+    // Real fire, set to the top block at each place and left to spread.
+    if (s.ignite) {
+      const { blast } = scene
+      for (const [x,z] of s.ignite) { let y = 60; while (!scene.solid(x,y-1,z)) y--; blast.flames.set(x+','+(y-1)+','+z,{ p:[x,y-1,z],start:blast.now,spread:false,surface:null }) }
+      const born = blast.now
+      while (blast.now-born<s.after) await wait(20)
     }
     // An explosion, stopped `after` ms in. It does its real damage.
     if (s.boom) {
@@ -160,6 +167,8 @@ async function take (name) {
     // Loose water on a small wall, to see a fall run away downhill.
     if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
     if (s.pour) await wait(3500)
+    // A pool of lava at the player's feet, or wherever `lava` says.
+    if (s.lava) { scene.blast.liquids.lava.add(...s.lava); await wait(1500) }
     if (s.heat) Object.defineProperty(scene.blast,'heat',{ get:() => s.heat })
     if (s.torch) scene.blast.gear.torch = true
     if (s.chase) window.cam = null
