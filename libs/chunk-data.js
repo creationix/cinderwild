@@ -176,7 +176,8 @@ export default function terrain (seed, open = false) {
     return { h,giant,density }
   }
 
-  function generate (cx, cz, water, flowers, lava) {
+  // `running` repeats the slots of `water` that belong to a river.
+  function generate (cx, cz, water, flowers, lava, running) {
     if (inRealm(cx*16)) return realm.build(cx,cz,water)
     const data = new Uint16Array(layers*256)
     const left = cx * 16
@@ -209,7 +210,10 @@ export default function terrain (seed, open = false) {
           beach = true
           depth = stream.d<stream.w ? stream.d<stream.w*.45 ? 2 : 1 : 0
           h = depth ? stream.level-depth : Math.max(h,stream.bank)
-          if (water) for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
+          if (water) for (let y=h+1; y<=h+depth; y++) {
+            water.push(index(x,y,z))
+            running?.push(index(x,y,z))
+          }
         }
         const a = x - site.x, b = z - site.z
         const u = site.turn === 1 ? -b : site.turn === 2 ? -a : site.turn === 3 ? b : a

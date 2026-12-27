@@ -277,7 +277,7 @@ export default async function makeWorld (gl, seed, open = false) {
       const old = columns.get(id)
       if (!old) far?.changed()
       const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
-        pond:pending.pond ?? old?.pond, lava:pending.lava ?? old?.lava, active:false }
+        pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false }
       columns.set(id,column)
       nearX = undefined
       if (old?.active) {

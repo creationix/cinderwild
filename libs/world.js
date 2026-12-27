@@ -60,9 +60,9 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     let entry = columns.get(id)
     if (!entry) {
       const pond = []
-      const flowers = []
+      const flowers = [], river = []
       const lava = []
-      entry = { id, x, z, data: generate(x, z, pond, flowers, lava), flowers, pond, lava, drawn: false }
+      entry = { id, x, z, data: generate(x, z, pond, flowers, lava, river), flowers, pond, river, lava, drawn: false }
       if (history.has(id)) for (const op of history.get(id)) {
         if (Array.isArray(op)) restoreImpact(entry.data,x,z,op)
         else for (const [slot,value] of op) entry.data[slot]=value
@@ -271,6 +271,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const remesh = c.drawn && dirty.size>0 && (!job || job.d>4)
     const pond = !c.drawn ? c.pond : undefined
     const lava = !c.drawn ? c.lava : undefined
+    const river = !c.drawn ? c.river : undefined
     const visibleData = preview.get(c) || c.data
     const flowers = []
     for (let i=0; i<c.flowers.length; i+=2) {
@@ -310,6 +311,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     }
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length) }
+    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length) }
   }
 }

@@ -4,14 +4,16 @@ import { slotY } from '../libs/height.js'
 import { liquidLimit } from '../libs/liquids.js'
 
 // Build a wide area once and check that every river holds its water.
-let cells = 0, falls = 0, most = 0
+let flowing = 0, cells = 0, falls = 0, most = 0
 for (const [seed,cx,cz] of [['valley',20,20],['ember',-24,18],['craft',22,-22]]) {
   const make = terrain(seed,3), columns = new Map(), water = new Set(), counts = new Map()
   const R = 12
   for (let i=-R;i<=R;i++) for (let j=-R;j<=R;j++) {
-    const ponds = []
+    const ponds = [], running = []
     const X = cx+i, Z = cz+j
-    columns.set(X+','+Z,make(X,Z,ponds,[],[]))
+    columns.set(X+','+Z,make(X,Z,ponds,[],[],running))
+    assert.ok(running.every(slot => ponds.includes(slot)))
+    flowing += running.length
     counts.set(X+','+Z,ponds.length)
     for (const slot of ponds) if (slotY(slot)>=0) water.add([X*16+(slot&15),slotY(slot),Z*16+(slot>>4&15)].join())
   }
@@ -39,6 +41,7 @@ for (const [seed,cx,cz] of [['valley',20,20],['ember',-24,18],['craft',22,-22]])
   }
 }
 assert.ok(cells>2000,'rivers exist')
+assert.ok(flowing>1500,'river slots are told apart from ponds')
 assert.ok(falls>10,'and fall')
 assert.ok(most<liquidLimit*.8,'most water nearby: '+most)
 
