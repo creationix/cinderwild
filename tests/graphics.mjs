@@ -35,9 +35,9 @@ assert.equal(graphics().level,'beautiful')
 assert.deepEqual(store,{})
 // Rounded shapes switch off and on, apart from the level.
 toggleShapes()
-assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[true,'true'])
-toggleShapes()
 assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[false,'false'])
+toggleShapes()
+assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[true,'true'])
 const run = (ms,seconds) => { const pace = makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
 assert.equal(run(16,60),0)
 assert.equal(run(40,8),0)

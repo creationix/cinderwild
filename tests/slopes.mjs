@@ -3,6 +3,7 @@ import { makePlayer } from '../libs/player.js'
 import { shapes } from '../libs/graphics.js'
 import { stairRotation } from '../libs/orientation.js'
 
+shapes.cubes = false
 // Land as steps: `ground(x,z)` is the height of its top.
 function land (ground, natural = true, roof = Infinity) {
   const solid = (x,y,z) => y<ground(x,z) || y>=ground(x,z)+roof
