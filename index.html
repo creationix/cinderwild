@@ -29,26 +29,25 @@
     <a class="play" href="/app/">Play Cinderwild ↗</a>
   </header>
   <main id="top">
-    <a class="title" href="/app/">
+    <section class="hero">
       <script>
         // The two title pictures take turns, an hour each, for everyone at once.
+        // The flame has its name at the bottom, which a wide, short window would hide.
         // Adding the image here, not swapping it, avoids a flicker and a second download.
-        const [picture, alt] = [
-          ['comet', 'Cinderwild. Pip dives through the evening sky trailing fire while the fox looks up'],
-          ['flame', 'Cinderwild. Pip holds up a flame beside the fox as a comet crosses the sky']
-        ][Math.floor(Date.now() / 3600000) % 2]
-        document.currentScript.after(Object.assign(new Image(1664, 936), {fetchPriority:'high', alt, src:`/landing/title-${picture}.webp`}))
+        {
+          const [picture, alt] = [
+            ['comet', 'Cinderwild. Pip dives through the evening sky trailing fire while the fox looks up'],
+            ['flame', 'Cinderwild. Pip holds up a flame beside the fox as a comet crosses the sky']
+          ][innerWidth * .52 > innerHeight ? 0 : Math.floor(Date.now() / 3600000) % 2]
+          const src = `/landing/title-${picture}.webp`, script = document.currentScript
+          script.parentNode.style.setProperty('--art', `url(${src})`)
+          script.after(Object.assign(new Image(1664, 936), {fetchPriority:'high', alt, src, className:picture}))
+        }
       </script>
       <noscript><img src="/landing/title-comet.webp" width="1664" height="936" alt="Cinderwild"></noscript>
-    </a>
-    <section class="hero">
-      <figure><img src="/landing/blast.webp" width="1050" height="650" alt="An explosion throws earth and TNT into the air in front of a burning house" data-seed="boom" data-time="17:00"></figure>
-      <div>
-        <small>A wild block world</small>
-        <h1>Land like<br>a comet<span>.</span></h1>
-        <p>Dive from the clouds and blow a crater where you hit. Carry fire everywhere you go. Dodge lightning, outrun tornadoes, then build something worth blowing up with your friends.</p>
-        <a class="play" href="/app/">Play Cinderwild →</a> <a href="#story">Read the story ↓</a>
-      </div>
+      <h1>Land like a comet<span>.</span></h1>
+      <p>Dive from the clouds and blow a crater where you hit. Dodge lightning, outrun tornadoes, then build something worth blowing up with your friends.</p>
+      <a class="play" href="/app/">Play Cinderwild →</a> <a href="#story">Read the story ↓</a>
     </section>
     <section id="controls" class="strip">
       <h2>How to play</h2>

@@ -23,14 +23,14 @@ nav a { color:#d8e6ed; padding:.45em 0 }
 header .play { padding:.58em 1em }
 section { width:min(90%,68rem); margin:auto; padding:3.8rem 0; border-bottom:1px solid var(--line) }
 img { display:block; width:100%; height:auto; border-radius:.6rem }
-/* The whole picture shows, so no letter of the name is ever cut off. */
-.title { display:block; background:#070d1c }
-.title img { display:block; width:min(100%,(100dvh - 5rem)*16/9); height:auto; aspect-ratio:16/9; margin:auto; border-radius:0 }
-.hero { width:100%; position:relative; min-height:min(72vh,42rem); display:grid; align-items:center; isolation:isolate; color:white }
-.hero figure,.hero img,.hero:after { position:absolute; inset:0; width:100%; height:100%; z-index:-2; border-radius:0; object-fit:cover; object-position:64% 58% }
-.hero:after { content:''; z-index:-1; background:linear-gradient(90deg,#071320ef 0%,#071320bb 31%,transparent 62%),linear-gradient(0deg,#0c192764,transparent 36%) }
-.hero div { width:min(90%,68rem); margin:auto }
-.hero p { max-width:min(44%,25rem); font-size:1.15em; text-shadow:0 1px 6px #000 }
+/* The picture runs edge to edge. On a short window it loses a little sky or
+   grass, from the side away from the name, so no letter is ever cut off. */
+.hero { width:100%; padding:0 0 2.6rem; position:relative; isolation:isolate; overflow:hidden; text-align:center }
+.hero:before { content:''; position:absolute; inset:auto -4rem -2rem; height:26rem; z-index:-1; background:var(--art,none) center bottom/cover; filter:blur(48px); opacity:.55; -webkit-mask:linear-gradient(#000 35%,transparent 85%); mask:linear-gradient(#000 35%,transparent 85%) }
+.hero img { height:clamp(44vw,100dvh - 4rem,56.25vw); object-fit:cover; object-position:top; border-radius:0; -webkit-mask:linear-gradient(#000 88%,transparent); mask:linear-gradient(#000 88%,transparent) }
+.hero img.flame { min-height:52vw; object-position:bottom; -webkit-mask:linear-gradient(#000 94%,transparent); mask:linear-gradient(#000 94%,transparent) }
+.hero h1 { font-size:clamp(2.5rem,5vw,4.6rem); margin:.2em 5% .2em; text-wrap:balance; text-shadow:0 2px 18px #071320 }
+.hero p { width:90%; max-width:36rem; margin:0 auto 1.1rem; color:#e6eef3; text-shadow:0 1px 8px #071320 }
 .hero a+a { margin-left:1em; color:white }
 .strip { padding:1.25rem 0; flex-wrap:wrap; gap:.55rem }
 .strip h2 { font-size:1.25rem; margin:0 }
@@ -71,20 +71,12 @@ dt+dd { color:var(--sun) }
   .split { grid-template-columns:1fr }
   .grid { gap:1rem }
   section { padding:2.4rem 0 }
-  .hero p { max-width:50% }
-  .hero img { object-position:60% center }
   .strip a { font-size:.9rem }
 }
 @media(max-width:650px) {
   header { position:static }
   :root { scroll-padding-top:1rem }
-  .hero { padding:0 0 2rem; display:block; min-height:0 }
-  .hero figure { position:relative; height:68vw }
-  .hero img { object-position:right center }
-  .hero:after { background:linear-gradient(transparent 44vw,var(--ink) 68vw) }
-  .hero div { margin-top:-.8rem }
   h1 { font-size:clamp(3.5rem,14vw,5rem) }
-  .hero p { max-width:100%; font-size:1rem }
   .hero .play { padding:.8em 1em }
   .hero a+a { margin-left:.5em; font-size:.9em }
   .grid,.grid.two { grid-template-columns:1fr }
