@@ -465,7 +465,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       lastState = key
       if (data.pools) {
         version = game.liquids.version
-        nextWater = performance.now()+200
+        nextWater = performance.now()+Math.max(200,(data.pools?.length ?? 0)/8)
       }
     }
   }

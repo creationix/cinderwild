@@ -2,7 +2,7 @@ import { editable, slotY } from './height.js'
 import { blocks } from './blocks.js'
 import { overlapsPlayer } from './player.js'
 
-export const liquidLimit = 3072
+export const liquidLimit = 4608
 const horizontal = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]
 const neighbors = [...horizontal, [0, 1, 0], [0, -1, 0]]
 // Water is looked up thousands of times a second, so cells use one exact
@@ -15,8 +15,12 @@ const name = (x, y, z) => x + ',' + y + ',' + z
 // one pool. A pool at rest costs nothing. Once something opens a way out, each
 // tick takes units from its highest water and gives them to the lowest place
 // it reaches. So a pond sinks evenly, falls fill from the bottom, and both
-// sides of a gap end up level. Nothing makes more of it but rain.
+// sides of a gap end up level. Only rain and springs make more of it.
 export const full = 8
+// A river keeps its level because springs in its bed refill it and whatever
+// rises above that level is carried off. An untouched river costs nothing.
+// Units a spring gives in a second, and what a river with none left loses.
+const springRate = 24, ebb = 120
 // Ticks a pool takes to empty through a good gap, more or less.
 const drainTicks = 100
 export function makeLiquids (world) {
@@ -67,6 +71,11 @@ export function makeLiquids (world) {
   const unsaved = new Map()
   // Where natural water is missing, for the rain to fill.
   const basins = new Map()
+  // River columns by x and z, with the height their water stands at. Falls and
+  // springs belong to a column of the world, and leave with it.
+  const beds = new Map(), springs = new Map(), falls = new Map()
+  const bed = (x, z) => beds.get(key(x, 0, z))
+  let nextSpring = 0, nextFall = 0, nextEbb = 0
   const lava = { queue: new Map(), range: 3, delay: 360, next: 0 }
   let version = 0
   const get = (x, y, z) => cells.get(key(x, y, z))
@@ -153,9 +162,12 @@ export function makeLiquids (world) {
   }
   // Rain streams and springs only look like water that flows.
   const pooled = cell => cell?.type === 'water' && !cell.rain && !cell.spring
+  // Above a river's own level, where its current carries water away.
+  const swept = (x, y, z) => beds.size > 0 && y >= bed(x, z)
+  const inBed = (x, y, z) => beds.size > 0 && y < bed(x, z)
   // Where water may go. Lava hardens beside it instead.
   function open (x, y, z) {
-    if (!editable(y) || !world.loaded(x, z) || world.solid(x, y, z)) return false
+    if (swept(x, y, z) || !editable(y) || !world.loaded(x, z) || world.solid(x, y, z)) return false
     const cell = get(x, y, z)
     return !cell || !!cell.rain
   }
@@ -264,6 +276,11 @@ export function makeLiquids (world) {
       // Falling water stays thin until what is below it fills up.
       if (level < (drop ? 3 : full)) offer(x, y, z, top(y, level), Math.min(4, (drop ? 3 : full) - level))
       for (const [a, , c] of horizontal) {
+        // A river falls to its next reach only for show, or it would drain.
+        if (swept(x + a, y, z + c) && level > 1 && !inBed(x, y, z) && !world.solid(x + a, y, z + c)) {
+          file(low, top(y, -2), { x: x + a, y, z: z + c, most: 4, at: top(y, -2), river: true })
+          h = Math.min(h, top(y, -2))
+        }
         if (!open(x + a, y, z + c)) continue
         if (open(x + a, y - 1, z + c)) offer(x + a, y, z + c, top(y, -2), 2)
         else if (level > 1) offer(x + a, y, z + c, top(y, 1), 4)
@@ -271,6 +288,7 @@ export function makeLiquids (world) {
       if (level >= full && open(x, y + 1, z)) offer(x, y + 1, z, top(y + 1, 0), 4)
     }
     const from = surface(body), reached = new Map()
+    let moved = false
     let left = Math.max(4, Math.min(48, Math.ceil(units / drainTicks)))
     while (left && low.size) {
       const list = low.get(h)
@@ -283,6 +301,14 @@ export function makeLiquids (world) {
       const pick = Math.floor(Math.random() * list.length), to = list[pick], { x, y, z } = to
       list[pick] = list[list.length - 1]
       list.pop()
+      if (to.river) {
+        from.take()
+        left--
+        moved = true
+        add(x, y, z, 1)
+        if (--to.most > 0) file(low, ++to.at, to)
+        continue
+      }
       const old = get(x, y, z)
       if (!pooled(old)) {
         if (cells.size >= liquidLimit) continue
@@ -292,7 +318,11 @@ export function makeLiquids (world) {
       reached.set(key(x, y, z), fill(x, y, z, (pooled(old) ? old.level : 0) + 1))
       if (--to.most > 0) file(low, ++to.at, to)
     }
-    if (!reached.size) return false
+    if (moved) for (const c of body) if (get(c.x, c.y, c.z) === c) {
+      wake(c)
+      break
+    }
+    if (!reached.size) return moved
     // Point the water near each way out toward it, for swimmers and the view.
     const ways = [...reached.values()], went = new Set(ways)
     for (let i = 0; i < ways.length && i < 400; i++) {
@@ -333,17 +363,102 @@ export function makeLiquids (world) {
       }
       const { body, units } = gather(first, seen)
       work += body.length
-      if (!level(body, units)) for (const c of body) if (c.flow !== undefined) {
+      if (!level(body, units)) rest(body)
+    }
+    nextWater = now + 100 * Math.max(1, work / 500)
+  }
+  function rest (body) {
+    const near = springs.size && body.every(c => c.level >= full - 1 || !inBed(c.x, c.y, c.z)) &&
+      body.some(c => springs.get(key(c.x, c.y, c.z))?.alive)
+    for (const c of body) {
+      if (c.flow !== undefined) {
         delete c.flow
         version++
       }
+      if (!inBed(c.x, c.y, c.z)) continue
+      // The current carries off what is over the brim. Once a fed river is
+      // all but full, it makes up the last ripple.
+      if (c.level > full || (near && c.level === full - 1)) fill(c.x, c.y, c.z, full)
     }
-    nextWater = now + 100 * Math.max(1, work / 500)
+  }
+  // Springs top up their own column whenever it is low, and the pool spreads it.
+  function feed (now) {
+    if (!springs.size || now < nextSpring) return
+    nextSpring = now + 250
+    const lost = []
+    for (const s of springs.values()) {
+      const { x, y, z } = s, top = bed(x, z) - 1
+      // It rises from the ground right under it, so digging that out ends it.
+      s.alive = world.solid(x, y - 1, z) && !world.solid(x, y, z)
+      if (!s.alive) lost.push(s)
+      else if (!(get(x, top, z)?.level >= full)) add(x, y, z, springRate / 4)
+    }
+    if (!lost.length || now < nextEbb) return
+    nextEbb = now + 2000
+    // A river whose springs are all gone runs dry.
+    const seen = new Set()
+    for (const { x, z, y } of lost) {
+      for (const [a, , c] of [[0, 0, 0], ...horizontal]) for (let h = y; h < bed(x, z); h++) {
+        const first = get(x + a, h, z + c)
+        if (!pooled(first) || seen.has(first)) continue
+        const { body } = gather(first, seen)
+        if (body.some(b => springs.get(key(b.x, b.y, b.z))?.alive)) continue
+        const from = surface(body.filter(b => inBed(b.x, b.y, b.z)))
+        for (let i = 0; i < ebb * 2 && from.height > -Infinity; i++) from.take()
+      }
+    }
+  }
+  // Water over the edge of a reach, for show. It stops when the edge is dry.
+  function cascade (now) {
+    if (!falls.size || now < nextFall) return
+    nextFall = now + 500
+    for (const { x, z, y, from, to } of falls.values()) {
+      const lip = get(from[0], y, from[1]), runs = pooled(lip) && lip.level > 1 && !world.solid(x, y, z)
+      let blocked = !runs
+      for (let h = y; h >= to; h--) {
+        const old = get(x, h, z)
+        blocked ||= world.solid(x, h, z)
+        if (blocked ? old?.fall : !old && cells.size < liquidLimit) {
+          if (blocked) cells.delete(key(x, h, z))
+          else cells.set(key(x, h, z), { x, y: h, z, type: 'water', level: full, source: false, rain: true, fall: true, flow: 4 })
+          version++
+        }
+      }
+    }
+  }
+  // Learn the river in a column, and find its springs and falls.
+  function addRiver (cx, cz, slots) {
+    if (!slots?.length) return
+    const floor = new Map()
+    for (const slot of slots) {
+      const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot), id = key(x, 0, z)
+      beds.set(id, Math.max(beds.get(id) ?? -Infinity, y + 1))
+      if (!(floor.get(id)?.y <= y)) floor.set(id, { x, y, z })
+    }
+    // One column in three has a spring, in the deep part near its middle.
+    if ((((cx + cz * 2) % 3) + 3) % 3 === 0) {
+      let best, score = -Infinity
+      for (const { x, y, z } of floor.values()) {
+        const s = 100 * (bed(x, z) - y) - Math.hypot(x - cx*16 - 7.5, z - cz*16 - 7.5)
+        if (s > score) { score = s; best = { x, y, z, alive: true } }
+      }
+      springs.set(key(best.x, best.y, best.z), best)
+    }
+    // A step can lie across the seam to a column that came earlier.
+    for (const { x, z } of floor.values()) for (const [a, , c] of horizontal) {
+      const here = bed(x, z), next = bed(x + a, z + c)
+      if (here > next) fall(x, z, x + a, z + c)
+      else if (here < next) fall(x + a, z + c, x, z)
+    }
+  }
+  function fall (x, z, a, c) {
+    const id = key(a, 0, c), y = bed(x, z) - 1
+    if (!(falls.get(id)?.y >= y)) falls.set(id, { x: a, z: c, y, from: [x, z], to: bed(a, c) })
   }
   // Puddles dry up. Anything deeper than a quarter of a block stays.
   function dry () {
     for (const c of cells.values()) {
-      if (!pooled(c) || c.natural || c.level > 2 || !world.solid(c.x, c.y - 1, c.z) || Math.random() > .06) continue
+      if (!pooled(c) || c.natural || c.level > 2 || inBed(c.x, c.y, c.z) || !world.solid(c.x, c.y - 1, c.z) || Math.random() > .06) continue
       fill(c.x, c.y, c.z, c.level - 1)
     }
   }
@@ -354,6 +469,7 @@ export function makeLiquids (world) {
     return horizontal.some(([a, , c]) => {
       const n = get(x + a, y, z + c)
       if (pooled(n)) return Math.abs(n.level - level) > 1
+      if (swept(x + a, y, z + c)) return level > 1 && !inBed(x, y, z) && !world.solid(x + a, y, z + c)
       return open(x + a, y, z + c) && (level > 2 || open(x + a, y - 1, z + c))
     })
   }
@@ -377,6 +493,12 @@ export function makeLiquids (world) {
     }
   }
   function add (x, y, z, units) {
+    // Over a river it falls in, and a full river carries it off.
+    if (swept(x, y, z)) {
+      y = bed(x, z)
+      while (y > 0 && !world.solid(x, y - 1, z) && !(get(x, y - 1, z)?.level >= full && pooled(get(x, y - 1, z)))) y--
+      if (swept(x, y, z)) return
+    }
     // It rests on top of whatever water is there.
     while (pooled(get(x, y, z)) && pooled(get(x, y + 1, z))) y++
     const old = get(x, y, z)
@@ -473,6 +595,8 @@ export function makeLiquids (world) {
       cells.delete(key(cell.x, cell.y, cell.z))
       version++
     }
+    for (const map of [springs, falls]) for (const [id, { x, z }] of map) if ((x >> 4) === cx && (z >> 4) === cz) map.delete(id)
+    if (beds.size) for (let i = 0; i < 256; i++) beds.delete(key(cx*16 + (i & 15), 0, cz*16 + (i >> 4)))
     for (const [id, [x, , z]] of basins) if ((x >> 4) === cx && (z >> 4) === cz) basins.delete(id)
     if (sources.length) sleeping.set(cx + ',' + cz, sources)
   }
@@ -495,7 +619,8 @@ export function makeLiquids (world) {
       for (let b=y-1;open(x,b,z);b--) trickle(x,b,z,3)
     }
   }
-  function columnReady (cx, cz, pond, pool) {
+  function columnReady (cx, cz, pond, pool, river) {
+    addRiver(cx,cz,river)
     addSources(cx,cz,pond,'water',full)
     addSources(cx,cz,pool,'lava',lava.range)
     const id = cx + ',' + cz
@@ -564,6 +689,8 @@ export function makeLiquids (world) {
     }
   }
   function update (now, fire, feet, eye) {
+    feed(now)
+    cascade(now)
     run(now)
     creep(now, fire, feet, eye)
   }
@@ -614,10 +741,14 @@ export function makeLiquids (world) {
     lava.queue.clear()
     unsaved.clear()
     basins.clear()
+    beds.clear()
+    springs.clear()
+    falls.clear()
+    nextSpring = nextFall = nextEbb = 0
     nextWater = nextSave = nextDry = lava.next = 0
     version++
   }
-  const api = { raining: false, rain, pack, unpack, save, add, displace, scoopable, scoop, trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
+  const api = { raining: false, springs, rain, pack, unpack, save, add, displace, scoopable, scoop, trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
     get version () { return version },
     wet: (x, y, z) => touches(x, y, z, 'water'),
     hot: (x, y, z) => touches(x, y, z, 'lava') || get(x, y, z)?.type === 'lava' }
