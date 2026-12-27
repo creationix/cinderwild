@@ -6,6 +6,7 @@ import { powderStores } from './powder.js'
 import { miningPlan, materialSound } from './mining.js'
 import { fallDamage, makeMobs } from './mobs.js'
 import { makeLiquids } from './liquids.js'
+import { makeSplash } from './splash.js'
 import { orientation } from './orientation.js'
 import { materials } from './materials.js'
 import { makeFire } from './fire.js'
@@ -120,7 +121,7 @@ export function makeBlast (world, sound = () => {}) {
     if (!impact) game.quest?.event('boom')
     world.edits.push(edit)
     if (guest!==undefined) world.publish?.()
-    liquids.blast(center,radius)
+    splash.blast(center,radius,liquids.blast(center,radius),now)
     game.town?.disaster(center,radius)
     game.regrow?.blast(center,radius,now)
     fire.blast(center,radius,now,style==='rock' || style==='ice')
@@ -142,6 +143,7 @@ export function makeBlast (world, sound = () => {}) {
   }
   mobs.game=game
   const volley = game.volley = makeVolley(game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt:p=>chargeAt(p),apply,sound })
+  const splash = game.splash = makeSplash(game,world,liquids,sound)
   const updatePiles = salvage(world,game)
   let lastMine = null, interacting = false
   function reset () {
@@ -152,6 +154,7 @@ export function makeBlast (world, sound = () => {}) {
     mobs.reset()
     fire.reset()
     liquids.reset()
+    splash.reset()
     volley.reset()
     game.piles.length = drops.length = charges.length = debris.length = fragments.length = 0
     game.mining = game.target = game.preview = null
@@ -314,6 +317,7 @@ export function makeBlast (world, sound = () => {}) {
       fire.update(now)
       if (stores) for (const q of charges) if (q.store && q.due!==Infinity) stores.consume(q)
     }
+    splash.update(now,mobs.stats.respawn ? null : feet,game.coop?.players)
     // Resolve live local and co-op blasts together before fire contact.
     // Compare distances in TNT units so the strongest simultaneous hit wins.
     if (feet && detonations.length) {
@@ -331,6 +335,7 @@ export function makeBlast (world, sound = () => {}) {
     if (feet && eye) {
       const stats = mobs.stats
       stats.swimming = !stats.respawn && liquids.underwater(feet, .15)
+      if (stats.swimming && stats.current) splash.push(stats.current,feet,now)
       game.dream?.tick(now,feet,world.solid)
       if (!stats.respawn && liquids.underwater(eye)) {
         if (stats.airUntil == null) game.dream?.under(now,feet)

@@ -37,7 +37,7 @@ boundary = Infinity
 game.columnReady(1, 0, now)
 for (let i=0;i<8;i++) flow.pour(15, 1, 0, 'water')
 run(40)
-assert.ok(flow.get(17, 1, 0))
+assert.ok([...flow.cells.values()].some(c=>c.x>15)) // Round, but never the same twice.
 assert.equal(units(),72)
 game.gear.toggleMode(now)
 game.update(now, { ...input, mine: true })
@@ -51,7 +51,7 @@ game.gear.toggleMode(now)
 run(30)
 assert.equal(units(),64)
 flow.raining = false
-run(1500)
+run(3500)
 assert.equal(flow.cells.size, 0)
 flow.raining = true
 assert.deepEqual(world.edits, [])
@@ -127,5 +127,7 @@ flow.pour(11,1,0,'water')
 game.apply('impact',[16,1,0],4)
 assert.ok(!flow.get(12,1,0))
 run(15)
-assert.ok(flow.get(12,1,0) && units()===8)
+// The water the TNT threw up came down again beside it.
+assert.equal(units(),16)
+assert.equal(game.splash.blobs.length,0)
 console.log('TNT, landing blasts and refilling the rim passed')

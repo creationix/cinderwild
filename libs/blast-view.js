@@ -118,6 +118,7 @@ void main() {
   } else {
     vec3 colors[6] = vec3[6](vec3(1,.95,.57), vec3(1,.55,.04), vec3(1,.19,.03),
       vec3(.27,.24,.24),vec3(.52,.33,.17),vec3(.68,.63,.55));
+    if (kind == 6 && paint.y > .5) colors[5] = mix(vec3(.10,.44,.86),vec3(.45,.82,1.),light-.54);
     color = vec4(colors[kind-1] * light,kind<=3 ? 1.-.7*gleam : 1.);
   }
 }`
@@ -158,7 +159,7 @@ export function makeBlastView (gl, game, terrain) {
   gl.uniform1i(uniforms.terrain, 1)
   gl.uniform3iv(uniforms['tiles[0]'], new Int32Array(blockNames.flatMap(name => blocks[name])))
   const batch = instances(gl,attributes,[['cube',4],['style',2]],
-    430 + stackLimit*3 + maxCharges*6 + maxFragments*3 + fireLimit*4)
+    720 + stackLimit*3 + maxCharges*6 + maxFragments*3 + fireLimit*4)
   const { data } = batch
   const label = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, label)
@@ -233,7 +234,12 @@ export function makeBlastView (gl, game, terrain) {
     }
     for (const d of game.debris) {
       const t = (now - d.born) / 1000
-      cube(d.p, d.size * Math.max(0, 1 - t), d.color, 0, d.vx * t, d.vy * t - 0.5 * d.gravity * t * t, d.vz * t)
+      cube(d.p, d.size * Math.max(0, 1 - t), d.color, d.wet ? 1 : 0, d.vx * t, d.vy * t - 0.5 * d.gravity * t * t, d.vz * t)
+    }
+    // Water in the air is a clump with drops strung out behind it.
+    for (const { p, v, units } of game.splash.blobs) {
+      const size = Math.min(.62, .2 + Math.cbrt(units / 8) * .16)
+      for (let i=0;i<3;i++) cube(p, size * (1 - i * .28), 6, 1, -.5 - v[0]*i*.03, -.5 - v[1]*i*.03, -.5 - v[2]*i*.03)
     }
     for (const d of game.fragments) {
       const t = (now - d.born) / 1000

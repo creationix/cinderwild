@@ -1,6 +1,7 @@
 import { slotY } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
+import { mostRings } from './splash.js'
 
 const mostSpray = 600
 
@@ -21,9 +22,24 @@ out vec2 uv;
 out vec3 way;
 flat out float kind;
 flat out float shade;
+out float swell;
+// Rings from splashes: middle, how far the crest has come, and its height.
+uniform int ripples;
+uniform vec4 rings[${mostRings}];
+uniform float levels[${mostRings}];
 ${cubeCorner}
+float lift(vec3 at) {
+  float sum = 0.;
+  for (int i=0;i<ripples;i++) {
+    if (abs(cell.y-levels[i]) > 2.) continue;
+    float d = distance(at.xz,rings[i].xy)-rings[i].z;
+    sum += rings[i].w*cos(d*1.5)*exp(-d*d*.12);
+  }
+  return sum;
+}
 void main() {
   int face = int(cell.w) & 7;
+  swell = 0.;
   shore = int(cell.w) >> 3;
   if (face == 6) {
     // A drop of spray hops up from the foot of a fall and sinks again.
@@ -42,7 +58,12 @@ void main() {
   vec3 p = cubeCorner(face, gl_VertexID, uv) + .5;
   uv = face >= 4 ? p.xz : vec2(face >= 2 ? p.z : p.x, p.y);
   float lip = p.z < .5 ? (p.x < .5 ? rim.x : rim.y) : (p.x < .5 ? rim.z : rim.w);
-  p.y = p.y < .5 ? shape.x : lip;
+  bool upper = p.y > .5;
+  p.y = upper ? lip : shape.x;
+  if (upper && ripples > 0 && shape.z > 0. && lip < .999) {
+    swell = lift(cell.xyz+p);
+    p.y = max(.03,lip+swell);
+  }
   vec3 rel = cell.xyz - eye + p;
   way = rel;
   gl_Position = (shape.z<0.)==molten ? vp * vec4(rel, 1.0) : vec4(2.,2.,2.,1.);
@@ -58,6 +79,7 @@ in vec3 way;
 flat in float kind;
 flat in float shade;
 flat in int shore;
+in float swell;
 uniform float time;
 uniform vec3 tint;
 uniform vec3 eye;
@@ -113,6 +135,7 @@ void main() {
     float lap = .10+.07*sin(t*1.1+pixel.x*2.3+pixel.y*1.9);
     if ((shore&16)!=0 && fract(sin(dot(pixel+floor(t*5.)*.37,vec2(12.99,78.23)))*43758.5)>.45) near = 0.;
     if (near<lap && !lit) { c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62); clear = .84; }
+    c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55));
   } else if (!lava && wave > .9) c = mix(c,vec3(.86,.95,1.)*tint,.4);
   if (!lava) c += vec3(.55,.62,.60)*warmth(way,vec3(0.,1.,0.));
   if (lit) {
@@ -233,6 +256,7 @@ export function makeLiquidView (gl, game, world) {
     gl.uniform1f(uniforms.gleam,sky.gleam || 0)
     gl.uniform1f(uniforms.glow,Math.min(1,Math.max(0,(.12-sky.sun[1])*5)))
     gl.uniform1f(uniforms.time, (game.now % 60000) / 1000)
+    ripple()
     // Lava is solid and marks its own glow. Water blends over that mark.
     if (molten) {
       gl.uniform1i(uniforms.molten,1)
@@ -243,6 +267,19 @@ export function makeLiquidView (gl, game, world) {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
     batch.draw(n, 6)
     gl.disable(gl.BLEND)
+  }
+  const crests = new Float32Array(mostRings*4), levels = new Float32Array(mostRings)
+  function ripple () {
+    const { rings, shape } = game.splash
+    rings.forEach((r,i) => {
+      const { front, height } = shape(r,game.now)
+      crests.set([r.x-origin[0],r.z-origin[2],front,height],i*4)
+      levels[i] = r.y
+    })
+    gl.uniform1i(uniforms.ripples,rings.length)
+    if (!rings.length) return
+    gl.uniform4fv(uniforms['rings[0]'],crests)
+    gl.uniform1fv(uniforms['levels[0]'],levels)
   }
   function dispose () {
     batch.dispose()

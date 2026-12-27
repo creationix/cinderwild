@@ -35,7 +35,10 @@ export function makeLiquids (world) {
   function missing (x,y,z) {
     return (drained.size && drained.has(name(x,y,z))) || craters.get((x>>4)+','+(z>>4))?.some(e=>inside(x,y,z,e))
   }
+  // Answers what water it took out, and how high any left beside it stands.
   function blast ([x,y,z],r) {
+    const lost = []
+    let near
     const sphere=[x,y,z,r]
     for (let i=(x-r)>>4;i<=(x+r)>>4;i++) {
       for (let j=(z-r)>>4;j<=(z+r)>>4;j++) {
@@ -61,9 +64,14 @@ export function makeLiquids (world) {
         if (c.natural && c.type==='water') basins.set(id,[c.x,c.y,c.z])
         unsaved.delete(id)
         cells.delete(id)
-      } else if (!world.remote && d<=(r+1)**2) wake(c)
+        if (pooled(c)) lost.push(c)
+      } else {
+        if (!world.remote && d<=(r+1)**2) wake(c)
+        if (d<=(r+4)**2 && pooled(c)) near = Math.max(near ?? -Infinity,c.y)
+      }
     }
     version++
+    return { lost, near }
   }
   // Pools to look at again, by any of their cells.
   let active = new Set(), nextWater = 0, nextSave = 0, nextDry = 0

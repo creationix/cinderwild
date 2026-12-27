@@ -459,7 +459,9 @@ are level. Water finds its way underground and up the other side too.
 Building in a pool pushes water aside. Puddles up to a quarter of a block
 deep dry up. Rain slowly refills drained ponds to their old level and leaves
 small lakes in the bottom of craters, both below Y 24. TNT and landing craters
-destroy the water inside the blast, and the rest pours in.
+throw the water they catch into the air. It lands as real water, and the rest
+pours in. Dives and blasts send rings across the surface that push swimmers.
+`libs/splash.js` runs both. Run `node tests/splash.mjs`.
 
 Rivers are fed by springs in their beds, and carry off whatever rises above
 their own level. Break a bank and the river floods the hole, runs low, then

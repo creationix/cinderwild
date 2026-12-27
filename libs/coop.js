@@ -400,7 +400,8 @@ export async function connect (code, seed, observer, shared = true, open = false
           if (!observer && e.length===4 && e[3]===0) game.confirmMine(e)
           if (e[3]) {
             if (synced && e[4]==='impact' && e[5]===room.id && e[3]>=16) world.confirmImpact(e)
-            game.liquids.blast(e,e[3])
+            const caught = game.liquids.blast(e,e[3])
+            if (synced) game.splash.blast(e,e[3],caught,game.now)
             if (synced && observer) game.burst(e.slice(0,3),game.now,true)
             else if (synced && e[5]!==room.id) game.detonate(e.slice(0,3),game.now,e[3])
           }
