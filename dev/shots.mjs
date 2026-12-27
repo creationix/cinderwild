@@ -108,6 +108,16 @@ async function take (name) {
       hold()
       setInterval(hold,15)
       await wait(1500)
+      // `dying` clears the sky and takes the picture that many ms later.
+      if (s.dying) { weather.set('clear'); await wait(s.dying) }
+    }
+    // Blocks kept burning in front of the player, and a crate of TNT.
+    if (s.burn) {
+      const { blast } = scene
+      const spots = s.burn.map(([x,z]) => { let y = 60; while (!scene.solid(x,y-1,z)) y--; return [x,y,z] })
+      blast.charges.push({ p:spots.pop(),due:Infinity })
+      setInterval(() => spots.forEach((p,i) => blast.flames.set('shot'+i,{ p,start:blast.now-2000,spread:true,surface:null })),10)
+      await wait(300)
     }
     // Loose water on a small wall, to see a fall run away downhill.
     if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
