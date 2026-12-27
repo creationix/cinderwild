@@ -89,7 +89,7 @@ const roundVert = `#version 300 es
     if ((marks&8)!=0) skinAt = skinAt.yx;
     position = at+offset+push.xyz*${pushScale};
     normal = face.xyz/127.;
-    bend = distance(plain,normal);
+    bend = (marks&48)==32 ? 0. : distance(plain,normal);
     hard = face.w/127.*(1.-.6*smoothstep(reach*.6,reach*2.,length(position.xz)));
     // A tuft's own corner, and a number from 1 to 3 that varies it.
     tuft = vec3(vec2((marks>>5)&1,(marks>>6)&1)*2.-1.,0.);
@@ -159,8 +159,8 @@ const frag = `#version 300 es
     vec3 normal = normalize(normal);
     // Stone breaks in facets. Turf, snow and leaves stay smooth.
     vec3 facet = normalize(cross(dFdx(position),dFdy(position)));
+    vec3 lie = normal;
     normal = normalize(mix(normal,facet,hard*.8));
-    vec3 lie = facet;
     if (tuft.z>.5) {
       // A spray of pointed leaves.
       float r = length(tuft.xy), turn = atan(tuft.y,tuft.x)+tuft.z*9.;
