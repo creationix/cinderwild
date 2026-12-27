@@ -122,6 +122,7 @@ export function makeBlast (world, sound = () => {}) {
     if (guest!==undefined) world.publish?.()
     liquids.blast(center,radius)
     game.town?.disaster(center,radius)
+    game.regrow?.blast(center,radius,now)
     fire.blast(center,radius,now,style==='rock' || style==='ice')
     detonate(p,now,radius,!impact || guest!==undefined || !!style)
     for (const other of charges) {

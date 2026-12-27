@@ -1,4 +1,4 @@
-import { floorY, ceiling, editable, word, bit, maskSize } from './height.js'
+import { floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
 import { crater, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks } from './blocks.js'
 import terrain, { index } from './chunk-data.js'
@@ -10,6 +10,7 @@ const wood = new Set([
   blocks.moonwood, blocks.glowLeaves
 ].map(block => block.index + 1))
 
+const regrown = ((blocks.grass.index+1)<<5)|24
 const key = (x, z) => x + ',' + z
 
 export function createWorld (seed, mesh, changes = new Map(), open = false) {
@@ -271,6 +272,17 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       if (visibleData[slot] >> 5 === blocks.grass.index+1 && !visibleData[slot+256]) {
         flowers.push(slot,c.flowers[i+1])
       }
+    }
+    // Only regrowth leaves unturned grass in a patch: a player's is turned to
+    // face them. So every device picks the same new flowers, with nothing sent.
+    const known = new Set(c.flowers.filter((_,i)=>i%2===0))
+    for (const op of history.get(c.id) || []) if (op instanceof Map) for (const [slot,value] of op) {
+      if (value!==regrown || visibleData[slot]!==value || known.has(slot)) continue
+      const roll = (Math.imul(slot+c.x*7919+c.z*104729,2654435761)>>>8)%35
+      const y = slotY(slot)+1
+      if (roll>4 || y>=ceiling || visibleData[index(slot&15,y,slot>>4&15)]) continue
+      known.add(slot)
+      flowers.push(slot,roll)
     }
     c.drawn = true
     // One bit per voxel, shared lifetime with the matching rendered column.

@@ -23,6 +23,7 @@ import { makeCombatView } from './hud.js'
 import { dreams } from './dream.js'
 import { inRealm } from './realm-place.js'
 import { makeWeather } from './weather.js'
+import { makeRegrow } from './regrow.js'
 import { kinds as forecasts } from './forecast.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
@@ -60,6 +61,7 @@ export default async function makeScene (gl, observer) {
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{sound:audio?.play,ambience:audio?.ambience,
     forced:forecasts.find(k=>k===params.get('weather') && (!coop || coop.hosting))})
+  const regrow=blast.regrow=makeRegrow(blast,world)
   const still=matchMedia('(prefers-reduced-motion: reduce)')
   let state, warned = false
   function banner (place) {
@@ -120,6 +122,7 @@ export default async function makeScene (gl, observer) {
         storage = await saveStore(prefix,[key,playerKey,medals,campaign,valley],syncNotice)
         if (prefix) {
           world.save = buildSave(storage,seed,!!coop,world,blast.liquids)
+          regrow.restore(world.save.impacts)
           town.bind(JSON.parse(storage.getItem(valley)),data=>{
             try { storage.setItem(valley,JSON.stringify(data)) } catch { saveFailed() }
           })
@@ -203,6 +206,7 @@ export default async function makeScene (gl, observer) {
         town.reset()
         town.save()
         weather.reset()
+        regrow.reset()
         blast.rebuild()
         if (!open) {
           // An older world moves to the open layout. Let the erased save
@@ -221,7 +225,10 @@ export default async function makeScene (gl, observer) {
         quest.tick(now,feet,viewYaw??yaw-Math.PI)
       }
       blast.update(now, action, feet, eye, landing)
-      if (landed && !blast.coop?.waiting) weather.update(now,feet)
+      if (landed && !blast.coop?.waiting) {
+        weather.update(now,feet)
+        regrow.update(now)
+      }
       town.save()
       if (ready) state.tick(now,day.time)
       updateWorld(eye)

@@ -332,6 +332,15 @@ X −122, Y 164, Z −58 to take out the observatory.
 Landing blasts hurt monsters and nearby players, ignite wood and set off
 TNT. The jumper takes fall damage only. Water cushions falls. A ready shield or
 temporary immunity can save your hearts while the ground still explodes.
+Craters turn green again but never fill in. After 45 seconds without another
+blast nearby, grass creeps over the bare dirt and rock from the rim, flowers
+open and a few saplings grow into trees within a minute or two of sprouting. From Y 24 up
+snow covers the ground instead, and moon grass grows in the glowing forest.
+A TNT crater takes under two minutes, a 14-block one about six. A block
+of leaves set on grass in a crater grows into a tree too. Blocks people placed
+stay as they are, and nothing grows under a roof. `libs/regrow.js` runs on the
+host, near the host, and changes one chunk at a time. New flowers follow from
+the regrown grass, so nothing more is sent or saved. Run `node tests/regrow.mjs`.
 The Playground saves buildings, mined blocks, craters and fluid sources
 automatically in this browser for each seed, shared between screen and XR.
 Each TNT or landing crater saves its center and radius once. Later block edits

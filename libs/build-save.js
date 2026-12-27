@@ -124,5 +124,12 @@ export function buildSave (storage, seed, shared, world, liquids) {
     const data = dirty.get(id) ?? JSON.parse(storage.getItem(prefix+id) || '{}')
     return data[index(x,y,z)]?.[0] != null
   }
-  return { changed, snapshot, flush, reset, sent () { pending = 0 } }
+  // The kind of block an edit last left here, or undefined.
+  function placed (x,y,z) {
+    const id = key(x,z)
+    const data = dirty.get(id) ?? JSON.parse(storage.getItem(prefix+id) || '{}')
+    const name = data[index(x,y,z)]?.[0]
+    return name ? blockNames.indexOf(name) : undefined
+  }
+  return { impacts, placed, changed, snapshot, flush, reset, sent () { pending = 0 } }
 }
