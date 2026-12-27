@@ -138,13 +138,13 @@ export function makeForecast (seed,forced,middle) {
     return twist<1 ? {kind:'tornado',seconds:Math.ceil(twist*30)} : next
   }
   // The darkest front in sight from under a clear sky: which way it lies, how
-  // wide it stands there and how dark it looks.
+  // wide it stands there, how dark it looks and how far off its near side is.
   function distant (hours,x,z) {
     const mine = chosen(x,z)
     let best, most = 0
     const look = (a,b,power) => {
       const d = Math.hypot(a-x,b-z), dark = power*(1-cover(d))*clamp((620-d)/220,0,1)
-      if (dark>most) { most = dark; best = [(a-x)/d,(b-z)/d,Math.min(1,core/d),dark] }
+      if (dark>most) { most = dark; best = [(a-x)/d,(b-z)/d,Math.min(1,core/d),dark,Math.max(60,d-core*.6)] }
     }
     if (forced && forced!=='clear' && middle) look(middle[0],middle[1],1)
     if (mine<1) for (const e of live(hours,x,z)) look(e.x,e.z,e.power*(e.kind==='storm' ? 1 : .7)*(1-mine))

@@ -66,7 +66,7 @@ export default async function makeScene (gl, observer) {
   blast.realm=gen.realm
   blast.dream=dreams(blast,gen)
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
-  const weather=blast.weather=makeWeather(blast,world,seed,{sound:audio?.play,ambience:audio?.ambience,
+  const weather=blast.weather=makeWeather(blast,world,seed,{land:gen.land,sound:audio?.play,ambience:audio?.ambience,
     forced:forecasts.find(k=>k===params.get('weather') && (!coop || coop.hosting))})
   const regrow=blast.regrow=makeRegrow(blast,world), topple=makeTopple(blast,world)
   const still=matchMedia('(prefers-reduced-motion: reduce)')
@@ -191,7 +191,8 @@ export default async function makeScene (gl, observer) {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
       weather.sense(coop?.hostHour ?? day.time ?? 0,now,eye)
-      day.update(now, coop?.hostHour, inRealm(eye[0]) && gen.realm.biome(eye[0],eye[2]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green)
+      day.update(now, coop?.hostHour, inRealm(eye[0]) && gen.realm.biome(eye[0],eye[2]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green, weather.cast)
+      day.thick = day.realm ? 0 : weather.thick
       day.ahead = weather.ahead
       if (observer) {
         quest.observe(now)

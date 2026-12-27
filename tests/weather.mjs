@@ -97,7 +97,7 @@ for (const hour of [0,12]) {
 }
 
 // Ground from a height function, with anything else set by hand.
-function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
+function stage (height,forced,{survival=true,top=blocks.grass,live=false,land}={}) {
   const cells = new Map(), key = (...p)=>p.join()
   const at = (x,y,z) => cells.get(key(x,y,z)) ?? (y<height(x,z) ? y===height(x,z)-1 ? top.index : blocks.dirt.index : -1)
   const wood = new Set([blocks.oakLog.index,blocks.oakPlanks.index,blocks.leaves.index])
@@ -116,7 +116,7 @@ function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
   const random = () => (rolls = (rolls*16807)%2147483647)/2147483647
   const game = makeBlast(world)
   if (game.gear.survival!==survival) game.gear.toggleMode(0)
-  const weather = game.weather = makeWeather(game,world,'test',{forced,random,ambience:(...a)=>{ heard = a }})
+  const weather = game.weather = makeWeather(game,world,'test',{forced,random,land,ambience:(...a)=>{ heard = a }})
   const feet = [.5,height(0,0),.5], eye = [.5,feet[1]+1.62,.5]
   let now = 1000
   return { game,world,weather,set,at,feet,eye,get now () { return now },get heard () { return heard },
@@ -370,10 +370,10 @@ assert.equal(t.world.edits.length+t.game.liquids.cells.size,0)
 
 // The drawing stays inside its share of the batch.
 let boxes = 0
-const busy = { power:1,kind:'storm',roof:()=>8,bolts:[0,1,2,3].map(i=>({p:[i,8,9],at:1000,seed:i})),twister:{p:[9,8,9],born:0} }
+const busy = { power:1,kind:'storm',formAt:()=>'rain',roof:()=>8,bolts:[0,1,2,3].map(i=>({p:[i,8,9],at:1000,seed:i})),twister:{p:[9,8,9],born:0} }
 weatherView((...b)=>{ boxes++; assert.ok(b.every(Number.isFinite)) },busy,[0,10,0],1100)
 assert.ok(boxes>200 && boxes<=weatherBoxes,boxes+' of '+weatherBoxes)
-weatherView(()=>assert.fail('dry'),{power:0,kind:'clear',roof:()=>8,bolts:[],twister:null},[0,10,0],1100)
+weatherView(()=>assert.fail('dry'),{power:0,kind:'clear',formAt:()=>'rain',roof:()=>8,bolts:[],twister:null},[0,10,0],1100)
 assert.equal(makeForecast('a','storm').alert(8),undefined)
 // High water freezes in any weather, and again after somebody melts it. Low
 // water stays open, and so does water beside lava or under a roof.
@@ -513,5 +513,78 @@ assert.equal(makeForecast('a','storm').alert(8),undefined)
   assert.equal(w.choice,'clear')
   w.receive({weather:'clear'})
   assert.equal(w.choice,'clear')
+}
+
+// What falls depends on the land: snow, dust and ash each do their own thing.
+{
+  const names = ['snows','dunes','cinder','meadow'], strip = x => ({ id:names[Math.max(0,Math.min(3,Math.floor((x+60)/30)))] })
+  for (const [id,label,said] of [['snows','Blizzard',/shoves/],['dunes','Dust storm',/glass/],['cinder','Ash storm',/lightning/],['meadow','Thunderstorm',/lightning/]]) {
+    t = stage(()=>8,'storm',{live:true,survival:false,land:()=>({id})})
+    t.run(6)
+    const w = t.weather
+    assert.equal(w.label,label)
+    assert.match(t.game.gear.message,said)
+    assert.ok(id==='meadow' ? w.thick===0 : w.thick>.01 && w.cast[w.form]===1,id+' '+w.thick)
+    assert.equal(w.wetAt(5,5),id==='snows' || id==='meadow')
+    assert.ok(w.underAt(5,5))
+    assert.equal(t.game.puddles.columns.size>0 && w.form!=='rain',false)
+    // The gale pushes in the open and not under a roof.
+    const push = () => { t.game.mobs.stats.current = [0,0,0]; w.update(t.now,t.feet); return Math.hypot(...t.game.mobs.stats.current) }
+    assert.equal(push()>.5,id==='snows' || id==='dunes',id+' wind')
+    t.set(0,12,0,blocks.stone)
+    assert.equal(push(),0)
+    let bolts = 0
+    t.run(30,()=>{ bolts = Math.max(bolts,w.bolts.length) })
+    assert.equal(bolts>0,id!=='snows',id+' lightning')
+    // Every kind of drop fits in the batch.
+    let n = 0
+    weatherView((...b)=>{ n++; assert.ok(b.every(Number.isFinite),id) },w,[0,10,0],t.now)
+    assert.ok(n>100 && n<=weatherBoxes,id+' '+n)
+  }
+  // Lightning makes glass of sand.
+  t = stage(()=>8,undefined,{top:blocks.sand,land:()=>({id:'dunes'})})
+  t.run(.1)
+  assert.equal(t.weather.strike(12,5,.9),'glass')
+  assert.equal(t.at(12,7,5),blocks.glass.index)
+  // Snow settles low down in the white reach, and nothing does in the dunes.
+  for (const [id,some] of [['snows',true],['dunes',false],['meadow',false]]) {
+    t = stage(()=>8,'rain',{land:()=>({id})})
+    t.run(20)
+    let white = 0
+    for (let x=-36;x<36;x++) for (let z=-36;z<36;z++) if (t.at(x,7,z)===blocks.snow.index) white++
+    assert.equal(white>20,some,id+' '+white)
+  }
+  // Fire burns on through dust and goes out in snow.
+  for (const [id,left] of [['dunes',1],['snows',0]]) {
+    t = stage(()=>8,'rain',{land:()=>({id})})
+    t.set(8,8,0,blocks.oakLog)
+    t.run(1)
+    t.game.apply('fire',[8,8,0],[8,9,0])
+    t.run(1.2)
+    assert.equal(t.game.flames.size,left,id)
+  }
+  // Over a border the weather turns a moment later, without flickering.
+  t = stage(()=>8,'storm',{live:true,survival:false,land:strip})
+  t.feet[0] = t.eye[0] = -20.5
+  t.run(5)
+  assert.equal(t.weather.form,'dust')
+  let turns = 0, was = 'dust'
+  t.run(6,()=>{ t.feet[0] = t.eye[0] = Math.floor(t.now/400)%2 ? -28 : -33; if (t.weather.form!==was) { turns++; was = t.weather.form } })
+  assert.equal(turns,0)
+  t.feet[0] = t.eye[0] = -45
+  t.run(6)
+  assert.equal(t.weather.form,'snow')
+  assert.match(t.game.gear.message,/^Blizzard/)
+  assert.ok(t.weather.cast.dust===0)
+  // Seen from outside, a front over the dunes is a wall of dust.
+  const f = makeWeather(t.game,t.world,'test',{forced:'storm',land:()=>({id:'dunes'})})
+  f.sense(8,0,[0,9,0]); f.sense(8,100,[330,9,0])
+  assert.ok(f.ahead?.length===4 && f.ahead.wall[0]>f.ahead.wall[2]*2,JSON.stringify(f.ahead))
+}
+// Dust turns the day orange, snow leaves it pale and ash darkens it.
+{
+  const look = dust => { const d = makeDay(12); d.update(0,12,false,.95,0,0,{snow:0,dust:0,ash:0,...dust}); return d.fog }
+  const plain = look({}), sand = look({dust:1}), white = look({snow:1}), grey = look({ash:1})
+  assert.ok(sand[0]>sand[2]*1.6 && Math.min(...white)>plain[0]+.15 && grey[2]<plain[2])
 }
 console.log('Rain, storms and tornadoes follow the forecast')
