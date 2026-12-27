@@ -41,7 +41,8 @@ frost. `libs/booms.js` only keeps their times. Damage stays in `libs/blast.js`.
 headset or a device with four cores or less starts on Classic, the rest on
 Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one
 for a visit. On Automatic, two slow stretches in a row step down a level until
-the next visit. Hide controls (F1) clears the screen for a picture.
+the next visit. Rounded shapes, also under Pause, switches to plain cubes and
+back without rebuilding anything. Hide controls (F1) clears the screen for a picture.
 Every outdoor shader fades color
 through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam.
 Shaders mark what shines in alpha while `gleam` is on. `libs/glow.js` blurs only

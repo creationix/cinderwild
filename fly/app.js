@@ -5,7 +5,7 @@ import { touchControls } from './touch.js'
 import { makeGamepad } from './gamepad.js'
 import { makePlayer, moveSpeed, cruise, wakeHeat } from '../libs/player.js'
 import makeScene from '../libs/scene.js'
-import { graphics, nextGraphics } from '../libs/graphics.js'
+import { graphics, nextGraphics, shapes, toggleShapes } from '../libs/graphics.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import * as vec3 from '../vendor/gl-matrix-3.3.0/vec3.js'
 import * as quat from '../vendor/gl-matrix-3.3.0/quat.js'
@@ -218,6 +218,13 @@ makeScene(gl).then(scene => {
     const { level,automatic } = graphics(), name = level[0].toUpperCase()+level.slice(1)
     look.textContent = 'Graphics · '+(automatic ? 'Automatic ('+name+')' : name)
   }
+  const rounded = document.getElementById('rounded')
+  const showShapes = () => {
+    rounded.textContent = 'Rounded shapes · '+(shapes.cubes ? 'Off' : 'On')
+    rounded.ariaPressed = !shapes.cubes
+  }
+  rounded.onclick = () => { toggleShapes(); showShapes() }
+  showShapes()
   look.onclick = () => { nextGraphics(); showGraphics() }
   pause.addEventListener('toggle',showGraphics)
   showGraphics()
