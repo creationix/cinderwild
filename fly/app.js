@@ -294,7 +294,7 @@ makeScene(gl).then(scene => {
     defeat(dead)
     if (dead) {
       flying = false
-      onDrag(-delta*.03,(move.rotateX+32)*Math.min(1,delta/500)*2)
+      onDrag(-delta*.03,(move.rotateX+52)*Math.min(1,delta/500)*2)
     }
     if (groundedMode !== survival()) {
       groundedMode = survival()
@@ -345,8 +345,8 @@ makeScene(gl).then(scene => {
     quat.rotateX(Q, Q, rx)
 
     mat4.fromQuat(V, Q)
-    // The view sinks with the body, so it stays in the middle.
-    const sunk = dead ? 1.3*topple(dying-stats.respawn+playTime) : 0
+    // The view sinks a little with the body, but stays above a ledge behind it.
+    const sunk = dead ? .4*topple(dying-stats.respawn+playTime) : 0
     let position = third || dead ? follow(sunk ? [player.eye[0],player.eye[1]-sunk,player.eye[2]] : player.eye, V, delta, width / height) : player.eye
 
     mat4.perspective(P, 60 * Math.PI / 180, width / height, 0.1, 1000)

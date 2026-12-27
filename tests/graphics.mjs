@@ -50,8 +50,12 @@ assert.deepEqual(cuts(50,40,39),[.8,.6,.6])
 for (let i=0;i<4;i++) nextGraphics()
 assert.deepEqual([graphics().level,graphics().sharp],['classic',1])
 assert.deepEqual(cuts(50,49,50),[.8,1,1])
+for (let i=0;i<4;i++) nextGraphics()
+assert.deepEqual(cuts(23,21,21,40),[.8,.8,.8,1])
+for (let i=0;i<4;i++) nextGraphics()
 const run = (ms,seconds) => { const pace = makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
 assert.equal(run(20,60),0)
+assert.ok(run(22,12)>=1)
 // A phone draws sharper than its page counts, and gives that up first.
 const phone = () => +density(450,800,3).toFixed(2)
 assert.equal(phone(),1)

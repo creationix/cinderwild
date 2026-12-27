@@ -68,7 +68,8 @@ export function nextGraphics () {
 }
 
 // Two slow stretches in a row, about five seconds each, call for less. A
-// pause, a hidden tab or a single hitch doesn't count. Extra pixels go sooner.
+// pause, a hidden tab or a single hitch doesn't count. Pixels go sooner than
+// anything else, since that shows the least.
 export function makePace (slow = 24) {
   let last, elapsed = 0, frames = 0, strikes = 0
   return now => {
@@ -79,7 +80,7 @@ export function makePace (slow = 24) {
     frames++
     if (elapsed<5000) return false
     const mean = elapsed/frames
-    strikes = mean>(current?.dense>1 ? 19 : slow) ? strikes+1 : 0
+    strikes = mean>(current?.dense>1 ? 19 : current?.level==='classic' ? 20 : slow) ? strikes+1 : 0
     elapsed = frames = 0
     if (strikes<2) return false
     strikes = 0
@@ -99,7 +100,8 @@ export function stepDown (ms) {
     if (automatic) Object.assign(current,{ level:next },levels[next])
     return
   }
-  if (before===0) return
+  // Far fewer are only for a device that is still very slow.
+  if (before===0 || before && ms<before*.93 && ms<=24) return
   current.sharp = !before ? .8 : ms<before*.93 ? .6 : 1
   before = before ? 0 : ms
   globalThis.dispatchEvent?.(new Event('resize'))
