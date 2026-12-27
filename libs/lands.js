@@ -63,7 +63,7 @@ export function makeLands (random,dx,dz,hills) {
   // Each seed turns the pattern its own way round.
   const turn = Math.floor(random(0,0,801)*8), centers = new Map()
   function center (i,j) {
-    const id = i+','+j
+    const id = i*65536+j
     let c = centers.get(id)
     if (c) return c
     if (centers.size>400) centers.clear()
@@ -81,16 +81,21 @@ export function makeLands (random,dx,dz,hills) {
     const u = x+95*simplex2(X/330,Z/330)+26*simplex2(X/90,Z/90)+9*simplex2(X/31,Z/31)
     const v = z+95*simplex2(X/330+31,Z/330)+26*simplex2(X/90+31,Z/90)+9*simplex2(X/31+31,Z/31)
     const i = Math.round(u/size), j = Math.round(v/size), near = []
+    let best = Infinity, second = Infinity, first, other, volcano = Infinity, fire
     for (let a=i-1;a<=i+1;a++) for (let b=j-1;b<=j+1;b++) {
       const c = center(a,b)
-      near.push([Math.hypot(c.x-u,c.z-v)-c.more,c])
+      const d = Math.hypot(c.x-u,c.z-v)-c.more
+      near.push(d,c)
+      if (d<best) { second = best; other = first; best = d; first = c }
+      else if (d<second) { second = d; other = c }
+      if (c.n!==cinder) continue
+      const far = Math.hypot(x-c.x,z-c.z)
+      if (far<volcano) { volcano = far; fire = c }
     }
-    near.sort((p,q) => p[0]-q[0])
-    const best = near[0][0]
     let sum = 0, h = 0, wet = 0, bog = 0, bank = 0
-    for (const [d,c] of near) {
-      const w = Math.max(0,1-(d-best)/soft)**2
-      if (!w) break
+    for (let k=0;k<near.length;k+=2) {
+      const c = near[k+1], w = Math.max(0,1-(near[k]-best)/soft)**2
+      if (!w) continue
       const land = lands[c.n]
       sum += w
       wet += w*land.wet
@@ -99,8 +104,9 @@ export function makeLands (random,dx,dz,hills) {
       h += w*(land.height ? land.height(X,Z,x,z,c) : hills(x,z))
     }
     // The border is feathered block by block instead of a clean line.
-    const n = near[near[1][0]-best<11*random(x,z,804) ? 1 : 0][1].n
-    return { n,h:Math.max(4,Math.min(60,h/sum)),wet:wet/sum,bog:bog/sum,bank:bank/sum }
+    const { n } = second-best<11*random(x,z,804) ? other : first
+    // `volcano` is how far the middle of the nearest one is, and `fire` where.
+    return { n,volcano,fire,h:Math.max(4,Math.min(60,h/sum)),wet:wet/sum,bog:bog/sum,bank:bank/sum }
   }
   const keys = new Float64Array(slots*2).fill(NaN), kept = new Array(slots)
   function land (x,z) {
@@ -112,17 +118,7 @@ export function makeLands (random,dx,dz,hills) {
     }
     return kept[slot]
   }
-  // How far the middle of the nearest volcano is, and where.
-  function volcanoAt (x,z) {
-    const i = Math.round(x/size), j = Math.round(z/size)
-    let best = Infinity, at
-    for (let a=i-1;a<=i+1;a++) for (let b=j-1;b<=j+1;b++) {
-      const c = center(a,b), d = c.n===cinder ? Math.hypot(x-c.x,z-c.z) : Infinity
-      if (d<best) { best = d; at = c }
-    }
-    return [best,at]
-  }
-  const volcano = (x,z) => volcanoAt(x,z)[0]
+  const volcano = (x,z) => land(x,z).volcano
   // The top block, what lies right under it and the rock below, for ground
   // this high. Undefined leaves the meadow to its own rules.
   function soil (n,x,z) {
@@ -132,7 +128,7 @@ export function makeLands (random,dx,dz,hills) {
     if (n===amber && patch>.35) return [t.goldGrass,under,deep]
     if (n===cinder) {
       // Rivers of magma run down from the crater and thin out on the plain.
-      const [far,c] = volcanoAt(x,z), way = Math.atan2(x-c.x,z-c.z)
+      const { volcano:far,fire:c } = land(x,z), way = Math.atan2(x-c.x,z-c.z)
       const vein = Math.abs(simplex2(Math.sin(way)*2.6+c.x,Math.cos(way)*2.6+far/85))
       if (far<170 && vein<.13*(1-far/190)) return [t.magma,under,deep]
     }

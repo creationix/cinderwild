@@ -56,7 +56,7 @@ press(1,1)
 const expected=new Set(['Fire','Bucket','TNT',...materials.map(m=>m.name),...handTools.map(t=>t.name)])
 const seen=new Set()
 const ctx={fillRect(){},fillText(t){if(expected.has(t)) seen.add(t)}}
-for (let i=0;i<9;i++) {
+for (let i=0;i<10;i++) {
   gear.workshop.draw(ctx)
   press(1,1)
 }
