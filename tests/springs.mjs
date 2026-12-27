@@ -108,4 +108,17 @@ t.run(20)
 calm(t)
 brim(t,45)
 assert.ok(flooded>whole && flooded<liquidLimit)
-console.log('Springs: rest, falls, breaches, recovery, drying, returning and overflow passed. Worst tick',worst.toFixed(1),'ms')
+// A guest makes the untouched river from the seed and hears about the rest.
+{
+  const host = valley(), guest = valley()
+  guest.world.remote = true
+  host.crater(-30,10,6,5)
+  guest.crater(-30,10,6,5)
+  for (let i=0;i<40;i++) {
+    host.run(3)
+    guest.flow.replace(JSON.parse(JSON.stringify([...host.flow.drained])),guest.flow.unpack(JSON.parse(JSON.stringify(host.flow.pack()))))
+    const list = f => [...f.cells.values()].map(c=>[c.x,c.y,c.z,Math.round(c.level*4),c.natural ? undefined : c.flow,!!c.rain].join()).sort()
+    assert.deepEqual(list(guest.flow),list(host.flow))
+  }
+}
+console.log('Springs: rest, falls, breaches, recovery, drying, returning, overflow and guests passed. Worst tick',worst.toFixed(1),'ms')
