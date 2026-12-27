@@ -1,4 +1,5 @@
 import { extraTiles } from './tiles.js'
+import { firelight } from './firelight.js'
 
 // Test a cube against each clip plane using its most positive corner.
 export function visible (m, x, y, z, size = 16) {
@@ -40,7 +41,7 @@ vec3 mist (vec3 way) {
 // What the air does to a color on its way to the eye. Hills fade through
 // cooler, violet layers before they reach the horizon's own color, and
 // ground mist pools below about Y 12. `height` is the point's own Y.
-export const air = `${mist}
+export const air = `${mist}${firelight}
 // The mist's ember takes blue away. Light on a surface must not.
 vec3 gold () { return ember.r*vec3(1.,.66,.30); }
 uniform float horizon;
@@ -54,7 +55,8 @@ vec3 air (vec3 color, vec3 way, float height) {
   color = mix(color, end*1.04, damp*low*.8*(1.-exp(-max(0.,far-22.)*.009)));
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
 }`
-export function setAir (gl, uniforms, { fog, ember, sun, damp }, horizon) {
+export function setAir (gl, uniforms, { fog, ember, sun, damp, fires }, horizon) {
+  if (uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)
   gl.uniform3fv(uniforms.haze,fog)
   gl.uniform3fv(uniforms.ember,ember)
   gl.uniform3fv(uniforms.sun,sun)

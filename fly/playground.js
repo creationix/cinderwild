@@ -149,6 +149,7 @@ export function controls (canvas, scene, drag) {
   let x = 0, y = 0
   function select (name) {
     tool = name
+    scene.blast.gear.torch = name==='fire'
     showPalette(false)
     slots.forEach(({ button }, i) => {
       button.setAttribute('aria-pressed', String(tool === 'build' && active === i))

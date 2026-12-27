@@ -32,6 +32,11 @@ through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam.
 Shaders mark what shines in alpha while `gleam` is on. `libs/glow.js` blurs only
 that, before the controls are drawn, so snow and pale fur never bloom.
 
+`libs/pose.js` works out lean, bank, scarf and lingering embers from where a
+player was a moment ago, so friends and spectators see them with nothing extra
+sent. `libs/firelight.js` picks the four nearest fires, comets and held flames
+to warm the ground, water and creatures around them.
+
 `dev/scenes.json` keeps each comparison view's seed, spot, camera, hour and
 weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 

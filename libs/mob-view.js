@@ -11,7 +11,9 @@ import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
 import { fox } from './fox.js'
 import { materialSound } from './mining.js'
-import { explorer } from './avatar.js'
+import { explorer, scarf } from './avatar.js'
+import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
+import { firelight } from './firelight.js'
 import { createProgram, cubeCorner, instances, mist, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
 
@@ -22,29 +24,28 @@ const vertex = `#version 300 es
 uniform mat4 vp;
 uniform vec3 tint;
 uniform float gleam;
-${mist}
+${mist}${firelight}
 in vec3 center;
 in vec3 size;
 in vec3 paint;
-in vec4 heading;
+in vec4 turn;
 out vec4 rgb;
 ${cubeCorner}
+// Turn by a unit quaternion.
+vec3 turned (vec3 v) { return v+2.*cross(turn.xyz,cross(turn.xyz,v)+turn.w*v); }
 void main() {
   int face = gl_VertexID / 6;
   float side = (face & 1) == 0 ? 1. : -1.;
   vec2 uv;
   vec3 v = cubeCorner(face, gl_VertexID % 6, uv);
-  v *= abs(size);
-  v.yz = mat2(heading.z,heading.w,-heading.w,heading.z) * v.yz;
-  v.xz = mat2(heading.x,-heading.y,heading.y,heading.x) * v.xz;
-  float light = face >= 4 ? (side * heading.z > 0. ? 1. : .53) : face >= 2 ? .74 : .91;
+  v = turned(v*abs(size));
   // The box's own normal, turned like its corners, catches a low sun.
   vec3 normal = face >= 4 ? vec3(0.,side,0.) : face >= 2 ? vec3(side,0.,0.) : vec3(0.,0.,side);
-  normal.yz = mat2(heading.z,heading.w,-heading.w,heading.z) * normal.yz;
-  normal.xz = mat2(heading.x,-heading.y,heading.y,heading.x) * normal.xz;
+  normal = turned(normal);
+  float light = mix(face >= 4 ? .8 : face >= 2 ? .74 : .91, normal.y > 0. ? 1. : .53, abs(normal.y));
   vec3 gold = ember.r*vec3(.86,.60,.34)*max(0.,dot(normal,sun)+.18);
   bool own = size.y < 0.;
-  vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + gold);
+  vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + gold + .7*warmth(center+v,normal));
   rgb = vec4(mix(lit, mist(center), smoothstep(28.,46.,length(center.xz))), own ? 1.-.7*gleam : 1.);
   gl_Position = vp * vec4(center + v,1.);
 }`
@@ -56,12 +57,39 @@ void main() { color = rgb; }`
 
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
-  const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['heading',4]],
-    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72) + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
+  const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['turn',4]],
+    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*2 + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s
+  // While set, boxes turn about a joint inside the body: a leaning flier or
+  // a head looking up. q is a quaternion in body space, about point `at`.
+  let joint
+  function within (at,pitch,yaw,roll,draw) {
+    const a = Math.sin(pitch/2), b = Math.cos(pitch/2), d = Math.sin(yaw/2), e = Math.cos(yaw/2), f = Math.sin(roll/2), g = Math.cos(roll/2)
+    // Roll about the spine first, then pitch, then yaw.
+    const x1 = a*g, y1 = b*f, z1 = a*f, w1 = b*g
+    joint = { at, q:[e*x1+d*z1,e*y1+d*w1,e*z1-d*x1,e*w1-d*y1] }
+    draw()
+    joint = null
+  }
   function box (a,b,d,w,h,l,color,yaw = 0,tilt = 0) {
+    // Yaw after tilt, as a quaternion.
+    const cy = Math.cos(yaw/2), sy = Math.sin(yaw/2), ct = Math.cos(tilt/2), st = Math.sin(tilt/2)
+    let qx = cy*st, qy = sy*ct, qz = -sy*st, qw = cy*ct
+    if (joint) {
+      const { at,q:[i,j,k,r] } = joint
+      const u = a-at[0], v = b-at[1], t = d-at[2]
+      const m = j*t-k*v+r*u, o = k*u-i*t+r*v, p = i*v-j*u+r*t
+      a = at[0]+u+2*(j*p-k*o)
+      b = at[1]+v+2*(k*m-i*p)
+      d = at[2]+t+2*(i*o-j*m)
+      const nx = r*qx+i*qw+j*qz-k*qy, ny = r*qy-i*qz+j*qw+k*qx, nz = r*qz+i*qy-j*qx+k*qw
+      qw = r*qw-i*qx-j*qy-k*qz
+      qx = nx; qy = ny; qz = nz
+    }
+    // The body's own heading, from its cosine and sine.
+    const C = Math.sqrt(Math.max(0,(1+c)/2)), S = Math.sqrt(Math.max(0,(1-c)/2))*(s<0 ? -1 : 1)
     data[n++] = x + c*a + s*d
     data[n++] = y + b
     data[n++] = z + c*d - s*a
@@ -71,11 +99,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     data[n++] = (color >> 16) / 255
     data[n++] = ((color >> 8) & 255) / 255
     data[n++] = (color & 255) / 255
-    const u = Math.cos(yaw), v = Math.sin(yaw)
-    data[n++] = c*u - s*v
-    data[n++] = s*u + c*v
-    data[n++] = Math.cos(tilt)
-    data[n++] = Math.sin(tilt)
+    data[n++] = C*qx+S*qz
+    data[n++] = C*qy+S*qw
+    data[n++] = C*qz-S*qx
+    data[n++] = C*qw-S*qy
   }
   function flames (height) {
     for (let i = 0; i < 3; i++) {
@@ -298,11 +325,60 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       box(-.08,1.07*scale,0,.28,.1,.14,0xc0ff60)
     }
   }
+  // Tumbling cubes left along the way, cooling as they sink.
+  let kept
+  function linger (trail,eyePos,now) {
+    c = 1
+    s = 0
+    for (const { p,at,heat,seed } of trail) {
+      const age = (now-at)/emberLife
+      if (age<.12 || age>=1 || kept>=4*embersKept) continue
+      kept++
+      x = p[0]-eyePos[0]
+      y = p[1]-eyePos[1]
+      z = p[2]-eyePos[2]
+      // Never across the pilot's own view.
+      if (x*x+y*y+z*z<20) continue
+      const spread = .5+2.1*age*(.5+heat), t = age*emberLife/1000
+      for (let i=0;i<2;i++) {
+        const a = seed*2.4+i*3.3, size = (i ? .13 : .3)*(1-age)*(.6+.7*heat)*(seed%5 ? 1 : 1.5)
+        box(Math.cos(a)*spread,Math.sin(a*1.7)*spread*.6-1.1*t*t,Math.sin(a)*spread,size,-size,size,
+          age<.3 ? 0xffd75a : age<.6 ? 0xff8a1e : 0xe8401a,a+t*3,a+t*4)
+      }
+    }
+  }
   let names
   const heads=new Map()
-  const strides = new Map()
+  const strides = new Map(), gazes = new Map()
+  // Foxes watch whoever is nearest, and perk up for a dive or a landing.
+  function gaze (m,now,avatar) {
+    let g = gazes.get(m.home)
+    if (!g) gazes.set(m.home,g = { at:now, yaw:0, pitch:0, perk:0, settle:0 })
+    const dt = Math.min(.1,(now-g.at)/1000)
+    if (dt<.004) return g
+    g.at = now
+    let near = 26, yaw = 0, pitch = 0, perk = 0, settle = 0
+    for (const [id,{ pose,x:px,y:py,z:pz }] of strides) {
+      if (id==='self' && !avatar) continue
+      const dx = px-m.p[0], dy = py+1.1-m.p[1]-.75, dz = pz-m.p[2], d = Math.hypot(dx,dy,dz)
+      if (d>=near) continue
+      near = d
+      const way = Math.atan2(dx,dz)-m.yaw
+      yaw = Math.max(-1.15,Math.min(1.15,Math.atan2(Math.sin(way),Math.cos(way))))
+      pitch = -Math.max(-.35,Math.min(.8,Math.atan2(dy,Math.hypot(dx,dz))))
+      perk = Math.max(pose.fly,pose.fall,d<7 ? .45 : 0)
+      settle = now-pose.landed<2600 ? 1 : 0
+    }
+    if (m.petUntil>game.now) perk = 1
+    const ease = 1-Math.exp(-dt*6)
+    g.yaw += (yaw-g.yaw)*ease
+    g.pitch += (pitch-g.pitch)*ease
+    g.perk += (Math.max(perk,settle)-g.perk)*ease
+    g.settle += (settle-g.settle)*ease*.7
+    return g
+  }
   function draw (vp, { eyePos, avatar, casting }, sky) {
-    n = 0
+    n = kept = 0
     const now = performance.now()
     function player (id, body, first) {
       if (!body) return
@@ -316,8 +392,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         if (body.phase) body.phase = (body.phase+Math.min(110,now-body.at)/350)%1
       }
       const heat = id==='self' ? game.heat : body.comet
-      const hidden = body.armOnly && body.phase==null
-      if (hidden && !heat) return
+      if (id==='self') body.torch = !!game.gear?.torch
+      const hidden = body.armOnly && body.phase==null && !body.torch
       const { feet, yaw } = body
       x = feet[0]-eyePos[0]
       y = feet[1]-eyePos[1]
@@ -327,7 +403,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       s = Math.sin(yaw)
       let stride = strides.get(id)
       if (!stride) {
-        stride = { x: feet[0], y: feet[1], z: feet[2], tail:[0,1,0], time: now, phase: 0, amount: 0 }
+        stride = { x: feet[0], y: feet[1], z: feet[2], tail:[0,1,0], time: now, phase: 0, amount: 0, pose:makePose(feet,yaw,now) }
         strides.set(id,stride)
       }
       const dt = now-stride.time
@@ -351,15 +427,38 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         stride.z = feet[2]
         stride.time = now
       }
+      const pose = stride.pose, still = first || body.armOnly || body.hands
+      if (dt>0) {
+        updatePose(pose,feet,yaw,now)
+        updateTrail(pose,heat,now)
+      }
       if (!hidden) {
         if (body.burning && !first) flames(body.eye[1]-feet[1])
-        explorer(box, body, now, first, body.stride ?? stride)
+        // A headset's own body and tracked hands stay as they are held.
+        body.pose = still ? null : pose
+        const act = () => explorer(box, body, now, first, body.stride ?? stride)
+        if (still || pose.pitch<.02) act()
+        else within([0,.95,0],pose.pitch,0,pose.roll,act)
+        if (!still && !casting && !body.look?.outfit) {
+          // The neck, wherever the lean has carried it.
+          const up = body.eye[1]-feet[1]-.33-.95, sway = up*Math.sin(pose.pitch)
+          const neck = [feet[0]+s*sway,feet[1]+.95+up*Math.cos(pose.pitch),feet[2]+c*sway]
+          const links = updateScarves(pose,neck,now), saved = [x,y,z,c,s]
+          x = -eyePos[0]
+          y = -eyePos[1]
+          z = -eyePos[2]
+          c = 1
+          s = 0
+          scarf(box,links,yaw,body.look)
+          ;[x,y,z,c,s] = saved
+        }
       }
       if (heat && !casting) {
         c = 1
         s = 0
         comet(box,heat,game.now,x,y,z,stride.tail,first || body.armOnly)
       }
+      if (!casting) linger(pose.trail,eyePos,now)
     }
     player('self', avatar, avatar?.xr)
     // Small chips kick out from the struck face, then fall under gravity.
@@ -408,6 +507,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     }
     const talking=game.town?.chat.current?.actor
     if (!casting) heads.clear()
+    if (gazes.size>64) gazes.clear()
     for (const body of game.mobs.animals) {
       const speaking=talking && body.home===talking.home
       const m=speaking?talking:body
@@ -446,7 +546,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,0x596044)
       y += bob
       if (m.type === 'villager') person(m,wave)
-      else if (m.type==='fox') fox(box,m,wave,blink,game.now)
+      else if (m.type==='fox') fox(box,m,wave,blink,game.now,gaze(m,now,avatar),within)
       else if (bird) {
         box(0,.4,0,.48,.42,.55,wool)
         box(0,face,.16,.4,.4,.38,0xfffcf1)
@@ -594,6 +694,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     batch.upload(n)
     gl.uniform3fv(uniforms.tint, sky.tint)
     gl.uniform1f(uniforms.gleam,sky.gleam || 0)
+    if (sky.fires) gl.uniform4fv(uniforms['fires[0]'],sky.fires)
     gl.uniform3fv(uniforms.haze, sky.fog)
     gl.uniform3fv(uniforms.ember, sky.ember)
     gl.uniform3fv(uniforms.sun, sky.sun)

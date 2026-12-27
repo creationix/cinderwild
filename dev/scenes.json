@@ -6,5 +6,8 @@
   "noon": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": -8}, "fox": [299, 303]},
   "rain": {"seed": "valley", "hour": 15, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": -8}, "weather": "rain", "fox": [299, 303]},
   "aloft": {"seed": "valley", "hour": 17.3, "feet": [300, 75, 306], "flying": true, "camera": {"at": [304, 77, 309], "yaw": 53, "pitch": -14}},
-  "other-seed": {"seed": "ember", "hour": 17.45, "feet": [408, 14, -378], "camera": {"at": [412.5, 17.5, -374.5], "yaw": 53, "pitch": -7}, "fox": [407, -381]}
+  "other-seed": {"seed": "ember", "hour": 17.45, "feet": [408, 14, -378], "camera": {"at": [412.5, 17.5, -374.5], "yaw": 53, "pitch": -7}, "fox": [407, -381]},
+  "flame": {"seed": "valley", "hour": 17.93, "feet": [300, 14, 306], "torch": true, "yaw": 318, "camera": {"at": [303.6, 15.3, 307.9], "yaw": 53, "pitch": 5}, "fox": [301, 305]},
+  "comet": {"seed": "valley", "hour": 17.75, "feet": [307, 22.4, 278], "heat": 0.6, "fly": [-7, -3.2, 27], "seconds": 0.9, "flying": true, "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 9}, "fox": [299, 307]},
+  "pilot": {"seed": "valley", "hour": 17.6, "feet": [322, 31, 332], "heat": 0.6, "fly": [-28, -5, -21], "seconds": 0.9, "flying": true, "chase": true}
 }

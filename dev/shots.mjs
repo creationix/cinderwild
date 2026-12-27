@@ -19,7 +19,8 @@ const browser = await chromium.launch({ channel:'chrome', args:['--use-angle=vul
 // Only this test's page gets these hooks. The game has none.
 const hooks = [
   ['makeScene(gl).then(scene => {',m => m+'window.scene=scene;'],
-  ['  const T = vec3.create()\n',m => 'window.pilot={player,move,set flying (v) {flying=v},set third (v) {third=v}};\n'+m],
+  ['  function render() {\n',m => m+'    if (window.frozen) return\n'],
+  ['  const T = vec3.create()\n',m => 'window.pilot={get player () {return player},move,set flying (v) {flying=v},set third (v) {third=v}};\n'+m],
   [/ +let position = third .*\n/,m => m+`    if (window.cam) {
       quat.identity(Q)
       quat.rotateY(Q,Q,cam.yaw*Math.PI/180)
@@ -59,13 +60,19 @@ async function take (name) {
   await page.evaluate(async s => {
     window.cam = s.camera
     const { stats } = scene.blast.mobs, full = stats.hearts
-    setInterval(() => { stats.hearts = full },50)
-    const { player,move } = pilot
+    setInterval(() => {
+      stats.hearts = full
+      const { animals } = scene.blast.mobs
+      for (let i=animals.length;i--;) if (animals[i].hostile) animals.splice(i,1)
+    },50)
+    const { move } = pilot
+    // Creative, so nothing hunts the player while the view loads.
+    if (scene.blast.gear.survival) scene.blast.gear.toggleMode(0)
     pilot.flying = !!s.flying
     move.rotateY = s.yaw ?? s.camera?.yaw ?? 0
     move.rotateX = s.pitch ?? 0
-    player.feet.splice(0,3,s.feet[0]+.5,s.feet[1],s.feet[2]+.5)
-    for (let i=0;i<3;i++) player.eye[i] = player.feet[i]+(i===1 ? 1.62 : 0)
+    pilot.player.feet.splice(0,3,s.feet[0]+.5,s.feet[1],s.feet[2]+.5)
+    for (let i=0;i<3;i++) pilot.player.eye[i] = pilot.player.feet[i]+(i===1 ? 1.62 : 0)
     const wait = ms => new Promise(r => setTimeout(r,ms))
     // Every column within view has to be meshed before the picture.
     for (let last=-1,n=0,i=0;i<160 && n<6;i++) {
@@ -81,13 +88,35 @@ async function take (name) {
         const [x,z] = s.fox
         let y = 60
         while (!scene.solid(x,y-1,z)) y--
-        Object.assign(m,{ type:'fox',height:.95,yaw:Math.atan2(player.feet[0]-x,player.feet[2]-z)-.9,moving:false,speed:0,think:Infinity,departing:false })
+        Object.assign(m,{ type:'fox',height:.95,yaw:Math.atan2(pilot.player.feet[0]-x,pilot.player.feet[2]-z)-.9,moving:false,speed:0,think:Infinity,departing:false })
         m.p.splice(0,3,x+.5,y,z+.5)
         m.x = x
         m.z = z
       }
     }
     if (s.heat) Object.defineProperty(scene.blast,'heat',{ get:() => s.heat })
+    if (s.torch) scene.blast.gear.torch = true
+    if (s.chase) window.cam = null
+    // First person takes the aim's heading at once, and third person keeps it.
+    if (s.fly) move.rotateY = Math.atan2(-s.fly[0],-s.fly[2])*180/Math.PI
+    pilot.third = false
+    await wait(80)
+    pilot.third = true
+    // Fly a steady line through the view, and stop the clock on the picture.
+    if (s.fly) {
+      const start = performance.now(), from = [...pilot.player.feet], [vx,vy,vz] = s.fly
+      pilot.flying = true
+      const step = () => {
+        const t = (performance.now()-start)/1000
+        const at = [from[0]+vx*t,from[1]+vy*t,from[2]+vz*t]
+        for (let i=0;i<3;i++) { pilot.player.feet[i] = at[i]; pilot.player.eye[i] = at[i]+(i===1 ? 1.62 : 0) }
+        if (t<(s.seconds || .55)) requestAnimationFrame(step)
+        else window.frozen = true
+      }
+      step()
+      while (!window.frozen) await wait(4)
+      return
+    }
     await wait(700)
   },s)
   if (timing) {

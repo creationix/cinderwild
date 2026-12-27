@@ -26,6 +26,7 @@ import { makeWeather } from './weather.js'
 import { kinds as forecasts } from './forecast.js'
 import { graphics } from './graphics.js'
 import { makeGlow } from './glow.js'
+import { gatherFires, most } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -167,6 +168,7 @@ export default async function makeScene (gl, observer) {
     }
   }
   const view = makeBlastView(gl, blast, world.blocks)
+  const fires = new Float32Array(most*4)
   const glow = graphics().glow ? makeGlow(gl) : null
   const combat = !observer ? makeCombatView(gl, blast, seed) : null
   const mobs = makeMobView(gl, blast)
@@ -251,6 +253,7 @@ export default async function makeScene (gl, observer) {
       // Only a view that fills the canvas gets the glow, never one eye of two.
       const glowing = glow && positions.screen
       day.gleam = glowing ? 1 : 0
+      day.fires = graphics().fires ? gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires) : fires
       world.draw(viewProjection, positions, day)
       sky.draw(viewProjection, day, still.matches)
       mobs.draw(viewProjection, positions, day)

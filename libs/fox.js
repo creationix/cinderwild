@@ -56,21 +56,36 @@ export function findTrail (world,liquids,p) {
   return best
 }
 
-export function fox (box,m,wave,blink,now) {
+// `gaze` turns the head, `perk` raises the ears and tail, and `settle` lays
+// the tail around its feet after a landing.
+export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within) {
   const ginger=0xe96823, cream=0xffedc9, dark=0x342434
-  const wag = Math.sin(now*(m.petUntil>now ? .021 : .005)+m.x)*.26
+  const { perk,settle } = gaze
+  const wag = Math.sin(now*(m.petUntil>now ? .021 : .005+.003*perk)+m.x)*.26*(1-settle)+.95*settle
+  const lift = .42+.75*perk*(1-settle)-.2*settle
   box(0,.45,0,.5,.42,.82,ginger)
   box(0,.44,.34,.42,.4,.2,cream)
-  box(0,.73,.36,.61,.45,.5,ginger)
-  box(0,.62,.63,.34,.17,.22,cream)
-  box(0,.68,.749,.126,.085,.064,dark)
-  box(0,.55,-.56,.26,.26,.49,ginger,wag,.42)
-  box(-.32*Math.sin(wag),.69,-.87,.245,.25,.24,cream,wag,.42)
+  const tail = () => {
+    box(0,.5,-.6,.26,.26,.49,ginger)
+    box(0,.5,-.93,.245,.25,.24,cream)
+  }
+  if (within) within([0,.5,-.38],lift,wag,0,tail)
+  else tail()
+  const head = () => {
+    box(0,.73,.36,.61,.45,.5,ginger)
+    box(0,.62,.63,.34,.17,.22,cream)
+    box(0,.68,.749,.126,.085,.064,dark)
+    for (const side of [-1,1]) {
+      const h = .15+.09*perk, out = .045*(1-perk)
+      box(side*(.21+out),.915+h/2,.3,.16,h,.13,dark)
+      box(side*(.21+out),.905+h*.38,.38,.112,h*.62,.05,0xffb483)
+      box(side*.177,.762,.619,.071,blink ? .015 : .085+.02*perk,.025,dark)
+      box(side*.219,.636,.606,.159,.092,.055,cream)
+    }
+  }
+  if (within) within([0,.6,.2],gaze.pitch,gaze.yaw,0,head)
+  else head()
   for (const side of [-1,1]) {
-    box(side*.21,.99,.3,.16,.19,.13,dark)
-    box(side*.21,.96,.38,.112,.124,.05,0xffb483)
-    box(side*.177,.762,.619,.071,blink ? .015 : .085,.025,dark)
-    box(side*.219,.636,.606,.159,.092,.055,cream)
     for (const end of [-1,1]) {
       const step = side*end*wave
       const lift = .09*Math.max(0,step)

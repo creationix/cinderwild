@@ -116,6 +116,7 @@ export function makeTools (gear, selected) {
     } else resetStart = undefined
     if (!available(slot)) select(1)
     gear.hold(toolAt(slot))
+    gear.torch = slot===1
     if (step) {
       let i = slot
       do { i = (i+step+items.length)%items.length } while (!available(i))

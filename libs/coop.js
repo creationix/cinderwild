@@ -308,7 +308,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       level: [0,1,2].includes(data.level) ? data.level : 1,
       comet: Number.isFinite(data.comet) ? Math.max(0,Math.min(1,data.comet)) : 0,
       magnet: !!data.magnet, respawning: !!data.respawning,
-      using: !!data.using, burning: !!data.burning })
+      using: !!data.using, burning: !!data.burning, torch: !!data.torch })
     if (!old && !observer) status()
     else if (old && (old.survival !== data.survival || old.look?.name !== data.look?.name)) showModes()
     return true
@@ -432,6 +432,7 @@ export async function connect (code, seed, observer, shared = true, open = false
     if (hosting) Object.assign(pose,{story:game.quest?.state},game.weather?.shared())
     // Peers draw the wake of a fall or of fast flight from one figure.
     if (game.heat) pose.comet = game.heat
+    if (game.gear?.torch) pose.torch = true
     pose.magnet = game.gear.equipped.has('magnet')
     pose.respawning = !!game.mobs.stats.respawn
     if (watched || (hosting && players.size)) {
@@ -448,8 +449,8 @@ export async function connect (code, seed, observer, shared = true, open = false
       if (feeds.size>1) {
         const peers = []
         for (const [id,p] of players) {
-          const {eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet} = p
-          peers.push({id,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet})
+          const {eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch} = p
+          peers.push({id,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch})
         }
         mirror({...pose,peers})
       }

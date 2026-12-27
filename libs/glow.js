@@ -20,7 +20,7 @@ out vec4 color;
 const pick = head+`
 vec3 lit (vec2 at) { vec4 c = texture(image,at); return c.rgb*(1.-c.a); }
 void main () {
-  color = vec4((lit(uv+texel*vec2(-1.,-1.))+lit(uv+texel*vec2(1.,-1.))+lit(uv+texel*vec2(-1.,1.))+lit(uv+texel))*.42,1.);
+  color = vec4((lit(uv+texel*vec2(-1.,-1.))+lit(uv+texel*vec2(1.,-1.))+lit(uv+texel*vec2(-1.,1.))+lit(uv+texel))*.11,1.);
 }`
 const shrink = head+`
 void main () {

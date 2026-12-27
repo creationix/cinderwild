@@ -42,7 +42,7 @@ export function comet (box,heat,now,x,y,z,tail,first) {
     const r = (.31+.34*heat+.04*Math.sin(clock*9+i))*girth
     const w = (.1+.18*heat)*(first ? .48 : 1)
     const h = (.26+1.3*heat)*(.72+.28*Math.sin(clock*12+i*2.4))*(first ? .44 : 1)
-    ember(r*Math.cos(a),h*.5-.06,r*Math.sin(a),w,h,i%3 ? 0xffb018 : 0xfff5ae,a)
+    ember(r*Math.cos(a),h*.5-.06,r*Math.sin(a),w,h,i%3 ? 0xff9410 : 0xffdf7a,a)
   }
   if (first) {
     for (let i=0;i<16;i++) {
@@ -61,7 +61,7 @@ export function comet (box,heat,now,x,y,z,tail,first) {
     const r = width*(1-age)*.22
     const a = i*2.4+clock*3
     ember(Math.cos(a)*r,back+length*(.05+age),Math.sin(a)*r,width*(1-age)*.63,
-      length*.12,age<.12 ? 0xfff4ac : age<.32 ? 0xffc628 : age<.59 ? 0xff7216 : 0xff3515,a)
+      length*.12,age<.1 ? 0xfff0a0 : age<.3 ? 0xffac1e : age<.58 ? 0xff6a14 : 0xf23a14,a)
   }
   for (let i=0;i<18+heat*30;i++) {
     const spark = i%3===0
@@ -70,7 +70,7 @@ export function comet (box,heat,now,x,y,z,tail,first) {
     const r = (.44+width*.48)*(1-age*.65)*girth+(spark ? age*width*2 : 0)
     const w = (spark ? .095 : .36)*width*(1-age*.85)
     const h = w*(spark ? 3 : 4.4)
-    const color = spark ? 0xffde56 : age<.24 ? 0xffcb32 : age<.6 ? 0xff7312 : 0xff3214
+    const color = spark ? 0xffcf4a : age<.22 ? 0xffb020 : age<.6 ? 0xff6c12 : 0xec3612
     ember(Math.sin(angle)*r,h*.5+age*(1.6+length*(spark ? 1.25 : .72)),Math.cos(angle)*r,w,h,color,angle)
   }
 }

@@ -114,6 +114,7 @@ const frag = `#version 300 es
       float depth = 1.-smoothstep(3.,8.,elevation);
       color *= mix(vec3(1.),vec3(.39,.29,.32)+nearby*vec3(.72,.6,.46),depth);
     }
+    color += textureColor.rgb*ao*warmth(position,normal);
     // Self-lit tiles, and how much each one glows.
     float shine = 0.;
     if (uv.z == 37. && textureColor.g > .46) { color = textureColor.rgb; shine = .55; }

@@ -10,9 +10,11 @@ export function explorer (box, body, time, first, stride) {
   const look = body.look
   const coat = colors[look?.coat] ?? jackets[body.seat % jackets.length]
   const gold = colors[look?.trim] ?? 0xffb737
-  const height = Math.max(.55, body.eye[1]-body.feet[1])
+  // What the body is doing in the air: flying, falling or just landed.
+  const { fly = 0, fall = 0, crouch = 0 } = body.pose || {}
+  const height = Math.max(.55, body.eye[1]-body.feet[1]-crouch)
   const h = height/1.62
-  const swing = Math.sin(stride.phase)*stride.amount
+  const swing = Math.sin(stride.phase)*stride.amount*(1-fly)*(1-.7*fall)+.16*fly*Math.sin(time*.012)
   const bob = .035*Math.abs(swing)
   const back = first ? -.28 : 0
   const hip = .72*h + bob
@@ -51,7 +53,7 @@ export function explorer (box, body, time, first, stride) {
       if (outfit===7) box(.16,hip-.09,.2,.12,.32,.05,0xcd3738)
     } else {
       box(0,shoulder+.036,back,.52,.1,.38,gold)
-      box(.14,shoulder-.09,back+.185,.102,.25,.04,gold)
+      box(0,shoulder+.02,.16,.4,.13,.13,gold)
     }
     if (look?.pack===3) {
       box(0,chest-.17,-.24,.56,.96,.086,gold)
@@ -85,10 +87,10 @@ export function explorer (box, body, time, first, stride) {
     } else head(box,look,height+bob,coat,gold,skin)
   }
   for (const side of [-1,1]) {
-    const step = side*swing
+    const step = side*swing-.35*fly
     const ankle = .1 + .12*Math.max(0,step)
     const z = (first ? .06 : 0) + .225*step
-    const x = side*.135
+    const x = side*(.135+.09*fall)
     const knee = (hip+ankle)*.5
     const bend = (first ? .03 : 0) + .12*step + .105*Math.abs(step) + Math.max(0,1-h)*.3
     limb(box,x,hip,back,x,knee,bend,.212,pants)
@@ -130,7 +132,18 @@ export function explorer (box, body, time, first, stride) {
     } else if (side < 0 && body.using) {
       ay += .43 + .13*Math.sin(time*.023)
       az += .48
+    } else if (side < 0 && body.torch && fly < .5) {
+      // Held high, or low in the corner of a first-person view.
+      ax = body.armOnly ? -.48 : -.5
+      ay = body.armOnly ? height-.52 : shoulder+.47
+      az = body.armOnly ? .62 : .36
+    } else if (fly > .02 || fall > .02) {
+      // Both hands reach ahead in flight. A fall throws them up and out.
+      ax += side*(.02*fly+.24*fall)
+      ay += (shoulder+.55*h-ay)*fly + .78*h*fall*(1-fly)
+      az += (.16-az)*fly
     }
+    if (side < 0 && body.torch && !striking) flame(box,ax,ay+.1,az,time)
     if (striking && body.tool) heldTool(box,body.tool,ax,ay,az,yaw+(hand ? 0 : .52*(1-stroke)),tilt,stroke,!!hand)
     const reach = Math.hypot(ax-side*.32,ay-shoulder,az-back)
     const flex = Math.sqrt(Math.max(0,.34**2-(reach*.5)**2))
@@ -142,6 +155,33 @@ export function explorer (box, body, time, first, stride) {
     box(ax,ay,az,.148,.15,.195,look?.skin ? skin : coat,yaw,tilt)
     box(ax,ay,az,.156,.064,.209,gold,yaw,tilt)
     box(ax-side*.073*Math.cos(yaw),ay+.018,az+side*.073*Math.sin(yaw),.067,.079,.11,look?.skin ? skin : cream,yaw,tilt)
+  }
+}
+
+// A small flame, brightest at the heart, that shoulders its own sparks.
+function flame (box,x,y,z,time) {
+  const t = time*.001
+  for (let i=0;i<5;i++) {
+    const flick = .5+.5*Math.sin(t*(9+i)+i*2.1), h = (.34-.05*i)*(.75+.35*flick), w = .2-.03*i
+    box(x+.045*Math.sin(t*7+i*2),y+.05*i+h/2,z+.045*Math.cos(t*6+i*3),w,-h,w,[0xff7a1c,0xff9a22,0xffc233,0xffe26b,0xfff7c8][i],i*.7)
+  }
+  for (let i=0;i<4;i++) {
+    const age = (t*.9+i*.27)%1, w = .05*(1-age)
+    box(x+.14*Math.sin(i*2.4+t),y+.3+age*.55,z+.14*Math.cos(i*2.4+t),w,-w,w,i%2 ? 0xffd75a : 0xff8a1e,t*4+i,t*3)
+  }
+}
+
+// Cloth links in world space, widest at the neck, with darker tips.
+export function scarf (box,scarves,yaw,look) {
+  const gold = colors[look?.trim] ?? 0xffb737
+  const tip = ((gold>>17)&127)*1.62<<16 | ((gold>>8)&255)*.66<<8 | (gold&255)*.5
+  for (const links of scarves) for (let i=1;i<links.length;i++) {
+    const p = links[i-1].p, q = links[i].p
+    const dx = q[0]-p[0], dy = q[1]-p[1], dz = q[2]-p[2], flat = Math.hypot(dx,dz)
+    // Hanging straight down, the cloth faces the way the body does.
+    const turn = flat>.05 ? Math.atan2(dx,dz) : yaw+Math.PI
+    box((p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2,.205-.014*i,Math.hypot(flat,dy)+.05,.05,
+      i>links.length-3 ? tip : gold,turn,Math.atan2(flat>.05 ? flat : 0,dy))
   }
 }
 

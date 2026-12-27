@@ -43,7 +43,9 @@ void main () {
   else if (pixel.y<5. && x<=3. && abs(pixel.y-x-1.)<=.5) c = vec3(.42,.76,.12);
   else discard;
   // Petals let a low sun through.
+  vec3 petal = c;
   c *= tint+ember*.55*(.4+.6*uv.y);
+  c += petal*warmth(way,vec3(0.,1.,0.));
   color = vec4(air(c,way,way.y+eye.y),1.);
 }`
 

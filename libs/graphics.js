@@ -1,9 +1,9 @@
 // How much the picture may cost. `?graphics=` picks a level for one visit.
 // Otherwise a small device starts on Classic and the rest on Beautiful.
 export const levels = {
-  classic: { glow:false, clouds:false },
-  beautiful: { glow:true, clouds:true },
-  cinematic: { glow:true, clouds:true }
+  classic: { glow:false, clouds:false, fires:false },
+  beautiful: { glow:true, clouds:true, fires:true },
+  cinematic: { glow:true, clouds:true, fires:true }
 }
 
 export function chosen (requested, saved, { tv, cores, memory }) {

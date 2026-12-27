@@ -66,6 +66,7 @@ void main() {
   if (!lava) c *= tint;
   // Seen from low down, still water mirrors the sky.
   if (!lava && shade > .9) c = mix(c, far, .42*smoothstep(3., 34., depth));
+  if (!lava) c += vec3(.55,.62,.60)*warmth(way,vec3(0.,1.,0.));
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.
     float band = .5+.5*sin(pixel.x*.7 + pixel.y*.5 + time*.7 + wave*.4);
