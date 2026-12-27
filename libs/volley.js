@@ -1,9 +1,10 @@
 import { aim } from './ray.js'
-import { blocks, foliage } from './blocks.js'
+import { blocks, foliage, turf } from './blocks.js'
 import { editable, floorY, ceiling } from './height.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
 import { inRealm } from './realm-place.js'
+import { growBranch, growTree } from './trees.js'
 
 // Shots in flight. The device that fired one decides where it lands and asks
 // the host to change the world there, so a slow connection never moves a hit.
@@ -14,6 +15,7 @@ const fade = 420
 const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 const wool = ['ruby','tangerine','lemon','lime','teal','blue','violet','pink'].map(n => blocks[n].index)
 const brittle = new Set(['glass','ice',...foliage.split(' '),'glowLeaves','pumpkin','lantern','aquaLamp','roseTile','starTile'].map(n => blocks[n].index))
+const soil = new Set((turf+' dirt sand redSand snow ash').split(' ').map(n => blocks[n].index))
 const loose = new Set([...foliage.split(' '),'glowLeaves','hay','snow'].map(n => blocks[n].index))
 
 // Every cell within r of the center, nearest layer first.
@@ -27,7 +29,7 @@ function ball ([x,y,z],r,visit) {
 
 export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt,apply,sound }) {
   const shots = []
-  let ready = 0, told = 0, feet, eye
+  let ready = 0, told = 0, feet, eye, sprouted
   const solid = (x,y,z) => occupied(x,y,z)
   solid.step = world.solid.step
   // Ice shots stop on the surface of water and lava instead of the bottom.
@@ -205,7 +207,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     if (world.melt) world.melt(x,y,z)
     else world.edits.push([x,y,z,0])
   }
-  function set (x,y,z,block) {
+  function set (x,y,z,block,turn=24) {
     if (!safe(x,y,z) || kindAt(x,y,z)===block.index) return
     if (world.solid(x,y,z)) {
       fire.remove(x,y,z)
@@ -214,7 +216,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       if (crowded(x,y,z)) return
       liquids.remove(x,y,z)
     }
-    world.place(x,y,z,block.index,24)
+    world.place(x,y,z,block.index,turn)
   }
   function chill (p,r,shell) {
     ball(p,r,(x,y,z,d)=>{
@@ -228,15 +230,27 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     fire.douse(p,r+1)
     mobs.freeze(p,r+1,game.now)
   }
-  function tree ([x,y,z]) {
+  const plant = cells => { for (const [x,y,z,block,turn] of cells) if (editable(y) && !occupied(x,y,z)) set(x,y,z,block,turn) }
+  // A `young` one is small, for the little room there is in a crater.
+  function tree ([x,y,z],young,random=Math.random) {
     for (let i=0;i<8 && !world.solid(x,y-1,z);i++) y--
     if (!world.solid(x,y-1,z) || crowded(x,y,z)) return
-    const height = 4+((x*31+z*17)&3)
-    let top = y
-    while (top<y+height && editable(top) && !occupied(x,top,z)) top++
-    if (top<y+2) return
-    for (let b=y;b<top;b++) set(x,b,z,blocks.oakLog)
-    ball([x,top,z],2.6,(a,b,c)=>{ if (b>=top-1 && !occupied(a,b,c)) set(a,b,c,blocks.leaves) })
+    let room = 0
+    while (room<20 && editable(y+room) && !occupied(x,y+room,z)) room++
+    if (room<2) return
+    const under = kindAt(x,y-1,z), ground = young ? 'young' : under===blocks.sand.index ? 'sand' : under===blocks.snow.index ? 'snow' : ''
+    const { sort,cells } = growTree([x,y,z],random,room,ground,sprouted)
+    if (!young) sprouted = sort
+    // Under a low roof the trunk stops there, and so does all that hung on it.
+    plant(cells.filter(c=>c[1]<y+room))
+  }
+  // A wand shot at a side grows a branch there, but a step in the ground isn't
+  // a wall: a tree stands on that.
+  function sprout (p,near) {
+    const way = near.map((n,i)=>n-p[i])
+    const wall = way.filter(Boolean).length===1 && way[1]<=0 && world.solid(...p)
+    if (!wall || !way[1] && soil.has(kindAt(...p)) && world.solid(near[0],near[1]-1,near[2])) return tree(near)
+    plant(growBranch(near,way,Math.random,kindAt(...p)))
   }
 
   // Only the host gets here. `owner` is the guest who fired, if any.
@@ -288,7 +302,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
           set(x,y,z,{index:wool[(x+y+z)&7]})
         })
         break
-      case 'tree': tree(near); break
+      case 'tree': sprout(p,near); break
       case 'gust':
         mobs.shove(p,spell.r,now)
         ball(p,3,(x,y,z)=>{ if (loose.has(kindAt(x,y,z))) clear(x,y,z) })

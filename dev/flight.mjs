@@ -17,7 +17,7 @@ let failed = false
 page.on('pageerror',e => { failed = true; console.log('error:',e.message) })
 await page.addInitScript(() => {
   Object.defineProperty(navigator,'getGamepads',{ value:() => [] })
-  localStorage.setItem('craft.layout.'+JSON.stringify(['valley',false]),'2')
+  localStorage.setItem('craft.layout.'+JSON.stringify(['valley',false]),'4')
   // Count what is on the graphics card.
   const { bufferData,deleteBuffer,bindBuffer } = WebGL2RenderingContext.prototype
   const held = new Map()

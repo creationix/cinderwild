@@ -33,7 +33,7 @@ export const launchers = [
     does:'gust', r:5, hit:1, speed:30, drop:0, range:30, wait:600, form:'ball', size:.4, color:0xd4fff0, core:0x8ff0d2, sound:'gust' },
   { id:'rainbow', name:'Rainbow wand', icon:'🌈', uses:40, effect:'Paints the world in stripes of color', cost:{handle:1, crystal:1, gems:2},
     does:'paint', r:2.7, hit:1, speed:24, drop:0, range:40, wait:400, form:'rainbow', size:.34, color:0xff5a9d, core:0xffe364, sound:'cast' },
-  { id:'treewand', name:'Tree wand', icon:'🌳', uses:16, effect:'Grows a whole tree where it lands', cost:{handle:1, fiber:4, wood:4},
+  { id:'treewand', name:'Tree wand', icon:'🌳', uses:16, effect:'Grows a tree, or a branch from a wall', cost:{handle:1, fiber:4, wood:4},
     does:'tree', hit:1, speed:18, drop:9, range:32, wait:700, form:'ball', size:.3, color:0x54b84c, core:0xd8ff8a, sound:'cast' },
   { id:'meteor', name:'Meteor staff', icon:'☄', uses:6, effect:'Calls a meteor down on what it touches', cost:{handle:1, coil:2, crystal:3, gems:4},
     does:'call', next:'star', hit:1, speed:34, drop:0, range:56, wait:2200, form:'ball', size:.24, color:0xffcb68, core:0xffffff, sound:'cast' }

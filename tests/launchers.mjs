@@ -8,7 +8,7 @@ import { volleyView, boxesPerShot } from '../libs/volley-view.js'
 import { toolArt } from '../fly/tool-art.js'
 import { ceiling } from '../libs/height.js'
 
-const { stone, ice, snow, dirt, oakLog, leaves, glass, oakPlanks } = blocks
+const { stone, ice, snow, dirt, oakLog, strippedOak, spruce, moonwood, fir, glowLeaves, leaves, glass, oakPlanks } = blocks
 // A small world that applies its own edits at once: flat stone up to y=8.
 function arena (build = () => {}) {
   const cells = new Map(), key = (...p) => p.join()
@@ -111,7 +111,7 @@ assert.ok(wet>12 && wet<=24,'three blocks of water, a little of it dried')
 s = after('mortar')
 assert.ok(count(s,dirt)>15)
 s = after('treewand')
-assert.ok(count(s,oakLog)>=4 && count(s,leaves)>20)
+assert.ok([oakLog,strippedOak,spruce,moonwood].some(b=>count(s,b)>=4) && [leaves,fir,glowLeaves].some(b=>count(s,b)>12))
 s = after('rainbow')
 assert.ok(new Set(s.world.edits.map(e=>e[4]).filter(k=>/ruby|tangerine|lemon|lime|teal|blue|violet|pink/.test(blockNames[k]))).size>=5)
 s = arena(set=>{ for (let x=8;x<30;x++) for (let y=9;y<16;y++) for (let z=-4;z<5;z++) set(x,y,z,stone) })

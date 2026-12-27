@@ -58,9 +58,13 @@ columns give way one by one as the real ones load, and changed columns keep
 their shape after they unload. Grass, moss and leafy tips come from the seed in
 `libs/world.js` and leave with the block they grow on.
 
-New and rebuilt worlds use layout 3, with rivers, falls and higher peaks. The
-layout is saved per seed (`libs/world-seed.js`), so every older world keeps its
-ground exactly. `node dev/flight.mjs <preview> <folder>` flies out and back,
+New and rebuilt worlds use layout 4: eleven lands, each a few hundred blocks
+across, with lakes, brooks, marshes, uneven ponds, rivers and falls.
+`libs/lands.js` lists the lands with their ground, trees and shape, and says
+which one a spot is in. `libs/waters.js` lays the water. In the cinder land
+magma runs down a volcano with a lake of lava in its crater. The layout is
+saved per seed (`libs/world-seed.js`), so every older world keeps its ground.
+Run `node tests/lands.mjs` and `node tests/rivers.mjs`. `node dev/flight.mjs <preview> <folder>` flies out and back,
 and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`
 draws the VR page through a stand-in headset, one eye on each half.
 
@@ -383,9 +387,9 @@ X −122, Y 164, Z −58 to take out the observatory.
 Landing blasts hurt monsters and nearby players, ignite wood and set off
 TNT. The jumper takes fall damage only. Water cushions falls. A ready shield or
 temporary immunity can save your hearts while the ground still explodes.
-Craters turn green again but never fill in. After 45 seconds without another
+Craters turn green again but never fill in. After 12 seconds without another
 blast nearby, grass creeps over the bare dirt and rock from the rim, flowers
-open and a few saplings grow into trees within a minute or two of sprouting. From Y 24 up
+open and a few saplings grow into trees within half a minute of sprouting. From Y 24 up
 snow covers the ground instead, and moon grass grows in the glowing forest beyond the lakes.
 A TNT crater takes under two minutes, a 14-block one about six. A block
 of leaves set on grass in a crater grows into a tree too. Blocks people placed
@@ -770,7 +774,7 @@ still talks to people and pets animals.
 | Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 32 | Drops three blocks of water where it lands |
 | Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 30 | Throws monsters. Aim at your feet to leap |
 | Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 40 | Paints the world in stripes of color |
-| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a whole tree where it lands |
+| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a tree where it lands, or a branch from a wall, trunk or ceiling |
 | Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 56 | Calls a meteor down on what it touches |
 
 Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Shots
