@@ -17,5 +17,9 @@
   "river-aloft": {"seed": "valley", "layout": "3", "hour": 17.2, "feet": [-377, 60, -370], "flying": true, "camera": {"at": [-374, 62, -366], "yaw": 30, "pitch": -22}},
   "shafts": {"seed": "valley", "hour": 16.75, "feet": [15, 9, 27], "camera": {"at": [28, 10.5, 29], "yaw": 50, "pitch": 9}},
   "ridge-flame": {"seed": "valley", "hour": 17.93, "feet": [300, 14, 306], "torch": true, "yaw": 318, "camera": {"at": [304.8, 15.6, 308.9], "yaw": 53, "pitch": 5}, "fox": [301, 305]},
-  "title-comet": {"seed": "valley", "hour": 17.6, "feet": [292, 25, 284], "heat": 0.6, "fly": [-9, -3, 12], "seconds": 0.9, "flying": true, "camera": {"at": [304.5, 17.5, 309.5], "yaw": 40, "pitch": 5}, "fox": [302, 304]}
+  "title-comet": {"seed": "valley", "hour": 17.6, "feet": [292, 25, 284], "heat": 0.6, "fly": [-9, -3, 12], "seconds": 0.9, "flying": true, "camera": {"at": [304.5, 17.5, 309.5], "yaw": 40, "pitch": 5}, "fox": [302, 304]},
+  "tornado": {"seed": "valley", "hour": 15, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 12}, "twister": [270, 9, 282]},
+  "tornado-dusk": {"seed": "valley", "hour": 17.6, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 14}, "twister": [262, 9, 272]},
+  "tornado-near": {"seed": "valley", "hour": 15, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 8}, "twister": [288, 11, 298]},
+  "tornado-forming": {"seed": "valley", "hour": 15, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 14}, "twister": [262, 9, 272], "age": 1100}
 }

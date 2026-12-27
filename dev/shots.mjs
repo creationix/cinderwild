@@ -94,6 +94,21 @@ async function take (name) {
         m.z = z
       }
     }
+    // A tornado held at one place, fully grown unless `age` says otherwise.
+    if (s.twister) {
+      const { weather } = scene.blast
+      for (let i=0;i<80 && !weather.twister;i++) await wait(250)
+      if (!weather.twister) throw Error('No tornado came')
+      const hold = () => {
+        const t = weather.twister
+        if (!t) return
+        t.p.splice(0,3,...s.twister)
+        t.born = scene.blast.now-(s.age ?? 9000)
+      }
+      hold()
+      setInterval(hold,15)
+      await wait(1500)
+    }
     // Loose water on a small wall, to see a fall run away downhill.
     if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
     if (s.pour) await wait(3500)
