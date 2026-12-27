@@ -526,9 +526,18 @@ ground, plants, sky and creatures:
 | --- | --- | --- | --- |
 | The glowing forest | Giant mushrooms, moonwood | Moth | Sporeling: splits in two when beaten |
 | The singing spires | Leaning violet needles on terraces | Stilt, moth | Shardback: small hits glance off until it opens |
-| The cinder waste | Lava lakes, vents, basalt columns | Newt | Cinderling: lava can't hurt it, and it explodes |
+| The cinder waste | Lava lakes, vents, basalt columns | Newt | Cinderling: lava can't hurt it, and it bursts into stinging sparks |
 | The hushed peaks | Ice spikes, snowy pines | Puff | Howler: its breath throws you back |
 | The dry reef | Coral in every color | Crab, stilt | Drifter: floats over walls and water |
+
+**Nothing explodes there.** Magic from home doesn't obey its owner. TNT, a
+long fall or a crash at comet speed makes flowers and a shape of light
+instead of a crater, falls don't hurt, and the ground throws you back up.
+Every launcher but the bow casts something harmless: butterflies, paper
+lanterns, sparks, koi that swim through the air, flowers or a fizzle. The
+heavy ones shoot a koi. None of it uses up shots. Creatures close by float
+for three seconds in a daze, unhurt, so swords, spears and bows do the
+fighting. `libs/wonders.js` draws it all. Run `node tests/wonders.mjs`.
 
 The caves are as deep as those at home, timbered in moonwood, with growth
 from the land above. A stalker down there stands still while anyone looks at

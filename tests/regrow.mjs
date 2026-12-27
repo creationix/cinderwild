@@ -71,13 +71,16 @@ assert.equal(t.changed.filter(([x,,z])=>x>>4===0 && z>>4===0).length,0)
 t.regrow.reset()
 assert.equal(t.regrow.areas.size,0)
 
-// Snow up high, and moon grass in the glowing forest.
+// Snow up high. In the glowing forest nothing explodes any more, but craters
+// in older saves still heal over with moon grass.
 t = stage(40)
 t.explode([0,39,0],4,false)
 t.run(200)
 assert.equal(t.at(0,floor(t,0,0),0),blocks.snow.index)
 t = stage(10,realmX)
 t.explode([realmX,9,0],4,false)
+assert.equal(t.world.edits.length+t.regrow.areas.size,0)
+t.regrow.blast([realmX,9,0],4,1000)
 t.run(400)
 assert.equal(t.at(realmX,floor(t,realmX,0),0),blocks.moonGrass.index)
 // A guest refuses edits with a block that isn't a material.

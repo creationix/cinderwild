@@ -474,6 +474,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           m.loot = 0
           damage(m,m.hp,now)
           explode([x,y,z],now)
+          // Beyond the lakes only its sparks sting.
+          if (inRealm(x) && feet && Math.hypot(feet[0]-x,feet[1]-y,feet[2]-z)<3.4) hurtPlayer(now,1,'burn')
           continue
         }
       } else if (m.departing) {
@@ -578,6 +580,12 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         const target = Math.min(m.surface+.55, chasing ? prey[1]+.2 : m.surface+.55)
         const dive = m.sweep(1,Math.max(-2,Math.min(2,(target-p[1])*4))*dt)
         if (water(p[0],p[1]+dive,p[2])) p[1] += dive
+        continue
+      }
+      if (m.floating>now) {
+        m.vy = Math.max(-1,Math.min(5,(m.lift+.25*Math.sin(now*.003+m.x)-p[1])*2.5))
+        p[1] += m.sweep(1,m.vy*dt)
+        m.grounded = false
         continue
       }
       if (own?.hover && !(m.stunned>now)) {
@@ -734,6 +742,17 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.speed = 0
     })
   }
+  // Dream magic: it drifts up in a daze for a few seconds, unhurt.
+  function charm (p,r,now) {
+    near(p,r,m=>{
+      if (m.fuse) defuse(m,now,sound)
+      if (!(m.floating>now)) m.lift = m.p[1]+2.3
+      m.floating = m.stunned = now+3200
+      m.warning = m.charge = m.burning = 0
+      m.grounded = false
+      m.push = undefined
+    })
+  }
   function shove (p,r,now) {
     near(p,r,(m,dx,dz,d)=>{
       const flat = Math.hypot(dx,dz) || 1, force = 14*(1-d/(r*1.6))
@@ -744,7 +763,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.stunned = now+900
     })
   }
-  const api={ haunt, wound, freeze, shove, merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
+  const api={ haunt, wound, freeze, charm, shove, merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
     guard (m,now) {m.ward=now+350;damage(m,1,now)},
     leave:id=>visitors.delete(id) }
   return api

@@ -1,14 +1,29 @@
 import { launchers } from './launchers.js'
+import { koi } from './wonders.js'
 
 const rainbow = [0xf0483e,0xff9a2e,0xffe14a,0x62cf52,0x3f9cf0,0x8f5be8]
 // Shots share the animals' batch. Up to 24 boxes each, self-lit unless solid.
 export const boxesPerShot = 24
 export function volleyView (box,volley,now) {
-  for (const { spell,p,v,trail,gone,done,seed } of volley.shots) {
+  for (const { spell,p,v,trail,gone,done,seed,dream } of volley.shots) {
     const { color,core,form,size=.3 } = spell
     const speed = Math.hypot(...v) || 1
     const turn = Math.atan2(v[0],v[2]), tilt = Math.acos(Math.max(-1,Math.min(1,v[1]/speed)))
     const spin = now*.012+seed
+    if (dream) {
+      // Heavy shot turns into a koi, and the rest into a star with a rainbow.
+      if (done || gone<.9) continue
+      for (let i=1;i<trail.length;i++) {
+        const q = trail[i], w = .2*(1-i/trail.length)
+        box(q[0],q[1]+Math.sin(spin+i)*.08,q[2],w,-w,w,rainbow[i%6],spin+i,spin)
+      }
+      if (spell.sound==='cannon') koi(box,p[0],p[1],p[2],turn,1.3,color,now*.001+seed)
+      else {
+        const w = .26+.05*Math.sin(now*.02)
+        for (let i=0;i<3;i++) box(p[0],p[1],p[2],w,-w,w,i ? 0xffe98a : 0xffffff,spin+i,spin*.7+i*.8)
+      }
+      continue
+    }
     if (done) {
       // A ring of sparks where it landed.
       const t = Math.min(1,(now-done)/volley.fade), reach = .35+(spell.r || 1)*t

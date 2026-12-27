@@ -321,6 +321,11 @@ export async function connect (code, seed, observer, shared = true, open = false
       return
     }
     if (data.shot) return show(data.shot)
+    if (data.wonder) {
+      const [x,y,z,r] = Array.isArray(data.wonder) ? data.wonder : []
+      if (validPoint([x,y,z]) && Number.isFinite(r)) game.show?.([x,y,z],Math.max(1,Math.min(9,r)),game.now,String(data.kind))
+      return
+    }
     if (data.bolt) {
       if (id===host && !hosting && validPoint(data.bolt)) game.weather?.bolt(data.bolt)
       return
@@ -441,7 +446,7 @@ export async function connect (code, seed, observer, shared = true, open = false
         p:m.p, type:m.type, x:m.x, yaw:m.yaw, stride:m.stride, speed:m.speed,
         ghost:m.ghost, kin:m.kin, small:m.small, still:m.still, hostile:m.hostile, aquatic:m.aquatic, grounded:m.grounded, hp:m.hp, r:m.r, height:m.height,
         aim:m.aim, fuse:!!m.fuse, charge:m.charge>game.now ? 1e12 : 0, exposed:m.exposed>game.now ? 1e12 : 0,
-        burning:m.burning>game.now ? 1e12 : 0, frozen:m.frozen>game.now ? 1e12 : 0, warning:m.warning>game.now ? 1e12 : 0
+        burning:m.burning>game.now ? 1e12 : 0, frozen:m.frozen>game.now ? 1e12 : 0, floating:m.floating>game.now ? 1e12 : 0, warning:m.warning>game.now ? 1e12 : 0
       }))
       if (watched) pose.loot = game.drops.map(({item,p})=>({item,p}))
       // Build-room spectators already hear each player. A read-only room
@@ -486,6 +491,11 @@ export async function connect (code, seed, observer, shared = true, open = false
         if (!hosting || !online) return
         if (room.members.size>1) room.broadcast({bolt})
         mirror({bolt})
+      },
+      wonder (wonder,kind) {
+        if (!hosting || !online) return
+        if (room.members.size>1) room.broadcast({wonder,kind})
+        mirror({wonder,kind})
       },
       cast (cast) { if (!observer && online && synced) room.send(host,{cast}) },
       attack (attack,tool) { if (!observer && online && synced) room.send(host,{attack,tool}) },
