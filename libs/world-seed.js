@@ -12,12 +12,13 @@ export function lastSeed () {
 
 // Worlds made before villages spread out keep their village at spawn, so
 // saved builds still fit the ground. The second layout
-// is `true` everywhere. The third is 3, and adds rivers and higher peaks.
+// is `true` everywhere. The third is 3, and adds rivers and higher peaks. The
+// fourth is 4, and adds lakes, brooks and marshes, much nearer the start.
 // New and rebuilt worlds get it, and no other world ever changes.
-const newest = '3'
+const newest = '4'
 const layout = (seed,shared) => 'craft.layout.'+JSON.stringify([seed,shared])
 export function openLayout (seed,shared) {
-  try { const kept = localStorage.getItem(layout(seed,shared)); return kept==='3' ? 3 : kept==='2' } catch { return false }
+  try { const kept = localStorage.getItem(layout(seed,shared)); return kept==='4' ? 4 : kept==='3' ? 3 : kept==='2' } catch { return false }
 }
 export function markOpen (seed,shared) {
   try { localStorage.setItem(layout(seed,shared),newest) } catch {}

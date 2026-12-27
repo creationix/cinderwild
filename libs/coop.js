@@ -516,7 +516,7 @@ export async function connect (code, seed, observer, shared = true, open = false
   }
   return { room, players, clearLog,
     host, get ended () { return ended }, get synced () { return synced },
-    role:slot.role, seed: room.info.seed, open: room.info.open===3 ? 3 : !!room.info.open, attach, update, close, hosting,
+    role:slot.role, seed: room.info.seed, open: room.info.open>=3 ? room.info.open : !!room.info.open, attach, update, close, hosting,
     get hostHour () { return hostHour },
     get label () { return badge.textContent } }
 }

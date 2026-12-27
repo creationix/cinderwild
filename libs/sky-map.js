@@ -4,18 +4,19 @@ import { observatory } from './regional.js'
 // Every seed has one home for each guardian. Survey small areas lazily,
 // so generating the starter village doesn't search the whole map.
 const regions = [[-104,72],[112,-64],[32,154],[112,142],[-158,-102],[0,0]]
-export function skyMap (random,height,woodland,landmark,sites,pondsNear) {
+export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks) {
   const homes = []
   function home (i) {
     if (homes[i]) return homes[i]
     const [a,b] = regions[i]
     if (i===5) return homes[i]=[11,-23,18]
     let best=-Infinity
-    for (let k=0;k<20;k++) {
+    // Look further when everywhere so far is wet.
+    for (let k=0;k<20 || best<-150 && k<80;k++) {
       const x=a+Math.floor(random(i,k,821)*60)-30
       const z=b+Math.floor(random(i,k,822)*60)-30
       const s=landmark(x,z), ground=height(x,z)
-      const pond = pondsNear(x-8,z-8).some(p=>Math.hypot(p.x-x,p.z-z)<18)
+      const pond = pondsNear(x-8,z-8).some(p=>Math.hypot(p.x-x,p.z-z)<18) || banks(x,z,14)
       const slope = Math.max(...[[10,0],[-10,0],[0,10],[0,-10]].map(([a,b])=>Math.abs(height(x+a,z+b)-ground)))
       const score = (pond ? -200 : 0) - slope*.6 + (i===3 ? ground : i===0 ? woodland(x,z)*20-ground*.3 : -ground) -
         (Math.hypot(s.x-x,s.z-z)<24 ? 100 : 0)

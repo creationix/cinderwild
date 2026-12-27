@@ -8,6 +8,7 @@ import { blocks } from './blocks.js'
 import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
 import { settlements } from './settlements.js'
 import { landscape, entranceDistance } from './landscape.js'
+import { shapePond } from './waters.js'
 import { realmTerrain } from './realm.js'
 import { inRealm } from './realm-place.js'
 
@@ -18,11 +19,27 @@ const { stone, grass, dirt, oakLog, oakPlanks, cobblestone, glass, leaves, pumpk
 export { index }
 
 export default function terrain (seed, open = false) {
-  const random = seededRandom(seed)
+  const random = seededRandom(seed), shaped = open===4
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
-  const { ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open===3)
+  const { ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open>=3 && open,grandNear)
 
+  // Where the large landmark of a district really stands, as settlements.js puts it.
+  const castle = (i,j) => [i*64-15+Math.floor(random(i,j,515)*47),j*64-15+Math.floor(random(i,j,516)*47)]
+  // The large landmarks around a point, for water to keep away from.
+  const castles = new Map()
+  function grandNear (x,z) {
+    const a = Math.round((x-8)/384), b = Math.round((z-8)/384), id = a+','+b
+    if (!castles.has(id)) {
+      const list = []
+      for (let i=a*6-4;i<=a*6+4;i++) for (let j=b*6-4;j<=b*6+4;j++) {
+        if (i===Math.round(i/6)*6+Math.floor(random(Math.round(i/6),Math.round(j/6),303)*3)-1 &&
+            j===Math.round(j/6)*6+Math.floor(random(Math.round(i/6),Math.round(j/6),304)*3)-1) list.push(castle(i,j))
+      }
+      castles.set(id,list)
+    }
+    return castles.get(id)
+  }
   function grand (i,j) {
     // One large landmark per 6×6 districts, with a one-district jitter.
     // Even neighboring regions leave at least 210 blocks between centers.
@@ -33,7 +50,7 @@ export default function terrain (seed, open = false) {
     if (!a && b===1) return !i && j===6 ? 4 : undefined
     if (i !== a*6 + Math.floor(random(a,b,303)*3)-1 ||
         j !== b*6 + Math.floor(random(a,b,304)*3)-1) return
-    if (banks(8+i*64,8+j*64,44)) return
+    if (shaped ? banks(...castle(i,j),24) : banks(8+i*64,8+j*64,44)) return
     if (random(a,b,309)<.16) return 5
     return random(a,b,302)<.5 ? 3 : 4
   }
@@ -44,29 +61,32 @@ export default function terrain (seed, open = false) {
   // The cottages of the village around a square, for its people's mornings.
   generate.homes = (x,z) => open ? (clusterAt(x,z)?.lots.filter(s=>s.type===0) || []) :
     Math.hypot(x-13,z-15)<40 ? sites(0,0).filter(s=>s.village) : []
-  generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear)
+  generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,open===4 ? banks : ()=>false)
 
   // Reserve ponds before choosing dry building sites.
   // Pad the banks so a spring cannot immediately flood the valley below.
+  const pondAt = (p,x,z) => p.away ? p.away(x,z) : Math.hypot((x-p.x)*p.stretch,z-p.z)
   function pondsNear (left, back) {
     const result = []
+    const edge = shaped ? 18 : 13
     function add (x,z,y,r) {
-      if (x >= left-13 && x <= left+28 && z >= back-13 && z <= back+28) {
+      if (x >= left-edge && x <= left+15+edge && z >= back-edge && z <= back+15+edge) {
         // Some ponds glow at night, starting with the one nearest the start.
-        result.push({ x,z,y,r, stretch: .82 + random(x,z,85)*.17, glow:(x===-9 && z===-7) || random(x,z,86)<.3 })
+        const pond = { x,z,y,r, stretch: .82 + random(x,z,85)*.17, glow:(x===-9 && z===-7) || random(x,z,86)<.3 }
+        result.push(shaped ? shapePond(pond,random) : pond)
       }
     }
     add(21,21,8,4.25)
     add(-9,-7,8,3.7)
     const cx = Math.round(left/64), cz = Math.round(back/64)
     for (let i=cx-1; i<=cx+1; i++) for (let j=cz-1; j<=cz+1; j++) {
-      if (grand(i,j) || (!i && !j) || random(i,j,80) > .68) continue
+      if (grand(i,j) || (!i && !j) || random(i,j,80) > (shaped ? .42 : .68)) continue
       const x = i*64 + 8 + (random(i,j,1) < .5 ? 19 : -19)
       const z = j*64 + 8 + (random(i,j,2) < .5 ? 19 : -19)
       if (x >= -22 && x <= 47 && z >= -22 && z <= 52) continue
       const a = i+(x>i*64+8 ? 1 : -1), b = j+(z>j*64+8 ? 1 : -1)
       if (grand(a,j) || grand(i,b) || grand(a,b) || banks(x,z,12)) continue
-      add(x,z,Math.max(5,Math.round(ridge(x,z))),3.1 + random(i,j,81)*1.3)
+      add(x,z,Math.max(5,Math.round(ridge(x,z))),3.1 + random(i,j,81)*(shaped ? 2.6 : 1.3))
     }
     return result
   }
@@ -133,8 +153,8 @@ export default function terrain (seed, open = false) {
     return {
       ground (x,z) {
         const h = height(x,z), r = river(x,z)
-        if (r && r.d<r.w) return { h:r.level, wet:true }
-        const pond = ponds.find(p => Math.hypot((x-p.x)*p.stretch,z-p.z)<p.r)
+        if (r && r.s<0) return { h:r.level, wet:true }
+        const pond = ponds.find(p => pondAt(p,x,z)<(p.size ?? p.r))
         return pond ? { h:pond.y, wet:true } : { h }
       },
       tree (x,z) {
@@ -169,9 +189,9 @@ export default function terrain (seed, open = false) {
     const gap = site.type>=3 ? 21 : site.build ? 11 : 9
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant?4:0)) return
     if (Math.hypot(x-15,z-22)<10 || lane(x,z)) return
-    if (ponds.some(p => Math.hypot(x-p.x,z-p.z)<10)) return
+    if (ponds.some(p => shaped ? pondAt(p,x,z)<p.size+2.5 : Math.hypot(x-p.x,z-p.z)<10)) return
     const r = river(x,z)
-    if (r && r.d<r.w+3) return
+    if (r && r.s<(r.soft ? 2 : 3)) return
     const h = bank(height(x,z),x,z,caves)
     if (h >= 18) return
     return { h,giant,density }
@@ -198,23 +218,30 @@ export default function terrain (seed, open = false) {
         let h = bank(height(x,z),x,z,caves)
         let depth = 0, beach = false
         for (const pond of ponds) {
-          const distance = Math.hypot((x-pond.x)*pond.stretch,z-pond.z)
-          if (distance >= 10) continue
-          beach = distance < pond.r + .95
-          const t = Math.max(0,(distance-5.5)/4.5)
-          depth = Math.min(4,Math.max(0,Math.ceil(pond.r-distance)))
+          const distance = pondAt(pond,x,z), size = pond.size ?? pond.r
+          if (distance >= (shaped ? size+5.7 : 10)) continue
+          beach = distance < size + .95
+          const t = Math.max(0,(distance-(shaped ? size+1.2 : 5.5))/4.5)
+          depth = Math.min(4,Math.max(0,Math.ceil(size-distance)))
           h = Math.round(pond.y + (h-pond.y)*t*t*(3-2*t)) - depth
           for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
         }
         const stream = river(x,z)
-        if (stream && stream.d<stream.w+1.6) {
-          beach = true
-          depth = stream.d<stream.w ? stream.d<stream.w*.45 ? 2 : 1 : 0
+        if (stream && stream.s<1.6) {
+          // Brooks and marshes run through grass. Sand lies under them.
+          beach = !stream.soft || stream.s<0
+          depth = stream.depth
           h = depth ? stream.level-depth : Math.max(h,stream.bank)
           if (water) for (let y=h+1; y<=h+depth; y++) {
             water.push(index(x,y,z))
             running?.push(index(x,y,z))
           }
+        }
+        // Whatever stands right beside water holds it in, on the tightest bends too.
+        if (shaped && !depth) for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const next = river(x+p,z+q)
+          if (next?.s<0) h = Math.max(h,next.bank)
+          for (const pond of ponds) if (pondAt(pond,x+p,z+q)<pond.size) h = Math.max(h,pond.y)
         }
         const a = x - site.x, b = z - site.z
         const u = site.turn === 1 ? -b : site.turn === 2 ? -a : site.turn === 3 ? b : a

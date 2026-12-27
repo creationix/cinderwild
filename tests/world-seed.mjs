@@ -17,8 +17,8 @@ assert.equal(location.search,'?view=5&seed='+next)
 assert.equal(open('coop=friend'),undefined)
 assert.notEqual(open('coop=new'),next)
 assert.equal(lastSeed(),next)
-// New worlds have rivers. A world keeps the layout it was made with.
-assert.equal(openLayout(next,false),3)
+// New worlds have lakes and brooks. A world keeps the layout it was made with.
+assert.equal(openLayout(next,false),4)
 localStorage.setItem('craft.layout.["river",false]','3')
 assert.equal(openLayout('river',false),3)
 localStorage.setItem('craft.layout.["spread",false]','2')

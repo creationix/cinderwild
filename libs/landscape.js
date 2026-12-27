@@ -1,4 +1,5 @@
 import { simplex2 } from './noise.js'
+import { waters } from './waters.js'
 
 const clamp = t => Math.max(0, Math.min(1,t))
 const smooth = t => clamp(t)**2 * (3-2*clamp(t))
@@ -8,7 +9,8 @@ const smooth = t => clamp(t)**2 * (3-2*clamp(t))
 // around it and the three landmarks that always stand in the same place.
 const dryland = [[12,15,190],[-376,8,75],[392,8,75],[8,392,75]]
 
-export function landscape (random, dx, dz, rivers) {
+export function landscape (random, dx, dz, rivers, landmarks) {
+  const water = rivers===4 && waters(dx,dz,landmarks)
   // Large-scale masks are sampled in world space. Smaller noise breaks up
   // their edges without changing the forest or mountain at chunk seams.
   function hills (x,z) {
@@ -32,6 +34,7 @@ export function landscape (random, dx, dz, rivers) {
   const steps = [6,9,12]
   function river (x,z) {
     if (!rivers) return
+    if (water) return water(x,z)
     const X = x+dx, Z = z+dz, c = course(X,Z)
     if (Math.abs(c)>.42) return
     let reach = 1
@@ -44,17 +47,29 @@ export function landscape (random, dx, dz, rivers) {
     // take the higher level a little early, so none spills over sideways.
     const fall = simplex2(X/230+7,Z/230+91)
     const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
-    return { d, w:2.4*reach, reach, level:level(fall), bank:level(fall+.075) }
+    const w = 2.4*reach
+    return { d, s:d-w, reach, depth:d<w ? d<w*.45 ? 2 : 1 : 0, level:level(fall), bank:level(fall+.075) }
   }
   function ridge (x,z) {
     const h = hills(x,z), r = river(x,z)
     if (!r) return h
-    const t = smooth((r.d-r.w-1.5)/30)
+    if (water) {
+      const t = smooth((r.s-1.5)/(r.soft ? 14 : 30))
+      return h+(Math.max(r.bank,h*t+r.bank*(1-t))-h)*r.pull+(r.isle>1.5 ? Math.min(3,(r.isle-1.5)*.7) : 0)
+    }
+    const t = smooth((r.s-1.5)/30)
     return h+(Math.max(r.bank,h*t+r.bank*(1-t))-h)*r.reach*(1-smooth((r.d-26)/8))
   }
   // Whether a site this wide would stand in a river or on its banks.
   function banks (x,z,r) {
     if (!rivers) return false
+    if (water) {
+      // Look closely enough that no brook slips between. Castles
+      // only need to look for rivers, as brooks go round them.
+      const n = Math.ceil(r/(r>20 ? 8 : 3))
+      for (let a=-n;a<=n;a++) for (let b=-n;b<=n;b++) if (water(x+Math.round(a*r/n),z+Math.round(b*r/n))?.s<2.5) return true
+      return false
+    }
     for (const a of [-r,0,r]) for (const b of [-r,0,r]) if (river(x+a,z+b)?.d<14) return true
     return false
   }

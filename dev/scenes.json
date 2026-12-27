@@ -33,5 +33,11 @@
   "boom-ice": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "ice"], "after": 300},
   "boom-rock": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "rock"], "after": 350},
   "boom-tnt": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [290, 297, 4, "fire"], "after": 420},
-  "barrage": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "barrage": true}
+  "barrage": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "barrage": true},
+  "lake": {"seed": "ember", "layout": "4", "hour": 15.5, "feet": [207, 13, 201], "camera": {"at": [213, 18, 199.4], "yaw": 111, "pitch": -13}},
+  "bay": {"seed": "valley", "layout": "4", "hour": 17.4, "feet": [-221, 16, 157], "camera": {"at": [-224, 24, 162.5], "yaw": 343, "pitch": -13}},
+  "new-river": {"seed": "a1b2c3d4", "layout": "4", "hour": 15.5, "feet": [-190, 13, 92], "camera": {"at": [-195.2, 18, 94.4], "yaw": 300, "pitch": -13}},
+  "lake-aloft": {"seed": "ember", "layout": "4", "hour": 15.5, "feet": [207, 68, 201], "flying": true, "camera": {"at": [213, 73, 199.4], "yaw": 111, "pitch": -34}},
+  "brook": {"seed": "valley", "layout": "4", "hour": 15.5, "feet": [77, 12, 22], "camera": {"at": [71.3, 17, 19.2], "yaw": 249, "pitch": -13}},
+  "stream": {"seed": "a1b2c3d4", "layout": "4", "hour": 15.5, "feet": [91, 13, 11], "camera": {"at": [96.6, 18, 9.6], "yaw": 111, "pitch": -13}}
 }
