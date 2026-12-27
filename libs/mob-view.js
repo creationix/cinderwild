@@ -550,7 +550,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       const m=speaking?talking:body
       const mix=!speaking && m.from ? Math.max(0,1-(now-m.arrival)/100) : 0
       x = m.p[0] - eyePos[0] + (mix?(m.from[0]-m.p[0])*mix:0)
-      y = m.p[1] - eyePos[1] + (mix?(m.from[1]-m.p[1])*mix:0)
+      y = m.p[1] - eyePos[1] + (mix?(m.from[1]-m.p[1])*mix:0) + (m.tread?.lift ?? 0)
       z = m.p[2] - eyePos[2] + (mix?(m.from[2]-m.p[2])*mix:0)
       const npc=villagers[m.role]
       if (!casting && !talking && npc && !m.dead && x*x+y*y+z*z<225) {

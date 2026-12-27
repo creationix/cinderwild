@@ -8,6 +8,7 @@ import { ceiling, surface as groundHeight, slotY } from './height.js'
 import { makeGear, harm, slack } from './gear.js'
 import { blocks, turf, ofKind } from './blocks.js'
 import { makeSweep } from './player.js'
+import { makeTread } from './tread.js'
 import { households } from './council.js'
 import { inRealm } from './realm-place.js'
 import { native, watched, gust } from './realm-mobs.js'
@@ -128,6 +129,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const small = add(p,'hopper',m.home+(side<0 ? '/a' : '/b'),m.yaw,now,'sporeling')
       Object.assign(small,{small:true,hp:2,loot:0,r:.25,height:.65,vy:5,grounded:false,push:[side*4,-2],stunned:now+500})
       small.sweep = makeSweep(solid,p,[-.25,0,-.25],[.25,.65,.25])
+      small.tread = makeTread(solid,p,small.sweep)
     }
   }
   function spawn (x, z, type, home, eye, now, surface, highGround = false, kin) {
@@ -174,6 +176,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       hostile, angry: false, hp, warning: 0, charge: 0, ready: now + 700, recover:0, exposed:0,
       hurt: 0, dead: 0, recoil: 0, hop: now + 1000, stride: 0, vy: 0, grounded: !aquatic, petUntil: 0, scared: 0,
       think: now + 1600 + Math.random() * 2000 }
+    m.tread = makeTread(solid,p,m.sweep)
     animals.push(m)
     return m
   }
@@ -564,7 +567,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (step && m.tactical) crash(m,world,a,y,b,now,sound)
           if (!m.charge) m.goal = m.yaw + Math.PI * 0.75
           walk = false
-        } else if (step) m.vy = 7.7
+        } else if (step && !solid.slope?.(a,y,b)) m.vy = 7.7
         for (const other of animals) {
           if (other === m || other.dead || Math.abs(other.p[1] - p[1]) > 1.4) continue
           const ox = other.p[0] - p[0], oz = other.p[2] - p[2]
@@ -575,12 +578,15 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       if (m.charge) m.speed = walk ? m.rush : 0
       else m.speed += (speed - m.speed) * Math.min(1, dt * 9)
       const travelSpeed = now < m.recoil ? -3 : m.speed
-      let mx = m.sweep(0, (sx * travelSpeed + m.current[0] + (m.push?.[0] || 0)) * dt)
+      m.tread.settle(dt,m.grounded)
+      const steady = m.grounded && m.vy<=0, go = steady ? m.tread.walk : m.sweep
+      let mx = go(0, (sx * travelSpeed + m.current[0] + (m.push?.[0] || 0)) * dt)
       if (m.aquatic && !water(p[0]+mx,y,z)) mx = 0
       p[0] += mx
-      let mz = m.sweep(2, (sz * travelSpeed + m.current[2] + (m.push?.[1] || 0)) * dt)
+      let mz = go(2, (sz * travelSpeed + m.current[2] + (m.push?.[1] || 0)) * dt)
       if (m.aquatic && !water(p[0],y,p[2]+mz)) mz = 0
       p[2] += mz
+      if (steady) m.tread.down()
       m.stride += Math.hypot(mx, mz) * (m.type === 'chicken' ? 12 : 7)
       if (m.aquatic) {
         const target = Math.min(m.surface+.55, chasing ? prey[1]+.2 : m.surface+.55)

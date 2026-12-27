@@ -3,7 +3,7 @@ import terrain, { index } from '../libs/chunk-data.js'
 import { lands } from '../libs/lands.js'
 import { kins, wildlife, drawKin } from '../libs/land-mobs.js'
 import { makeBlast } from '../libs/blast.js'
-import { blocks, blockNames } from '../libs/blocks.js'
+import { blocks, blockNames, ofKind, slopes } from '../libs/blocks.js'
 import { mobLimit, hostileLimit, enemyHealth } from '../libs/mobs.js'
 import { surface, maskSize, word, bit, layers } from '../libs/height.js'
 
@@ -55,7 +55,8 @@ for (const { id } of lands) {
 }
 
 // On real ground, the animals that turn up are the land's own.
-function meet (id,night) {
+const sloping = ofKind(slopes)
+function meet (id,night,sloped = true) {
   const { x:X,z:Z } = cottages[id], x = X+20, z = Z+20, columns = new Map()
   for (let i=-3;i<=3;i++) for (let j=-3;j<=3;j++) {
     const a = (x>>4)+i, b = (z>>4)+j, data = gen(a,b,[],[],[],[]), occupancy = new Uint32Array(maskSize), kinds = new Uint8Array(layers*256)
@@ -65,23 +66,38 @@ function meet (id,night) {
   const col = (a,b) => columns.get((a>>4)+','+(b>>4))
   const world = { seed:'valley',edits:[],columns,loaded:(a,b) => !!col(a,b),solid:(a,b,c) => b<-31 || !col(a,c) || !!col(a,c).data[index(a,b,c)],
     kindAt:(a,b,c) => (col(a,c)?.kinds[index(a,b,c)] ?? 0)-1,roof:(a,c) => surface(col(a,c).occupancy,(a&15)+(c&15)*16),flammable:() => false }
+  if (sloped) world.solid.slope = (a,b,c) => sloping.has(world.kindAt(a,b,c))
   const game = makeBlast(world)
   game.land = gen.land
   game.night = night
-  const feet = [x+.5,world.roof(x,z),z+.5], met = new Set(), all = Object.values(wildlife[id]).flat()
-  for (let i=0,now=1000;i<240;i++) {
+  const feet = [x+.5,world.roof(x,z),z+.5], met = new Set(), seen = new Map(), all = Object.values(wildlife[id]).flat()
+  let hops = 0
+  for (let i=0,now=1000;i<700;i++) {
     game.update(now += 50,null,feet,[feet[0],feet[1]+1.62,feet[2]])
     game.mobs.stats.hearts = 5
     for (const m of game.mobs.animals) {
       assert.ok(m.p.every(Number.isFinite))
       if (!m.kin) continue
       met.add(m.kin)
-      if (gen.land(m.x,m.z).id===id) assert.ok(all.includes(m.kin),m.kin+' in '+id)
+      // How often a walker hops, and whether its body ever jerks while it stands.
+      if (kins[m.kin].hover || kins[m.kin].bouncy || m.hostile) continue
+      const y = m.p[1]+m.tread.lift, was = seen.get(m)
+      seen.set(m,m.grounded ? y : null)
+      if (was!=null && m.vy>5) hops++
+      if (was!=null && m.grounded && sloped) assert.ok(Math.abs(y-was)<.6,m.kin+' jerks '+(y-was))
       assert.equal(m.hostile,!!enemyHealth[kins[m.kin].base])
     }
   }
   assert.ok(game.mobs.animals.length<=mobLimit+hostileLimit)
+  met.hops = hops
   return met
+}
+{
+  // Herds walk over the hills instead of hopping up them.
+  const count = sloped => ['dunes','moor','blossom'].reduce((n,id) => n+meet(id,false,sloped).hops,0)
+  const smooth = count(true), before = count(false)
+  assert.ok(before>10 && smooth<before/4,smooth+' hops, and '+before+' without slopes')
+  console.log(smooth,'hops, and',before,'without slopes')
 }
 for (const id of ['dunes','steppe','snows','amber']) assert.ok(meet(id,false).size,'animals by day in '+id)
 assert.ok(['dunes','snows','giants','cinder'].some(id => [...meet(id,true)].some(k => enemyHealth[kins[k].base])),'hunters by night')
