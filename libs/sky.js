@@ -106,7 +106,7 @@ const frag = `#version 300 es
       float disc = smoothstep(.9977,.9981,alignment)*rim;
       sky = mix(sky, vec3(1.,.99,.78), disc);
       // Light shafts start from a wider patch of bright sky.
-      shine = max(disc*.42,shafts*.16*pow(alignment,260.))*(1.-gloom);
+      shine = max(disc*.42,shafts*.24*pow(alignment,120.))*(1.-gloom);
     }
     // Now and then a shooting star, bright at the head.
     if (meteor.w > 0.) {

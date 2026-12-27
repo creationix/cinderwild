@@ -47,7 +47,7 @@ void main () {
     weight *= .965;
     at += step;
   }
-  color = vec4(sum*vec3(1.,.80,.58)*source.z*.085,1.);
+  color = vec4(sum*vec3(1.,.80,.58)*source.z*.13,1.);
 }`
 const finish = head+`
 uniform sampler2D soft;

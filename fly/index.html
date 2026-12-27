@@ -476,8 +476,8 @@
     #rate[hidden] { display:none }
     #pause.confirming #update-now,#pause.confirming #auto-jump,#pause.confirming #monsters,#pause.confirming #graphics,#pause.confirming #photo,#pause.confirming #share-play,#pause.confirming #share-words,#pause.noting #share-words { display:none }
     /* Nothing but the picture. The pause button stays, faintly, on a touch screen. */
-    body.photo > :not(canvas):not(dialog):not(#touch-controls) { visibility:hidden }
-    body.photo #touch-controls { opacity:.25 }
+    body.photo > :not(canvas):not(dialog) { visibility:hidden }
+    body.photo #touch-controls #touch-pause { visibility:visible; opacity:.35 }
     #share-words { display:block; margin:6px 4px 2px; color:#b4c6d6; font-size:12px; line-height:1.35 }
     #pause #resume { background: #326d4c; }
     #pause #update-now { background: #7a5a16; border-color: #ffd75e; }

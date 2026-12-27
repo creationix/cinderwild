@@ -3,9 +3,9 @@
 // Otherwise a small device or a headset starts on Classic and the rest on
 // Beautiful, and a device that can't keep up steps down for the visit.
 export const levels = {
-  classic: { glow:false, clouds:false, fires:false, shadows:0, far:0, plants:.3, embers:1, shafts:false, mirror:false },
-  beautiful: { glow:true, clouds:true, fires:true, shadows:1, far:448, plants:.75, embers:2, shafts:false, mirror:false },
-  cinematic: { glow:true, clouds:true, fires:true, shadows:2, far:896, plants:1, embers:4, shafts:true, mirror:true }
+  classic: { glow:false, clouds:false, fires:false, shadows:0, far:0, plants:.3, embers:1, shafts:false },
+  beautiful: { glow:true, clouds:true, fires:true, shadows:1, far:448, plants:.75, embers:2, shafts:false },
+  cinematic: { glow:true, clouds:true, fires:true, shadows:2, far:896, plants:1, embers:4, shafts:true }
 }
 const order = ['classic','beautiful','cinematic'], key = 'craft.graphics'
 

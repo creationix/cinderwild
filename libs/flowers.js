@@ -51,7 +51,7 @@ void main () {
     float top = kind==5 ? 2.+blade*6. : kind==6 ? 5.+blade*6. : (kind==7 ? 1.6 : 4.6)-x*x*(kind==7 ? .09 : .24)+blade*1.6;
     if (pixel.y>top || (kind<7 && blade<.3)) discard;
     float light = pixel.y/11.+blade*.16;
-    c = kind<7 ? mix(vec3(.17,.36,.08),vec3(.50,.70,.20),light*1.1) : kind==7 ? vec3(.30,.44,.13)*(.8+blade*.5) :
+    c = kind<7 ? mix(vec3(.15,.33,.07),vec3(.42,.62,.17),light*1.1) : kind==7 ? vec3(.30,.44,.13)*(.8+blade*.5) :
       kind==8 ? vec3(.16,.36,.13)*(.75+blade*.6) : vec3(.09,.27,.22)*(.75+blade*.6);
   }
   else if (max(x,y)<=1.) c = vec3(1.,.55,.02);
