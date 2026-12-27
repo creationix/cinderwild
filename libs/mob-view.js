@@ -17,6 +17,7 @@ import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl
 import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
 
 import { graphics } from './graphics.js'
+import { soft, styled } from './style.js'
 const noFires = new Float32Array(16)
 const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, glass:0xbceffe, cloth:0xecc376 }
 
@@ -36,15 +37,44 @@ ${cubeCorner}
 // Turn by a unit quaternion.
 vec3 turned (vec3 v) { return v+2.*cross(turn.xyz,cross(turn.xyz,v)+turn.w*v); }
 void main() {
+#ifdef SOFT
+  int face = gl_VertexID / 54;
+#else
   int face = gl_VertexID / 6;
+#endif
   float side = (face & 1) == 0 ? 1. : -1.;
   vec2 uv;
+#ifdef SOFT
+  // Three by three patches a side. The outer ones bend round the corners.
+  int patchAt = (gl_VertexID%54)/6;
+  vec3 middle = cubeCorner(face,0,uv);
+  vec3 v = cubeCorner(face,gl_VertexID%6,uv);
+  vec3 big = abs(size)*.5;
+  float r = min(.085,min(big.x,min(big.y,big.z))*.62);
+  vec2 step2 = uv+vec2(patchAt%3,patchAt/3);
+  // Back to the cube's own axes: which corner of the grid this is.
+  vec2 g = vec2(step2.x<.5 ? -1. : step2.x>2.5 ? 1. : step2.x<1.5 ? -.5 : .5, step2.y<.5 ? -1. : step2.y>2.5 ? 1. : step2.y<1.5 ? -.5 : .5);
+  vec3 t = vec3(g.x*side,g.y,side);
+  t = face>=4 ? t.yzx : face>=2 ? t.zxy : t;
+  vec3 grip = vec3(greaterThan(abs(t),vec3(.75)))*sign(t);
+  vec3 soft = normalize(grip);
+  v = sign(t)*(big-r)+soft*r;
+  v = turned(v);
+#else
   vec3 v = cubeCorner(face, gl_VertexID % 6, uv);
   v = turned(v*abs(size));
+#endif
   // The box's own normal, turned like its corners, catches a low sun.
   vec3 normal = face >= 4 ? vec3(0.,side,0.) : face >= 2 ? vec3(side,0.,0.) : vec3(0.,0.,side);
+#ifdef SOFT
+  normal = soft;
+#endif
   normal = turned(normal);
+#ifdef SOFT
+  float light = .80+.10*normal.z*normal.z+.20*normal.y-.12*max(0.,-normal.y);
+#else
   float light = mix(face >= 4 ? .8 : face >= 2 ? .74 : .91, normal.y > 0. ? 1. : .53, abs(normal.y));
+#endif
   vec3 warm = ember.r*vec3(.86,.60,.34)*max(0.,dot(normal,sun)+.18);
   bool own = size.y < 0.;
   vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + warm + .7*warmth(center+v,normal));
@@ -58,7 +88,7 @@ out vec4 color;
 void main() { color = rgb; }`
 
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
-  const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
+  const { program, attributes, uniforms } = createProgram(gl, styled(vertex), fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['turn',4]],
     (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
   const { data } = batch
@@ -699,7 +729,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     setAir(gl,uniforms,{ damp:0,fires:noFires,...sky },game.horizon ?? 46)
     gl.uniform1f(uniforms.eyeY,eyePos[1])
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
-    batch.draw(n)
+    batch.draw(n,soft ? 324 : 36)
   }
   function dispose () {
     names?.dispose()

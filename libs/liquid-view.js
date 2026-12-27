@@ -1,6 +1,7 @@
 import { slotY } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
+import { styled } from './style.js'
 
 const mostSpray = 600
 
@@ -73,7 +74,11 @@ void main() {
   bool lava = kind < 0.;
   // 4 to 7 is a stream running along +X, -X, +Z or -Z.
   bool stream = kind > 3.5;
+#ifdef SOFT
+  vec2 pixel = uv;
+#else
   vec2 pixel = floor(uv * 16.) / 16.;
+#endif
   float t = time * (lava ? .65 : 1.6);
   float wave = shade < .9
     ? sin(pixel.x*14. + sin(pixel.y*4. + t*4.)) + sin(pixel.y*7. + t*5.)
@@ -125,7 +130,7 @@ void main() {
 }`
 
 export function makeLiquidView (gl, game, world) {
-  const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
+  const { program, attributes, uniforms } = createProgram(gl, vertex, styled(fragment))
   const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray)
   const { data } = batch
   const flow = game.liquids
