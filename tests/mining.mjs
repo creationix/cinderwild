@@ -35,23 +35,24 @@ assert.equal(game.drops[0].pickup,'TNT')
 assert.equal(world.edits.length,0)
 const feet = [3.5,9,2.5], eye=[3.5,10.62,2.5]
 const aim={...ray,origin:[3.5,12,4.5]}
+const units=(type)=>[...game.liquids.cells.values()].reduce((n,c)=>n+(c.type!==type ? 0 : type==='water' ? c.level : c.source ? 8 : 0),0)
 const bucket={...aim,bucket:true,build:true}
 for (const type of ['water','lava']) {
   game.liquids.reset()
   game.liquids.pour(3,9,4,type)
   game.update(400,bucket,feet,eye)
   if (type==='water') {
-    assert.ok(game.liquids.source(3,9,4))
+    assert.equal(units(type),8)
     for (const item of ['Cord','Copper','Copper','Patina']) g.collect(item,401)
     assert.ok(g.craft(choices.findIndex(r=>r.id==='bucket'),402))
     game.update(405,bucket,feet,eye)
   }
-  assert.equal(game.liquids.source(3,9,4),false)
+  assert.equal(units(type),0)
   assert.equal(g.count('Bucket'),0)
   const material=materials.findIndex(m=>m.liquid===type)
   assert.equal(g.count(materials[material].name),1)
   game.update(410,{...aim,origin:[6.5,12,4.5],material,build:true},feet,eye)
-  assert.ok(game.liquids.source(6,9,4))
+  assert.equal(units(type),8)
   assert.equal(g.count('Bucket'),1)
   assert.equal(g.count(materials[material].name),0)
 }
@@ -65,11 +66,11 @@ for (const type of ['water','lava']) {
   let slot = 'Bucket'
   const swap = name => { slot = name }
   game.update(900,{...bucket,swap},feet,eye)
-  assert.equal(game.liquids.source(3,9,4),false)
+  assert.equal(units(type),0)
   const material=materials.findIndex(m=>m.liquid===type)
   assert.equal(slot,materials[material].name)
   game.update(910,{...aim,material,build:true,filled:true,swap},feet,eye)
-  assert.ok(game.liquids.source(3,9,4))
+  assert.equal(units(type),8)
   assert.equal(slot,'Bucket')
 }
 console.log('Tool timing, TNT recovery, bucket crafting, carrying both liquids and Creative drainage passed')

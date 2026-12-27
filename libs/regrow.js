@@ -109,9 +109,25 @@ export function makeRegrow (game,world,random=Math.random) {
     const area = ready[Math.floor(random()*ready.length)]
     if (!grow(area,now,Math.min(6,2+ready.length))) area.ready = now+idle
   }
+  // A dent in a crater for the rain to fill, or undefined. The lake stops well
+  // below the rim, which leaves the banks to the flowers.
+  function puddle () {
+    const near = [...areas.values()].filter(a=>world.loaded(a.x*16,a.z*16))
+    if (!near.length) return
+    const {balls} = near[Math.floor(random()*near.length)]
+    const [x,y,z,r] = balls[Math.floor(random()*balls.length)]
+    if (r<4) return
+    const angle = random()*Math.PI*2, far = random()*r*.4
+    const a = Math.floor(x+Math.cos(angle)*far), c = Math.floor(z+Math.sin(angle)*far)
+    if (!world.loaded(a,c)) return
+    let b = top(a,c)+1
+    if (b<y-r) return
+    while (game.liquids.get(a,b,c)?.type==='water' && game.liquids.get(a,b,c).level>=8) b++
+    return b<=y-r*.45 && !world.solid(a,b,c) ? [a,b,c] : undefined
+  }
   function reset () {
     areas.clear()
     bushes.clear()
   }
-  return { blast, restore, update, reset, areas }
+  return { puddle, blast, restore, update, reset, areas }
 }

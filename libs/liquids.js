@@ -11,9 +11,14 @@ const key = (x, y, z) => ((x & 0x7fffff) * 0x800000 + (z & 0x7fffff)) * 128 + (y
 // Drained sources are sent to guests by name.
 const name = (x, y, z) => x + ',' + y + ',' + z
 
-// Recompute only the cells affected by a changing supply or support.
-// Each horizontal step costs one level. Falling resets the level, but
-// never feeds back upward, so a disconnected stream eventually drains.
+// Water is a real amount. A block holds eight units, and connected blocks are
+// one pool. A pool at rest costs nothing. Once something opens a way out, each
+// tick takes units from its highest water and gives them to the lowest place
+// it reaches. So a pond sinks evenly, falls fill from the bottom, and both
+// sides of a gap end up level. Nothing makes more of it but rain.
+export const full = 8
+// Ticks a pool takes to empty through a good gap, more or less.
+const drainTicks = 100
 export function makeLiquids (world) {
   const cells = new Map()
   // Keep only player-placed sources outside the streamed area.
@@ -48,13 +53,20 @@ export function makeLiquids (world) {
     for (const [id,c] of cells) {
       const d=(x-c.x)**2+(y-c.y)**2+(z-c.z)**2
       if (d<=r*r) {
-        if (c.source && !c.natural) world.sourceChanged?.(c.x,c.y,c.z,'dry')
+        if (!c.natural && (c.source || pooled(c))) world.sourceChanged?.(c.x,c.y,c.z,'dry')
+        if (c.natural && c.type==='water') basins.set(id,[c.x,c.y,c.z])
+        unsaved.delete(id)
         cells.delete(id)
       } else if (!world.remote && d<=(r+1)**2) wake(c)
     }
     version++
   }
-  const water = { queue: new Map(), range: 7, delay: 100, next: 0 }
+  // Pools to look at again, by any of their cells.
+  let active = new Set(), nextWater = 0, nextSave = 0, nextDry = 0
+  // Cells whose amount changed since the save last heard.
+  const unsaved = new Map()
+  // Where natural water is missing, for the rain to fill.
+  const basins = new Map()
   const lava = { queue: new Map(), range: 3, delay: 360, next: 0 }
   let version = 0
   const get = (x, y, z) => cells.get(key(x, y, z))
@@ -62,7 +74,7 @@ export function makeLiquids (world) {
   function height (cell) {
     if (!cell) return 0
     if (get(cell.x, cell.y + 1, cell.z)) return 1
-    return .22 + .68 * cell.level / (cell.type === 'water' ? 7 : 3)
+    return cell.type === 'water' ? .08 + .82 * Math.min(1, cell.level / full) : .22 + .68 * cell.level / 3
   }
   // Sample the actual filled part of each cell touched by the body. Water
   // wins at a mixed boundary. Currents run down the local level gradient.
@@ -77,12 +89,12 @@ export function makeLiquids (world) {
             const water = cell.type === 'water'
             if (water) wet = true
             else lava = true
-            if (cell.source) continue
+            if (water ? cell.flow === undefined && !cell.rain : cell.source) continue
             const rate = water ? 2.3 : 1.05
             speed = Math.max(speed, rate)
-            if (get(x,y+1,z) && !world.solid(x,y-1,z)) down = -rate
-            // A rain stream knows which way it runs.
-            if (cell.rain) {
+            if (cell.flow === 4 || ((!water || cell.rain) && get(x,y+1,z) && !world.solid(x,y-1,z))) down = -rate
+            // Water knows which way it runs.
+            if (water) {
               const way = horizontal[cell.flow]
               if (way) { dx += way[0]; dz += way[2] }
               continue
@@ -130,102 +142,373 @@ export function makeLiquids (world) {
     const id = key(x, y, z)
     if (!flow.queue.has(id)) flow.queue.set(id, [x, y, z])
   }
-  function wake ({ x, y, z, type }) {
-    const flow = type === 'water' ? water : lava
-    schedule(flow, x, y, z)
-    for (const [a, b, c] of neighbors) schedule(flow, x + a, y + b, z + c)
-  }
-  function remove (x, y, z) {
-    const old = get(x, y, z)
-    if (!old) return
-    if (old.source) world.sourceChanged?.(x,y,z,'dry')
-    if (old.natural) drained.add(name(x,y,z))
-    cells.delete(key(x, y, z))
-    version++
-    wake(old)
-    for (const [a, b, c] of neighbors) {
-      const n = get(x + a, y + b, z + c)
-      if (n && n.type !== old.type) wake(n)
-    }
-  }
-  function put (x, y, z, type, level, isSource) {
-    const previous = get(x, y, z)
-    if (!previous && cells.size >= liquidLimit) {
-      // Give placed or returning sources priority over the edges of a flood.
-      if (!isSource) return
-      for (const cell of cells.values()) {
-        if (cell.source) continue
-        remove(cell.x, cell.y, cell.z)
-        break
-      }
-      if (cells.size >= liquidLimit) return
-    }
-    const cell = { x, y, z, type, level, source: isSource }
-    if (isSource) world.sourceChanged?.(x,y,z,type)
-    cells.set(key(x, y, z), cell)
-    version++
-    wake(cell)
+  function wake (cell) {
+    const { x, y, z, type } = cell
     if (type === 'water') {
+      if (pooled(cell)) active.add(key(x, y, z))
+      return
+    }
+    schedule(lava, x, y, z)
+    for (const [a, b, c] of neighbors) schedule(lava, x + a, y + b, z + c)
+  }
+  // Rain streams and springs only look like water that flows.
+  const pooled = cell => cell?.type === 'water' && !cell.rain && !cell.spring
+  // Where water may go. Lava hardens beside it instead.
+  function open (x, y, z) {
+    if (!editable(y) || !world.loaded(x, z) || world.solid(x, y, z)) return false
+    const cell = get(x, y, z)
+    return !cell || !!cell.rain
+  }
+  function saved (cell) {
+    if (!pooled(cell)) return 'dry'
+    return cell.level === full ? 'water' : 'water' + cell.level
+  }
+  function save () {
+    for (const [id, [x, y, z]] of unsaved) world.sourceChanged?.(x, y, z, saved(cells.get(id)))
+    unsaved.clear()
+  }
+  // Set how much water a cell holds. Zero takes it away.
+  function fill (x, y, z, level) {
+    const id = key(x, y, z)
+    let cell = cells.get(id)
+    if (cell?.natural) {
+      drained.add(name(x, y, z))
+      basins.set(id, [x, y, z])
+      cell.natural = false
+    }
+    unsaved.set(id, [x, y, z])
+    version++
+    if (level <= 0) {
+      cells.delete(id)
+      return
+    }
+    if (!pooled(cell)) {
+      cell = { x, y, z, type: 'water', level, source: false }
+      cells.set(id, cell)
       for (const [a, b, c] of neighbors) {
         if (get(x + a, y + b, z + c)?.type === 'lava') schedule(lava, x + a, y + b, z + c)
       }
     }
+    cell.level = level
+    cell.source = level >= full
+    return cell
+  }
+  function gather (first, seen = new Set(), enough = Infinity) {
+    const body = [first]
+    let units = first.level
+    seen.add(first)
+    for (let i = 0; i < body.length && units < enough; i++) {
+      const { x, y, z } = body[i]
+      for (const [a, b, c] of neighbors) {
+        const n = get(x + a, y + b, z + c)
+        if (!pooled(n) || seen.has(n)) continue
+        seen.add(n)
+        body.push(n)
+        units += n.level
+      }
+    }
+    return { body, units }
+  }
+  // Heights in units. The surface of a cell, over the whole world.
+  const top = (y, level) => y * full + level
+  const file = (map, h, value) => {
+    if (map.has(h)) map.get(h).push(value)
+    else map.set(h, [value])
+  }
+  // The highest water of a body first.
+  function surface (body) {
+    const high = new Map()
+    let h = -Infinity
+    for (const c of body) {
+      if (pooled(get(c.x, c.y + 1, c.z))) continue
+      const at = top(c.y, c.level)
+      file(high, at, c)
+      h = Math.max(h, at)
+    }
+    return {
+      get height () {
+        while (h > -Infinity && !high.get(h)?.length) {
+          high.delete(h)
+          h = high.size ? h - 1 : -Infinity
+        }
+        return h
+      },
+      take () {
+        const { x, y, z, level } = high.get(this.height).pop()
+        if (fill(x, y, z, level - 1)) file(high, top(y, level - 1), get(x, y, z))
+        else {
+          const under = get(x, y - 1, z)
+          if (pooled(under)) file(high, top(y - 1, under.level), under)
+          for (const [a, b, c] of neighbors) {
+            const n = get(x + a, y + b, z + c)
+            if (n) wake(n)
+          }
+        }
+      }
+    }
+  }
+  function level (body, units) {
+    const low = new Map()
+    let h = Infinity
+    const seen = new Set()
+    function offer (x, y, z, at, most) {
+      const id = key(x, y, z)
+      if (seen.has(id)) return
+      seen.add(id)
+      file(low, at, { x, y, z, most, at })
+      h = Math.min(h, at)
+    }
+    for (const { x, y, z, level } of body) {
+      const drop = open(x, y - 1, z)
+      if (drop) offer(x, y - 1, z, top(y - 1, 0), 4)
+      // Falling water stays thin until what is below it fills up.
+      if (level < (drop ? 3 : full)) offer(x, y, z, top(y, level), Math.min(4, (drop ? 3 : full) - level))
+      for (const [a, , c] of horizontal) {
+        if (!open(x + a, y, z + c)) continue
+        if (open(x + a, y - 1, z + c)) offer(x + a, y, z + c, top(y, -2), 2)
+        else if (level > 1) offer(x + a, y, z + c, top(y, 1), 4)
+      }
+      if (level >= full && open(x, y + 1, z)) offer(x, y + 1, z, top(y + 1, 0), 4)
+    }
+    const from = surface(body), reached = new Map()
+    let left = Math.max(4, Math.min(48, Math.ceil(units / drainTicks)))
+    while (left && low.size) {
+      const list = low.get(h)
+      if (!list?.length) {
+        low.delete(h++)
+        continue
+      }
+      if (from.height - h < 2) break
+      // Any of the equally low places, so a puddle comes out round.
+      const pick = Math.floor(Math.random() * list.length), to = list[pick], { x, y, z } = to
+      list[pick] = list[list.length - 1]
+      list.pop()
+      const old = get(x, y, z)
+      if (!pooled(old)) {
+        if (cells.size >= liquidLimit) continue
+      }
+      from.take()
+      left--
+      reached.set(key(x, y, z), fill(x, y, z, (pooled(old) ? old.level : 0) + 1))
+      if (--to.most > 0) file(low, ++to.at, to)
+    }
+    if (!reached.size) return false
+    // Point the water near each way out toward it, for swimmers and the view.
+    const ways = [...reached.values()], went = new Set(ways)
+    for (let i = 0; i < ways.length && i < 400; i++) {
+      const { x, y, z } = ways[i]
+      wake(ways[i])
+      for (let k = 0; k < 5; k++) {
+        const [a, b, c] = k < 4 ? horizontal[k] : [0, -1, 0]
+        const n = get(x - a, y - b, z - c)
+        if (!pooled(n) || went.has(n)) continue
+        went.add(n)
+        n.flow = k
+        ways.push(n)
+      }
+    }
+    for (const c of body) if (!went.has(c)) delete c.flow
+    return true
+  }
+  function run (now) {
+    if (now >= nextSave) {
+      nextSave = now + 2000
+      save()
+    }
+    if (now >= nextDry) {
+      nextDry = now + 1000
+      if (!api.raining) dry()
+    }
+    if (!active.size || now < nextWater) return
+    const ids = active, seen = new Set()
+    active = new Set()
+    let work = 0
+    for (const id of ids) {
+      const first = cells.get(id)
+      if (!pooled(first) || seen.has(first)) continue
+      // Leave the rest of a great flood for the next tick.
+      if (work > 1200) {
+        active.add(id)
+        continue
+      }
+      const { body, units } = gather(first, seen)
+      work += body.length
+      if (!level(body, units)) for (const c of body) if (c.flow !== undefined) {
+        delete c.flow
+        version++
+      }
+    }
+    nextWater = now + 100 * Math.max(1, work / 500)
+  }
+  // Puddles dry up. Anything deeper than a quarter of a block stays.
+  function dry () {
+    for (const c of cells.values()) {
+      if (!pooled(c) || c.natural || c.level > 2 || !world.solid(c.x, c.y - 1, c.z) || Math.random() > .06) continue
+      fill(c.x, c.y, c.z, c.level - 1)
+    }
+  }
+  // A cell that would move if somebody looked.
+  function uneasy ({ x, y, z, level }) {
+    const under = get(x, y - 1, z)
+    if (open(x, y - 1, z) || (pooled(under) && under.level < full) || level > full) return true
+    return horizontal.some(([a, , c]) => {
+      const n = get(x + a, y, z + c)
+      if (pooled(n)) return Math.abs(n.level - level) > 1
+      return open(x + a, y, z + c) && (level > 2 || open(x + a, y - 1, z + c))
+    })
+  }
+  function remove (x, y, z) {
+    const old = get(x, y, z)
+    if (!old) return
+    if (pooled(old)) {
+      fill(x, y, z, 0)
+      world.sourceChanged?.(x, y, z, 'dry')
+      unsaved.delete(key(x, y, z))
+    } else {
+      if (old.source) world.sourceChanged?.(x,y,z,'dry')
+      if (old.natural) drained.add(name(x,y,z))
+      cells.delete(key(x, y, z))
+      version++
+      wake(old)
+    }
+    for (const [a, b, c] of neighbors) {
+      const n = get(x + a, y + b, z + c)
+      if (n) wake(n)
+    }
+  }
+  function add (x, y, z, units) {
+    // It rests on top of whatever water is there.
+    while (pooled(get(x, y, z)) && pooled(get(x, y + 1, z))) y++
+    const old = get(x, y, z)
+    if (!pooled(old) && cells.size >= liquidLimit) {
+      for (const c of cells.values()) {
+        if (c.source) continue
+        remove(c.x, c.y, c.z)
+        break
+      }
+      if (cells.size >= liquidLimit) return
+    }
+    const cell = fill(x, y, z, Math.min(999, (pooled(old) ? old.level : 0) + units))
+    wake(cell)
+    return cell
+  }
+  // A block going into water pushes it aside.
+  function displace (x, y, z) {
+    const old = get(x, y, z)
+    remove(x, y, z)
+    if (!pooled(old)) return
+    for (const [a, b, c] of [[0, 1, 0], ...horizontal, [0, -1, 0]]) {
+      if (!pooled(get(x + a, y + b, z + c))) continue
+      add(x + a, y + b, z + c, old.level)
+      return
+    }
+  }
+  // A bucket takes one block from the top of a pool, wherever it dips in.
+  const scoopable = (x, y, z) => {
+    const cell = get(x, y, z)
+    return pooled(cell) ? gather(cell, undefined, full).units >= full : cell?.type === 'lava' && cell.source
+  }
+  function scoop (x, y, z) {
+    const cell = get(x, y, z)
+    if (!pooled(cell)) return remove(x, y, z)
+    const { body } = gather(cell), from = surface(body)
+    for (let i = 0; i < full && from.height > -Infinity; i++) from.take()
+    for (const c of body) if (get(c.x, c.y, c.z) === c && uneasy(c)) wake(c)
+  }
+  // Rain falls into the basins it finds empty, one unit at a time.
+  function rain (exposed) {
+    const list = [...basins.values()]
+    for (let i = Math.ceil(list.length / 30); i--;) {
+      const [x, y, z] = list[Math.floor(Math.random() * list.length)]
+      const cell = get(x, y, z)
+      if (cell ? !pooled(cell) || cell.level >= full : !open(x, y, z)) continue
+      if (y < 24 && exposed(x, y, z)) add(x, y, z, 1)
+    }
+  }
+  // Lava still spreads from its sources, a level a step.
+  function put (x, y, z, level, isSource) {
+    if (!get(x, y, z) && cells.size >= liquidLimit) return
+    const cell = { x, y, z, type: 'lava', level, source: isSource }
+    if (isSource) world.sourceChanged?.(x, y, z, 'lava')
+    cells.set(key(x, y, z), cell)
+    version++
+    wake(cell)
   }
   // A rain stream follows a path of its own. It never spreads, can't be
   // scooped up and isn't saved. It still carries a swimmer and hardens lava.
   function trickle (x,y,z,level,flow) {
     if (!editable(y) || get(x,y,z) || world.solid(x,y,z) || cells.size>liquidLimit*.8) return
-    cells.set(key(x,y,z),{x,y,z,type:'water',level,source:false,rain:true,flow})
+    cells.set(key(x,y,z),{x,y,z,type:'water',level:level+1,source:false,rain:true,flow})
     version++
     for (const [a,b,c] of neighbors) if (get(x+a,y+b,z+c)?.type==='lava') schedule(lava,x+a,y+b,z+c)
   }
   function pour (x, y, z, type) {
     const old = get(x, y, z)
-    if (old && old.type !== type) {
+    if (old && !old.rain && old.type !== type) {
       remove(x, y, z)
       world.place(x, y, z, blocks.stone.index)
-    } else put(x, y, z, type, type === 'water' ? water.range : lava.range, true)
+    } else if (type === 'water') {
+      const cell = add(x, y, z, full)
+      if (cell) world.sourceChanged?.(cell.x, cell.y, cell.z, saved(cell))
+    } else put(x, y, z, lava.range, true)
   }
   function restore (x,y,z,type) {
     drained.add(name(x,y,z))
-    if (type !== 'water' && type !== 'lava') return
+    const amount = /^water(\d*)$/.exec(type)
+    if (!amount && type !== 'lava') return
     const id = (x>>4) + ',' + (z>>4)
     if (!sleeping.has(id)) sleeping.set(id, [])
-    sleeping.get(id).push({ x,y,z,type })
+    sleeping.get(id).push({ x,y,z,type:amount ? 'water' : 'lava',level:amount ? Number(amount[1] || full) : lava.range })
   }
   function columnGone (cx, cz) {
     const sources = []
+    save()
     for (const cell of cells.values()) {
       if ((cell.x >> 4) !== cx || (cell.z >> 4) !== cz) continue
-      if (cell.source && !cell.natural) sources.push(cell)
-      for (const [a, , c] of horizontal) {
+      if (!cell.natural && (cell.source || pooled(cell))) sources.push(cell)
+      if (cell.type === 'lava') for (const [a, , c] of horizontal) {
         const n = get(cell.x + a, cell.y, cell.z + c)
-        if (n && world.loaded(n.x, n.z)) schedule(n.type === 'water' ? water : lava, n.x, n.y, n.z)
+        if (n?.type === 'lava' && world.loaded(n.x, n.z)) schedule(lava, n.x, n.y, n.z)
       }
       cells.delete(key(cell.x, cell.y, cell.z))
       version++
     }
+    for (const [id, [x, , z]] of basins) if ((x >> 4) === cx && (z >> 4) === cz) basins.delete(id)
     if (sources.length) sleeping.set(cx + ',' + cz, sources)
   }
   function addSources (cx,cz,slots,type,level) {
     if (!slots) return
     for (const slot of slots) {
       const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot)
+      if (type==='water' && missing(x,y,z)) basins.set(key(x,y,z),[x,y,z])
       if (!world.solid(x,y,z) && !missing(x,y,z) && !get(x,y,z) && cells.size < liquidLimit) {
         cells.set(key(x,y,z), {x,y,z,type,level,source:true,natural:true})
         version++
       }
     }
+    // A lone block of water hung over a cave is a spring. It falls forever,
+    // for show, and never fills anything.
+    if (type==='water') for (const slot of slots) {
+      const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot), cell = get(x,y,z)
+      if (y>=0 || !cell?.natural || neighbors.some(([a,b,c])=>get(x+a,y+b,z+c)?.natural)) continue
+      cell.spring = true
+      for (let b=y-1;open(x,b,z);b--) trickle(x,b,z,3)
+    }
   }
   function columnReady (cx, cz, pond, pool) {
-    addSources(cx,cz,pond,'water',water.range)
+    addSources(cx,cz,pond,'water',full)
     addSources(cx,cz,pool,'lava',lava.range)
     const id = cx + ',' + cz
     const sources = sleeping.get(id)
     if (sources) {
       sleeping.delete(id)
-      for (const { x, y, z, type } of sources) {
-        if (!world.solid(x, y, z)) pour(x, y, z, type)
+      for (const { x, y, z, type, level } of sources) {
+        if (world.solid(x, y, z)) continue
+        if (type === 'lava') pour(x, y, z, type)
+        else {
+          cells.set(key(x, y, z), { x, y, z, type, level, source: level >= full })
+          version++
+        }
       }
     }
     // Guests receive flow changes from the host. Don't enqueue thousands
@@ -235,44 +518,29 @@ export function makeLiquids (world) {
       const { x, y, z } = cell
       if (x < cx*16-1 || x > cx*16+16 || z < cz*16-1 || z > cz*16+16) continue
       if (world.loaded(x, z) && world.solid(x, y, z)) remove(x, y, z)
-      else wake(cell)
+      else if (!pooled(cell) || uneasy(cell)) wake(cell)
     }
   }
-  function freezes (x,y,z,feet,eye,players) {
-    // Roll once per location when a shallow stream reaches cold ground.
-    const hash = Math.imul(x,73856093) ^ Math.imul(y,19349663) ^ Math.imul(z,83492791)
-    if (((hash ^ (hash >>> 13)) & 7) !== 0 || !world.solid(x,y-1,z)) return false
-    if (y < 24 && world.kindAt?.(x,y-1,z) !== blocks.snow.index &&
-        !horizontal.some(([a,,c]) => world.loaded(x+a,z+c) && world.kindAt?.(x+a,y,z+c) === blocks.snow.index)) return false
-    if (feet && overlapsPlayer(x,y,z,feet,eye)) return false
-    if (players) for (const p of players.values()) if (overlapsPlayer(x,y,z,p.feet,p.eye)) return false
-    return !touches(x,y,z,'lava')
-  }
-  function step (flow, type, now, fire, feet, eye, players) {
-    if (!flow.queue.size || now < flow.next) return
-    flow.next = now + flow.delay
-    const batch = flow.queue.values()
-    const count = Math.min(flow.queue.size, 192)
+  function creep (now, fire, feet, eye) {
+    if (!lava.queue.size || now < lava.next) return
+    lava.next = now + lava.delay
+    const batch = lava.queue.values()
+    const count = Math.min(lava.queue.size, 192)
     for (let i = 0; i < count; i++) {
       const [x, y, z] = batch.next().value
-      flow.queue.delete(key(x, y, z))
+      lava.queue.delete(key(x, y, z))
       if (!world.loaded(x, z)) continue
       const old = get(x, y, z)
-      if (old && old.type !== type) continue
+      if (old && old.type !== 'lava') continue
       if (world.solid(x, y, z)) {
         if (old) remove(x, y, z)
         continue
       }
-      if (old?.rain) {
-        if (!world.solid(x,y-1,z) && !get(x,y-1,z)) remove(x,y,z)
-        continue
-      }
       let level = -1
-      const above = get(x, y + 1, z)
-      if (old?.source || (above?.type === type && !above.rain)) level = flow.range
+      if (old?.source || get(x, y + 1, z)?.type === 'lava') level = lava.range
       else for (const [a, , c] of horizontal) {
         const n = get(x + a, y, z + c)
-        if (n?.type === type && !n.rain && n.level > 0 && world.solid(n.x, y - 1, n.z)) {
+        if (n?.type === 'lava' && n.level > 0 && world.solid(n.x, y - 1, n.z)) {
           level = Math.max(level, n.level - 1)
         }
       }
@@ -280,28 +548,48 @@ export function makeLiquids (world) {
         if (old) remove(x, y, z)
         continue
       }
-      if (type === 'lava' && touches(x, y, z, 'water')) {
+      if (touches(x, y, z, 'water')) {
         if (feet && overlapsPlayer(x, y, z, feet, eye)) {
-          schedule(flow, x, y, z)
+          schedule(lava, x, y, z)
           continue
         }
         remove(x, y, z)
         world.place(x, y, z, blocks.stone.index)
         continue
       }
-      if (type === 'water' && !old && level <= 4 && freezes(x,y,z,feet,eye,players)) {
-        world.place(x,y,z,blocks.ice.index)
-        continue
-      }
-      if (old?.level !== level) put(x, y, z, type, level, false)
-      if (type === 'lava' && get(x, y, z)) {
+      if (old?.level !== level) put(x, y, z, level, false)
+      if (get(x, y, z)) {
         for (const [a, b, c] of neighbors) fire.ignite(x + a, y + b, z + c, now)
       }
     }
   }
-  function update (now, fire, feet, eye, players) {
-    step(water, 'water', now, fire, feet, eye, players)
-    step(lava, 'lava', now, fire, feet, eye)
+  function update (now, fire, feet, eye) {
+    run(now)
+    creep(now, fire, feet, eye)
+  }
+  // What a guest can't work out: every cell but untouched natural ones, four
+  // whole numbers each. The last holds the level in quarters, the flow and the kind.
+  function pack () {
+    const list = []
+    for (const c of cells.values()) {
+      if (c.natural || c.spring) continue
+      const kind = c.type === 'lava' ? c.source ? 3 : 2 : c.rain ? 1 : 0
+      list.push(c.x, c.y, c.z, Math.min(63, Math.round(c.level * 4)) | ((c.flow ?? -1) + 1) << 6 | kind << 9)
+    }
+    return list
+  }
+  function unpack (list) {
+    const poured = []
+    for (let i = 0; i + 3 < list.length && poured.length < liquidLimit; i += 4) {
+      const [x, y, z, code] = list.slice(i, i + 4)
+      if (![x, y, z, code].every(Number.isSafeInteger) || !editable(y) || code < 0 || code > 2047) continue
+      const kind = code >> 9, level = (code & 63) / 4, flow = (code >> 6 & 7) - 1
+      const cell = { x, y, z, type: kind > 1 ? 'lava' : 'water', level, source: kind === 3 || (kind === 0 && level >= full) }
+      if (kind === 1) cell.rain = true
+      if (flow >= 0) cell.flow = flow
+      poured.push(cell)
+    }
+    return poured
   }
   // Guests reconstruct unmodified ponds from the seed, just like terrain.
   function replace (removed, poured) {
@@ -312,7 +600,7 @@ export function makeLiquids (world) {
       if (cells.size >= liquidLimit) break
       cells.set(key(c.x,c.y,c.z),c)
     }
-    water.queue.clear()
+    active.clear()
     lava.queue.clear()
     sleeping.clear()
     version++
@@ -322,13 +610,16 @@ export function makeLiquids (world) {
     drained.clear()
     cells.clear()
     sleeping.clear()
-    water.queue.clear()
+    active.clear()
     lava.queue.clear()
-    water.next = lava.next = 0
+    unsaved.clear()
+    basins.clear()
+    nextWater = nextSave = nextDry = lava.next = 0
     version++
   }
-  return { trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
+  const api = { raining: false, rain, pack, unpack, save, add, displace, scoopable, scoop, trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
     get version () { return version },
     wet: (x, y, z) => touches(x, y, z, 'water'),
     hot: (x, y, z) => touches(x, y, z, 'lava') || get(x, y, z)?.type === 'lava' }
+  return api
 }

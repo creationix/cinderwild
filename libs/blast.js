@@ -211,7 +211,7 @@ export function makeBlast (world, sound = () => {}) {
     } else if (op === 'mine') {
       fire.remove(x,y,z)
       world.edits.push([...p,0])
-    } else if (op === 'drain') liquids.remove(x,y,z)
+    } else if (op === 'drain') liquids.scoop(x,y,z)
     else if (op === 'recover') {
       const charge = chargeAt(p)
       if (charge?.due===Infinity) {
@@ -231,7 +231,7 @@ export function makeBlast (world, sound = () => {}) {
       if (op === 'plant' && charges.length < maxCharges) charges.push({ p, due: Infinity })
       if (op === 'pour') liquids.pour(x,y,z,a)
       if (op === 'place') {
-        liquids.remove(x,y,z)
+        liquids.displace(x,y,z)
         world.place(x,y,z,a,b)
       }
     }
@@ -369,7 +369,7 @@ export function makeBlast (world, sound = () => {}) {
     const solid = scooping || direct
       ? (x,y,z) => {
           const cell = liquids.get(x,y,z)
-          return (cell?.source && !(immersed && cell.natural)) || occupied(x,y,z)
+          return (cell && !(immersed && cell.type==='water') && liquids.scoopable(x,y,z)) || occupied(x,y,z)
         }
       : occupied
     solid.step = world.solid.step
@@ -465,7 +465,7 @@ export function makeBlast (world, sound = () => {}) {
     const { p, near } = hit
     if (scooping) {
       const source = liquids.get(...p)
-      if (input.build && source?.source) {
+      if (input.build && source && liquids.scoopable(...p)) {
         const filled = source.type==='water' ? 'Water' : 'Lava'
         if (!gear.exchange('Bucket',filled,now)) return
         command('drain',p)
@@ -492,7 +492,7 @@ export function makeBlast (world, sound = () => {}) {
       if (!input.build && gear.survival && !gear.count(name)) return
       if (liquid) {
         if (input.build) {
-          if (liquids.get(...near)?.source && liquids.get(...near)?.type===liquid) return
+          if (liquid==='lava' && liquids.get(...near)?.source && liquids.get(...near)?.type===liquid) return
           if (gear.survival || input.filled) {
             if (!gear.exchange(name,'Bucket',now)) return
             input.swap?.('Bucket')
@@ -526,7 +526,7 @@ export function makeBlast (world, sound = () => {}) {
       else command('fire', p, near)
     } else if ((!lastMine || !same(lastMine, p)) && editable(p[1])) {
       if (charge && charge.due!==Infinity) return
-      const source = !gear.survival && liquids.source(...p)
+      const source = !gear.survival && liquids.scoopable(...p)
       const kind = charge || source ? undefined : world.kindAt?.(...p)
       const airborne = feet && feet[1]%1!==0 && !mobs.stats.swimming
       const plan = miningPlan(kind,gear,eye && liquids.underwater(eye),airborne)

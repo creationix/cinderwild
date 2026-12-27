@@ -405,7 +405,7 @@ Use Mine to remove mistakes. New wood can catch fire.
   to the recipe that needed it.
 
 The Fire tool (9, gamepad LT with Fire selected or XR right grip with Fire selected) ignites wood, leaves and TNT.
-Fire melts snow and ice into water sources. Shallow flowing water can freeze beside snow or at elevation 24 and up.
+Fire melts snow and ice into a block of water each.
 A flame on another nonflammable surface lasts one second without damaging the
 block. Touching the flame or a burning block ignites players and mobs.
 Wood fires spread to blocks sharing a face every 0.75 seconds. Burning wood
@@ -418,12 +418,24 @@ the burning block. Blasts can start new fires just outside the crater.
 Craft a bucket with one cord and three copper, then choose it in your pack.
 Use it on a source, then use the filled bucket on a face to pour.
 Creative also has free buckets, unlimited Water and Lava, and direct source
-mining. In Survival mining passes through fluids to the solid surface. Water spreads up to seven steps on level ground and
-lava spreads three, more slowly. Both fall down openings and fan out again
-when they land. Build a dam, then mine or blast a hole to release the flow.
-TNT and landing craters erase water and lava sources inside the blast radius.
-Surviving sources outside the crater can flow back in. A bucket can place a
-new source inside an old crater.
+mining. In Survival mining passes through fluids to the solid surface.
+
+Water is a real amount. A bucket holds one block of it, and connected water
+is one pool with one smooth surface. Break a pond's bank and it rushes out
+through the gap, pulling swimmers along, until the pond and whatever it fills
+are level. Water finds its way underground and up the other side too.
+Building in a pool pushes water aside. Puddles up to a quarter of a block
+deep dry up. Rain slowly refills drained ponds to their old level and leaves
+small lakes in the bottom of craters, both below Y 24. TNT and landing craters
+destroy the water inside the blast, and the rest pours in.
+
+`libs/liquids.js` counts eight units to a block. A pool at rest costs nothing.
+A disturbed one moves units from its highest water to the lowest place it
+reaches, a limited number each tick. Saves and guests get the amount in each
+changed cell. Run `node tests/pools.mjs`.
+
+Lava still spreads three steps from its sources and falls down openings.
+TNT and landing craters erase the sources inside the blast radius.
 
 Water touching wood puts out flames and protects the wet block. Lava lights
 wood and TNT. Lava touching water turns to stone. Lava sets players and mobs on fire.
@@ -456,7 +468,7 @@ and `libs/dream.js` moves players. Run `node tests/realm.mjs`.
 ### Liquid limits
 
 The simulation processes a bounded queue per liquid and caps active liquid
-at 3,072 cells. Unloaded terrain keeps only its sources until it streams back.
+at 3,072 cells. Unloaded terrain keeps its water as it was until it streams back.
 
 
 ### Villages and clock
@@ -648,7 +660,7 @@ still talks to people and pets animals.
 | Frost wand | 1 handle + 3 crystals | 32 | 40 | Freezes water, lava, fire and monsters |
 | Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 44 | A big ice blast that leaves a frozen crater |
 | Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 32 | Leaves a spring of lava where it lands |
-| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 32 | Leaves a spring of water where it lands |
+| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 32 | Drops three blocks of water where it lands |
 | Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 30 | Throws monsters. Aim at your feet to leap |
 | Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 40 | Paints the world in stripes of color |
 | Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a whole tree where it lands |

@@ -45,6 +45,10 @@ export function buildSave (storage, seed, shared, world, liquids) {
     return dirty.get(id)
   }
   function snapshot (restore = false) {
+    if (!restore) {
+      liquids.save?.()
+      flush()
+    }
     const stages=[{columns:new Map()}]
     for (const impact of impacts) {
       if (!impact) throw Error('Missing impact')
