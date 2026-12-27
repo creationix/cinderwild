@@ -482,8 +482,8 @@
     /* A finger still needs to see where they are. */
     .touch.calm-bar #tools,.touch.calm-top :is(#camera,#craft,#pack,#players,#touch-pause) { opacity:.3; transition-duration:.6s }
     .touch.calm-bar #tool-hint { opacity:0 }
-    body.photo > :not(canvas):not(dialog) { visibility:hidden }
-    body.photo #touch-controls #touch-pause { visibility:visible; opacity:.35 }
+    body:is(.photo,.defeated) > :not(canvas):not(dialog):not(#defeat) { visibility:hidden }
+    body:is(.photo,.defeated) #touch-controls #touch-pause { visibility:visible; opacity:.35 }
     #share-words { display:block; margin:6px 4px 2px; color:#b4c6d6; font-size:12px; line-height:1.35 }
     #pause #resume { background: #326d4c; }
     #pause #update-now { background: #7a5a16; border-color: #ffd75e; }
@@ -577,6 +577,16 @@
       .touch #tools #palette { max-height:calc(100dvh - 100% - 145px - env(safe-area-inset-bottom)) }
     }
 
+    #defeat { position:fixed; inset:0; z-index:100; pointer-events:none; opacity:0; transition:opacity .6s; text-align:center; color:white;
+      display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:16vh 20px 0; text-shadow:0 2px 12px #000;
+      background:radial-gradient(ellipse at center,#1a081022 25%,#14040bcc 100%) }
+    #defeat[hidden] { display:none }
+    #defeat::before { content:''; position:absolute; inset:0; background:#08040a; opacity:0; transition:opacity .4s }
+    #defeat.shown { opacity:1 }
+    #defeat.closing::before { opacity:1 }
+    #defeat strong { font:bold clamp(28px,6vmin,54px) system-ui }
+    #defeat span { margin-top:10px; font:clamp(16px,2.8vmin,24px) system-ui; color:#ffe3c4 }
+
     #update {
       position: absolute;
       top: max(12px, env(safe-area-inset-top));
@@ -593,6 +603,7 @@
 
 <body>
   <a id="players" href="/app/" hidden style="position:fixed;z-index:125;right:10px;bottom:8px;background:#142332;color:#afffce;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;text-decoration:none" title="Leave world">Joining…</a>
+  <div id="defeat" role="status" hidden><strong></strong><span></span></div>
   <script type="module" src="app.js"></script>
   <button type="button" hidden id="mouse-mode" aria-keyshortcuts="M">Capture mouse · M</button>
   <button id="camera" aria-label="Third-person camera" title="Switch camera · V or F5" aria-keyshortcuts="V F5">

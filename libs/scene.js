@@ -262,7 +262,9 @@ export default async function makeScene (gl, observer) {
         stats.hearts = maxHearts
         stats.immune = now + 5000
         stats.respawn = 0
-        return true
+        // Hearthvale has its own place to start from.
+        const town = blast.town?.refuge(feet)
+        return { feet:town && town!==blast.town.towns[0] && [town.x+1.5,town.y+1,town.z+3.5] }
       }
       world.cast?.(now,day,{feet,eye,yaw,hands,seat:blast.coop?.seat || 0,
         using:action?.mine || action?.build},framebuffer,mobs)

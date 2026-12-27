@@ -1,3 +1,4 @@
+import { farewell } from './defeat.js'
 import { inRealm, realmX } from './realm-place.js'
 import { pages } from './quest-book.js'
 import { recipes } from './gear.js'
@@ -188,9 +189,11 @@ export function makeCombatView (gl, game, seed) {
     // coordinates and the way to the next goal don't count. Danger keeps it up.
     let fade = 0
     if (!hud) {
+      // The page shows its own words over a falling player.
+      if (dead) return
       const { tasks,towers,wins } = game.quest?.state ?? {}
       const latest = [wake,reward?.id,gems,gear.equipped.size,stats.hearts,stats.gems,gear.until>game.now && gear.message,digging && !game.mining.harvest,tasks,towers,wins].join()
-      if (dead || alert || air>=0 || stats.hearts<=2 || game.quest?.fight.active || latest!==state) shown = game.now
+      if (alert || air>=0 || stats.hearts<=2 || game.quest?.fight.active || latest!==state) shown = game.now
       state = latest
       fade = Math.max(0,Math.min(1,(game.now-shown-calm)/600))
       if (fade===1) return
@@ -214,8 +217,11 @@ export function makeCombatView (gl, game, seed) {
       ctx.textAlign = 'center'
       if (dead) {
         ctx.fillStyle = '#ffffff'
-        ctx.font = 'bold 31px system-ui'
-        ctx.fillText('Back to the cottage…',210,36)
+        const [what,then] = farewell(stats,game.town?.refuge(avatar.feet)?.name)
+        ctx.font = 'bold 30px system-ui'
+        ctx.fillText(what,210,25,396)
+        ctx.font = '19px system-ui'
+        ctx.fillText(then,210,54,396)
       } else {
         ctx.font = 'bold 50px sans-serif'
         paintHearts(ctx,stats.hearts,maxHearts,35,38,48)
@@ -324,8 +330,8 @@ export function makeCombatView (gl, game, seed) {
       const w = Math.min((reward || gems ? 296 : 210)*(1+pop)*hudScale, gl.drawingBufferWidth*.52)
       const h = w*ctx.canvas.height/420
       const sx = w/gl.drawingBufferWidth, sy = h/gl.drawingBufferHeight
-      panel.draw(screen, dead ? 0 : -1+sx+20*scale/gl.drawingBufferWidth,
-        dead ? 0 : 1-sy-20*scale/gl.drawingBufferHeight, sx*2, sy*2, fade)
+      panel.draw(screen, -1+sx+20*scale/gl.drawingBufferWidth,
+        1-sy-20*scale/gl.drawingBufferHeight, sx*2, sy*2, fade)
     }
   }
   return { draw, dispose: panel.dispose }

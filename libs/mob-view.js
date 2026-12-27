@@ -1,3 +1,4 @@
+import { topple } from './defeat.js'
 import { villagers } from './council.js'
 import { ranged } from './tactics.js'
 import { skyView } from './sky-view.js'
@@ -464,6 +465,9 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         stride.z = feet[2]
         stride.time = now
       }
+      // Out of hearts, a body falls on its back and lies there.
+      const down = !first && (id==='self' ? game.mobs?.stats.respawn : body.respawning)
+      stride.fell = down ? stride.fell || now : 0
       const pose = stride.pose, still = first || body.armOnly || body.hands
       if (dt>0) {
         updatePose(pose,feet,yaw,now)
@@ -474,9 +478,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         // A headset's own body and tracked hands stay as they are held.
         body.pose = still ? null : pose
         const act = () => explorer(box, body, now, first, body.stride ?? stride)
-        if (still || pose.pitch<.02) act()
+        if (down) within([0,.16,-.1],-Math.PI/2*topple(now-stride.fell),0,0,act)
+        else if (still || pose.pitch<.02) act()
         else within([0,.95,0],pose.pitch,0,pose.roll,act)
-        if (!still && !casting && !body.look?.outfit) {
+        if (!still && !down && !casting && !body.look?.outfit) {
           // The neck, wherever the lean has carried it.
           const up = body.eye[1]-feet[1]-.33-.95, sway = up*Math.sin(pose.pitch)
           const neck = [feet[0]+s*sway,feet[1]+.95+up*Math.cos(pose.pitch),feet[2]+c*sway]

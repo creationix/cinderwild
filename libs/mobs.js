@@ -1,6 +1,7 @@
 import { tactics, sense, crash, ranged } from './tactics.js'
 import { blastHarm, blastRadius } from './crater.js'
 import { aim } from './ray.js'
+import { dying } from './defeat.js'
 import { defuse, pursue, strike } from './combat.js'
 import { seededRandom } from './noise.js'
 import { findTrail } from './fox.js'
@@ -77,19 +78,20 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   }
 
   // The cause is kept for the play log: what kills players, and how often.
-  function hurtPlayer (now, damage = 1, cause = 'mob') {
+  function hurtPlayer (now, damage = 1, cause = 'mob', by) {
     if (stats.respawn || now < stats.immune || gear.block(now)) return
     stats.cause = cause
+    stats.by = by
     // The monster level scales what monsters and guardians do, not falls, fire, water or blasts.
     const wild = !['fall','blast','burn','drown','crush'].includes(cause)
     stats.hearts = Math.max(0, stats.hearts - damage * (wild ? harm[gear.level] ?? 1 : 1) * (gear.survival ? gear.tier>=2 ? .75 : 1 : .25))
     stats.hit = now + 450
     stats.immune = now + 1450
     if (!stats.hearts) {
-      stats.respawn = now + 1300
+      stats.respawn = now + dying
       stats.burning = 0
     }
-    sound('ouch')
+    sound(stats.hearts ? 'ouch' : 'defeat')
   }
 
   // Sample the short path between mouths and player to prevent hits through walls.
@@ -518,7 +520,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
             const pull=m.aquatic ? [p[0],p[1]-1,p[2],.26] : m.kin==='howler' ? gust(m,prey) : null
             if (m.prey!=null) game.coop.hurt(m.prey,n,pull)
             else {
-              hurtPlayer(time,n,m.type)
+              hurtPlayer(time,n,m.type,m.kin)
               if (pull) gear.pull=pull
             }
           }

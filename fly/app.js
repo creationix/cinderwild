@@ -1,4 +1,5 @@
 import { resizeView } from '../libs/gl.js'
+import { dying, farewell, topple } from '../libs/defeat.js'
 import { followCamera, facing } from './camera.js'
 import { controls } from './playground.js'
 import { touchControls } from './touch.js'
@@ -241,13 +242,31 @@ makeScene(gl).then(scene => {
   let pace = 0
 
   const seat = scene.blast.coop?.seat || 0
-  const spawn = () => makePlayer(scene.solid, 14.5 - (seat % 4)*2, 13.5 - 1.62, 23.5 - Math.floor(seat/4))
+  const spawn = at => at ? makePlayer(scene.solid,...at,0) : makePlayer(scene.solid, 14.5 - (seat % 4)*2, 13.5 - 1.62, 23.5 - Math.floor(seat/4))
   let player = resume ? makePlayer(scene.solid,...resume.feet,resume.velocity) : spawn()
   if (scene.state) scene.state.capture = () => ({
     feet:player.feet, velocity:player.velocity, flying,
     desktop:{ yaw:move.rotateY, pitch:move.rotateX, third, ...playground.selection() },
     xr:resume?.xr
   })
+
+  // Say what happened over a darkened view, then close it like a blink.
+  const curtain = document.getElementById('defeat')
+  function defeat (dead) {
+    const { stats } = scene.blast.mobs
+    if (dead && curtain.hidden) {
+      const [what,then] = farewell(stats,scene.blast.town?.refuge(player.feet)?.name)
+      curtain.children[0].textContent = what
+      curtain.children[1].textContent = then
+      curtain.hidden = false
+      // Drawn once unseen, so it can fade in.
+      curtain.getBoundingClientRect()
+    }
+    document.body.classList.toggle('defeated',dead)
+    curtain.classList.toggle('shown',dead)
+    curtain.classList.toggle('closing',dead && stats.respawn-playTime<450)
+  }
+  curtain.addEventListener('transitionend',e => { if (e.target===curtain && !curtain.classList.contains('shown')) curtain.hidden = true })
 
   const T = vec3.create()
   const Q = quat.create()
@@ -269,6 +288,13 @@ makeScene(gl).then(scene => {
       return
     }
     playTime += elapsed
+    // Out of hearts, the player lies still while the view drifts round them.
+    const dead = !!scene.blast.mobs.stats.respawn
+    defeat(dead)
+    if (dead) {
+      flying = false
+      onDrag(-delta*.03,(move.rotateX+32)*Math.min(1,delta/500)*2)
+    }
     if (groundedMode !== survival()) {
       groundedMode = survival()
       flying = !groundedMode
@@ -277,9 +303,9 @@ makeScene(gl).then(scene => {
     if (!canFly()) flying = false
     else if (pad.toggle) toggleFlight()
     if (pad.camera) switchView()
-    if (pad.jump) jump()
+    if (pad.jump && !dead) jump()
     gamepad.display(flying)
-    onDrag(pad.lookX * delta * 0.36, pad.lookY * delta * 0.24)
+    if (!dead) onDrag(pad.lookX * delta * 0.36, pad.lookY * delta * 0.24)
     const fast = pad.fast || ctrl
     const sneak = (pad.sneak || move.ShiftLeft || move.ShiftRight) && !flying
     const ry = move.rotateY * Math.PI / 180
@@ -291,6 +317,7 @@ makeScene(gl).then(scene => {
       sprintLabel.textContent = flying ? 'Boost' : 'Sprinting'
       sprintLabel.hidden = false
     } else if (!sprinting && !sprintLabel.hidden) sprintLabel.hidden = true
+    if (dead) vec3.set(T,0,0,0)
     if (l > 1) vec3.scale(T, T, 1 / l)
     vec3.rotateY(T, T, [0, 0, 0], ry)
     const seconds = delta / 1000
@@ -317,24 +344,27 @@ makeScene(gl).then(scene => {
     quat.rotateX(Q, Q, rx)
 
     mat4.fromQuat(V, Q)
-    let position = third ? follow(player.eye, V, delta, width / height) : player.eye
+    // The view sinks with the body, so it stays in the middle.
+    const sunk = dead ? 1.3*topple(dying-stats.respawn+playTime) : 0
+    let position = third || dead ? follow(sunk ? [player.eye[0],player.eye[1]-sunk,player.eye[2]] : player.eye, V, delta, width / height) : player.eye
 
     mat4.perspective(P, 60 * Math.PI / 180, width / height, 0.1, 1000)
 
     mat4.multiply(V, P, mat4.invert(V, V))
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    const action = playground(pad, player.eye, Q, width / height, now)
+    const tool = playground(pad, player.eye, Q, width / height, now), action = dead ? null : tool
     if (action) action.sneak=sneak
     if (action && position !== player.eye) action.camera = position
-    const yaw = face(playTime, delta, ry + Math.PI, third, T, action)
+    const yaw = face(playTime, delta, ry + Math.PI, third || dead, T, action)
     scene.blast.comet = player.comet
     scene.blast.lift = player.stance[1]-player.feet[1]
     // Fast flight trails fire too. It goes by the ground actually covered, so a wall puts it out.
     if (delta > 0) pace += (Math.min(120,Math.hypot(player.feet[0]-fromX,player.feet[1]-fromY,player.feet[2]-fromZ)*1000/delta)-pace)*Math.min(1,delta/150)
     scene.blast.wake = flying ? wakeHeat(pace) : 0
-    if (scene.update(player.eye, player.feet, action, playTime, yaw, undefined, landing, null, ry, rx)) {
+    const woke = scene.update(player.eye, player.feet, action, playTime, yaw, undefined, landing, null, ry, rx)
+    if (woke) {
       face = facing()
-      player = spawn()
+      player = spawn(woke.feet)
       v.fill(0)
       position = player.eye
       flying = !survival()

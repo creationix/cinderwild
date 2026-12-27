@@ -189,10 +189,11 @@ function onXRFrame (time, frame) {
     const viewPitch = Math.atan2(-head[9],Math.hypot(head[8],head[10]))
     const avatar = { xr: true, seat: scene.blast.coop?.seat || 0, eye: Array.from(eyePos), feet: movement.stance, yaw, hands }
     scene.blast.lift = movement.stance[1]-movement.feet[1]
+    let woke
     const action = tools(frame, xrRefSpace, movement, playTime)
     if ((movement.landing || !scene.blast.gear.open) &&
-        scene.update(eyePos, movement.feet, action, playTime, yaw, hands, movement.landing, glLayer.framebuffer, viewYaw, viewPitch)) {
-      movement = makeMovement(scene.solid, scene.blast)
+        (woke = scene.update(eyePos, movement.feet, action, playTime, yaw, hands, movement.landing, glLayer.framebuffer, viewYaw, viewPitch))) {
+      movement = makeMovement(scene.solid, scene.blast, woke.feet && { feet:woke.feet, velocity:0 })
       return
     }
     const {gear,mobs}=scene.blast

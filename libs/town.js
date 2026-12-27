@@ -272,6 +272,12 @@ export function settlementLife (game,world,gen) {
     if (i>0) towns.splice(i,1)
     return i>0
   }
+  // The nearest village the player has found, to wake up in.
+  function refuge (p) {
+    let best=null
+    for (const t of towns) if (alive(t) && (!best || flat(t,p)<flat(best,p))) best=t
+    return best
+  }
   function settle (x,y,z,key,now) {
     const town=found(x,y,z,townName(key))
     towns.push(town)
@@ -503,6 +509,6 @@ export function settlementLife (game,world,gen) {
       gear.version++
     },
     get shared(){return {towns,lost,letter,homes:homes.records}},get letter(){return letter},get sent(){return sent},
-    get version(){return version},get towns(){return towns}}
+    refuge,get version(){return version},get towns(){return towns}}
   return api
 }
