@@ -6,6 +6,7 @@ import { seededRandom, simplex2 } from './noise.js'
 import { index, floorY, ceiling, layers } from './height.js'
 import { blocks } from './blocks.js'
 import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
+import { monuments } from './monuments.js'
 import { settlements } from './settlements.js'
 import { landscape, entranceDistance } from './landscape.js'
 import { shapePond } from './waters.js'
@@ -70,6 +71,8 @@ export default function terrain (seed, open = false) {
         j !== b*6 + Math.floor(random(a,b,304)*3)-1) return
     if (shaped ? banks(...castle(i,j),24) : banks(8+i*64,8+j*64,44)) return
     if (random(a,b,309)<.16) return 5
+    // Where lands differ, most have a great building of their own.
+    if (shaped && random(a,b,310)<.65) return 6
     return random(a,b,302)<.5 ? 3 : 4
   }
   const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open,banks)
@@ -305,6 +308,7 @@ export default function terrain (seed, open = false) {
           else if (site.type === 3) keep(u,v,stack,tile)
           else if (site.type === 4) library(u,v,stack,tile)
           else if (site.type === 5) targetTower(u,v,stack,tile)
+          else if (site.type === 6) monuments[every[lands.land(site.x,site.z).n].id](u,v,stack,kit)
           else arch(u, v, stack)
         }
         carve(x,z,caves,put,tile,pool,water)

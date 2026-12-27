@@ -1,6 +1,6 @@
 // The same 5x5 spiral fits both a village watchtower and the castle turrets.
 // Start just inside the doorway, turn right, and follow the parquet treads.
-const spiral = [
+export const spiral = [
   [1,2],[2,2],[2,1],[2,0],[2,-1],[2,-2],[1,-2],[0,-2],
   [-1,-2],[-2,-2],[-2,-1],[-2,0],[-2,1],[-2,2],[-1,2],[0,2]
 ]
