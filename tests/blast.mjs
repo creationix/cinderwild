@@ -166,7 +166,7 @@ for (const x of [15, 16]) for (const z of [15, 16]) {
 }
 console.log('Mining delay, TNT placement, chain reactions, rebuild and cross-column craters passed')
 
-for (const [range,loss] of [[1,3],[2,2],[4,1],[4.1,0]]) {
+for (const [range,loss] of [[0,5],[1,5],[2,3.5],[4,1.5],[5.2,0]]) {
   const blast = makeBlast({...world, edits:[]})
   const feet = [range+.5,9,.5], eye = [feet[0],10.62,.5]
   blast.charges.splice(0,blast.charges.length,{p:[0,9,0],due:100})
@@ -180,7 +180,7 @@ guest.gear.toggleMode(0)
 guest.detonate([4,9,0],100)
 guest.detonate([0,9,0],100)
 guest.update(100,null,[.5,9,.5],[.5,10.62,.5])
-assert.equal(guest.mobs.stats.hearts,4.25)
+assert.equal(guest.mobs.stats.hearts,3.5)
 console.log('Direct TNT damage, range, Creative mitigation and simultaneous guest blasts passed')
 
 const guestMine = makeBlast({...world,kindAt:()=>blocks.dirt.index})
@@ -201,3 +201,33 @@ guestMine.coop.waiting=true
 guestMine.update(600,mine)
 assert.equal(guestMine.mining,null)
 assert.equal(requests.length,1)
+
+// A blast hurts by how close and how big it is: TNT kills what stands beside
+// it, a rocket much more around it. Animals too, but villagers only run.
+{
+  const hit = (type,far,radius,hp=9) => {
+    const game = makeBlast({...world, edits:[]}), m = { type,hostile:type==='hopper',p:[far+.5,9,.5],r:.4,height:1,hp,vy:0,grounded:true,dead:0,staggerReady:0,home:'x' }
+    game.mobs.animals.push(m)
+    game.mobs.frighten([0,9,0],1000,radius)
+    return hp-m.hp
+  }
+  assert.ok(hit('hopper',1,4)>=9 && hit('hopper',5,4)>=2 && hit('hopper',5,4)<6)
+  assert.ok(hit('hopper',5,8)>hit('hopper',5,4)+6,'a bigger one')
+  assert.equal(hit('hopper',7,4),0)
+  assert.ok(hit('pig',2,4)>2)
+  assert.equal(hit('villager',1,4),0)
+}
+
+// TNT left in the air falls and is a crate again. A stack on a wall holds.
+{
+  const flat = {...world, edits:[],solid:(x,y,z)=>y<9 || x===5 && y<20,loaded:()=>true}, game = makeBlast(flat)
+  game.charges.push({p:[0,15,0],due:Infinity,anchored:true},{p:[0,16,0],due:Infinity},{p:[4,15,0],due:Infinity},{p:[3,15,0],due:Infinity})
+  game.now = 1000
+  game.loosen(1000)
+  for (let t=1000;t<5000;t+=16) game.update(t,null,[60,9,60],[60,10.6,60])
+  const [a,b,c,d] = game.charges.map(q=>q.p)
+  assert.ok(a[1]>=9 && a[1]<=10 && b[1]>=9 && b[1]<=10 && a.every(Number.isInteger),JSON.stringify([a,b]))
+  assert.deepEqual([c,d],[[4,15,0],[3,15,0]])
+  assert.ok(game.charges.length===4 && game.charges.every(q=>!q.sweep))
+}
+console.log('Blast harm and falling TNT passed')

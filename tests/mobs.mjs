@@ -62,7 +62,7 @@ const grass = { ...mine, mine: false, material: materials.findIndex(m => m.name 
 eye[1] = 10.62
 for (let t = 180; t < 1080; t += 50) tick(t, grass)
 assert.ok(pig.p[2] > 17)
-game.mobs.frighten([11,9,16], 1100)
+game.mobs.frighten([11,9,10], 1100)
 tick(1150)
 assert.ok(pig.scared > 1150 && pig.vy > 0)
 game.rebuild()

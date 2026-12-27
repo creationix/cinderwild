@@ -2,6 +2,11 @@ import { blocks } from './blocks.js'
 import { floorY, ceiling, index, word, bit } from './height.js'
 
 export const blastRadius = 4
+// What a blast does to a body, from `most` at the heart of TNT down to nothing
+// `reach` blocks away. A bigger bomb reaches further and hits harder.
+export function blastHarm (distance,radius,most,reach) {
+  return most*Math.max(0,1-distance*blastRadius/radius/reach)*Math.max(.6,Math.min(1.6,Math.sqrt(radius/blastRadius)))
+}
 
 const cracked = new Map([
   [blocks.grass.index,blocks.dirt.index], [blocks.moonGrass.index,blocks.dirt.index],

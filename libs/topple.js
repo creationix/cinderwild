@@ -1,4 +1,4 @@
-import { blocks, foliage as leafy } from './blocks.js'
+import { blocks, foliage as leafy, turf } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 
@@ -6,15 +6,23 @@ const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const foliage = set(leafy+' glowLeaves')
 const wood = set('oakLog spruce birch cactus')
 const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
-// Anything bigger than this counts as ground.
-const most = 1500
+const corners = []
+for (let a=-1;a<2;a++) for (let b=-1;b<2;b++) for (let c=-1;c<2;c++) if (Math.abs(a)+Math.abs(b)+Math.abs(c)>1) corners.push([a,b,c])
+// Anything bigger than this counts as ground. The target tower has 9,700
+// blocks. A big piece with much soil in it is a hill or an island, and stays.
+const most = 11000, hill = 1500
+const soil = set(turf+' dirt sand redSand snow ash')
 const limb = 4, twig = 6
+// Bits left hanging in the air are looked for around each player.
+const touching = [...near,...corners]
+const hung = set('gold crystal')
+const bit = 120, columns = 14, beat = 100, reach = 44
 
 // Whatever loses its last connection to the ground comes down. Only a place
 // where something was just removed is looked at, so nothing falls unprovoked.
-export function makeTopple (game, world) {
-  const checks = []
-  let seen = 0
+export function makeTopple (game, world, random=Math.random) {
+  const checks = [], swept = new Map()
+  let seen = 0, next = 0, turn = 0
   const id = (x,y,z) => ((x&4095)*4096+(z&4095))*128+y-floorY
   const kind = (x,y,z) => world.solid(x,y,z) ? world.kindAt(x,y,z) : -1
 
@@ -94,13 +102,66 @@ export function makeTopple (game, world) {
     return held
   }
   function fall (cells, now, from) {
-    if (!cells.length || !cells.every(p=>game.volley.safe(...p))) return
+    if (!cells.length || !cells.every(p=>world.loaded(p[0],p[2]))) return
+    if (cells.length>hill && cells.filter(p=>soil.has(kind(...p))).length>cells.length*.05) return
     const list = cells.map(p=>[...p,kind(...p),world.turnAt?.(...p) ?? 24])
-    for (const p of cells) game.volley.clear(...p)
+    for (const p of cells) game.volley.clear(...p,true)
+    if (cells.length>bit) {
+      const [x,X,z,Z] = cells.reduce(([a,b,c,d],p)=>[Math.min(a,p[0]),Math.max(b,p[0]),Math.min(c,p[2]),Math.max(d,p[2])],[Infinity,-Infinity,Infinity,-Infinity])
+      for (let a=x;a<=X;a++) for (let c=z;c<=Z;c++) swept.set(a+','+c,[a,c])
+    }
     game.wreck?.drop(list,now,from)
   }
-  function update (now) {
+  // Everything that touches a cell, if that is only a bit floating by itself.
+  // Stairs, palms and branches may hang on by a corner.
+  function adrift (x, y, z) {
+    const cells = [[x,y,z]], mine = new Set([id(x,y,z)])
+    for (const [a,b,c] of cells) {
+      if (b<=floorY+1 || cells.length>bit || !world.loaded(a,c)) return
+      for (const [i,j,k] of touching) {
+        const p = [a+i,b+j,c+k], n = id(...p)
+        if (mine.has(n) || p[1]>=ceiling || !world.solid(...p)) continue
+        mine.add(n)
+        cells.push(p)
+      }
+    }
+    // Under a roof some gold and crystal hang by design.
+    if (cells.some(([a,b,c])=>hung.has(kind(a,b,c))) && world.roof(x,z)>Math.max(...cells.map(p=>p[1]))+1) return
+    // What somebody put there by hand may float.
+    return cells.some(p=>world.save?.laid?.(...p)) ? undefined : cells
+  }
+  // A few columns at a time, closer ones more often, for bits with air below.
+  function sweep (x, z, now) {
+    if (inRealm(x) || !world.loaded(x,z)) return
+    for (let y=world.roof(x,z)-1;y>floorY+1;y--) {
+      if (!world.solid(x,y,z) || world.solid(x,y-1,z)) continue
+      const cells = adrift(x,y,z)
+      if (cells) fall(cells,now)
+    }
+  }
+  function patrol (now, feet) {
+    if (now<next) return
+    next = now+beat
+    if (++turn%5===0) game.loosen?.(now)
+    // Where something just fell, what was inside it may still hang there.
+    let left = 60
+    for (const [id,[x,z]] of swept) {
+      if (!left--) break
+      swept.delete(id)
+      sweep(x,z,now)
+    }
+    const all = [feet,...Array.from(game.coop?.players?.values() ?? [],p=>p.feet)].filter(Boolean)
+    if (!all.length) return
+    const p = all[turn%all.length]
+    for (let i=0;i<columns;i++) {
+      const a = random()*Math.PI*2, r = random()*reach
+      const x = Math.floor(p[0]+Math.sin(a)*r), z = Math.floor(p[2]+Math.cos(a)*r)
+      sweep(x,z,now)
+    }
+  }
+  function update (now, feet) {
     if (game.guest) { checks.length = 0; return }
+    patrol(now,feet)
     const ready = []
     for (let i=checks.length;i--;) if (now>=checks[i].due) ready.push(...checks.splice(i,1))
     if (!ready.length) return
@@ -120,6 +181,16 @@ export function makeTopple (game, world) {
       if (cells.some(p=>!wood.has(kind(...p))) && !cut([x,y,z],new Set(),true)) {
         for (const m of mine) held.add(m)
         return
+      }
+      // What hung on it by a corner comes along: a stair, or a bent trunk.
+      for (const [a,b,c] of cells) for (const [i,j,k] of corners) {
+        const p = [a+i,b+j,c+k], n = id(...p)
+        if (p[1]>=ceiling || p[1]<=floorY || mine.has(n) || held.has(n) || gone.has(n)) continue
+        const m = kind(...p)
+        if (m===-1 || foliage.has(m)) continue
+        const more = cut(p,held)
+        if (!more || cells.length+more.cells.length>most) continue
+        for (const q of more.cells) { cells.push(q); mine.add(id(...q)) }
       }
       const crown = leaves(cells,limb), others = grip(crown,mine,Infinity)
       for (const [m,{ p,d }] of crown) if (d<=(others.get(m) ?? Infinity)) { cells.push(p); mine.add(m) }
@@ -146,5 +217,5 @@ export function makeTopple (game, world) {
     const drop = [...found].filter(([n])=>(grips.get(n) ?? Infinity)>twig).map(([,{ p }])=>p)
     if (drop.length) fall(drop,now)
   }
-  return { watch,sent,update,reset () { checks.length = seen = 0 } }
+  return { watch,sent,update,adrift,reset () { checks.length = seen = 0; swept.clear() } }
 }

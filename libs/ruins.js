@@ -14,6 +14,7 @@ const ground = set(turf+' moonGrass dirt sand redSand snow ash')
 const standing = set('oakLog spruce birch cactus')
 const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
 export const ways = [[1,0],[-1,0],[0,1],[0,-1]]
+export const treasure = blocks.treasure.index
 const flat = Math.PI/2, tile = 4
 
 // The turn a block ends up in once it has tipped over one way.
@@ -43,7 +44,7 @@ export function makeRuins (game, world, random) {
     const span = (list,k) => list.reduce(([a,b],c)=>[Math.min(a,c[k]),Math.max(b,c[k])],[Infinity,-Infinity])
     const x = span(foot,0), z = span(foot,2), wide = [x[1]-x[0]+1,z[1]-z[0]+1], middle = [(x[0]+x[1])/2,(z[0]+z[1])/2]
     const whole = { p:[foot[0][0],low,foot[0][2]],way:-1,tall }
-    if (tall<3 || tall<1.5*Math.min(...wide)) return whole
+    if (tall<3 || tall<1.15*Math.min(...wide)) return whole
     const mean = k => solid.reduce((n,c)=>n+c[k],0)/solid.length
     const lean = [mean(0)-middle[0],mean(2)-middle[1]], side = from?.[3] ? 1 : -1
     const cut = from ? [side*(from[0]-middle[0]),side*(from[2]-middle[1])] : [0,0]
@@ -78,8 +79,10 @@ export function makeRuins (game, world, random) {
   // that drops upright is cut in squares instead.
   function lay (w) {
     const slices = new Map(), [dx,dz] = ways[w.way] ?? [0,0]
+    w.chests = []
     for (const [x,y,z,kind,turn] of w.blocks) {
       const p = (w.way<0 ? [x,y,z] : swing([x,y,z],w.way,flat)).map(Math.round)
+      if (kind===treasure) { w.chests.push(p); continue }
       const along = p[0]*dx+p[2]*dz, i = Math.floor((w.way<0 ? p[0] : along)/tile), j = w.way<0 ? Math.floor(p[2]/tile) : 0
       const id = i+','+j
       if (!slices.has(id)) slices.set(id,{ i,j,cells:[],under:new Map() })
@@ -104,16 +107,29 @@ export function makeRuins (game, world, random) {
   // Patches break together, so what stays looks like a ruin, not a sieve.
   const noise = (x,y,z) => { const n = Math.sin(x*12.99+y*78.23+z*37.72)*43758.5; return n-Math.floor(n) }
   function breaks ([x,y,z], kind, hit) {
-    const base = light.has(kind) ? 1 : brittle.has(kind) ? 1.1 : logs.has(kind) ? .06 : boards.has(kind) ? .24 : .19
+    const base = light.has(kind) ? 1 : brittle.has(kind) ? .7 : logs.has(kind) ? .06 : boards.has(kind) ? .24 : .19
     const chance = light.has(kind) ? .8 : Math.min(1,base*hit)
     const n = (noise(x>>1,y>>1,z>>1)+random())/2
     return n<(chance<.5 ? Math.sqrt(chance/2) : 1-Math.sqrt((1-chance)/2))
+  }
+
+  // A chest never breaks. It comes to rest on whatever is below it.
+  function stow (x, y, z) {
+    for (let r=0;r<5;r++) for (let a=-r;a<=r;a++) for (let c=-r;c<=r;c++) {
+      if (Math.max(Math.abs(a),Math.abs(c))!==r || !world.loaded(x+a,z+c)) continue
+      // Against a cliff, up on the cliff.
+      const b = Math.min(top(x+a,y,z+c),world.roof(x+a,z+c))
+      if (b>=ceiling) continue
+      game.volley.set(x+a,b,z+c,blocks.treasure)
+      if (world.kindAt(x+a,b,z+c)===treasure) return
+    }
   }
 
   // Put it back into the world. Returns what stayed, and what broke off.
   function land (w, now) {
     const slices = w.laid ??= lay(w), { foot:[x,,z],level } = levels(w,slices)
     const kept = new Map(), broken = [], pressed = [], key = p => p.join()
+    if (level===undefined) for (const p of w.chests) stow(x+p[0],Math.round(w.p[1]-.5)+p[1],z+p[2])
     if (level===undefined) return { kept:[],broken:slices.flatMap(s=>s.cells.map(c=>[x+c.p[0],w.p[1]+c.p[1],z+c.p[2],c.kind])) }
     const at = new Map(slices.map(s=>[s.i+','+s.j,s]))
     const rests = s => s && Math.abs(s.level-level)<=1
@@ -161,6 +177,7 @@ export function makeRuins (game, world, random) {
       if (world.kindAt(c[0],c[1],c[2])===c[3]) stayed.push(c)
       else broken.push(c.slice(0,4))
     }
+    for (const p of w.chests) stow(x+p[0],level+p[1],z+p[2])
     // Whoever stood below it was hit, even if they end up in a room of it.
     const struck = new Map()
     for (const [[a,b,c],,leafy] of pressed) if (!leafy) struck.set(a+','+c,Math.max(b,struck.get(a+','+c) ?? -Infinity))
@@ -179,5 +196,5 @@ export function makeRuins (game, world, random) {
     const p = under[under.length>>1]
     game.regrow?.blast([x+p[0],s.at+p[1],z+p[2]],tile+1,now)
   }
-  return { stance,level,land }
+  return { stance,level,land,stow }
 }

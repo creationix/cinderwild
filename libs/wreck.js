@@ -1,6 +1,6 @@
 import { blockNames } from './blocks.js'
 import { floorY } from './height.js'
-import { light, makeRuins, swing, ways } from './ruins.js'
+import { light, makeRuins, swing, treasure, ways } from './ruins.js'
 import { radius, sway, tall } from './twister.js'
 
 // Real pieces of the world on the move, each keeping its shape. What a tornado
@@ -8,7 +8,9 @@ import { radius, sway, tall } from './twister.js'
 // What topple.js cuts loose tips over or drops whole, and ruins.js lays what
 // survives back into the world.
 export const mostWrecks = 8, mostBlocks = 44
-const mostParts = 32, mostFalling = 1600, widest = 96
+const mostParts = 32, mostFalling = 11000, widest = 96
+// Runs of blocks in one message, and what is too much to send for a moment.
+const runs = 500, brief = 1200
 export const mostDrawn = mostWrecks*mostBlocks+mostFalling
 const reach = 6, gravity = 26
 // How a piece moves: 0 to 3 tip over that way, and the rest are these.
@@ -63,14 +65,14 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
     w.loose = true
   }
   // Where each block is now, turned the way blast-view's shader turns a cube.
-  function placed ({ p,spin,way,blocks }) {
-    if (way>=0 && way<rests) return blocks.map(b=>{
+  function placed ({ p,spin,way,blocks }, list = blocks) {
+    if (way>=0 && way<rests) return list.map(b=>{
       const [x,y,z] = swing(b,way,spin)
       return [p[0]+x,p[1]+y,p[2]+z,b[3]]
     })
-    if (way!==tumbles) return blocks.map(([x,y,z,kind])=>[p[0]+x,p[1]+y,p[2]+z,kind])
+    if (way!==tumbles) return list.map(([x,y,z,kind])=>[p[0]+x,p[1]+y,p[2]+z,kind])
     const c = Math.cos(spin), s = Math.sin(spin), d = Math.cos(spin*.71), e = Math.sin(spin*.71)
-    return blocks.map(([x,y,z,kind]) => {
+    return list.map(([x,y,z,kind]) => {
       const v = c*z+s*y
       return [p[0]+d*x-e*v,p[1]+c*y-s*z,p[2]+e*x+d*v,kind]
     })
@@ -78,7 +80,8 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
   // About a third of what the wind throws can be picked up, and most of what
   // simply falls.
   function shatter (w, now) {
-    const at = placed(w)
+    const all = placed(w), at = all.filter(b=>b[3]!==treasure)
+    for (const b of all) if (b[3]===treasure) ruins.stow(...b.slice(0,3).map(Math.floor))
     show(at,now)
     if (!w.fell) {
       const [x,y,z] = w.p.map(Math.floor)
@@ -111,6 +114,11 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
     if (now-(heard ?? -1e9)>120) sound('break')
     heard = now
   }
+  // The blocks of a piece that can be seen from outside.
+  function skin (list) {
+    const id = (x,y,z) => ((x+128)*256+y+128)*256+z+128, all = new Set(list.map(([x,y,z])=>id(x,y,z)))
+    return list.filter(([x,y,z])=>near.some(([a,b,c])=>!all.has(id(x+a,y+b,z+c))))
+  }
   // What was cut loose from the ground comes down, whole if it can. `from` is
   // where it was cut. Loose leaves and crumbs just break up.
   function drop (cells, now, from, feet = body) {
@@ -121,6 +129,7 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
       const w = { id:++ids,home:[x,y,z],p:[x+.5,y+.5,z+.5],way,tall,blocks:cells.map(([a,b,c,...rest])=>[a-x,b-y,c-z,...rest]),
         born:now,time:now,spin:0,turn:tall>12 ? .16 : .3,fell:true,v:[0,0,0] }
       w.under = w.blocks.filter(b=>!b[1] && !light.has(b[3]))
+      w.skin = skin(w.blocks)
       wrecks.push(w)
       return
     }
@@ -246,19 +255,22 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
       w.spin += (w.toSpin-w.spin)*part
     }
   }
-  // Blocks travel as upright runs of one kind: x, y, z, kind and length.
+  // Blocks travel as upright runs of one kind: x, y, z, kind and length. A big
+  // piece takes several messages.
   function pack (w) {
     if (w.packed) return w.packed
-    const runs = [], sorted = [...w.blocks].sort((a,b)=>a[0]-b[0] || a[2]-b[2] || a[1]-b[1])
+    const list = [], sorted = [...w.blocks].sort((a,b)=>a[0]-b[0] || a[2]-b[2] || a[1]-b[1])
     let last
     for (const [x,y,z,kind] of sorted) {
       if (last && last[0]===x && last[2]===z && last[3]===kind && last[1]+last[4]===y) last[4]++
-      else runs.push(last = [x,y,z,kind,1])
+      else list.push(last = [x,y,z,kind,1])
     }
-    return w.packed = runs.flat()
+    w.packed = []
+    for (let i=0;i<list.length;i+=runs) w.packed.push(list.slice(i,i+runs).flat())
+    return w.packed
   }
   function unpack (flat) {
-    if (!Array.isArray(flat) || !flat.length || flat.length%5 || flat.length>mostFalling*5 || !flat.every(Number.isInteger)) return
+    if (!Array.isArray(flat) || !flat.length || flat.length%5 || flat.length>runs*5 || !flat.every(Number.isInteger)) return
     const blocks = []
     for (let i=0;i<flat.length;i+=5) {
       const [x,y,z,kind,long] = flat.slice(i,i+5)
@@ -267,29 +279,44 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
     }
     return blocks
   }
-  // A few at a time bring their blocks along, the newest first, then each
-  // again in turn for anyone who just came. Big ones go one at a time.
+  // Up to two messages' worth of blocks at a time, whatever was sent least
+  // first. Each goes out three times, then every second or so for anyone who
+  // just came. The ground replaces a big ruin before its stand-in could arrive.
   function shared (now) {
-    const turn = Math.floor(now/100), fresh = wrecks.filter(w=>(w.sent ?? 0)<3).slice(0,4)
-    if (fresh.length>1 && fresh.reduce((n,w)=>n+w.blocks.length,0)>400) fresh.length = 1
-    for (const w of fresh) w.sent = (w.sent ?? 0)+1
-    const again = turn%Math.max(10,wrecks.length)
-    return wrecks.map((w,i)=>[w.id,...[...w.p,w.spin].map(n=>Math.round(n*100)/100),
-      fresh.includes(w) || again===i ? pack(w) : 0,w.way])
+    const list = wrecks.filter(w=>w.way!==rests || w.blocks.length<=brief), parts = []
+    for (const w of list) {
+      w.sent ??= pack(w).map(()=>({ times:0,at:-1e9 }))
+      w.sent.forEach((s,i)=>{ if (s.times<3 || now-s.at>1500) parts.push({ w,i,s,size:pack(w)[i].length }) })
+    }
+    parts.sort((a,b)=>a.s.times-b.s.times || a.s.at-b.s.at)
+    const chosen = new Map()
+    let left = runs*10
+    for (const { w,i,s,size } of parts) {
+      if (chosen.has(w) || size>left) continue
+      left -= size
+      s.times++
+      s.at = now
+      chosen.set(w,i)
+    }
+    return list.map(w=>[w.id,...[...w.p,w.spin].map(n=>Math.round(n*100)/100),chosen.has(w) ? pack(w)[chosen.get(w)] : 0,w.way,chosen.get(w) ?? 0])
   }
   function receive (list, now) {
     if (!Array.isArray(list)) list = []
     const here = new Set()
     for (const item of list.slice(0,mostWrecks+mostParts)) {
       if (!Array.isArray(item) || !item.slice(0,5).every(Number.isFinite)) continue
-      const [id,x,y,z,spin,flat,way] = item
+      const [id,x,y,z,spin,flat,way,part] = item
       let w = wrecks.find(w=>w.id===id)
-      if (!w) {
+      const fresh = flat && Number.isInteger(part) && part>=0 && part<mostFalling/runs*2 && !w?.parts.has(part)
+      if (fresh) {
         const blocks = Number.isInteger(way) && way>=tumbles && way<=rests && unpack(flat)
         if (!blocks || wrecks.reduce((n,w)=>n+w.blocks.length,blocks.length)>mostDrawn) continue
-        w = { id,p:[x,y,z],spin,way,blocks }
-        wrecks.push(w)
+        if (!w) wrecks.push(w = { id,p:[x,y,z],spin,way,blocks:[],parts:new Set() })
+        w.parts.add(part)
+        w.blocks.push(...blocks)
+        w.skin = skin(w.blocks)
       }
+      if (!w) continue
       w.to = [x,y,z]
       w.toSpin = spin
       here.add(id)
@@ -301,7 +328,7 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
   }
   function draw (cube) {
     let left = mostDrawn
-    for (const w of wrecks) for (const [x,y,z,kind] of placed(w)) {
+    for (const w of wrecks) for (const [x,y,z,kind] of placed(w,w.skin)) {
       if (left--<=0) return
       // A fraction on the kind tells blast-view.js which way it tips.
       cube([x-.5,y-.5,z-.5],w.way===rests ? .97 : 1,8+kind+(w.way>=0 && w.way<rests ? (w.way+1)/8 : 0),w.spin)

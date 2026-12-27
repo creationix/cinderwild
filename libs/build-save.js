@@ -22,6 +22,7 @@ export function appendBuild (log,saved) {
 }
 
 // Only rewrite columns touched this frame.
+const logs = new Set(['oakLog','strippedOak','spruce','moonwood','birch'])
 export function buildSave (storage, seed, shared, world, liquids) {
   const prefix = buildPrefix(seed,shared)
   // Each blast is one record that also clears natural liquid sources.
@@ -129,11 +130,19 @@ export function buildSave (storage, seed, shared, world, liquids) {
     return data[index(x,y,z)]?.[0] != null
   }
   // The kind of block an edit last left here, or undefined.
-  function placed (x,y,z) {
+  function entry (x,y,z) {
     const id = key(x,z)
-    const data = dirty.get(id) ?? JSON.parse(storage.getItem(prefix+id) || '{}')
-    const name = data[index(x,y,z)]?.[0]
+    return (dirty.get(id) ?? JSON.parse(storage.getItem(prefix+id) || '{}'))[index(x,y,z)]
+  }
+  function placed (x,y,z) {
+    const name = entry(x,y,z)?.[0]
     return name ? blockNames.indexOf(name) : undefined
   }
-  return { impacts, placed, changed, snapshot, flush, reset, sent () { pending = 0 } }
+  // Whether somebody put it there by hand. Those are turned to face them. What
+  // grew or fell there is not, but for logs, which lie as they fell.
+  function laid (x,y,z) {
+    const [name,turn] = entry(x,y,z) ?? []
+    return !!name && turn<24 && !logs.has(name)
+  }
+  return { impacts, placed, laid, changed, snapshot, flush, reset, sent () { pending = 0 } }
 }

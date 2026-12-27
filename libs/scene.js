@@ -245,7 +245,7 @@ export default async function makeScene (gl, observer) {
       if (landed && !blast.coop?.waiting) {
         weather.update(now,feet)
         regrow.update(now)
-        topple.update(now)
+        topple.update(now,feet)
       }
       town.save()
       if (ready) state.tick(now,day.time)

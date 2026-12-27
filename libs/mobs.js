@@ -1,5 +1,5 @@
 import { tactics, sense, crash, ranged } from './tactics.js'
-import { blastRadius } from './crater.js'
+import { blastHarm, blastRadius } from './crater.js'
 import { aim } from './ray.js'
 import { defuse, pursue, strike } from './combat.js'
 import { seededRandom } from './noise.js'
@@ -368,10 +368,10 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const dx = m.p[0] - x - 0.5, dz = m.p[2] - z - 0.5
       const d = Math.hypot(dx, m.p[1] - y, dz)*blastRadius/radius
       if (d >= 10 || m.dead) continue
-      if (m.hostile && d <= 4.5) {
-        damage(m, 3, now)
-        continue
-      }
+      // Villagers only run.
+      const harm = m.type==='villager' ? 0 : Math.round(blastHarm(d*radius/blastRadius,radius,14,6.5))
+      if (harm) damage(m,harm,now)
+      if (m.dead || harm && m.hostile) continue
       m.goal = Math.atan2(dx, dz)
       m.scared = now + 2200
       m.think = m.scared

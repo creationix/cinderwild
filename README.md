@@ -384,6 +384,9 @@ Beyond 32 blocks, doubling the drop adds six blocks to the radius, with
 no hard cap. A 128-block fall blasts a radius of 15. The HUD shows your
 feet's X, Y (height) and Z below the hearts. On seed `craft`, drop from
 X −122, Y 164, Z −58 to take out the observatory.
+A blast hurts by how close and how big it is. TNT costs five hearts beside
+it, one and a half at four blocks and nothing past five. A bigger one reaches further and
+hits harder, and creatures take more of it, but villagers only run.
 Landing blasts hurt monsters and nearby players, ignite wood and set off
 TNT. The jumper takes fall damage only. Water cushions falls. A ready shield or
 temporary immunity can save your hearts while the ground still explodes.
@@ -612,10 +615,14 @@ start. Every other region has a calendar of its own.
   blocks and dents the turf, which greens over like a crater. Uneven ground
   breaks more of it, and glass and leaves mostly shatter. Half of what breaks
   can be picked up. It costs a player underneath two hearts and kills most
-  monsters. Pieces over 1,500 blocks count as ground and never fall.
+  monsters. A chest rides down, never breaks and is
+  solid again where it lands. Pieces over 11,000 blocks count as ground, as do
+  hills over 1,500, and never fall.
   `libs/ruins.js` decides how a piece lands. Run `node tests/ruins.mjs`.
-  This is checked only where a block has just been removed, so builds that
-  already float stay until someone digs into them.
+  This is checked where a block has just been removed. Bits of up to 120 blocks
+  left in the air near a player also come down by themselves, and so does
+  loose TNT. Anything placed by hand may float, and a larger build that already
+  floats stays until someone digs into it.
 - **Tornadoes** come only in a storm. Once five days have passed since the
   last one, the next storm brings one for about 75 seconds. It crosses the
   ground in a random direction, rips up trees and buildings, and lifts

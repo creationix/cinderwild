@@ -201,8 +201,9 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   }
   const kindAt = (x,y,z) => world.kindAt?.(x,y,z)
   const safe = (x,y,z) => world.loaded(x,z) && kindAt(x,y,z)!==blocks.treasure.index && !chargeAt([x,y,z])
-  function clear (x,y,z) {
-    if (!safe(x,y,z) || !world.solid(x,y,z)) return
+  // Only a fall may move a chest, which then lands with the rest.
+  function clear (x,y,z,chest) {
+    if (!(chest || safe(x,y,z)) || !world.solid(x,y,z)) return
     fire.remove(x,y,z)
     if (world.melt) world.melt(x,y,z)
     else world.edits.push([x,y,z,0])
@@ -294,7 +295,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         break
       case 'drill':
         if (chargeAt(p)) apply('light',p)
-        ball(p,spell.r,clear)
+        ball(p,spell.r,(x,y,z)=>clear(x,y,z))
         break
       case 'paint':
         ball(p,spell.r,(x,y,z)=>{

@@ -18,7 +18,7 @@ function stage (ground=(x,y,z)=>y<10 ? grass.index : -1) {
   world.salvage = list=>salvaged.push(...list)
   let dice = 5, now = 1000
   game.wreck = makeWreck(game,world,()=>(dice = dice*16807%2147483647)/2147483647,()=>false)
-  const topple = makeTopple(game,world)
+  const topple = makeTopple(game,world,()=>(dice = dice*16807%2147483647)/2147483647)
   const s = { game,world,at,salvaged,most:0,
     set (x,y,z,b) { cells.set(key(x,y,z),b.index) },
     mine:(x,y,z)=>world.melt(x,y,z),
@@ -27,7 +27,7 @@ function stage (ground=(x,y,z)=>y<10 ? grass.index : -1) {
         now += 1000/30
         game.now = now
         game.wreck.update(now,1/30,null)
-        topple.update(now)
+        topple.update(now,s.feet)
         topple.watch(now)
         world.edits.length = 0
         topple.sent()
@@ -119,6 +119,31 @@ s.game.coop = { hosting:false }
 s.mine(0,11,0)
 s.run(2)
 assert.equal(s.at(0,14,0),oakLog.index)
+
+// Bits left in the air near a player come down by themselves. What somebody
+// put there by hand, a stair that hangs on by a corner and a real build stay.
+s = stage()
+const hand = new Set(['12,20,12'])
+s.world.save = { laid:(...p)=>hand.has(p.join()) }
+s.set(5,18,5,leaves); s.set(5,19,5,leaves); s.set(-9,14,3,oakPlanks); s.set(12,20,12,stone)
+for (let y=10;y<16;y++) s.set(-6+y-10,y,-8,stone)
+house(s,14,-20,[])
+s.set(14,13,-20,stone)
+s.run(5)
+assert.equal(s.at(5,18,5),leaves.index,'nobody there')
+s.feet = [0,10,0]
+s.run(120)
+assert.ok(s.at(5,18,5)<0 && s.at(5,19,5)<0 && s.at(-9,14,3)<0,'bits fall')
+assert.equal(s.at(12,20,12),stone.index)
+for (let y=10;y<16;y++) assert.equal(s.at(-6+y-10,y,-8),stone.index)
+assert.equal(s.at(14,18,-20),oakPlanks.index,'a floating house waits until someone digs into it')
+
+// A trunk bent at the corners falls as one.
+s = stage()
+for (let y=10;y<18;y++) s.set(Math.floor((y-10)/3),y,0,oakLog)
+s.mine(0,11,0)
+s.run(.3)
+for (let y=12;y<18;y++) assert.ok(s.at(Math.floor((y-10)/3),y,0)<0)
 
 // Digging in real ground leaves the land standing, and doesn't take long.
 const made = terrain('craft',true), columns = new Map()

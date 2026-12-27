@@ -5,6 +5,7 @@ import { makeTopple } from '../libs/topple.js'
 import { tipped, ways } from '../libs/ruins.js'
 import { rotations } from '../libs/orientation.js'
 import { blocks } from '../libs/blocks.js'
+import { targetTower, tower as watchtower } from '../libs/landmarks.js'
 
 const { oakLog,leaves,oakPlanks,stone,grass,dirt,glass,cobblestone,treasure } = blocks
 const walls = [cobblestone,oakPlanks,glass].map(b=>b.index)
@@ -151,6 +152,55 @@ for (const [way,[dx,dz]] of ways.entries()) {
   assert.ok(monster.hp<0 && s.game.mobs.animals[1].hp===9)
   assert.equal(s.at(3,10,16),treasure.index)
   assert.ok(wound)
+}
+
+// The towers the land is built with. Their chest comes down too, never breaks,
+// and is solid again where it lands.
+const tile = Object.fromEntries(Object.entries(blocks).map(([k,b])=>[k,(b.index+1)<<5|24]))
+function landmark (s,make,r) {
+  for (let u=-r;u<=r;u++) for (let v=-r;v<=r;v++) make(u,v,(y,value)=>value ? s.set(u,y+10,v,{ index:(value>>5)-1 }) : s.set(u,y+10,v,{ index:-1 }),tile)
+}
+let falls = 0
+const lands = [()=>10,(x,z)=>10+Math.floor(Math.max(Math.abs(x),Math.abs(z))/6),(x,z)=>Math.max(Math.abs(x),Math.abs(z))>7 ? 0 : 10,
+  (x,z)=>Math.max(Math.abs(x),Math.abs(z))>8 ? 34 : 10]
+for (const [i,h] of lands.entries()) for (let seed=3;seed<11;seed++) {
+  const s = stage(h,seed*7+i)
+  landmark(s,watchtower,4)
+  const cut = 11+seed%4
+  assert.equal(s.list([treasure.index]).length,1)
+  for (let a=-3;a<=3;a++) for (let c=-3;c<=3;c++) if (s.at(a,cut,c)>=0) s.world.melt(a,cut,c)
+  s.run(9)
+  assert.ok(s.drops[0]>250,'it falls '+s.drops)
+  const chests = s.list([treasure.index])
+  assert.equal(chests.length,1,'one chest on land '+i)
+  const [[x,y,z]] = chests
+  assert.ok(s.world.solid(x,y-1,z) && y<40,'on something '+chests)
+  falls++
+}
+// Even the target tower, and a chest that falls with only crumbs.
+{
+  const s = stage()
+  landmark(s,targetTower,16)
+  const full = s.list(Object.values(blocks).map(b=>b.index).filter(k=>k!==grass.index)).length
+  for (let a=-13;a<=13;a++) for (let c=-13;c<=13;c++) if (s.at(a,13,c)>=0) s.world.melt(a,13,c)
+  s.run(12)
+  assert.ok(s.drops[0]>8000,'whole: '+s.drops[0])
+  const left = s.list(Object.values(blocks).map(b=>b.index).filter(k=>k!==grass.index)).length
+  assert.ok([13,18,23,28].every(y=>s.at(0,y+10,0)<0),'nothing it held stays in the air')
+  assert.ok(left>full*.35 && s.game.wreck.wrecks.length===0,left+' of '+full)
+  console.log('The target tower',{ full,left,worst:Math.round(s.worst) })
+  s.game.wreck.drop([[40,30,40,treasure.index,24]],s.now)
+  s.run(3)
+  assert.equal(s.at(40,10,40),treasure.index)
+}
+// A hill stays, however well it is dug out.
+{
+  const s = stage()
+  for (let a=0;a<16;a++) for (let c=0;c<16;c++) for (let y=14;y<24;y++) s.set(a,y,c,y===23 ? grass : y>20 ? dirt : stone)
+  s.set(0,13,0,stone)
+  s.world.melt(0,13,0)
+  s.run(1)
+  assert.equal(s.drops.length,0)
 }
 
 // A guest sees the same pieces, and the ruin takes over without a burst.

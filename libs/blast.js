@@ -2,7 +2,7 @@ import { makeBooms } from './booms.js'
 import { makeWonders } from './wonders.js'
 import { inRealm } from './realm-place.js'
 import { aim } from './ray.js'
-import { blastRadius, maxFragments } from './crater.js'
+import { blastHarm, blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
 import { editable, slotY, floorY } from './height.js'
 import { powderStores } from './powder.js'
@@ -82,6 +82,8 @@ function advance (charge, now) {
         velocity[2] *= 0.65
         if (velocity[1] < 0.4 * heightScale) {
           charge.velocity = null
+          // One that only fell is a crate like any other again.
+          if (charge.due===Infinity) { charge.p = p.map(Math.round); delete charge.sweep }
           return
         }
       }
@@ -156,8 +158,32 @@ export function makeBlast (world, sound = () => {}) {
       if (!other.anchored && gap<=radius) launch(other,p,gap,radius,now,world.solid)
     }
   }
+  // TNT that touches nothing solid, not even through its neighbors, falls.
+  function loosen (now) {
+    const still = new Map(charges.filter(c=>!c.sweep && c.due===Infinity && !inRealm(c.p[0]) && world.loaded(c.p[0],c.p[2])).map(c=>[c.p.join(),c]))
+    for (const [id,first] of still) {
+      still.delete(id)
+      const group = [first]
+      let held = false
+      for (const { p } of group) for (const [a,b,c] of [[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]) {
+        const q = [p[0]+a,p[1]+b,p[2]+c], other = still.get(q.join())
+        if (world.solid(...q)) held = true
+        if (other) { still.delete(q.join()); group.push(other) }
+      }
+      if (held) continue
+      for (const charge of group) {
+        stores?.consume(charge)
+        delete charge.burningStore
+        charge.anchored = false
+        const a = Math.random()*Math.PI*2
+        charge.velocity = [Math.cos(a)*1.5,0,Math.sin(a)*1.5]
+        charge.sweep = makeSweep(world.solid,charge.p,[0,0,0],[1,1,1])
+        charge.time = now
+      }
+    }
+  }
   const pendingMines = new Map()
-  const game = { booms, wonders, wonder, show, stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
+  const game = { booms, loosen, wonders, wonder, show, stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
     // A guest asks the host to change the world. Everyone else changes it here.
     get guest () { return !!this.coop && !this.coop.hosting },
     // One figure for the fire of a comet fall or of fast flight.
@@ -340,7 +366,11 @@ export function makeBlast (world, sound = () => {}) {
     wonders.update(now)
     if (!game.guest) {
       // Advance all crates before testing blast distances, regardless of list order.
-      for (const charge of charges) advance(charge, now)
+      for (const charge of charges) {
+        const fell = charge.sweep
+        advance(charge,now)
+        if (fell && !charge.sweep) while (charges.some(c=>c!==charge && !c.sweep && same(c.p,charge.p))) charge.p[1]++
+      }
       for (let i = charges.length - 1; i >= 0; i--) {
         const { p, due } = charges[i]
         if (due > now) continue
@@ -353,14 +383,15 @@ export function makeBlast (world, sound = () => {}) {
     }
     splash.update(now,mobs.stats.respawn ? null : feet,game.coop?.players)
     // Resolve live local and co-op blasts together before fire contact.
-    // Compare distances in TNT units so the strongest simultaneous hit wins.
+    // The strongest simultaneous hit wins. Stepping well clear always works.
     if (feet && detonations.length) {
-      let nearest = Infinity
+      let worst = 0
       for (const {p:[x,y,z],radius} of detonations) {
         const dy = Math.max(0, feet[1]-y-.5, y+.5-(eye?.[1] ?? feet[1]+1.62))
-        nearest = Math.min(nearest, Math.hypot(feet[0]-x-.5, dy, feet[2]-z-.5)*blastRadius/radius)
+        worst = Math.max(worst,blastHarm(Math.hypot(feet[0]-x-.5, dy, feet[2]-z-.5),radius,6,5.2))
       }
-      if (nearest <= blastRadius) mobs.hurtPlayer(now, nearest <= 1.5 ? 3 : nearest <= 3 ? 2 : 1, 'blast')
+      const hearts = Math.round(worst*2)/2
+      if (hearts) mobs.hurtPlayer(now,hearts,'blast')
     }
     detonations.length = 0
     if (feet && eye && !mobs.stats.respawn &&

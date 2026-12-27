@@ -75,8 +75,6 @@ tick(12000)
 const second=animals.find(m=>m.type==='hopper')
 second.loot=0
 game.mobs.frighten([14,9,13],12001)
-assert.equal(second.hp,3)
-game.mobs.frighten([14,9,13],12002)
 assert.ok(second.dead)
 assert.equal(game.drops.length,0)
 game.rebuild()
