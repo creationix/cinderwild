@@ -3,10 +3,11 @@ import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
 import { growBranch, growTree } from '../libs/trees.js'
 import { rotations } from '../libs/orientation.js'
+import { lands } from '../libs/lands.js'
 import { materials } from '../libs/materials.js'
 
-const { oakLog,strippedOak,spruce,moonwood,leaves,fir,stone,grass,sand,snow } = blocks
-const wood = new Set([oakLog,strippedOak,spruce,moonwood])
+const { oakLog,strippedOak,birch,cactus,spruce,moonwood,leaves,fir,blossom,amberLeaves,scarletLeaves,stone,grass,sand,snow } = blocks
+const wood = new Set([oakLog,strippedOak,birch,cactus,spruce,moonwood])
 const near = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 let dice = 7
 const random = () => (dice = dice*16807%2147483647)/2147483647
@@ -57,6 +58,37 @@ for (let i=0;i<200;i++) for (const way of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,
   else assert.deepEqual([...rotations[turn].slice(3,6)].map(n=>n+0),way)
 }
 
+// Each land grows its own, in its own leaves, on whatever ground.
+const own = { dunes:/cactus|palm/,mesas:/cactus|snag/,steppe:/umbrella|spreading/,snows:/pine|fir/,moor:/birch|willow|snag|fir/,giants:/redwood|pine|giant/,cinder:/snag/ }
+const green = { blossom:[blossom,leaves],amber:[amberLeaves,scarletLeaves],snows:[fir],giants:[fir],cinder:[],mesas:[] }
+const lantern = blocks.lantern
+for (const { id } of lands) {
+  const seen = new Set(), used = new Set(), arms = new Set()
+  for (let i=0;i<150;i++) {
+    const { sort,cells } = growTree([0,0,0],random,[40,40,9,4][i&3],['','young'][+(i%5===0)],undefined,id)
+    whole(cells,[0,0,0])
+    assert.ok(cells.length<1100 && cells.every(c=>c[1]>=0 && materials.some(m=>m.kind===c[3].index)),id+' '+cells.length)
+    if (i&2 || i%5===0) continue
+    seen.add(sort)
+    if (own[id]) assert.match(sort,own[id],id)
+    for (const c of cells) if (!wood.has(c[3])) used.add(c[3])
+  }
+  if (green[id]) assert.ok([...used].every(b=>b===lantern || green[id].includes(b)) && used.size>=green[id].length,id)
+  else assert.ok(used.has(leaves) || used.has(fir),id)
+  for (let i=0;i<60;i++) for (const way of [[1,0,0],[0,0,-1],[0,-1,0]]) {
+    const cells = growBranch([0,0,0],way,random,stone.index,id)
+    whole(cells,[0,0,0])
+    for (const c of cells) arms.add(c[3])
+  }
+  if (id==='cinder') assert.deepEqual([...arms],[oakLog],'bare')
+  if (id==='dunes') assert.deepEqual([...arms],[cactus])
+  if (id==='amber') assert.ok(arms.has(amberLeaves) && arms.has(scarletLeaves))
+}
+assert.equal(growTree([0,0,0],random,40,'sand',undefined,'blossom').sort,'palm','a beach')
+assert.notEqual(growTree([0,0,0],random,40,'sand',undefined,'snows').sort,'palm')
+// A trunk outweighs the land.
+assert.ok(growBranch([0,0,0],[1,0,0],random,spruce.index,'amber').every(c=>c[3]===spruce || c[3]===fir))
+
 // The wand itself: a wall grows a branch, the ground and a step in it a tree.
 function stage () {
   const cells = new Map(), key = (...p)=>p.join()
@@ -65,7 +97,7 @@ function stage () {
     place:(x,y,z,k)=>cells.set(key(x,y,z),k),melt:(x,y,z)=>cells.set(key(x,y,z),-1) }
   const game = makeBlast(world)
   game.now = 1000
-  return { cells,at,put:(x,y,z,b)=>cells.set(key(x,y,z),b.index),shoot:(p,near)=>game.volley.strike({ id:'treewand',p,near }),
+  return { land:id=>{ game.land = () => ({ id }) },has:b=>[...cells.values()].includes(b.index),cells,at,put:(x,y,z,b)=>cells.set(key(x,y,z),b.index),shoot:(p,near)=>game.volley.strike({ id:'treewand',p,near }),
     low:()=>Math.min(...[...cells].filter(([,k])=>[...wood].some(w=>w.index===k)).map(([p])=>+p.split(',')[1])) }
 }
 let s = stage()
@@ -77,6 +109,10 @@ s = stage()
 s.put(0,30,0,stone)
 s.shoot([0,30,0],[0,29,0])
 assert.ok(s.at(0,29,0)===oakLog.index && s.at(0,10,0)<0,'hangs from a ceiling')
+s = stage()
+s.land('blossom')
+for (let i=0;i<4;i++) s.shoot([i*20,9,0],[i*20,10,0])
+assert.ok(s.has(blossom),'the land around counts')
 s = stage()
 s.put(0,10,0,grass)
 s.shoot([0,10,0],[1,10,0])
