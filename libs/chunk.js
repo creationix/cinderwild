@@ -20,10 +20,19 @@ const vert = `#version 300 es
   out vec3 position;
   out float elevation;
   out float ao;
+  out vec4 rim;
   flat out int glassEdges;
 
   void main(void) {
-    gl_Position = viewProjection * vec4(data.xyz + offset, 1.0);
+    // Above 128, x says which sides of the face end in the open. Turn that into
+    // the distance from each: near a, far a, near b, far b.
+    int edges = int(data.x) >> 7;
+    vec3 at = vec3(data.x - float(edges * 128), data.yz);
+    vec2 size = vec2(((edges >> 2) & 15) + 1, ((edges >> 6) & 15) + 1);
+    vec2 along = vec2(edges & 1, (edges >> 1) & 1) * size;
+    rim = mix(vec4(99.0), vec4(along.x, size.x - along.x, along.y, size.y - along.y),
+      vec4((edges >> 10) & 1, (edges >> 11) & 1, (edges >> 12) & 1, (edges >> 13) & 1));
+    gl_Position = viewProjection * vec4(at + offset, 1.0);
 
     int meta = int(data.w);
     int ni = (meta >> 16) & 7;
@@ -31,8 +40,8 @@ const vert = `#version 300 es
     uv = vec3((meta >> 11) & 31, (meta >> 6) & 31, (meta & 63) | ((meta >> 15) & 64));
     if ((meta & 4194304) != 0) uv.xy *= 0.5;
     normal = (ni&4)==4 ? vec3(0,0,ns) : (ni&2)==2 ? vec3(0,ns,0) : vec3(ns,0,0);
-    elevation = data.y + offset.y + cameraY;
-    position = data.xyz + offset;
+    elevation = at.y + offset.y + cameraY;
+    position = at + offset;
     ao = 0.35 + 0.65 * float((meta >> 19) & 3) / 3.0;
     glassEdges = -1;
     if ((meta >> 23) != 0) {
@@ -64,6 +73,7 @@ const frag = `#version 300 es
   in vec3 position;
   in float elevation;
   in float ao;
+  in vec4 rim;
   flat in int glassEdges;
 
   out vec4 outColor;
@@ -82,11 +92,18 @@ const frag = `#version 300 es
     if (textureColor.a < 0.5) {
       discard;
     }
-    float hemi = normal.y * 0.5 + 0.5;
+    // Turn the light around outside edges, as if they were worn round. It fades
+    // before the edge gets thinner than a pixel.
+    float worn = 1.-smoothstep(18.,42.,length(position));
+    vec4 turn = max(vec4(0.),1.-rim/.2);
+    turn *= worn;
+    vec3 flank = abs(normal);
+    vec3 bent = normalize(normal+flank.zxy*(turn.y-turn.x)+flank.yzx*(turn.w-turn.z));
+    float hemi = bent.y * 0.5 + 0.5;
     vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
-    float light1 = max(dot(normal, normalize(light1Pos - position)), 0.0) * 0.42;
-    float light2 = max(dot(normal, normalize(light2Pos - position)), 0.0) * 0.50;
-    float light = max(0.,dot(normal,sun));
+    float light1 = max(dot(bent, normalize(light1Pos - position)), 0.0) * 0.42;
+    float light2 = max(dot(bent, normalize(light2Pos - position)), 0.0) * 0.50;
+    float light = max(0.,dot(bent,sun));
     float shade = 0.;
 #ifdef SHADOWS
     if (shadowStrength > 0.) {
@@ -100,7 +117,7 @@ const frag = `#version 300 es
 #endif
     vec3 illumination = (ambient+light1+light2)*mix(vec3(1.),vec3(.57,.56,.80),shade);
     illumination += (vec3(.21,.15,.07)*smoothstep(.0,.4,sun.y)+ember*.9)*light*(1.-shade);
-    vec3 color = illumination * ao * textureColor.rgb;
+    vec3 color = illumination * ao * textureColor.rgb * (1.+.3*max(max(turn.x,turn.y),max(turn.z,turn.w)));
     float fog = smoothstep(horizon*.53, horizon, length(position.xz));
     float nearby = 1. - smoothstep(1., 7.+lamp*9., length(position));
     color *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
