@@ -18,15 +18,16 @@ export function makeTread (solid, feet, sweep) {
     // The feet stand on the highest step they touch. Measure from the ground
     // under the middle instead, which is lower on the way up.
     const own = solid.slope && Math.abs(feet[1]-base)<.01 ? top(i,j,base,2) : undefined
-    if (own===undefined) return 0
-    // Over the edge of a treetop or a ledge, the ground below isn't what holds them.
-    if (own<0 && (sweep(1,-.001)===-.001 || !solid.slope(...sweep.hit))) return 0
+    // Past the edge of a cliff, a treetop or a wall, the ground below isn't
+    // what holds them.
+    if (own===undefined || own<-1 || own<0 && (sweep(1,-.001)===-.001 || !solid.slope(...sweep.hit))) return 0
     let sum = own
     for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) {
       const wide = Math.min(feet[0]+1,i+a+1)-Math.max(feet[0]-1,i+a), deep = Math.min(feet[2]+1,j+b+1)-Math.max(feet[2]-1,j+b)
       sum += (top(i+a,j+b,base+own,a && b ? 2 : 1) ?? 0)*wide*deep/4
     }
-    return sum
+    // A wide body can stand by one corner, far above the ground under its middle.
+    return Math.max(-1.5,sum)
   }
 
   // Move along one axis with the feet on the ground, and up a step in the way.
