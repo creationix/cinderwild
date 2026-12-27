@@ -1,0 +1,104 @@
+import { visible } from './gl.js'
+import { tileSize } from './far-mesh.js'
+import { inRealm } from './realm-place.js'
+
+// Keeps a ring of distant tiles around the player, finest nearby. Only one
+// tile is ever being made, nearest first.
+const steps = [[260,4],[520,8],[Infinity,16]]
+export function stepFor (distance,now) {
+  const wanted = steps.find(([d]) => distance<d)[1]
+  // Hold on to a finer tile for a while, so a border never flickers.
+  return now && now<wanted && distance<steps.find(s => s[1]===now)[0]+48 ? now : wanted
+}
+
+export function makeFar (gl,{ seed,open },reach) {
+  const worker = new Worker(new URL('./far-worker.js', import.meta.url), { type: 'module' })
+  const tiles = new Map(), offset = new Float32Array(3)
+  let busy = false, world = { seed,open }, edits = [], extent = 0, version = 0, stale = false
+  worker.onmessage = ({ data }) => {
+    busy = false
+    if (stale) return
+    const id = data.x+','+data.z, old = tiles.get(id)
+    if (old) gl.deleteBuffer(old.buffer)
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+    gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW)
+    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,ranges:data.ranges,dirty:false,version:-1 })
+  }
+  // A changed column keeps its shape in the distance after it unloads.
+  function remember (column,surface) {
+    const tops = new Int8Array(256), kinds = new Uint8Array(256)
+    for (let i=0;i<256;i++) {
+      const y = surface(column.occupancy,i)-1
+      tops[i] = Math.max(0,y)
+      kinds[i] = column.kinds[i+Math.max(0,y)*256]-1
+    }
+    edits.push({ id:column.x+','+column.z,tops,kinds })
+    const tile = tiles.get((column.x>>2)+','+(column.z>>2))
+    if (tile) tile.dirty = true
+  }
+  function reset (next) {
+    for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
+    tiles.clear()
+    world = next
+    edits = []
+    extent = 0
+    stale = true
+  }
+  function update (eye) {
+    const cx = Math.floor(eye[0]/tileSize), cz = Math.floor(eye[2]/tileSize), r = Math.ceil(reach/tileSize)
+    let best, nearest = Infinity
+    extent = reach
+    if (!inRealm(eye[0])) for (let x=cx-r;x<=cx+r;x++) for (let z=cz-r;z<=cz+r;z++) {
+      const far = Math.hypot(x*tileSize+32-eye[0],z*tileSize+32-eye[2])
+      if (far>reach+45) continue
+      const tile = tiles.get(x+','+z), step = stepFor(far,tile?.step)
+      if (tile?.step===step && !tile.dirty) continue
+      if (!tile) extent = Math.min(extent,far-46)
+      // Missing ground comes before ground that only needs more detail.
+      const rank = far+(tile ? 2000 : 0)
+      if (rank<nearest) { nearest = rank; best = { x,z,step } }
+    } else extent = 0
+    for (const [id,t] of tiles) if (Math.hypot(t.x*tileSize+32-eye[0],t.z*tileSize+32-eye[2])>reach+140) {
+      gl.deleteBuffer(t.buffer)
+      tiles.delete(id)
+    }
+    if (busy || !best) return
+    stale = false
+    busy = true
+    worker.postMessage({ world,tile:best,edits })
+    world = undefined
+    edits = []
+  }
+  function draw (viewProjection,eyePos,location,offsetLocation,columns) {
+    gl.enableVertexAttribArray(location)
+    for (const tile of tiles.values()) {
+      offset[0] = tile.x*tileSize-eyePos[0]
+      offset[1] = -eyePos[1]
+      offset[2] = tile.z*tileSize-eyePos[2]
+      if (!visible(viewProjection,offset[0],offset[1],offset[2],tileSize)) continue
+      if (tile.version!==version) {
+        // Join the columns that nothing nearer covers into as few draws as can be.
+        tile.version = version
+        tile.runs = []
+        for (let i=0;i<16;i++) {
+          if (columns.has((tile.x*4+(i&3))+','+(tile.z*4+(i>>2)))) continue
+          const start = tile.ranges[i*2], count = tile.ranges[i*2+1], last = tile.runs.at(-1)
+          if (last && last[0]+last[1]===start) last[1] += count
+          else tile.runs.push([start,count])
+        }
+      }
+      if (!tile.runs.length) continue
+      gl.uniform3fv(offsetLocation,offset)
+      gl.bindBuffer(gl.ARRAY_BUFFER,tile.buffer)
+      gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
+      for (const [start,count] of tile.runs) if (count) gl.drawArrays(gl.TRIANGLES,start,count)
+    }
+    gl.disableVertexAttribArray(location)
+  }
+  function dispose () {
+    worker.terminate()
+    for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
+  }
+  return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent } }
+}

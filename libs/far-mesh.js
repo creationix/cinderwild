@@ -1,0 +1,115 @@
+import { blocks, blockNames } from './blocks.js'
+import { waterLayer } from './tiles.js'
+
+// Hills beyond the loaded columns, sampled from the same generator at wider
+// steps and drawn by the same shader. A tile covers four by four columns, and
+// each column's triangles sit together so it can give way to the real one.
+export const tileSize = 64
+const grass = blocks.grass[2], dirt = blocks.dirt[0], stone = blocks.stone[0], snow = blocks.snow[0]
+const log = blocks.oakLog[0], leaf = blocks.leaves[0], fir = blocks.fir[0]
+const surface = h => h>=24 ? snow : h>=18 ? stone : grass
+
+// `edits` maps a column's "x,z" to its remembered { tops, kinds }.
+export function farTile (generate,tx,tz,step,edits) {
+  const left = tx*tileSize, back = tz*tileSize
+  const out = [], ranges = []
+  const area = new Map()
+  const ground = (x,z) => {
+    const id = (x>>4)+','+(z>>4), edit = edits?.get(id)
+    if (edit) {
+      // The tallest block in the step stands for it, so a tower stays up.
+      let h = -Infinity, kind
+      const a = x-step/2, b = z-step/2
+      for (let i=0;i<step;i++) for (let j=0;j<step;j++) {
+        const at = ((a+i)&15)+((b+j)&15)*16
+        if (edit.tops[at]>h) { h = edit.tops[at]; kind = edit.kinds[at] }
+      }
+      return { h, layer:blocks[blockNames[kind]]?.[2] ?? stone }
+    }
+    if (!area.has(id)) area.set(id,generate.distant((x>>4)*16,(z>>4)*16))
+    return area.get(id).ground(x,z)
+  }
+  const n = tileSize/step, heights = new Array((n+2)*(n+2))
+  const cell = (i,j) => heights[(i+1)+(j+1)*(n+2)] ??= ground(left+i*step+step/2,back+j*step+step/2)
+
+  // Two axes across each face, wound to face outward: +x -x +y -y +z -z.
+  const axes = [[1,2],[2,1],[2,0],[0,2],[0,1],[1,0]]
+  function quad (side,p,q,layer,low = 3) {
+    const [u,v] = axes[side], corner = [0,0,0]
+    const wide = Math.min(31,Math.round(q[u]-p[u])), tall = Math.min(31,Math.round(q[v]-p[v]))
+    for (const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      corner[side>>1] = p[side>>1]
+      corner[u] = a ? q[u] : p[u]
+      corner[v] = b ? q[v] : p[v]
+      const ao = side!==2 && corner[1]===p[1] ? low : 3
+      out.push(corner[0],corner[1],corner[2],
+        (layer&63) | (layer&64)<<15 | b*tall<<6 | a*wide<<11 | side<<16 | ao<<19)
+    }
+  }
+  function block (x0,y0,z0,x1,y1,z1,layer) {
+    quad(2,[x0,y1,z0],[x1,y1,z1],layer)
+    quad(0,[x1,y0,z0],[x1,y1,z1],layer,1)
+    quad(1,[x0,y0,z0],[x0,y1,z1],layer,1)
+    quad(4,[x0,y0,z1],[x1,y1,z1],layer,1)
+    quad(5,[x0,y0,z0],[x1,y1,z0],layer,1)
+  }
+  const per = 16/step
+  for (let cz=0;cz<4;cz++) for (let cx=0;cx<4;cx++) {
+    const start = out.length/4
+    for (let j=cz*per;j<(cz+1)*per;j++) for (let i=cx*per;i<(cx+1)*per;) {
+      const c = cell(i,j), layer = c.wet ? waterLayer : c.layer ?? surface(c.h)
+      const top = c.h+(c.wet ? -.1 : 1)
+      // One quad for a level run of the same ground.
+      let end = i+1
+      while (end<(cx+1)*per) {
+        const d = cell(end,j)
+        if (d.h!==c.h || !d.wet!==!c.wet || (d.layer ?? surface(d.h))!==(c.layer ?? surface(c.h))) break
+        end++
+      }
+      const z0 = j*step, z1 = z0+step
+      quad(2,[i*step,top,z0],[end*step,top,z1],layer)
+      function wall (side,k,m,x0,x1,za,zb,seam) {
+        const next = cell(k,m).h+1
+        // Real ground may sit a little lower than its sample next door.
+        const low = seam ? Math.min(next,top)-4 : next
+        if (low<top) quad(side,[x0,low,za],[x1,top,zb],c.wet ? cell(k,m).wet ? waterLayer : stone : top-next>3 ? layer===snow ? stone : layer===grass ? dirt : layer : layer,2)
+      }
+      const seam = (k,edge) => k%edge===0
+      const edge = step===4 ? per : n
+      wall(0,end,j,end*step,end*step,z0,z1,seam(end,edge))
+      wall(1,i-1,j,i*step,i*step,z0,z1,seam(i,edge))
+      for (let k=i;k<end;k++) {
+        wall(4,k,j+1,k*step,(k+1)*step,z1,z1,seam(j+1,edge))
+        wall(5,k,j-1,k*step,(k+1)*step,z0,z0,seam(j,edge))
+      }
+      i = end
+    }
+    const X = left+cx*16, Z = back+cz*16, id = (X>>4)+','+(Z>>4)
+    if (!edits?.has(id)) {
+      if (!area.has(id)) area.set(id,generate.distant(X,Z))
+      const { tree } = area.get(id)
+      for (let z=0;z<16;z++) for (let x=0;x<16;x++) {
+        // Farther off, fewer and stouter trees stand for the forest.
+        if (step>4 && ((x*7+z*13)%16)*4>=(step===8 ? 40 : 18)) continue
+        const t = tree(X+x,Z+z)
+        if (!t) continue
+        const a = cx*16+x+.5, b = cz*16+z+.5, layer = t.fir ? fir : leaf, stout = step>4 ? 1.35 : 1
+        const tier = (r,low,high) => block(a-r*stout,low,b-r*stout,a+r*stout,high,b+r*stout,layer)
+        // Close enough to see daylight under the crown, a tree has a trunk.
+        const trunk = step===4 || t.giant
+        if (trunk) { const r = t.giant ? 1.5 : .5; block(a-r,t.h,b-r,a+r,t.h+(t.giant ? 9 : 3),b+r,log) }
+        const from = t.h+(t.giant ? 9 : trunk ? 3 : 1), tall = t.top+1-from
+        if (t.giant) {
+          tier(5.5,from,from+tall*.4)
+          tier(3.6,from+tall*.4,from+tall*.75)
+          tier(1.6,from+tall*.75,t.top+1)
+        } else if (t.fir && step<16) {
+          tier(2.5,from,from+tall*.55)
+          tier(1.3,from+tall*.55,t.top+1)
+        } else tier(t.fir ? 1.9 : 2.2,from,t.top+1)
+      }
+    }
+    ranges.push(start,out.length/4-start)
+  }
+  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges) }
+}

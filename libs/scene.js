@@ -52,7 +52,7 @@ export default async function makeScene (gl, observer) {
     }
   }
   seed = coop?.seed ?? seed
-  if (coop && !coop.hosting) open = !!coop.open
+  if (coop && !coop.hosting) open = coop.open
   const world = await makeWorld(gl, seed, open)
   const audio = !observer ? effects() : null
   const blast = makeBlast(world, audio?.play)
@@ -250,6 +250,7 @@ export default async function makeScene (gl, observer) {
     draw (viewProjection, positions) {
       day.restored=quest.chapter()===5 || day.realm
       day.lamp=blast.gear.tier>=3
+      blast.horizon=world.horizon
       // Only a view that fills the canvas gets the glow, never one eye of two.
       const glowing = glow && positions.screen
       day.gleam = glowing ? 1 : 0

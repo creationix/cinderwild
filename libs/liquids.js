@@ -2,7 +2,7 @@ import { editable, slotY } from './height.js'
 import { blocks } from './blocks.js'
 import { overlapsPlayer } from './player.js'
 
-export const liquidLimit = 3072
+export const liquidLimit = 4608
 const horizontal = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]
 const neighbors = [...horizontal, [0, 1, 0], [0, -1, 0]]
 // Water is looked up thousands of times a second, so cells use one exact

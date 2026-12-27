@@ -120,6 +120,9 @@ extraTiles.push(
   tile((x,y,n) => n>36 ? 0xd4ffe9 : n>22 ? 0x4ff0c0 : shade(0x128f8d,n)),
   cap(0x2f74dc,0xd6f6ff), cap(0xdc4cc4,0xffe3fb), cap(0xdc8c2c,0xfff6c8)
 )
+// Distant water. The shader paints it, so its pixels hardly matter.
+export const waterLayer = 32+extraTiles.length
+extraTiles.push(tile(() => 0x2f6fd0))
 const icons = new Map()
 export function tileIcon (layer) {
   if (!icons.has(layer)) {

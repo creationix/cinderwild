@@ -7,7 +7,7 @@ const tiles = data('imgs/minecraft-block-textures.webp','image/webp')
 const sky = data('imgs/blue-sky.webp','image/webp')
 const sound = data('libs/craft.mp3','audio/mpeg')
 const wasm = data('libs/mesh.wasm','application/wasm')
-let worker
+const workers = {}
 async function bundle (entry) {
   const result = await Bun.build({
     entrypoints:[entry], target:'browser', format:'iife', minify:true,
@@ -17,8 +17,8 @@ async function bundle (entry) {
         const contents = read(path)
           .replace("new URL('./mesh.wasm', import.meta.url)",JSON.stringify(wasm))
           .replace("new URL('./craft.mp3',import.meta.url)",JSON.stringify(sound))
-          .replace("new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' })",
-            ()=>"new Worker(URL.createObjectURL(new Blob(["+JSON.stringify(worker)+"],{type:'text/javascript'})))")
+          .replace(/new Worker\(new URL\('\.\/([\w-]+)\.js', import\.meta\.url\), { type: 'module' }\)/g,
+            (_,name)=>"new Worker(URL.createObjectURL(new Blob(["+JSON.stringify(workers[name])+"],{type:'text/javascript'})))")
           .replaceAll('../imgs/minecraft-block-textures.webp',tiles)
           .replaceAll('../imgs/blue-sky.webp',sky)
           .replaceAll('new URLSearchParams(location.search)','new URLSearchParams(window.craftOptions)')
@@ -31,7 +31,7 @@ async function bundle (entry) {
   if (!result.success) throw new AggregateError(result.logs)
   return result.outputs[0].text()
 }
-worker = await bundle('./libs/terrain-worker.js')
+for (const name of ['terrain-worker','far-worker']) workers[name] = await bundle('./libs/'+name+'.js')
 const game = await bundle('./fly/app.js')
 const tvScript = '<script>'+read('fly/tv.js')+'</script>'
 // The apps show their own copy of the website's privacy page.

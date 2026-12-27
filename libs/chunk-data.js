@@ -21,7 +21,7 @@ export default function terrain (seed, open = false) {
   const random = seededRandom(seed)
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
-  const { ridge, woodland, flower, bank } = landscape(random,dx,dz)
+  const { ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open===3)
 
   function grand (i,j) {
     // One large landmark per 6×6 districts, with a one-district jitter.
@@ -33,10 +33,11 @@ export default function terrain (seed, open = false) {
     if (!a && b===1) return !i && j===6 ? 4 : undefined
     if (i !== a*6 + Math.floor(random(a,b,303)*3)-1 ||
         j !== b*6 + Math.floor(random(a,b,304)*3)-1) return
+    if (banks(8+i*64,8+j*64,44)) return
     if (random(a,b,309)<.16) return 5
     return random(a,b,302)<.5 ? 3 : 4
   }
-  const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open)
+  const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open,banks)
   generate.sites = (i,j) => inRealm(i*64) ? [] : sites(i,j)
   generate.open = open
   generate.height = height
@@ -64,7 +65,7 @@ export default function terrain (seed, open = false) {
       const z = j*64 + 8 + (random(i,j,2) < .5 ? 19 : -19)
       if (x >= -22 && x <= 47 && z >= -22 && z <= 52) continue
       const a = i+(x>i*64+8 ? 1 : -1), b = j+(z>j*64+8 ? 1 : -1)
-      if (grand(a,j) || grand(i,b) || grand(a,b)) continue
+      if (grand(a,j) || grand(i,b) || grand(a,b) || banks(x,z,12)) continue
       add(x,z,Math.max(5,Math.round(ridge(x,z))),3.1 + random(i,j,81)*1.3)
     }
     return result
@@ -74,7 +75,7 @@ export default function terrain (seed, open = false) {
   const cavesNear = cavePlanner(random,(x,z) => {
     const site = landmark(x,z)
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
-    return height(x,z)<=15 && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
+    return height(x,z)<=15 && !banks(x,z,8) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
   generate.cave = (x,z) => inRealm(x) ? undefined : cavesNear(x,z)
   generate.site = (x,z) => inRealm(x) ? undefined : landmark(x,z)
@@ -125,6 +126,24 @@ export default function terrain (seed, open = false) {
       add(a,y+2,b)
     }
   }
+  // What a distant hill needs to know, without building any blocks.
+  generate.distant = (left,back) => {
+    const ponds = pondsNear(left,back), caves = cavesNear(left,back)
+    return {
+      ground (x,z) {
+        const h = height(x,z), r = river(x,z)
+        if (r && r.d<r.w) return { h:r.level, wet:true }
+        const pond = ponds.find(p => Math.hypot((x-p.x)*p.stretch,z-p.z)<p.r)
+        return pond ? { h:pond.y, wet:true } : { h }
+      },
+      tree (x,z) {
+        const t = treeAt(x,z,caves,ponds)
+        if (!t) return
+        if (t.giant) return { h:t.h, top:t.h+28+Math.floor(random(x,z,94)*12), giant:true, fir:true }
+        return { h:t.h, top:t.h+(t.density>.28 ? 7 : 5)+Math.floor(random(x,z,7)*5), fir:t.density>.28 && random(x,z,85)<.62 }
+      }
+    }
+  }
   return generate
 
   function dominant (x,z,rank,r) {
@@ -132,6 +151,29 @@ export default function terrain (seed, open = false) {
       if (a*a+b*b<=r*r && random(x+a,z+b,5)<rank) return false
     }
     return true
+  }
+
+  // The tree rooted here, if any. Distant hills ask too, so a forest keeps
+  // its outline as the detailed ground loads.
+  function treeAt (x,z,caves,ponds) {
+    const rank = random(x,z,5)
+    if (rank>.14) return
+    const density = woodland(x,z)
+    const patch = simplex2((x+dx)/21,(z+dz)/21)
+    const cover = density+.32*patch+.12*simplex2((x+dx)/8,(z+dz)/8)
+    const giant = density>.48 && rank<.012 && Math.hypot(x-12,z-15)>56 && dominant(x,z,rank,8)
+    if (!giant && (rank>Math.max(.00035,.115*(cover+.09)) || !dominant(x,z,rank,2))) return
+    if (caves && entranceDistance(caves,x,z)<10) return
+    const site = landmark(x,z)
+    const gap = site.type>=3 ? 21 : site.build ? 11 : 9
+    if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant?4:0)) return
+    if (Math.hypot(x-15,z-22)<10 || lane(x,z)) return
+    if (ponds.some(p => Math.hypot(x-p.x,z-p.z)<10)) return
+    const r = river(x,z)
+    if (r && r.d<r.w+3) return
+    const h = bank(height(x,z),x,z,caves)
+    if (h >= 18) return
+    return { h,giant,density }
   }
 
   function generate (cx, cz, water, flowers, lava) {
@@ -161,6 +203,13 @@ export default function terrain (seed, open = false) {
           depth = Math.min(4,Math.max(0,Math.ceil(pond.r-distance)))
           h = Math.round(pond.y + (h-pond.y)*t*t*(3-2*t)) - depth
           for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
+        }
+        const stream = river(x,z)
+        if (stream && stream.d<stream.w+1.6) {
+          beach = true
+          depth = stream.d<stream.w ? stream.d<stream.w*.45 ? 2 : 1 : 0
+          h = depth ? stream.level-depth : Math.max(h,stream.bank)
+          if (water) for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
         }
         const a = x - site.x, b = z - site.z
         const u = site.turn === 1 ? -b : site.turn === 2 ? -a : site.turn === 3 ? b : a
@@ -200,22 +249,9 @@ export default function terrain (seed, open = false) {
     // lining trunks up in cells. Include crowns rooted in adjacent chunks.
     for (let x=left-6;x<=left+21;x++) {
       for (let z=back-6;z<=back+21;z++) {
-        const rank = random(x,z,5)
-        if (rank>.14) continue
-        const density = woodland(x,z)
-        const patch = simplex2((x+dx)/21,(z+dz)/21)
-        const cover = density+.32*patch+.12*simplex2((x+dx)/8,(z+dz)/8)
-        const giant = density>.48 && rank<.012 && Math.hypot(x-12,z-15)>56 && dominant(x,z,rank,8)
-        if (!giant && (x<left-2 || x>left+17 || z<back-2 || z>back+17 ||
-          rank>Math.max(.00035,.115*(cover+.09)) || !dominant(x,z,rank,2))) continue
-        if (caves && entranceDistance(caves,x,z)<10) continue
-        const site = landmark(x,z)
-        const gap = site.type>=3 ? 21 : site.build ? 11 : 9
-        if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant?4:0)) continue
-        if (Math.hypot(x-15,z-22)<10 || lane(x,z)) continue
-        if (ponds.some(p => Math.hypot(x-p.x,z-p.z)<10)) continue
-        const h = bank(height(x,z),x,z,caves)
-        if (h >= 18) continue
+        const tree = treeAt(x,z,caves,ponds)
+        if (!tree || (!tree.giant && (x<left-2 || x>left+17 || z<back-2 || z>back+17))) continue
+        const { h,giant,density } = tree
         if (giant) {
           const top = h+28+Math.floor(random(x,z,94)*12)
           for (let y=h-2;y<=top;y++) {

@@ -13,10 +13,10 @@ import { fox } from './fox.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
-import { firelight } from './firelight.js'
-import { createProgram, cubeCorner, instances, mist, visible } from './gl.js'
+import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
 
+const noFires = new Float32Array(16)
 const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, glass:0xbceffe, cloth:0xecc376 }
 
 // One instanced batch for every animal, including feet, faces and hearts.
@@ -24,7 +24,8 @@ const vertex = `#version 300 es
 uniform mat4 vp;
 uniform vec3 tint;
 uniform float gleam;
-${mist}${firelight}
+uniform float eyeY;
+${air}
 in vec3 center;
 in vec3 size;
 in vec3 paint;
@@ -43,10 +44,10 @@ void main() {
   vec3 normal = face >= 4 ? vec3(0.,side,0.) : face >= 2 ? vec3(side,0.,0.) : vec3(0.,0.,side);
   normal = turned(normal);
   float light = mix(face >= 4 ? .8 : face >= 2 ? .74 : .91, normal.y > 0. ? 1. : .53, abs(normal.y));
-  vec3 gold = ember.r*vec3(.86,.60,.34)*max(0.,dot(normal,sun)+.18);
+  vec3 warm = ember.r*vec3(.86,.60,.34)*max(0.,dot(normal,sun)+.18);
   bool own = size.y < 0.;
-  vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + gold + .7*warmth(center+v,normal));
-  rgb = vec4(mix(lit, mist(center), smoothstep(28.,46.,length(center.xz))), own ? 1.-.7*gleam : 1.);
+  vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + warm + .7*warmth(center+v,normal));
+  rgb = vec4(air(lit, center, center.y+eyeY), own ? 1.-.7*gleam : 1.);
   gl_Position = vp * vec4(center + v,1.);
 }`
 const fragment = `#version 300 es
@@ -694,10 +695,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     batch.upload(n)
     gl.uniform3fv(uniforms.tint, sky.tint)
     gl.uniform1f(uniforms.gleam,sky.gleam || 0)
-    if (sky.fires) gl.uniform4fv(uniforms['fires[0]'],sky.fires)
-    gl.uniform3fv(uniforms.haze, sky.fog)
-    gl.uniform3fv(uniforms.ember, sky.ember)
-    gl.uniform3fv(uniforms.sun, sky.sun)
+    setAir(gl,uniforms,{ damp:0,fires:noFires,...sky },game.horizon ?? 46)
+    gl.uniform1f(uniforms.eyeY,eyePos[1])
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     batch.draw(n)
   }

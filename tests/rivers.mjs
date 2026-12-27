@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import terrain, { index } from '../libs/chunk-data.js'
+import { slotY } from '../libs/height.js'
+import { liquidLimit } from '../libs/liquids.js'
+
+// Build a wide area once and check that every river holds its water.
+let cells = 0, falls = 0, most = 0
+for (const [seed,cx,cz] of [['valley',20,20],['ember',-24,18],['craft',22,-22]]) {
+  const make = terrain(seed,3), columns = new Map(), water = new Set(), counts = new Map()
+  const R = 12
+  for (let i=-R;i<=R;i++) for (let j=-R;j<=R;j++) {
+    const ponds = []
+    const X = cx+i, Z = cz+j
+    columns.set(X+','+Z,make(X,Z,ponds,[],[]))
+    counts.set(X+','+Z,ponds.length)
+    for (const slot of ponds) if (slotY(slot)>=0) water.add([X*16+(slot&15),slotY(slot),Z*16+(slot>>4&15)].join())
+  }
+  const solid = (x,y,z) => { const c = columns.get((x>>4)+','+(z>>4)); return !c || !!c[index(x,y,z)] }
+  let leaks = 0
+  for (const id of water) {
+    const [x,y,z] = id.split(',').map(Number)
+    if (solid(x,y,z)) continue
+    cells++
+    for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      if (solid(x+a,y,z+b) || water.has([x+a,y,z+b].join())) continue
+      // The only way out is over a fall, onto the river below.
+      let h = y
+      while (h>y-5 && !solid(x+a,h,z+b) && !water.has([x+a,h,z+b].join())) h--
+      if (water.has([x+a,h,z+b].join())) falls++
+      else leaks++
+    }
+  }
+  assert.ok(leaks<=2,seed+' leaks '+leaks)
+  // The water near a player has to fit the simulation, wherever they stand.
+  for (let i=-6;i<=6;i++) for (let j=-6;j<=6;j++) {
+    let n = 0
+    for (let a=-6;a<=6;a++) for (let b=-6;b<=6;b++) if (Math.hypot(a,b)<=6) n += counts.get((cx+i+a)+','+(cz+j+b))
+    most = Math.max(most,n)
+  }
+}
+assert.ok(cells>2000,'rivers exist')
+assert.ok(falls>10,'and fall')
+assert.ok(most<liquidLimit*.8,'most water nearby: '+most)
+
+// No river comes near the start, and only the third layout has any at all.
+const near = terrain('valley',3), before = terrain('valley',true)
+let old = 0
+for (let i=-10;i<=10;i++) for (let j=-10;j<=10;j++) {
+  const ponds = [], plain = [], a = before(i+20,j+20,plain,[],[])
+  near(i,j,ponds,[],[])
+  assert.ok(ponds.length<=220)
+  old += plain.length
+  assert.equal(a.length,96*256)
+}
+assert.ok(old<cells/3)
+console.log('Rivers hold their water:',cells,'cells,',falls,'falls, at most',most,'nearby')

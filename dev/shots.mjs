@@ -36,10 +36,10 @@ async function take (name) {
   const page = await browser.newPage({ viewport:{ width:size[0], height:size[1] }, serviceWorkers:'block' })
   page.on('pageerror',e => { failed = true; console.log(name,'error:',e.message) })
   page.on('console',m => { if (['error','warning'].includes(m.type()) && !m.text().includes('Service Worker')) console.log(name,m.type(),m.text().slice(0,300)) })
-  await page.addInitScript(seed => {
+  await page.addInitScript(([seed,layout]) => {
     Object.defineProperty(navigator,'getGamepads',{ value:() => [] })
-    localStorage.setItem('craft.layout.'+JSON.stringify([seed,false]),'2')
-  },s.seed)
+    localStorage.setItem('craft.layout.'+JSON.stringify([seed,false]),layout)
+  },[s.seed,s.layout || '2'])
   await page.route('**/libs/scene.js',async route => {
     const response = await route.fetch()
     await route.fulfill({ response,body:(await response.text()).replace('solid: world.solid,','solid: world.solid, columns: world.columns,') })
@@ -94,6 +94,9 @@ async function take (name) {
         m.z = z
       }
     }
+    // Loose water on a small wall, to see a fall run away downhill.
+    if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
+    if (s.pour) await wait(3500)
     if (s.heat) Object.defineProperty(scene.blast,'heat',{ get:() => s.heat })
     if (s.torch) scene.blast.gear.torch = true
     if (s.chase) window.cam = null

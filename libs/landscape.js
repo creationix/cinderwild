@@ -3,10 +3,15 @@ import { simplex2 } from './noise.js'
 const clamp = t => Math.max(0, Math.min(1,t))
 const smooth = t => clamp(t)**2 * (3-2*clamp(t))
 
-export function landscape (random, dx, dz) {
+// Nothing here ever changes for a world made before rivers. The third layout
+// adds them, with higher peaks. They keep away from the start, the guardians
+// around it and the three landmarks that always stand in the same place.
+const dryland = [[12,15,190],[-376,8,75],[392,8,75],[8,392,75]]
+
+export function landscape (random, dx, dz, rivers) {
   // Large-scale masks are sampled in world space. Smaller noise breaks up
   // their edges without changing the forest or mountain at chunk seams.
-  function ridge (x,z) {
+  function hills (x,z) {
     const X = x+dx, Z = z+dz
     const rolling = 9 + 5*simplex2(X/57,Z/57) + 2*simplex2(X/21,Z/21)
     // Blend out of the original village terrain into broader regions.
@@ -18,7 +23,40 @@ export function landscape (random, dx, dz) {
     const rib = 1-Math.abs(simplex2(X/15+7,Z/15))
     const peak = 19 + 10*spine + 2*simplex2(X/12,Z/12) +
       blend*(14*spine*spine + 9*rib + 3*simplex2(X/7,Z/7))
-    return Math.max(4, Math.min(53, rolling + (peak-rolling)*massif*foothills))
+    return Math.max(4, Math.min(rivers ? 60 : 53, rolling + (peak*(rivers ? 1.12 : 1)-rolling)*massif*foothills))
+  }
+
+  // Rivers follow the zero line of a slow, bent field. Returns how far the
+  // middle is, half the width, the water's own level and the bank's.
+  const course = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
+  const steps = [6,9,12]
+  function river (x,z) {
+    if (!rivers) return
+    const X = x+dx, Z = z+dz, c = course(X,Z)
+    if (Math.abs(c)>.42) return
+    let reach = 1
+    for (const [a,b,r] of dryland) reach = Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/40))
+    if (!reach) return
+    const slope = Math.hypot(course(X+2,Z)-c,course(X,Z+2)-c)/2
+    const d = Math.abs(c)/Math.max(slope,.001)
+    if (d>34) return
+    // The level drops three blocks at a time, which makes the falls. Banks
+    // take the higher level a little early, so none spills over sideways.
+    const fall = simplex2(X/230+7,Z/230+91)
+    const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
+    return { d, w:2.4*reach, reach, level:level(fall), bank:level(fall+.075) }
+  }
+  function ridge (x,z) {
+    const h = hills(x,z), r = river(x,z)
+    if (!r) return h
+    const t = smooth((r.d-r.w-1.5)/30)
+    return h+(Math.max(r.bank,h*t+r.bank*(1-t))-h)*r.reach*(1-smooth((r.d-26)/8))
+  }
+  // Whether a site this wide would stand in a river or on its banks.
+  function banks (x,z,r) {
+    if (!rivers) return false
+    for (const a of [-r,0,r]) for (const b of [-r,0,r]) if (river(x+a,z+b)?.d<14) return true
+    return false
   }
 
   function woodland (x,z) {
@@ -43,7 +81,7 @@ export function landscape (random, dx, dz) {
     const d = entranceDistance(cave,x,z)
     return d<9 ? Math.round(8+(h-8)*smooth((d-4)/5)) : h
   }
-  return { ridge, woodland, flower, bank }
+  return { ridge, river, banks, woodland, flower, bank }
 }
 
 export function entranceDistance (cave,x,z) {

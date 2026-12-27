@@ -10,10 +10,10 @@ const face = (x,z) => Math.abs(x)>Math.abs(z) ? x>0 ? 1 : 3 : z>0 ? 0 : 2
 // The open layout has no village at spawn. Villages fill 192-block cells
 // from about 100 blocks out, each with a square and its own lanes.
 const cell = 192
-export function settlements (random,ridge,woodland,grand,pondsNear,open) {
+export function settlements (random,ridge,woodland,grand,pondsNear,open,banks) {
   const village = open ? [] : [{x:8,z:8,y:8,type:0,turn:0,village:true}]
   const count = 7+Math.floor(random(0,0,510)*5)
-  const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r)
+  const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r) || banks(x,z,r)
   const clusters = new Map()
   // A square needs dry, fairly level ground away from spawn and landmarks.
   function level (x,z) {

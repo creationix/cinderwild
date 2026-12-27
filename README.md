@@ -37,6 +37,17 @@ player was a moment ago, so friends and spectators see them with nothing extra
 sent. `libs/firelight.js` picks the four nearest fires, comets and held flames
 to warm the ground, water and creatures around them.
 
+`libs/far.js` keeps tiles of distant ground around the player, sampled from the
+same generator every 4, 8 and then 16 blocks by a worker of its own. A tile's
+columns give way one by one as the real ones load, and changed columns keep
+their shape after they unload. Grass, moss and leafy tips come from the seed in
+`libs/world.js` and leave with the block they grow on.
+
+New and rebuilt worlds use layout 3, with rivers, falls and higher peaks. The
+layout is saved per seed (`libs/world-seed.js`), so every older world keeps its
+ground exactly. `node dev/flight.mjs <preview> <folder>` flies out and back,
+and reports frame times, memory and any ground left uncovered.
+
 `dev/scenes.json` keeps each comparison view's seed, spot, camera, hour and
 weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 

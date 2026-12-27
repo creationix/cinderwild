@@ -2,6 +2,7 @@ import { floorY, ceiling, editable, word, bit, maskSize } from './height.js'
 import { crater, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks } from './blocks.js'
 import terrain, { index } from './chunk-data.js'
+import { seededRandom } from './noise.js'
 
 const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
@@ -10,10 +11,16 @@ const wood = new Set([
   blocks.moonwood, blocks.glowLeaves
 ].map(block => block.index + 1))
 
+// What grows on top of a block, as the plant's number and its chance.
+const growing = {}
+for (const [name,kind,chance] of [['grass',5,.62],['leaves',8,.5],['fir',9,.5],['stone',7,.07],['cobblestone',7,.12],['oakLog',7,.2]]) {
+  growing[blocks[name].index+1] = [kind,chance]
+}
+
 const key = (x, z) => x + ',' + z
 
 export function createWorld (seed, mesh, changes = new Map(), open = false) {
-  const generate = terrain(seed, open)
+  const generate = terrain(seed, open), random = seededRandom(seed)
   // Each column keeps sparse slot maps interleaved with impact records.
   // Both live and restored columns use this history after eviction.
   const history = Array.isArray(changes) ? new Map() : changes
@@ -272,6 +279,15 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
         flowers.push(slot,c.flowers[i+1])
       }
     }
+    // Grass, moss and leafy tips, always in the same places. Each is there
+    // only while the block it grows on is, with air above.
+    const growth = [], bloom = new Set(c.flowers.filter((_,i)=>i%2===0)), under = new Set(c.pond)
+    for (let slot=0; slot<ceiling*256; slot++) {
+      const kind = growing[visibleData[slot]>>5]
+      if (!kind || visibleData[slot+256] && slot<(ceiling-1)*256 || bloom.has(slot) || under.has(slot+256)) continue
+      const roll = random(c.x*16+(slot&15),c.z*16+((slot>>4)&15),760)
+      if (roll<kind[1]) growth.push(slot,kind[0]===5 && roll<.09 ? 6 : kind[0])
+    }
     c.drawn = true
     // One bit per voxel, shared lifetime with the matching rendered column.
     const occupancy = new Uint32Array(maskSize)
@@ -294,6 +310,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     }
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, lava, flowers, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, remesh, more: !!(dirty.size || queue.length) }
+    return { x: c.x, z: c.z, pond, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length) }
   }
 }

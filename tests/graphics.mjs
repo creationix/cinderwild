@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { chosen, levels } from '../libs/graphics.js'
 import { makeDay, dayLength } from '../libs/day.js'
 
-const desktop = { tv:false, cores:12, memory:16 }
+const desktop = { tv:false, xr:false, cores:12, memory:16 }
 assert.equal(chosen(null,null,desktop),'beautiful')
 assert.equal(chosen(null,null,{ ...desktop, tv:true }),'classic')
 assert.equal(chosen(null,null,{ ...desktop, cores:4 }),'classic')
+assert.equal(chosen(null,null,{ ...desktop, xr:true }),'classic')
 assert.equal(chosen(null,null,{ ...desktop, memory:2 }),'classic')
 // Safari and Firefox don't report memory. That alone isn't a small device.
 assert.equal(chosen(null,null,{ ...desktop, memory:undefined }),'beautiful')

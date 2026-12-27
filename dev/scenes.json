@@ -9,5 +9,10 @@
   "other-seed": {"seed": "ember", "hour": 17.45, "feet": [408, 14, -378], "camera": {"at": [412.5, 17.5, -374.5], "yaw": 53, "pitch": -7}, "fox": [407, -381]},
   "flame": {"seed": "valley", "hour": 17.93, "feet": [300, 14, 306], "torch": true, "yaw": 318, "camera": {"at": [303.6, 15.3, 307.9], "yaw": 53, "pitch": 5}, "fox": [301, 305]},
   "comet": {"seed": "valley", "hour": 17.75, "feet": [307, 22.4, 278], "heat": 0.6, "fly": [-7, -3.2, 27], "seconds": 0.9, "flying": true, "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 9}, "fox": [299, 307]},
-  "pilot": {"seed": "valley", "hour": 17.6, "feet": [322, 31, 332], "heat": 0.6, "fly": [-28, -5, -21], "seconds": 0.9, "flying": true, "chase": true}
+  "pilot": {"seed": "valley", "hour": 17.6, "feet": [322, 31, 332], "heat": 0.6, "fly": [-28, -5, -21], "seconds": 0.9, "flying": true, "chase": true},
+  "pond": {"seed": "valley", "hour": 17.45, "feet": [15, 9, 27], "camera": {"at": [28, 12.2, 29], "yaw": 50, "pitch": -16}},
+  "falls": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": -8}, "pour": [[293, 17, 300], [294, 17, 300], [295, 17, 300]]},
+  "river": {"seed": "valley", "layout": "3", "hour": 16.9, "feet": [-377, 13, -400], "camera": {"at": [-380, 18, -392], "yaw": 5, "pitch": -12}, "fox": [-379, -402]},
+  "gorge": {"seed": "ember", "layout": "3", "hour": 17.2, "feet": [-302, 11, -252], "camera": {"at": [-306, 15, -254], "yaw": 285, "pitch": -8}, "fox": [-300, -254]},
+  "river-aloft": {"seed": "valley", "layout": "3", "hour": 17.2, "feet": [-377, 60, -370], "flying": true, "camera": {"at": [-374, 62, -366], "yaw": 30, "pitch": -22}}
 }

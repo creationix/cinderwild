@@ -4,6 +4,9 @@ import { blocks as kindsByName } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows } from './shadows.js'
 import { viewDistance } from './view-distance.js'
+import { graphics } from './graphics.js'
+import { makeFar } from './far.js'
+import { waterLayer } from './tiles.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
 
 const vert = `#version 300 es
@@ -123,6 +126,12 @@ const frag = `#version 300 es
     if (uv.z >= 38. && uv.z <= 39.) color = max(color,textureColor.rgb*.96);
     if (uv.z == 52. || uv.z == 53.) { color = max(color,textureColor.rgb*.96); shine = .28; }
     if (uv.z == 20. && textureColor.r > .7 && textureColor.b < .5) { color = textureColor.rgb; shine = .6; }
+    if (uv.z == ${waterLayer}.) {
+      // Far water is mostly sky, with the sun laid across it.
+      vec3 way = normalize(position), r = reflect(way,vec3(0.,1.,0.));
+      color = mix(vec3(.04,.30,.58)*tint, mist(r)*vec3(.80,.86,1.1), .35+.5*pow(1.-abs(way.y),3.));
+      color += gold()*1.5*pow(max(0.,dot(r,sun)),40.);
+    }
     // Alpha tells the glow pass what shines: 1 is nothing.
     outColor = vec4(air(color,position,elevation), 1.-gleam*shine*exp(-away*.012));
   }
@@ -164,6 +173,19 @@ export default async function makeWorld (gl, seed, open = false) {
     column.occupancy[word(slot)] |= bit(slot)
   }
   const fields = makeFlowers(gl,columns)
+  const reach = graphics().far, far = reach ? makeFar(gl,{ seed,open },reach) : null
+  // The haze draws back as distant ground arrives, never all at once.
+  // A jump to another place closes it at once, before any gap can show.
+  let horizon = 68, seen = [0,0], looked = 0
+  function lookOut (eye) {
+    far?.update(eye)
+    const now = performance.now(), dt = Math.min(.1,(now-looked)/1000)
+    const goal = Math.max(radius*16-12,(far?.extent ?? 0)-24)
+    if (Math.hypot(eye[0]-seen[0],eye[2]-seen[1])>64) horizon = Math.min(horizon,goal)
+    horizon += Math.max(-360*dt,Math.min(150*dt,(goal-horizon)*(1-Math.exp(-2*dt))))
+    seen = [eye[0],eye[2]]
+    looked = now
+  }
   const offset = new Float32Array(3)
   const light1Pos = new Float32Array(3)
   const light2Pos = new Float32Array(3)
@@ -215,11 +237,14 @@ export default async function makeWorld (gl, seed, open = false) {
   // Keep a single batch in flight. Newly queued edits remain available to
   // patch stale collision masks until the entire batch has been consumed.
   function update (eye, scatter, columnReady, columnGone) {
+    lookOut(eye)
     const nextRadius = range(performance.now())
     if (reset) {
       if (busy) return
       for (const column of columns.values()) release(column)
       columns.clear()
+      far?.reset({ seed,open })
+      far?.changed()
       nearX = undefined
       api.waterVersion++
       fields.refresh()
@@ -247,10 +272,11 @@ export default async function makeWorld (gl, seed, open = false) {
         if (typeof kind === 'number') fill(pending,index(bx,by,bz),kind,rotation)
         else if (radius === 0) empty(pending,index(bx,by,bz))
       }
-      if ((pending.flowers.length || columns.get(id)?.flowers.length) &&
+      if ((pending.flowers.length || pending.growth.length || columns.get(id)?.growth.length) &&
           Math.abs(x-cx)<=3 && Math.abs(z-cz)<=3) fields.refresh()
       const old = columns.get(id)
-      const column = { x,z,parts,occupancy,kinds,fuel,stairs:pending.stairs,flowers:pending.flowers, treasures:pending.treasures,
+      if (!old) far?.changed()
+      const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
         pond:pending.pond ?? old?.pond, lava:pending.lava ?? old?.lava, active:false }
       columns.set(id,column)
       nearX = undefined
@@ -274,8 +300,10 @@ export default async function makeWorld (gl, seed, open = false) {
         const distance = Math.hypot(column.x-x,column.z-z)
         activate(column,distance<=6,columnReady,columnGone)
         if (distance>radius+1) {
+          if (far && column.edited) far.remember(column,surface)
           release(column)
           columns.delete(id)
+          far?.changed()
           nearX = undefined
           if (column.pond?.length) api.waterVersion++
         }
@@ -317,6 +345,7 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.uniform3fv(uniforms.tint, tint)
     shadows?.bind(uniforms,eyePos)
     terrain(viewProjection,eyePos,attributes.data,uniforms.offset)
+    far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
@@ -347,6 +376,7 @@ export default async function makeWorld (gl, seed, open = false) {
   function dispose () {
     shadows?.dispose()
     fields.dispose()
+    far?.dispose()
     worker.terminate()
     for (const column of columns.values()) release(column)
     gl.deleteProgram(program)
@@ -404,6 +434,6 @@ export default async function makeWorld (gl, seed, open = false) {
     expires=0
     edits.length = published = 0
   }
-  const api = { seed, open, cast:shadows && cast, get horizon () { return radius*16-12 }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt, roof }
+  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt, roof }
   return api
 }

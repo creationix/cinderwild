@@ -2,6 +2,8 @@ import { slotY } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
 
+const mostSpray = 600
+
 // Each instance describes one exposed quad. The four sides only cover the
 // difference in height between neighbors, avoiding internal water walls.
 const vertex = `#version 300 es
@@ -10,13 +12,31 @@ in vec3 shape;
 uniform mat4 vp;
 uniform vec3 eye;
 uniform bool molten;
+uniform vec2 origin;
+uniform float time;
+flat out int shore;
 out vec2 uv;
 out vec3 way;
 flat out float kind;
 flat out float shade;
 ${cubeCorner}
 void main() {
-  int face = int(cell.w);
+  int face = int(cell.w) & 7;
+  shore = int(cell.w) >> 3;
+  if (face == 6) {
+    // A drop of spray hops up from the foot of a fall and sinks again.
+    float seed = fract(sin(dot(cell.xz+origin,vec2(12.99,78.23))+shape.x*37.7)*43758.5);
+    float t = fract(time*(.7+.5*seed)+seed*7.), a = seed*40.;
+    vec3 at = cell.xyz - eye + vec3(.5+cos(a)*(.25+t*.6), .35+1.5*t*(1.-t)*(1.+seed), .5+sin(a)*(.25+t*.6));
+    vec2 c = vec2(int[6](0,1,2,2,1,3)[gl_VertexID] & 1, int[6](0,1,2,2,1,3)[gl_VertexID] >> 1) - .5;
+    at += (normalize(vec3(-at.z,0.,at.x)+vec3(.0001,0.,0.))*c.x + vec3(0.,c.y,0.))*(.07+.13*seed)*(1.-t*.5);
+    way = at;
+    uv = vec2(0.);
+    kind = 9.;
+    shade = 1.;
+    gl_Position = molten ? vec4(2.,2.,2.,1.) : vp * vec4(at,1.);
+    return;
+  }
   vec3 p = cubeCorner(face, gl_VertexID, uv) + .5;
   uv = face >= 4 ? p.xz : vec2(face >= 2 ? p.z : p.x, p.y);
   p.y = mix(shape.x, shape.y, p.y);
@@ -25,7 +45,7 @@ void main() {
   gl_Position = (shape.z<0.)==molten ? vp * vec4(rel, 1.0) : vec4(2.,2.,2.,1.);
   kind = shape.z;
   shade = face == 4 ? 1.0 : face >= 2 ? .77 : .86;
-  uv += (face >= 4 ? cell.xz : vec2(face >= 2 ? cell.z : cell.x, cell.y));
+  uv += (face >= 4 ? cell.xz+origin : vec2(face >= 2 ? cell.z+origin.y : cell.x+origin.x, cell.y));
 }`
 
 const fragment = `#version 300 es
@@ -34,6 +54,7 @@ in vec2 uv;
 in vec3 way;
 flat in float kind;
 flat in float shade;
+flat in int shore;
 uniform float time;
 uniform vec3 tint;
 uniform vec3 eye;
@@ -42,6 +63,10 @@ uniform float glow;
 uniform float gleam;
 out vec4 color;
 void main() {
+  if (kind > 8.) {
+    color = vec4(air(vec3(.80,.93,1.)*tint+ember*.4,way,way.y+eye.y),.75);
+    return;
+  }
   bool lava = kind < 0.;
   // 4 to 7 is a stream running along +X, -X, +Z or -Z.
   bool stream = kind > 3.5;
@@ -64,8 +89,28 @@ void main() {
   float depth = length(way.xz);
   vec3 far = mist(way);
   if (!lava) c *= tint;
-  // Seen from low down, still water mirrors the sky.
-  if (!lava && shade > .9) c = mix(c, far, .42*smoothstep(3., 34., depth));
+  float clear = .68;
+  if (!lava && shade > .9) {
+    // The surface mirrors the sky, more so from low down, and its ripples
+    // break a low sun into squares of light.
+    vec3 look = normalize(way);
+    vec2 slope = vec2(sin(pixel.x*5.+t*1.3+sin(pixel.y*3.1)),sin(pixel.y*6.+t*1.1+sin(pixel.x*2.7)))*.055*exp(-depth*.02);
+    vec3 r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
+    float mirror = .10+.72*pow(1.-abs(look.y),3.);
+    c = mix(c, mix(mist(r),haze*vec3(.46,.58,.98),smoothstep(.05,.8,r.y)), mirror);
+    c += gold()*2.2*smoothstep(.965,.998,dot(r,sun));
+    clear += .24*mirror;
+    // Foam where water meets land, and a churning patch below a fall.
+    vec2 at = fract(pixel)+.03125;
+    float near = 1.;
+    if ((shore&1)!=0) near = min(near,at.y > .5 ? 1.-at.y : 1.);
+    if ((shore&2)!=0) near = min(near,at.y);
+    if ((shore&4)!=0) near = min(near,at.x > .5 ? 1.-at.x : 1.);
+    if ((shore&8)!=0) near = min(near,at.x);
+    float lap = .10+.07*sin(t*1.1+pixel.x*2.3+pixel.y*1.9);
+    if ((shore&16)!=0 && fract(sin(dot(pixel+floor(t*5.)*.37,vec2(12.99,78.23)))*43758.5)>.45) near = 0.;
+    if (near<lap && !lit) { c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62); clear = .84; }
+  } else if (!lava && wave > .9) c = mix(c,vec3(.86,.95,1.)*tint,.4);
   if (!lava) c += vec3(.55,.62,.60)*warmth(way,vec3(0.,1.,0.));
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.
@@ -73,14 +118,15 @@ void main() {
     vec3 shine = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
     c = mix(c, shine, glow);
   }
-  color = vec4(air(c*shade,way,way.y+eye.y), lava ? 1.-.5*gleam : lit ? mix(.68,.86,glow) : .68);
+  color = vec4(air(c*shade,way,way.y+eye.y), lava ? 1.-.5*gleam : lit ? mix(.68,.86,glow) : clear);
 }`
 
 export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
-  const batch = instances(gl,attributes,[['cell',4],['shape',3]],liquidLimit*6)
+  const batch = instances(gl,attributes,[['cell',4],['shape',3]],liquidLimit*6+mostSpray)
   const { data } = batch
   const flow = game.liquids
+  // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
   const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
   let version = -1, waterVersion = -1, n = 0, molten = false
   const origin = [0, 0, 0]
@@ -96,14 +142,15 @@ export function makeLiquidView (gl, game, world) {
   }
   function rebuild (eye) {
     n = 0
+    let spray = 0
     molten = false
     origin[0] = Math.floor(eye[0])
     origin[2] = Math.floor(eye[2])
-    function quad (cell, face, bottom, top) {
+    function quad (cell, face, bottom, top, shore = 0) {
       data[n++] = cell.x - origin[0]
       data[n++] = cell.y
       data[n++] = cell.z - origin[2]
-      data[n++] = face
+      data[n++] = face+shore*8
       data[n++] = bottom
       data[n++] = top
       data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.rain && cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
@@ -113,7 +160,20 @@ export function makeLiquidView (gl, game, world) {
       const { x, y, z } = cell
       if (!game.loaded(x, z)) continue
       const top = height(cell)
-      if (top < 1) quad(cell, 4, 0, top)
+      let shore = 0
+      if (cell.type==='water') {
+        for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
+        // Falling water lands here, on the ground or on a pool.
+        for (const [dx,dz] of sides) {
+          const fall = flow.get(x+dx,y+1,z+dz)
+          if (fall?.type==='water' && !fall.source && !cell.rain && !world.solid(x+dx,y,z+dz)) shore |= 16
+        }
+        const above = flow.get(x,y+1,z)
+        if (above?.type==='water' && !above.source && (cell.source || world.solid(x,y-1,z))) {
+          for (let i=0;i<5 && spray<mostSpray;i++,spray++) quad(cell,6,i,0)
+        }
+      }
+      if (top < 1) quad(cell, 4, 0, top, shore)
       if (!flow.get(x, y - 1, z)) quad(cell, 5, 0, top)
       for (let i = 0; i < sides.length; i++) {
         const [dx, dz] = sides[i]
@@ -128,7 +188,9 @@ export function makeLiquidView (gl, game, world) {
         if (n+7>data.length) break
         const x=c.x*16+(slot&15), y=slotY(slot), z=c.z*16+((slot>>4)&15)
         if (c.kinds[slot] || flow.missing(x,y,z)) continue
-        quad({x,y,z,type:'water'},4,0,.9)
+        let shore = 0
+        for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
+        quad({x,y,z,type:'water'},4,0,.9,shore)
       }
     }
     waterVersion = world.waterVersion
@@ -141,6 +203,7 @@ export function makeLiquidView (gl, game, world) {
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     gl.uniform3f(uniforms.eye, eyePos[0]-origin[0], eyePos[1], eyePos[2]-origin[2])
+    gl.uniform2f(uniforms.origin,origin[0]&1023,origin[2]&1023)
     gl.uniform3fv(uniforms.tint, sky.tint)
     setAir(gl,uniforms,sky,world.horizon)
     gl.uniform1f(uniforms.gleam,sky.gleam || 0)

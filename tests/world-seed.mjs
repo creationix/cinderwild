@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
-import { lastSeed, worldSeed } from '../libs/world-seed.js'
+import { lastSeed, worldSeed, openLayout } from '../libs/world-seed.js'
 
 globalThis.crypto ??= webcrypto
 globalThis.localStorage = {getItem:k=>localStorage[k],setItem:(k,v)=>{localStorage[k]=v}}
@@ -17,6 +17,11 @@ assert.equal(location.search,'?view=5&seed='+next)
 assert.equal(open('coop=friend'),undefined)
 assert.notEqual(open('coop=new'),next)
 assert.equal(lastSeed(),next)
+// New worlds have rivers. A world keeps the layout it was made with.
+assert.equal(openLayout(next,false),3)
+localStorage.setItem('craft.layout.["spread",false]','2')
+assert.equal(openLayout('spread',false),true)
+assert.equal(openLayout('ancient',false),false)
 assert.equal(open('seed=craft'),'craft')
 assert.equal(open(''),'craft')
 console.log('New seeds, reload, continue, explicit seeds and guest isolation passed')
