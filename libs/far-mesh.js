@@ -84,8 +84,15 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
     const c = cell(i,j), h = [point(i,j),point(i+1,j),point(i,j+1),point(i+1,j+1)], steep = Math.max(...h)-Math.min(...h)>step*1.6
     const layer = c.wet ? waterLayer : steep && cliff(c) || surface(c)
     const x0 = i*step+inset, z0 = j*step
-    const at = k => out.push(x0+(k&1)*step,h[k],z0+(k>>1)*step,(layer&63) | (layer&64)<<15 | 2<<16 | 3<<19)
-    for (const k of Math.abs(h[0]-h[3])<Math.abs(h[1]-h[2]) ? [0,3,1,0,2,3] : [0,2,1,1,2,3]) at(k)
+    // Water on two sides of a bank takes the corner between them, so a river
+    // runs on a slant instead of down a stair.
+    const wet = (a,b) => cell(i+a,j+b).wet
+    const cut = c.wet ? -1 : [0,1,2,3].findIndex(k => wet(k&1 ? 1 : -1,0) && wet(0,k>>1 ? 1 : -1))
+    const split = cut<0 ? Math.abs(h[0]-h[3])<Math.abs(h[1]-h[2]) : cut===1 || cut===2
+    for (const three of split ? [[0,3,1],[0,2,3]] : [[0,2,1],[1,2,3]]) {
+      const skin = cut>=0 && three.includes(cut) && !three.includes(3-cut) ? waterLayer : layer
+      for (const k of three) out.push(x0+(k&1)*step,h[k],z0+(k>>1)*step,(skin&63) | (skin&64)<<15 | 2<<16 | 3<<19)
+    }
     // Skirts hide the seam where finer or real ground begins.
     const skirt = (p,q,side) => {
       for (const [k,d] of side ? [[p,0],[p,5],[q,0],[q,0],[p,5],[q,5]] : [[p,0],[q,0],[p,5],[q,0],[q,5],[p,5]]) {

@@ -255,7 +255,7 @@ const frag = `#version 300 es
     if (uv.z == ${waterLayer}.) {
       // Far water is mostly sky, with the sun laid across it.
       vec3 way = normalize(position), r = reflect(way,vec3(0.,1.,0.));
-      color = mix(vec3(.04,.30,.58)*tint, mist(r)*vec3(.80,.86,1.1), .35+.5*pow(1.-abs(way.y),3.));
+      color = mix(vec3(.07,.46,.70)*tint, mist(r)*vec3(.64,.86,1.04), .22+.55*pow(1.-abs(way.y),3.));
       color += gold()*1.5*pow(max(0.,dot(r,sun)),40.);
     }
     // Alpha tells the glow pass what shines: 1 is nothing.
