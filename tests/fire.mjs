@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { makeBlast } from '../libs/blast.js'
 import { createWorld } from '../libs/world.js'
+import { blastSize } from '../libs/crater.js'
 
 const wood = new Set(['15,9,0', '16,9,0', '17,9,0', '19,9,0'])
 const world = {
@@ -24,7 +25,7 @@ assert.equal(tnt.due, 2700)
 game.update(2400, null)
 assert.equal(game.flames.size, 3)
 game.update(2700, null)
-assert.equal(world.edits[0][3], 4)
+assert.equal(blastSize(world.edits[0]), 4)
 assert.equal(game.flames.size, 0)
 game.rebuild()
 wood.add('15,9,0')

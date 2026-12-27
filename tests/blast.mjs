@@ -4,6 +4,7 @@ import { blocks, blockNames } from '../libs/blocks.js'
 import { aim, blastGravity, makeBlast, maxFragments } from '../libs/blast.js'
 import terrain, { index } from '../libs/chunk-data.js'
 import { createWorld } from '../libs/world.js'
+import { blastEdit } from '../libs/crater.js'
 
 const world = {
   solid: (x, y) => y < 9,
@@ -44,7 +45,7 @@ game.update(60100, { ...mine, mine:false, ignite:true })
 game.update(60949, null)
 assert.equal(world.edits.length, 1)
 game.update(60950, null)
-assert.deepEqual(world.edits[1], [15, 10, 16, 4])
+assert.deepEqual(world.edits[1], blastEdit([15, 10, 16], 4))
 const thrown = game.charges.at(-1)
 game.update(61400, null)
 assert.ok(thrown.p[1] > 10.8)
@@ -52,8 +53,8 @@ assert.ok(Math.hypot(thrown.p[0] - 15, thrown.p[2] - 16) > 2)
 game.update(62149, null)
 assert.equal(world.edits.length, 2)
 game.update(62150, null)
-assert.deepEqual(world.edits[2], [...thrown.p.map(Math.round), 4])
-assert.notDeepEqual(world.edits[2], [15, 9, 16, 4])
+assert.deepEqual(world.edits[2], blastEdit(thrown.p.map(Math.round), 4))
+assert.notDeepEqual(world.edits[2], blastEdit([15, 9, 16], 4))
 game.rebuild()
 
 // A five-block gap carries the fuse without moving the next crate.
