@@ -1,0 +1,41 @@
+// The worn ground has no holes: every edge of it is shared by two triangles,
+// except where the column ends or a surface is left to the plain mesh.
+import assert from 'node:assert/strict'
+import { roundMesh, stride, pushScale } from '../libs/round.js'
+import { blocks } from '../libs/blocks.js'
+import { floorY } from '../libs/height.js'
+
+const at = (name) => name ? (blocks[name].index+1)<<5 : 0
+// Uneven natural ground, a built wall and a pit, away from the borders.
+const height = (x,z) => 4+((x*7+z*13)%5>2 ? 1 : 0)+(x>8 && z>8 ? 2 : 0)-(x===5 && z===5 ? 2 : 0)
+function read (x,y,z) {
+  if (y<floorY) return at('stone')
+  if (x>=10 && x<=12 && z===4 && y>=height(x,z) && y<9) return at('oakPlanks')
+  const h = height(x,z)
+  return y<h-3 ? at('stone') : y<h-1 ? at('dirt') : y<h ? at((x+z)%7 ? 'grass' : 'sand') : 0
+}
+const mesh = roundMesh(read,0,0), view = new DataView(mesh.buffer,mesh.byteOffset)
+assert.ok(mesh.length && mesh.length%(stride*3)===0)
+const point = i => {
+  const o = i*stride, p = [0,1,2].map(k => view.getInt16(o+k*2,true)/256+view.getInt8(o+8+k)*pushScale)
+  assert.ok(p.every(Number.isFinite))
+  return p
+}
+const edges = new Map(), name = p => p.map(v => Math.round(v*500)).join()
+for (let i=0;i<mesh.length/stride;i+=3) {
+  const names = [0,1,2].map(k => name(point(i+k))), places = [0,1,2].map(k => point(i+k))
+  if (new Set(names).size<3) continue
+  for (let k=0;k<3;k++) {
+    const a = names[k], b = names[(k+1)%3], id = a<b ? a+'|'+b : b+'|'+a
+    const e = edges.get(id) || { n:0,at:places[k] }
+    e.n++
+    edges.set(id,e)
+  }
+}
+const inside = ([x,y,z]) => x>1.5 && x<14.5 && z>1.5 && z<14.5 && y>floorY+2
+const open = [...edges.values()].filter(e => e.n===1 && inside(e.at))
+assert.equal(open.length,0,open.length+' open edges, first at '+open[0]?.at)
+// Built walls keep their place: a plank wears by less than a tenth of a block.
+for (let i=0;i<mesh.length/stride;i++) if (view.getUint8(i*stride+6)===blocks.oakPlanks[0]) {
+  for (let k=0;k<3;k++) assert.ok(Math.abs(view.getInt8(i*stride+8+k)*pushScale)<.08)
+}

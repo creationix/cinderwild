@@ -25,6 +25,14 @@ the view instead, and pushing against a screen edge keeps turning.
 
 ## Graphics
 
+The world is still cubes for collision, building and saves, but it is drawn
+worn round. `libs/round.js` moves the corners of the ground near a player, in
+the terrain worker, by what each block is made of: turf and snow melt into
+slopes, stone breaks in facets, and anything built keeps its crisp edges. It
+also gives tree crowns their leaves. `libs/style.js` paints every surface from
+its place in the world instead of from pixels. Open /fly/?shape=cubes to see
+the plain blocks underneath.
+
 `libs/graphics.js` has three levels: Classic, Beautiful and Cinematic. A TV, a
 headset or a device with four cores or less starts on Classic, the rest on
 Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one
