@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · Cinderwild</title>
+  <meta name="description" content="{{description}}">
+  <link rel="stylesheet" href="/landing/style.css">
+  <style>
+    main { width:min(92%,42rem); margin:2rem auto 5rem }
+    main h1 { font-size:clamp(2.5rem,6vw,4.5rem); line-height:1.02; margin:.35em 0 }
+    main h2 { font-size:clamp(1.7rem,3vw,2.4rem); margin-top:1.6em }
+    main img { width:100%; height:auto; display:block; border-radius:.55rem }
+    main p,main figure { max-width:none }
+    main strong { color:var(--sun) }
+    .shots { display:grid; grid-template-columns:1fr 1fr; gap:1rem }
+    .shots img { aspect-ratio:1.75; object-fit:cover }
+    .shots figcaption { font-size:.85rem; margin-top:.45rem }
+    @media(max-width:620px) { .shots { grid-template-columns:1fr } }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/">Cinderwild</a> &nbsp; / &nbsp; <small>Graphics plan</small>
+    {{content}}
+  </main>
+</body>
+</html>
