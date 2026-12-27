@@ -257,7 +257,7 @@ export function adventure (game,world,map,sound) {
     if (stage<3) {
       const i=tasks.findIndex((_,j)=>!done(state.tasks,j))
       title=i===5 ? (game.night ? 'Shelter '+Math.floor(sheltered/1000)+'/20s' : 'Find shelter at night') : tasks[i][1]
-      if (i===3) target=game.town?.find(0,p)?.stand || market()
+      if (i===3) target=game.town?.find(0,p,undefined,4)?.stand || market()
     } else if (state.wins<5) {
       target=map.home(state.wins)
       title=guardians[state.wins][1]

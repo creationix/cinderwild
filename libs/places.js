@@ -73,13 +73,17 @@ export function atlas (gen) {
     return result
   }
   // Search outward ring by ring. The world never runs out of places, so a
-  // lost one only moves the answer further away.
-  function nearest (p,accept,rings=18) {
+  // lost one only moves the answer further away. With a limit in milliseconds
+  // it may stop early and return null. Asking again goes on from there, since
+  // tiles are remembered.
+  function nearest (p,accept,rings=18,limit=Infinity) {
+    const began = performance.now()
     const ci = index(p[0]), cj = index(p[2])
     let best, range = Infinity
     for (let ring=0;ring<=rings && (ring-1)*tile<range;ring++) {
       for (let i=ci-ring;i<=ci+ring;i++) for (let j=cj-ring;j<=cj+ring;j++) {
         if (Math.max(Math.abs(i-ci),Math.abs(j-cj))!==ring) continue
+        if (!tiles.has(i+','+j) && performance.now()-began>limit) return null
         for (const place of at(i,j)) {
           const d = Math.hypot(place.x-p[0],place.z-p[2])
           if (d<range && accept(place)) { best = place; range = d }
