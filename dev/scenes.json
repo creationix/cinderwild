@@ -32,5 +32,6 @@
   "boom-night": {"seed": "valley", "hour": 22, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [288, 296, 5, "fire"], "after": 300},
   "boom-ice": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "ice"], "after": 300},
   "boom-rock": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "rock"], "after": 350},
-  "boom-tnt": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [290, 297, 4, "fire"], "after": 420}
+  "boom-tnt": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [290, 297, 4, "fire"], "after": 420},
+  "barrage": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "barrage": true}
 }

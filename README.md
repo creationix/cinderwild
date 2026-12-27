@@ -33,6 +33,10 @@ also gives tree crowns their leaves. `libs/style.js` paints every surface from
 its place in the world instead of from pixels. Open /fly/?shape=cubes to see
 the plain blocks underneath.
 
+Explosions are drawn by `libs/boom-view.js`: a flash, fire that cools into
+climbing smoke, dust, a shock wave and sparks. Rock throws dust and ice throws
+frost. `libs/booms.js` only keeps their times. Damage stays in `libs/blast.js`.
+
 `libs/graphics.js` has three levels: Classic, Beautiful and Cinematic. A TV, a
 headset or a device with four cores or less starts on Classic, the rest on
 Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one

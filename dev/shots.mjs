@@ -132,6 +132,12 @@ async function take (name) {
       window.frozen = true
       return
     }
+    // Big blasts one after another, for their looks alone, to time the worst.
+    if (s.barrage) {
+      let i = 0
+      setInterval(() => scene.blast.booms.add([290-i%4*3,15,298-i++%3*4],5,scene.blast.now),430)
+      await wait(3500)
+    }
     // Loose water on a small wall, to see a fall run away downhill.
     if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
     if (s.pour) await wait(3500)
