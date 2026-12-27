@@ -73,6 +73,8 @@ async function take (name) {
     move.rotateX = s.pitch ?? 0
     pilot.player.feet.splice(0,3,s.feet[0]+.5,s.feet[1],s.feet[2]+.5)
     for (let i=0;i<3;i++) pilot.player.eye[i] = pilot.player.feet[i]+(i===1 ? 1.62 : 0)
+    // Bring the weather along, since it stays where it starts.
+    scene.blast.weather.reset()
     const wait = ms => new Promise(r => setTimeout(r,ms))
     // Every column within view has to be meshed before the picture.
     for (let last=-1,n=0,i=0;i<160 && n<6;i++) {

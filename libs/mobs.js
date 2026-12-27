@@ -238,7 +238,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     for (const [id,until] of healReady) if (now>=until) healReady.delete(id)
     // The departing group must not use up the incoming group's slots.
     let limit = (night ? hostileLimit : mobLimit) + animals.filter(m=>m.hostile!==night).length
-    const calm = api.game?.weather?.calm
+    const calm = api.game?.weather?.calmAt?.(eye)
     if (!night && !calm && animals.length<limit) guides(eye,now)
     if (peaceful) return
     const life=api.game?.town
@@ -443,7 +443,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         animals.splice(i,1)
         continue
       }
-      const sunlight = !night && !(api.game?.weather?.power>.25) && m.hostile && sunlit(m,sun,now)
+      const sunlight = !night && !api.game?.weather?.wetAt?.(m.p[0],m.p[2]) && m.hostile && sunlit(m,sun,now)
       const own = kins[m.kin]
       if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight) && !own?.fireproof) {
         damage(m, 1, now)

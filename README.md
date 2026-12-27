@@ -574,6 +574,12 @@ The seed and the clock decide the weather, so everyone in a shared world
 sees the same sky without extra messages. It repeats every 28 days. Days
 here are game days of 12 real minutes.
 
+Weather is local. Each spell is a front about 500 blocks across that drifts
+over the land, so flying out from under one brings back a clear sky, and
+players far apart have different weather. From outside, a front is a dark bank
+low on that side of the sky. The times below are for the land around the
+start. Every other region has a calendar of its own.
+
 - **Rain** comes every 3 to 5 days for about four minutes. The sky darkens
   and water gathers in the valleys. Small streams join larger ones and run on
   to a pond or a hollow, then drain when it clears. From Y 24 up the
@@ -600,9 +606,10 @@ here are game days of 12 real minutes.
   one heart at most, and so does hitting something on the way. The wind leaves ground, rock and chests
   alone, but lightning strikes around it with small explosions, and those
   fires hold out against the rain for a while. Take cover under a roof or
-  below ground. Trees don't count. The sky turns green through the warning, and the tornado
-  howls like a distant freight train, louder as it nears
-  and muffled indoors. The funnel (`libs/twister-view.js`) reaches down out of
+  below ground. Trees don't count. The sky turns green and the tornado
+  howls like a distant freight train, louder as it nears and muffled indoors.
+  Both start and end with the funnel: anywhere they reach, about 230 blocks,
+  it is drawn, however thick the haze, and the display points to it. The funnel (`libs/twister-view.js`) reaches down out of
   the cloud, carries planks and whole trees, and thins to a rope as it dies.
   `libs/twister.js` holds its shape, and only its looks: the wind's reach is in
   `libs/weather.js`.
@@ -611,8 +618,9 @@ The display counts down the last minute before rain or a storm and the last
 30 seconds before a tornado. Storms and tornadoes chime as well.
 
 Creative can set the weather in the crafting menu: Natural, Clear, Rain,
-Thunderstorm or Tornado. It applies to everyone in a shared world, whoever
-sets it, and the forecast returns when that player leaves or switches to
+Thunderstorm or Tornado. It covers the land around whoever
+sets it, for everyone in a shared world, and stays there. Clear applies
+everywhere. The forecast returns when that player leaves or switches to
 Survival. Open /fly/?weather=clear, `rain`, `storm` or `tornado` to start that
 way.
 

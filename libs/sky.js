@@ -25,6 +25,7 @@ const frag = `#version 300 es
   uniform float blaze;
   uniform vec3 moon;
   uniform float gloom;
+  uniform vec4 front;
   uniform vec4 meteor;
   uniform vec3 wake;
   uniform float gleam;
@@ -158,6 +159,19 @@ const frag = `#version 300 es
       }
     }
 #endif
+    // A storm seen from outside: a dark bank low over that side of the land,
+    // trailing rain.
+    if (front.w > 0.) {
+      float across = dot(normalize(d.xz+.0001),front.xy), wide = sqrt(1.-front.z*front.z);
+      float inside = smoothstep(wide-.10,wide+.05,across);
+      float ragged = .10*sin(d.x*23.+front.x*9.)+.06*sin(d.z*41.);
+      float body = inside*(1.-smoothstep(.16,.40+ragged,d.y*(1.6-front.z*.6)));
+      float side = d.x*front.y-d.z*front.x;
+      float trail = .82+.18*sin(side*130.+d.y*26.);
+      vec3 deep = fog*mix(.58,.36,smoothstep(.02,.2,d.y));
+      sky = mix(sky,mix(deep*trail,deep,smoothstep(.10,.2,d.y)),body*front.w*.85);
+      shine *= 1.-body*front.w;
+    }
     // Clouds close over everything, a little lighter toward the horizon.
     if (gloom > 0.) {
       #ifdef CLOUDS
@@ -192,7 +206,7 @@ export default async function makeSky (gl, url) {
     gl.uniform4f(uniforms.meteor,...at(age),Math.sin(Math.PI*age))
     gl.uniform3f(uniforms.wake,...at(age-.32))
   }
-  function draw (viewProjection, { sun, fog, ember, restored, moonAt, gloom = 0, gleam = 0, shafts = 0 }, still) {
+  function draw (viewProjection, { sun, fog, ember, restored, moonAt, ahead, realm, gloom = 0, gleam = 0, shafts = 0 }, still) {
     const { program, uniforms } = sky(graphics().clouds)
     gl.useProgram(program)
     gl.activeTexture(gl.TEXTURE0)
@@ -204,6 +218,7 @@ export default async function makeSky (gl, url) {
     gl.uniform3fv(uniforms.haze, fog)
     gl.uniform3fv(uniforms.ember, ember)
     gl.uniform1f(uniforms.gloom, gloom)
+    gl.uniform4fv(uniforms.front, (!realm && ahead) || [0,0,0,0])
     gl.uniform1f(uniforms.gleam, gleam)
     gl.uniform1f(uniforms.drift, still ? 0 : performance.now()*.00035 % 4096)
     // Faint most nights. Restoring the sky sets it ablaze, even by day.

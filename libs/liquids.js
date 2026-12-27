@@ -355,7 +355,7 @@ export function makeLiquids (world) {
     }
     if (now >= nextDry) {
       nextDry = now + 1000
-      if (!api.raining) dry()
+      if (api.raining!==true) dry()
     }
     if (!active.size || now < nextWater) return
     const ids = active, seen = new Set()
@@ -466,7 +466,7 @@ export function makeLiquids (world) {
   // Puddles dry up. Anything deeper than a quarter of a block stays.
   function dry () {
     for (const c of cells.values()) {
-      if (!pooled(c) || c.natural || c.level > 2 || inBed(c.x, c.y, c.z) || !world.solid(c.x, c.y - 1, c.z) || Math.random() > .06) continue
+      if (!pooled(c) || c.natural || c.level > 2 || (api.raining && api.raining(c.x, c.z)) || inBed(c.x, c.y, c.z) || !world.solid(c.x, c.y - 1, c.z) || Math.random() > .06) continue
       fill(c.x, c.y, c.z, c.level - 1)
     }
   }
