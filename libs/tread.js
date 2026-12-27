@@ -19,6 +19,8 @@ export function makeTread (solid, feet, sweep) {
     // under the middle instead, which is lower on the way up.
     const own = solid.slope && Math.abs(feet[1]-base)<.01 ? top(i,j,base,2) : undefined
     if (own===undefined) return 0
+    // Over the edge of a treetop or a ledge, the ground below isn't what holds them.
+    if (own<0 && (sweep(1,-.001)===-.001 || !solid.slope(...sweep.hit))) return 0
     let sum = own
     for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) {
       const wide = Math.min(feet[0]+1,i+a+1)-Math.max(feet[0]-1,i+a), deep = Math.min(feet[2]+1,j+b+1)-Math.max(feet[2]-1,j+b)
