@@ -63,6 +63,11 @@ export default function terrain (seed, open = false) {
   generate.height = height
   // The land a place is in: { id, name, icon, cold, dry }.
   if (lands) generate.land = (x,z) => inRealm(x) ? undefined : every[lands.land(Math.floor(x),Math.floor(z)).n]
+  // The nearest volcano, if there is one about: its middle and how far off.
+  if (lands) generate.volcano = (x,z) => {
+    const { volcano,fire } = lands.land(Math.floor(x),Math.floor(z))
+    return !inRealm(x) && fire && { x:fire.x,z:fire.z,far:volcano }
+  }
   // The cottages of the village around a square, for its people's mornings.
   generate.homes = (x,z) => open ? (clusterAt(x,z)?.lots.filter(s=>s.type===0) || []) :
     Math.hypot(x-13,z-15)<40 ? sites(0,0).filter(s=>s.village) : []

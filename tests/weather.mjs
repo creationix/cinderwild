@@ -158,11 +158,11 @@ t.run(.1)
 const path = Array.from({length:12},(_,i)=>[-9+i,slope(-9+i,0),0])
 // Beside the stream, level with it, a spill of lava creeps closer.
 const [a,b,c] = path[2]
-t.game.apply('pour',[a,b,c+3],'lava')
+for (let i=0;i<3;i++) t.game.apply('pour',[a,b,c+2],'lava')
 for (const p of path) t.game.liquids.trickle(...p,3,0)
 t.run(4)
 let hard = 0
-for (let i=-4;i<=6;i++) for (let j=-2;j<=5;j++) for (let y=b-3;y<=b+1;y++) if (t.at(a+i,y,c+j)===blocks.stone.index) hard++
+for (let i=-4;i<=6;i++) for (let j=-2;j<=5;j++) for (let y=b-3;y<=b+1;y++) if (t.at(a+i,y,c+j)===blocks.basalt.index) hard++
 assert.ok(hard>0,'flowing lava hardens beside a stream')
 // Under a roof a fire keeps burning.
 t = stage(()=>8,'rain')

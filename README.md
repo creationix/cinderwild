@@ -508,15 +508,29 @@ A disturbed one moves units from its highest water to the lowest place it
 reaches, a limited number each tick. Saves and guests get the amount in each
 changed cell. Run `node tests/pools.mjs`.
 
-Lava still spreads three steps from its sources and falls down openings.
-TNT and landing craters erase the sources inside the blast radius.
+Lava is a real amount too, but thick. It creeps downhill in tongues, stands in
+a mound on level ground, and once it stops for 15 to 24 seconds it hardens to
+glowing magma, then to basalt a minute or so later. So every flow builds land.
+A full pool with walls on every side stays molten for good. Dark plates of crust
+grow over it as it cools, and it lights what is near it. Wading in it is slow, and
+jumping climbs out. Where it meets water it turns to basalt in a burst of steam
+that lifts anyone in it. Lakes of forty blocks or more well up again after they
+are drained, up to a limit. TNT takes out the lava in its reach and spatters
+the rest about. `libs/lava.js` runs it on the host. Lava placed before this
+counts as one full block. Run `node tests/lava.mjs`.
+
+Volcanoes erupt for about half a minute every eleven minutes, after a warning.
+They throw lava bombs that dig in and burn, and lava breaks out on one side
+below the rim. TNT in the crater sets one off at once. The clock decides, so
+guests feel it too, but only the host throws anything, and only while the
+crater is loaded. `libs/volcano.js` runs it.
 
 Water touching wood puts out flames and protects the wet block. Lava lights
-wood and TNT. Lava touching water turns to stone. Lava sets players and mobs on fire.
+wood and TNT. Lava sets players and mobs on fire.
 Water puts them out immediately. Burning continues for 3.4 seconds after
 leaving lava or fire. The first damage tick comes after 0.65 seconds, then every
 1.5 seconds. Currents push players and mobs downhill. Water moves them
-faster than lava. Falling streams push down. Source blocks are still.
+faster than lava. Falling streams push down.
 
 Playground ponds have stepped banks and centers up to four blocks deep.
 The nearest pond is east of spawn around x=21, z=21.
@@ -800,7 +814,7 @@ still talks to people and pets animals.
 | Magic missile | 1 handle + 2 crystals + 2 gems | 32 | 96 | Flies straight and chases monsters |
 | Frost wand | 1 handle + 3 crystals | 32 | 96 | Freezes water, lava, fire and monsters |
 | Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 96 | A big ice blast that leaves a frozen crater |
-| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 80 | Leaves a spring of lava where it lands |
+| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 80 | Pours three blocks of lava that creep downhill and cool to rock |
 | Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 80 | Drops three blocks of water where it lands |
 | Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 75 | Throws monsters. Aim at your feet to leap |
 | Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 96 | Paints the world in stripes of color |

@@ -25,7 +25,7 @@ export const launchers = [
     does:'frost', r:2.7, hit:2, wet:true, speed:46, drop:0, range:96, wait:480, form:'shard', color:0x8fe8ff, core:0xffffff, sound:'frost' },
   { id:'blizzard', name:'Blizzard staff', icon:'🌨', uses:14, effect:'A big ice blast that leaves a frozen crater', cost:{handle:1, coil:1, crystal:3, gems:1},
     does:'ice', r:4, hit:4, wet:true, speed:38, drop:3, range:96, wait:1100, form:'ball', size:.6, color:0x5cc6ff, core:0xeafcff, sound:'frost' },
-  { id:'lavastaff', name:'Lava staff', icon:'🌋', uses:12, effect:'Leaves a spring of lava where it lands', cost:{handle:1, coil:1, copper:2, stone:4},
+  { id:'lavastaff', name:'Lava staff', icon:'🌋', uses:12, effect:'Pours lava that creeps downhill and cools to rock', cost:{handle:1, coil:1, copper:2, stone:4},
     does:'lava', hit:3, speed:31, drop:9, range:80, wait:900, form:'ball', size:.46, color:0xff4a12, core:0xffc02e, sound:'cast' },
   { id:'waterstaff', name:'Water staff', icon:'💧', uses:16, effect:'Drops three blocks of water where it lands', cost:{handle:1, crystal:2, fiber:3},
     does:'water', hit:1, speed:33, drop:9, range:80, wait:700, form:'ball', size:.46, color:0x2f8cff, core:0xa6dcff, sound:'pour' },
@@ -40,7 +40,10 @@ export const launchers = [
 ]
 // Nobody holds these. Another shot sets them off.
 const called = [
-  { id:'star', does:'fire', r:8, hit:8, speed:30, drop:0, range:60, form:'ball', size:1.5, color:0xff5a14, core:0xfff1a0, sound:'roar' }
+  { id:'star', does:'fire', r:8, hit:8, speed:30, drop:0, range:60, form:'ball', size:1.5, color:0xff5a14, core:0xfff1a0, sound:'roar' },
+  // What a volcano throws out, and what a blast throws out of lava.
+  { id:'bomb', does:'bomb', r:1, hit:6, speed:27, drop:14, range:150, form:'ball', size:.8, color:0xff4a12, core:0x3a2220, sound:'cannon' },
+  { id:'spatter', does:'bomb', hit:3, speed:12, drop:16, range:60, form:'ball', size:.4, color:0xff5a14, core:0xffc02e, sound:'fire' }
 ]
 const byId = new Map([...launchers,...called].map(s => [s.id,s]))
 export const launcher = id => byId.get(id)

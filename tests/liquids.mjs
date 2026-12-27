@@ -12,7 +12,7 @@ const world = {
   flammable: (x, y, z) => wood.has([x, y, z].join()),
   clearFuel: (x, y, z) => wood.delete([x, y, z].join()),
   place (x, y, z, kind) {
-    assert.equal(kind, blocks.stone.index)
+    assert.ok([blocks.basalt.index,blocks.magma.index].includes(kind))
     stone.add([x, y, z].join())
   },
   edits: [],
@@ -84,11 +84,13 @@ assert.ok(wood.has('16,1,0'))
 game.rebuild()
 flow.pour(15, 1, 0, 'lava')
 run(25)
-assert.equal(flow.cells.size, 25)
-flow.pour(19, 1, 0, 'water')
-run(8)
-assert.ok(stone.has('18,1,0'))
-assert.ok(!flow.get(18, 1, 0))
+// A bucketful stands in a mound a block wide. See tests/lava.mjs.
+assert.ok(flow.cells.size>=4 && flow.cells.size<=9)
+assert.equal([...flow.cells.values()].reduce((n,c)=>n+c.level,0),8)
+for (let i=0;i<3;i++) flow.pour(15, 1, 0, 'lava')
+flow.pour(18, 1, 0, 'water')
+run(20)
+assert.ok(stone.size>0,'hardens where it meets water')
 game.rebuild()
 assert.equal(flow.cells.size, 0)
 console.log('Liquid range, source collection, draining, waterfalls, dams, fire, cooling and streaming passed')
@@ -109,7 +111,7 @@ assert.ok(flow.get(17, 1, 3))
 game.rebuild()
 game.apply('plant',[8,9,15])
 flow.pour(9, 9, 15, 'lava')
-run(2)
+run(4)
 assert.ok(Number.isFinite(game.charges[0].due))
 console.log('Returning to a source and lava ignition of TNT passed')
 

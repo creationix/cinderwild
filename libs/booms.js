@@ -3,7 +3,7 @@
 export const mostBooms = 8, puffs = 44, sparks = 56
 export const lasts = 3600
 // Fire by default. Rock throws dust, and ice throws frost.
-const looks = { fire:0, rock:1, ice:2 }
+const looks = { fire:0, rock:1, ice:2, steam:2 }
 
 export function makeBooms () {
   const list = []
