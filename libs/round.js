@@ -110,7 +110,9 @@ function corner (cell) {
       away[i] = Math.max(away[i],edges[e+i])
     }
   }
-  const d = near.map((n,i) => n+away[i]), all = d[0] && d[1] && d[2] ? 1.4 : 1
+  // The ground beside a wall may slope, but never drags the wall along.
+  const most = free ? 1 : .05
+  const d = near.map((n,i) => Math.max(-most,Math.min(most,n+away[i]))), all = d[0] && d[1] && d[2] ? 1.4 : 1
   const X = left+cell%W-1, Z = back+Math.floor(cell/W)%W-1, Y = Math.floor(cell/area)
   // The middle of every crossing between ground and air near this point.
   const flow = free ? melt/count : 0, net = [0,0,0]
@@ -209,8 +211,13 @@ export function roundMesh (read,cx,cz,far = false) {
       for (const i of c) if (corners[i] || corners[i+1] || corners[i+2]) worn = true
       const steps = worn && !far ? 4 : 2
       for (let j=0;j<steps;j++) for (let i=0;i<steps;i++) {
-        const g = grid[i+j*4], endA = i===0 || i===steps-1, endB = j===0 || j===steps-1, hiA = i>=steps/2, hiB = j>=steps/2
+        const g = grid[i+j*4], hiA = i>=steps/2, hiB = j>=steps/2
         const near = c[(hiA ? 1 : 0)+(hiB ? 2 : 0)], ea = e[hiB ? 1 : 0], eb = e[hiA ? 3 : 2]
+        // An edge that isn't worn runs straight from corner to corner, just as
+        // the face beside it draws it. Points along it would leave pinholes.
+        const straight = o => !edges[o] && !edges[o+1] && !edges[o+2]
+        const sideA = i===0 || i===steps-1, sideB = j===0 || j===steps-1
+        const endA = sideA || sideB && straight(ea), endB = sideB || sideA && straight(eb)
         let s = endA ? 0 : endB ? corners[near+6] : edges[eb+6], t = endB ? 0 : endA ? corners[near+6] : edges[ea+6]
         if (hiA) s = 1-s
         if (hiB) t = 1-t

@@ -25,6 +25,14 @@ the view instead, and pushing against a screen edge keeps turning.
 
 ## Graphics
 
+The world is still cubes for collision, building and saves, but it is drawn
+worn round. `libs/round.js` moves the corners of the ground near a player, in
+the terrain worker, by what each block is made of: turf and snow melt into
+slopes, stone breaks in facets, and anything built keeps its crisp edges. It
+also gives tree crowns their leaves. `libs/style.js` paints every surface from
+its place in the world instead of from pixels. Open /fly/?shape=cubes to see
+the plain blocks underneath.
+
 `libs/graphics.js` has three levels: Classic, Beautiful and Cinematic. A TV, a
 headset or a device with four cores or less starts on Classic, the rest on
 Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one
@@ -556,15 +564,22 @@ here are game days of 12 real minutes.
   darker sky, but monsters come out, even by day. A strike on bare stone
   leaves a crystal. On soil it may wake storm wraiths or, rarely, leave a
   treasure chest. Lightning keeps at least seven blocks from players.
+- **Anything cut off from the ground falls.** A cut tree tips over whole and
+  breaks into wood, and a building with nothing left under it drops in pieces.
+  This is checked only where a block has just been removed, so builds that
+  already float stay until someone digs into them.
 - **Tornadoes** come only in a storm. Once five days have passed since the
   last one, the next storm brings one for about 75 seconds. It crosses the
   ground in a random direction, rips up trees and buildings, and lifts
-  monsters, animals and people before it throws them far in a high arc. A
-  player flies about a hundred blocks. That landing blasts a crater but costs
+  monsters, animals and people before it throws them far in a high arc. Whole
+  pieces of trees and houses circle the funnel, then fly off, explode where
+  they land and leave some of their blocks to pick up. A
+  player is caught from ten blocks away, flying or not, and thrown about a
+  hundred blocks. That landing blasts a crater but costs
   one heart at most, and so does hitting something on the way. The wind leaves ground, rock and chests
   alone, but lightning strikes around it with small explosions, and those
   fires hold out against the rain for a while. Take cover under a roof or
-  below ground. The sky turns green through the warning, and the tornado
+  below ground. Trees don't count. The sky turns green through the warning, and the tornado
   howls like a distant freight train, louder as it nears
   and muffled indoors. The funnel (`libs/twister-view.js`) reaches down out of
   the cloud, carries planks and whole trees, and thins to a rope as it dies.

@@ -97,7 +97,8 @@ async function take (name) {
     // A tornado held at one place, fully grown unless `age` says otherwise.
     if (s.twister) {
       const { weather } = scene.blast
-      for (let i=0;i<80 && !weather.twister;i++) await wait(250)
+      // One may have come and gone while the view loaded. Ask for another.
+      for (let i=0;i<80 && !weather.twister;i++) { if (i%8===0) weather.reset(); await wait(250) }
       if (!weather.twister) throw Error('No tornado came')
       const hold = () => {
         const t = weather.twister

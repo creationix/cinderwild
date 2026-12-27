@@ -289,6 +289,11 @@ makeScene(gl).then(scene => {
     if (l > 1) vec3.scale(T, T, 1 / l)
     vec3.rotateY(T, T, [0, 0, 0], ry)
     const seconds = delta / 1000
+    // A tornado takes hold of flyers too.
+    if (scene.blast.gear.grounded) {
+      flying = scene.blast.gear.grounded = false
+      course.velocity.fill(0)
+    }
     // Flight carries its momentum, and stepping out of it falls onward. T points backward.
     const v = flying ? course(seconds, [-T[0],-T[1],-T[2]], moveSpeed(true,fast,sneak), !survival()) : course(seconds, null, 0)
     const walk = flying ? 0 : -moveSpeed(false,fast,sneak)

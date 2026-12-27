@@ -52,6 +52,7 @@ export function makeMovement (solid, blast, resume) {
       cos = Math.cos(movement.yaw)
       sin = Math.sin(movement.yaw)
     }
+    if (blast.gear.grounded) flying = blast.gear.grounded = false
     if (!blast.gear.flight) {
       flying = false
       lastTap = -Infinity

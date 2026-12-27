@@ -4,6 +4,7 @@ import { fireLimit } from './fire.js'
 import { blastGravity, maxCharges } from './blast.js'
 import { maxFragments } from './crater.js'
 import { blocks, blockNames } from './blocks.js'
+import { mostDrawn } from './wreck.js'
 import { createProgram, cubeCorner, instances } from './gl.js'
 import { styled } from './style.js'
 
@@ -170,7 +171,7 @@ export function makeBlastView (gl, game, terrain) {
   gl.uniform1i(uniforms.terrain, 1)
   gl.uniform3iv(uniforms['tiles[0]'], new Int32Array(blockNames.flatMap(name => blocks[name])))
   const batch = instances(gl,attributes,[['cube',4],['style',2]],
-    720 + stackLimit*3 + maxCharges*6 + maxFragments*3 + fireLimit*4)
+    720 + mostDrawn + stackLimit*3 + maxCharges*6 + maxFragments*3 + fireLimit*4)
   const { data } = batch
   const label = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, label)
@@ -252,6 +253,7 @@ export function makeBlastView (gl, game, terrain) {
       const size = Math.min(.62, .2 + Math.cbrt(units / 8) * .16)
       for (let i=0;i<3;i++) cube(p, size * (1 - i * .28), 6, 1, -.5 - v[0]*i*.03, -.5 - v[1]*i*.03, -.5 - v[2]*i*.03)
     }
+    game.wreck?.draw(cube)
     for (const d of game.fragments) {
       const t = (now - d.born) / 1000
       const age = t - d.split
