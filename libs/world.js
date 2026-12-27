@@ -281,7 +281,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const now = performance.now(), seconds = (now-since)/1000
     if (was && seconds<.25) return
     const go = was ? [(eye[0]-was[0])/seconds,(eye[2]-was[2])/seconds] : [0,0], v = Math.hypot(...go)
-    hurry = v>30 && seconds<1
+    hurry = v>16 && seconds<1
     // Half the view ahead at most, in columns.
     lead = go.map(n => n/16*Math.min(.8,radius*8/v))
     was = [...eye]

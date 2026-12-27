@@ -16,7 +16,7 @@ function fly (speed) {
   }
   return { polished,made,hurried,ahead }
 }
-const slow = fly(20), fast = fly(72)
+const slow = fly(12), fast = fly(72)
 assert.ok(slow.polished>20 && !slow.hurried,'walking polishes the ground nearby '+JSON.stringify(slow))
 assert.ok(fast.hurried>50 && fast.polished<slow.polished/2 && fast.made>slow.made,'flying brings ground first '+JSON.stringify(fast))
 assert.ok(fast.ahead>fast.made*.8,'and what lies ahead first '+JSON.stringify(fast))
