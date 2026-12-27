@@ -1,3 +1,5 @@
+import { shapes } from './graphics.js'
+
 // Walking on the land. It is drawn as smooth slopes but stands in steps, so
 // whoever walks it takes each step without a hop, and `lift` says how far above
 // or below the feet the slope is, for the body and the eyes to follow.
@@ -14,6 +16,8 @@ export function makeTread (solid, feet, sweep) {
   // The mean height of the ground within a block on each side. Along a run of
   // steps that is a straight line.
   function slope () {
+    // Feet stand on cubes where those show.
+    if (shapes.cubes) return 0
     const base = Math.round(feet[1]), i = Math.floor(feet[0]), j = Math.floor(feet[2])
     // The feet stand on the highest step they touch. Measure from the ground
     // under the middle instead, which is lower on the way up.

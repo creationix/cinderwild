@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { makePlayer } from '../libs/player.js'
+import { shapes } from '../libs/graphics.js'
 import { stairRotation } from '../libs/orientation.js'
 
 // Land as steps: `ground(x,z)` is the height of its top.
@@ -65,6 +66,15 @@ assert.ok(walk(land(() => 5),5,5.5,60,1).path.every(q => Math.abs(q[1]-5)<1e-9))
   let peak = 0
   for (let i=0;i<20;i++) { p.move(1/60,0,0,false); peak = Math.max(peak,p.eye[1]-start) }
   assert.ok(peak>1.1,'jumps '+peak)
+}
+// Among cubes the walk stays as easy, and the body comes to rest on top of them.
+{
+  shapes.cubes = true
+  const solid = land(x => 40+Math.floor(x/2)), { p,path } = walk(solid,40,5.5,60,2)
+  assert.ok(Math.abs(p.feet[0]-11.5)<.01 && path.every(q => q[2]===0))
+  for (let i=0;i<60;i++) p.move(1/60,0,0,false)
+  assert.ok(Math.abs(p.stance[1]-p.feet[1])<.01,'stands on the cube '+p.stance)
+  shapes.cubes = false
 }
 // At the edge of a ledge that isn't land, the body stays on it until it falls.
 for (const high of [1,2,3]) for (const slow of [.4,5.5]) {

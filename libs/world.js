@@ -384,7 +384,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       const present = slices & (1 << (index(0,y,0) >> 12))
       meshes.push(present ? build(c,y) : null)
     }
-    const shape = near ? worn(c,meshes) : null
+    const shape = near ? worn(c,meshes) : c.round = null
     const fragments = c.fragments
     c.fragments = null
     return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }

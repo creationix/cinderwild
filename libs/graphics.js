@@ -15,6 +15,14 @@ export function chosen (requested, saved, { tv, xr, cores, memory }) {
   return tv || xr || cores<=4 || memory<=4 ? 'classic' : 'beautiful'
 }
 
+// Rounded shapes, or plain cubes for those who like them better.
+export const shapes = { cubes:false }
+try { shapes.cubes = localStorage.getItem('craft.cubes')==='true' } catch {}
+export function toggleShapes () {
+  shapes.cubes = !shapes.cubes
+  try { localStorage.setItem('craft.cubes',shapes.cubes) } catch {}
+}
+
 let current
 export function graphics () {
   if (current) return current

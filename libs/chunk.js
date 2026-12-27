@@ -4,7 +4,7 @@ import { blocks as kindsByName, ofKind, slopes } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows } from './shadows.js'
 import { viewDistance } from './view-distance.js'
-import { graphics } from './graphics.js'
+import { graphics, shapes } from './graphics.js'
 import { makeFar } from './far.js'
 import { waterLayer } from './tiles.js'
 import { soft, styled, paint } from './style.js'
@@ -302,7 +302,7 @@ export default async function makeWorld (gl, seed, open = false) {
     column.occupancy[word(slot)] |= bit(slot)
   }
   const fields = makeFlowers(gl,columns)
-  let far, reach = 0
+  let far, reach = 0, rounding
   // The setting can change at any time. Columns changed while there was no
   // horizon are remembered as they unload after it returns.
   function setReach () {
@@ -472,10 +472,12 @@ export default async function makeWorld (gl, seed, open = false) {
       prediction=null
       expires=0
     }
-    if (!more && !edits.length && prediction===undefined) return
+    const near = soft && !shapes.cubes ? graphics().round : 0
+    if (!more && !edits.length && prediction===undefined && near===rounding) return
+    rounding = near
     busy = true
     publish()
-    worker.postMessage({ radius, near:soft ? graphics().round : 0, seed, open, eye, edits, reset, prediction, saved: api.saved, salvage: !api.remote && !!edits.length })
+    worker.postMessage({ radius, near, seed, open, eye, edits, reset, prediction, saved: api.saved, salvage: !api.remote && !!edits.length })
     prediction=undefined
     api.saved = undefined
     api.save?.sent()
@@ -507,7 +509,7 @@ export default async function makeWorld (gl, seed, open = false) {
     shadows?.bind(uniforms,eyePos,graphics().shadows)
     }
     // The nearest ground first, so what it hides is never painted.
-    if (worn) {
+    if (worn && !shapes.cubes) {
       ready(worn)
       gl.uniform1f(worn.uniforms.reach,graphics().round*16-14)
       rounded(viewProjection,eyePos,worn.attributes,worn.uniforms.offset)
@@ -556,7 +558,7 @@ export default async function makeWorld (gl, seed, open = false) {
       offset[0] = x * 16 - eyePos[0]
       offset[2] = z * 16 - eyePos[2]
       if (Math.abs(offset[0]+8)>reach+8 || Math.abs(offset[2]+8)>reach+8) continue
-      if (worn && round) {
+      if (worn && round && !shapes.cubes) {
         offset[1] = floorY-eyePos[1]
         if (!flat) continue
         gl.uniform3fv(offsetLocation,offset)
@@ -582,7 +584,7 @@ export default async function makeWorld (gl, seed, open = false) {
   function cast (now,day,body,framebuffer,mobs) {
     // Headsets keep the small shadows they have always had.
     if (!graphics().shadows && !xr) return
-    shadows.update(now,day,body,framebuffer,terrain,mobs,worn && rounded)
+    shadows.update(now,day,body,framebuffer,terrain,mobs,worn && !shapes.cubes && rounded)
   }
 
   function dispose () {
