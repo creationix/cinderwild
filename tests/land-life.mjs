@@ -79,12 +79,13 @@ function meet (id,night,sloped = true) {
       assert.ok(m.p.every(Number.isFinite))
       if (!m.kin) continue
       met.add(m.kin)
-      // How often a walker hops, and whether its body ever jerks while it stands.
+      // How often a walker hops, and whether its body ever takes a whole step at
+      // once. Easing a drop of two moves it about .7 in one of these long frames.
       if (kins[m.kin].hover || kins[m.kin].bouncy || m.hostile) continue
       const y = m.p[1]+m.tread.lift, was = seen.get(m)
       seen.set(m,m.grounded ? y : null)
       if (was!=null && m.vy>5) hops++
-      if (was!=null && m.grounded && sloped) assert.ok(Math.abs(y-was)<.6,m.kin+' jerks '+(y-was))
+      if (was!=null && m.grounded && sloped) assert.ok(Math.abs(y-was)<.95,m.kin+' jerks '+(y-was))
       assert.equal(m.hostile,!!enemyHealth[kins[m.kin].base])
     }
   }
