@@ -55,4 +55,18 @@ assert.ok(walk(land(() => 5),5,5.5,60,1).path.every(q => Math.abs(q[1]-5)<1e-9))
   for (let i=0;i<20;i++) { p.move(1/60,0,0,false); peak = Math.max(peak,p.eye[1]-start) }
   assert.ok(peak>1.1,'jumps '+peak)
 }
+// At the edge of a ledge that isn't land, the body stays on it until it falls.
+for (const high of [1,2,3]) for (const slow of [.4,5.5]) {
+  const ledge = (x,y,z) => y<10 || x<4 && y<10+high
+  ledge.slope = (x,y,z) => y<10
+  const p = makePlayer(ledge,2.5,10+high,.5)
+  let edge = 0
+  for (let i=0;i<900 && p.feet[1]===10+high;i++) {
+    p.move(1/60,slow/60,0)
+    if (p.feet[1]!==10+high) break
+    if (p.feet[0]>4) edge++
+    assert.ok(Math.abs(p.stance[1]-p.feet[1])<.01,high+' high, sinks '+(p.stance[1]-p.feet[1]))
+  }
+  assert.ok(edge>1,'stood over the edge')
+}
 console.log('Slopes are walked smoothly')

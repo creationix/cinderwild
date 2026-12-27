@@ -102,6 +102,7 @@ export function makeBlast (world, sound = () => {}) {
   const fragments = []
   const liquids = makeLiquids(world)
   const fire = makeFire(world, charges, sound, liquids)
+  occupied.slope = world.solid?.slope
   const mobs = makeMobs(world, liquids, occupied, reward, sound, fire, (p,due) => charges.push({p,due}))
   const gear = mobs.gear
   function columnReady (x,z,now,pond,lava,river) {
