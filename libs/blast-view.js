@@ -19,6 +19,11 @@ flat out int layer;
 mat2 rotation(float a) {
   return mat2(cos(a), sin(a), -sin(a), cos(a));
 }
+vec3 tip(vec3 v, vec2 d, float a) {
+  float along = dot(v.xz, d);
+  float move = along * cos(a) + v.y * sin(a) - along;
+  return vec3(v.x + move * d.x, v.y * cos(a) - along * sin(a), v.z + move * d.y);
+}
 out vec2 uv;
 out float light;
 flat out vec2 paint;
@@ -58,10 +63,18 @@ void main() {
     float angle = preview ? 0.0 : style.y;
     mat2 pitch = rotation(angle);
     mat2 yaw = rotation(angle * 0.71);
-    v.yz = pitch * v.yz;
-    v.xz = yaw * v.xz;
-    normal.yz = pitch * normal.yz;
-    normal.xz = yaw * normal.xz;
+    int way = int(fract(style.x) * 8.0 + .5) - 1;
+    if (way >= 0) {
+      // Part of something tipping over. See swing in ruins.js.
+      vec2 d = way == 0 ? vec2(1,0) : way == 1 ? vec2(-1,0) : way == 2 ? vec2(0,1) : vec2(0,-1);
+      v = tip(v,d,angle);
+      normal = tip(normal,d,angle);
+    } else {
+      v.yz = pitch * v.yz;
+      v.xz = yaw * v.xz;
+      normal.yz = pitch * normal.yz;
+      normal.xz = yaw * normal.xz;
+    }
     light = 0.84 + dot(normal, vec3(0.12, 0.29, 0.10));
   }
   gl_Position = vp * vec4(cube.xyz + v * cube.w, 1.0);

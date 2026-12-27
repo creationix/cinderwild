@@ -77,7 +77,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     if (stats.respawn || now < stats.immune || gear.block(now)) return
     stats.cause = cause
     // The monster level scales what monsters and guardians do, not falls, fire, water or blasts.
-    const wild = !['fall','blast','burn','drown'].includes(cause)
+    const wild = !['fall','blast','burn','drown','crush'].includes(cause)
     stats.hearts = Math.max(0, stats.hearts - damage * (wild ? harm[gear.level] ?? 1 : 1) * (gear.survival ? gear.tier>=2 ? .75 : 1 : .25))
     stats.hit = now + 450
     stats.immune = now + 1450

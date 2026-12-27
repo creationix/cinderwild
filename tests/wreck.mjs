@@ -49,12 +49,12 @@ const [w] = s.wreck.wrecks
 for (const wait of [0,5000]) {
   const guest = stage().wreck
   for (let i=0;i<10 && !guest.wrecks.length;i++) guest.receive(JSON.parse(JSON.stringify(s.wreck.shared(w.born+wait+i*100))),now)
-  assert.deepEqual(guest.wrecks[0].blocks,w.blocks)
+  assert.deepEqual(guest.wrecks[0].blocks.map(String).sort(),w.blocks.map(String).sort())
   guest.follow(.1)
   assert.ok(guest.wrecks[0].p.every(Number.isFinite))
   guest.receive(undefined,now)
   assert.equal(guest.wrecks.length,0)
-  for (const bad of ['x',[[1,0,0,0,0]],[[1,0,0,0,0,[0,0,0,9999]]],[[1,0,0,0,0,[99,0,0,1]]],[[1,null,0,0,0,[0,0,0,1]]]]) guest.receive(bad,now)
+  for (const bad of ['x',[[1,0,0,0,0]],[[1,0,0,0,0,[0,0,0,9999,1],-2]],[[1,0,0,0,0,[99,0,0,1,1],-2]],[[1,0,0,0,0,[0,0,0,1,999999],-2]],[[1,0,0,0,0,[0,0,0,1,1],9]],[[1,null,0,0,0,[0,0,0,1,1],-2]]]) guest.receive(bad,now)
   assert.equal(guest.wrecks.length,0)
 }
 

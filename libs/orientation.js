@@ -29,6 +29,9 @@ for (const up of axes) {
   }
 }
 
+// Blocks that look different from another side.
+export const lopsided = new Set(Object.values(blocks).filter(b=>b.some(t=>t!==b[0])).map(b=>b.index))
+
 // Upright +Y rotations, in the order of the local +Z (uphill) axis.
 export function stairRotation (dx,dz) {
   return Math.abs(dx)>Math.abs(dz) ? (dx>0 ? 8 : 9) : (dz>0 ? 10 : 11)

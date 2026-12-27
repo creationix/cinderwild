@@ -281,6 +281,8 @@ export default async function makeWorld (gl, seed, open = false) {
   }
   function fill (column, slot, kind, rotation) {
     if (kind===kindsByName.stair.index) (column.stairs ??= new Map()).set(slot,rotation)
+    else if (rotation<24) (column.turns ??= new Map()).set(slot,rotation)
+    else column.turns?.delete(slot)
     column.kinds[slot] = kind + 1
     column.occupancy[word(slot)] |= bit(slot)
   }
@@ -417,7 +419,7 @@ export default async function makeWorld (gl, seed, open = false) {
           Math.abs(x-cx)<=3 && Math.abs(z-cz)<=3) fields.refresh()
       const old = columns.get(id)
       if (!old) far?.changed()
-      const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
+      const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,turns:pending.turns,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
         pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false }
       columns.set(id,column)
       if (pending.round) smooth(column,pending)
@@ -603,6 +605,8 @@ export default async function makeWorld (gl, seed, open = false) {
     const slot = index(x,y,z)
     if (column.kinds[slot]===kindsByName.stair.index+1) return column.stairs.get(slot)
   }
+  // How a block is turned, or 24 for the way the land grew it.
+  const turnAt = (x,y,z) => solid.step(x,y,z) ?? at(x,z)?.turns?.get(index(x,y,z)) ?? 24
   function melt (x,y,z) {
     // Water can start flowing before the mesh worker returns.
     empty(at(x,z),index(x,y,z))
@@ -629,6 +633,6 @@ export default async function makeWorld (gl, seed, open = false) {
     expires=0
     edits.length = published = 0
   }
-  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt, roof }
+  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
   return api
 }
