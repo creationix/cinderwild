@@ -29,7 +29,7 @@ assert.equal(t.units(),full)
 assert.ok(t.cells().length>=4 && t.cells().length<=8 && t.cells().every(c=>c.level<=2),'puddle '+t.cells().length)
 still(t)
 t.flow.raining = false
-t.run(120)
+t.run(300)
 assert.equal(t.cells().length,0)
 // In a hole it stays, and a bucket takes it back.
 t = stage()

@@ -14,6 +14,8 @@ const icy = set('snow ice')
 export const snowLine = 24
 export const throwRange = 3.4
 const liftTime = 1000
+// Blocks a second outward and up. It carries a player about a hundred blocks.
+export const throwOut = 46, throwUp = 34
 // Cells of rain water at once, over every stream.
 const mostWater = 700
 const beat = 500
@@ -284,7 +286,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       caught = 0
       thrown = now+5000
       gear.pull = null
-      gear.toss = [Math.sin(a)*20,20,Math.cos(a)*20]
+      gear.toss = [Math.sin(a)*throwOut,throwUp,Math.cos(a)*throwOut]
       gear.notice('The tornado threw you!',now)
       return
     }

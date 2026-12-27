@@ -342,9 +342,16 @@ onto the gold center of a target tower in Survival.
 
 Creative flight gathers speed while it holds a course, so the high sky
 isn't a long wait. It flies at 12 blocks a second for the first second,
-then gains 6 more each second up to 60, or 72 with boost. Steering keeps
-the speed. Letting go or doubling back sheds it within a second. Survival
-flight and the headset keep the plain speed. Run `node tests/cruise.mjs`.
+then gains 6 more each second up to 60, or 72 with boost. A turn bends the
+motion and keeps most of the speed. Letting go coasts for about three seconds
+from top speed, and pushing back brakes harder. Below the plain pace flight
+stops at once, for careful building. Leaving flight in midair falls onward.
+Survival flight has no build-up, and the headset has no momentum either.
+
+Meeting a wall, the ground or a ceiling faster than 26 blocks a second blasts
+a crater, with the damage of a fall that ends at the same speed. Only speed
+straight into the surface counts, so a graze is harmless. Water has nothing to
+hit. Run `node tests/cruise.mjs`.
 
 Flight faster than 26 blocks a second trails comet fire, as a fall of
 100 blocks does. A plain boost stays dark and a gathered cruise burns.
@@ -459,7 +466,9 @@ are level. Water finds its way underground and up the other side too.
 Building in a pool pushes water aside. Puddles up to a quarter of a block
 deep dry up. Rain slowly refills drained ponds to their old level and leaves
 small lakes in the bottom of craters, both below Y 24. TNT and landing craters
-destroy the water inside the blast, and the rest pours in.
+throw the water they catch into the air. It lands as real water, and the rest
+pours in. Dives and blasts send rings across the surface that push swimmers.
+`libs/splash.js` runs both. Run `node tests/splash.mjs`.
 
 Rivers are fed by springs in their beds, and carry off whatever rises above
 their own level. Break a bank and the river floods the hole, runs low, then
@@ -550,8 +559,9 @@ here are game days of 12 real minutes.
 - **Tornadoes** come only in a storm. Once five days have passed since the
   last one, the next storm brings one for about 75 seconds. It crosses the
   ground in a random direction, rips up trees and buildings, and lifts
-  monsters, animals and people before it throws them far in a high arc. The
-  landing hurts like any fall. The wind leaves ground, rock and chests
+  monsters, animals and people before it throws them far in a high arc. A
+  player flies about a hundred blocks. That landing blasts a crater but costs
+  one heart at most, and so does hitting something on the way. The wind leaves ground, rock and chests
   alone, but lightning strikes around it with small explosions, and those
   fires hold out against the rain for a while. Take cover under a roof or
   below ground. The sky turns green through the warning, and the tornado

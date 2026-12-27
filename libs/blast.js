@@ -6,6 +6,7 @@ import { powderStores } from './powder.js'
 import { miningPlan, materialSound } from './mining.js'
 import { fallDamage, makeMobs } from './mobs.js'
 import { makeLiquids } from './liquids.js'
+import { makeSplash } from './splash.js'
 import { orientation } from './orientation.js'
 import { materials } from './materials.js'
 import { makeFire } from './fire.js'
@@ -120,7 +121,7 @@ export function makeBlast (world, sound = () => {}) {
     if (!impact) game.quest?.event('boom')
     world.edits.push(edit)
     if (guest!==undefined) world.publish?.()
-    liquids.blast(center,radius)
+    splash.blast(center,radius,liquids.blast(center,radius),now)
     game.town?.disaster(center,radius)
     game.regrow?.blast(center,radius,now)
     fire.blast(center,radius,now,style==='rock' || style==='ice')
@@ -142,6 +143,7 @@ export function makeBlast (world, sound = () => {}) {
   }
   mobs.game=game
   const volley = game.volley = makeVolley(game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt:p=>chargeAt(p),apply,sound })
+  const splash = game.splash = makeSplash(game,world,liquids,sound)
   const updatePiles = salvage(world,game)
   let lastMine = null, interacting = false
   function reset () {
@@ -152,6 +154,7 @@ export function makeBlast (world, sound = () => {}) {
     mobs.reset()
     fire.reset()
     liquids.reset()
+    splash.reset()
     volley.reset()
     game.piles.length = drops.length = charges.length = debris.length = fragments.length = 0
     game.mining = game.target = game.preview = null
@@ -271,13 +274,14 @@ export function makeBlast (world, sound = () => {}) {
     volley.update(now,feet,eye)
     if (landing && !(now<game.soft) && !mobs.stats.respawn && !liquids.underwater(landing.wetCheck)) {
       const { p } = landing
-      const blocks = Math.round(landing.fall)
+      const blocks = Math.round(landing.fall), radius = Math.max(landing.crash ? 2 : 0,craterRadius(blocks))
       if (world.loaded(p[0],p[2])) {
-        if (blocks>=craterFall) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius:craterRadius(blocks)})
-        if (!gear.has('comet')) mobs.hurtPlayer(now, fallDamage(blocks), 'fall')
+        if (radius) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius})
+        if (!gear.has('comet')) mobs.hurtPlayer(now, Math.min(landing.thrown ? 1 : Infinity,fallDamage(blocks)), 'fall')
+        // Flying into anything at comet speed does the same as falling on it.
         // Shockwaves start above the protected bottom layer. Even if a
         // shield absorbs the damage, a hard landing still blasts the ground.
-        if (blocks >= craterFall) command('impact',[p[0],Math.max(floorY+1,p[1]),p[2]],craterRadius(blocks))
+        if (radius) command('impact',[p[0],Math.max(floorY+1,p[1]),p[2]],radius)
       }
     }
     if (input?.drop) {
@@ -314,6 +318,7 @@ export function makeBlast (world, sound = () => {}) {
       fire.update(now)
       if (stores) for (const q of charges) if (q.store && q.due!==Infinity) stores.consume(q)
     }
+    splash.update(now,mobs.stats.respawn ? null : feet,game.coop?.players)
     // Resolve live local and co-op blasts together before fire contact.
     // Compare distances in TNT units so the strongest simultaneous hit wins.
     if (feet && detonations.length) {
@@ -331,6 +336,7 @@ export function makeBlast (world, sound = () => {}) {
     if (feet && eye) {
       const stats = mobs.stats
       stats.swimming = !stats.respawn && liquids.underwater(feet, .15)
+      if (stats.swimming && stats.current) splash.push(stats.current,feet,now)
       game.dream?.tick(now,feet,world.solid)
       if (!stats.respawn && liquids.underwater(eye)) {
         if (stats.airUntil == null) game.dream?.under(now,feet)
