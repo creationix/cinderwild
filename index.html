@@ -24,8 +24,20 @@
     <a class="play" href="/app/">Play Craft ↗</a>
   </header>
   <main id="top">
+    <a class="title" href="/app/">
+      <script>
+        // The two title pictures take turns, an hour each, for everyone at once.
+        // Adding the image here, not swapping it, avoids a flicker and a second download.
+        const [picture, alt] = [
+          ['comet', 'Cinderwild. Pip dives through the evening sky trailing fire while the fox looks up'],
+          ['flame', 'Cinderwild. Pip holds up a flame beside the fox as a comet crosses the sky']
+        ][Math.floor(Date.now() / 3600000) % 2]
+        document.currentScript.after(Object.assign(new Image(1664, 936), {fetchPriority:'high', alt, src:`/landing/title-${picture}.webp`}))
+      </script>
+      <noscript><img src="/landing/title-comet.webp" width="1664" height="936" alt="Cinderwild"></noscript>
+    </a>
     <section class="hero">
-      <figure><img src="/landing/sunrise.webp" width="1680" height="900" fetchpriority="high" alt="Pip in teal, an orange fox and a chicken outside the village cottages" data-seed="craft" data-time="07:30"></figure>
+      <figure><img src="/landing/sunrise.webp" width="1680" height="900" alt="Pip in teal, an orange fox and a chicken outside the village cottages" data-seed="craft" data-time="07:30"></figure>
       <div>
         <small>A Craft adventure</small>
         <h1>Follow<br>the fox<span>.</span></h1>
