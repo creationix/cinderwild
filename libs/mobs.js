@@ -444,7 +444,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         animals.splice(i,1)
         continue
       }
-      const sunlight = !night && !api.game?.weather?.wetAt?.(m.p[0],m.p[2]) && m.hostile && sunlit(m,sun,now)
+      const sunlight = !night && !api.game?.weather?.underAt?.(m.p[0],m.p[2]) && m.hostile && sunlit(m,sun,now)
       const own = kins[m.kin]
       if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight) && !own?.fireproof) {
         damage(m, 1, now)

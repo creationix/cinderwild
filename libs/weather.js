@@ -4,6 +4,7 @@ import { makeWreck } from './wreck.js'
 import { makeForecast, kinds } from './forecast.js'
 import { makePuddles } from './puddles.js'
 import { inRealm } from './realm-place.js'
+import { makeClimate, forms, thickness, walls, gale } from './climate.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const rock = set('stone limestone shale marble granite gabbro basalt sandstone redRock magma')
@@ -12,6 +13,7 @@ const natural = new Set([...rock,...soil,...set('snow ice crystal treasure')])
 const foliage = set(leafy)
 const tree = set(leafy+' oakLog spruce birch cactus')
 const icy = set('snow ice')
+const sandy = set('sand redSand')
 // Water freezes from this height up, as flowing water already does.
 export const snowLine = 24
 export const throwRange = 3.4
@@ -29,7 +31,7 @@ export const choices = {natural:'Natural',clear:'Clear',rain:'Rain',storm:'Thund
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n))
 
 const calmSky = {kind:'clear',power:0,gloom:0,twister:0}
-export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
+export function makeWeather (game,world,seed,{forced,land,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
   const { liquids,mobs,gear } = game
   let middle, forecast = makeForecast(seed,forced)
   let now = 0, next = 0, nextBolt = 0, nextTear = 0, nextBlaze = 0, caught = 0, thrown = 0, frozen = 0
@@ -37,6 +39,11 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   let kind = 'clear', power = 0, gloom = 0, hour = 0, ahead, eyes, due = 0, passed = 0, said = '', twister = null, feet
   // Weather from the address settles over the first place the viewer stands.
   let planted = !!forced && forced!=='clear'
+  const climate = makeClimate(land)
+  // What falls on the viewer, once they have been under it a moment, how much
+  // of each is in the air, and the wind: where it blows and how far it has.
+  let form = 'rain', turned, told = 0, wall
+  const cast = { snow:0,dust:0,ash:0 }, wind = [0,0], blown = [0,0]
   const bolts = [], embers = []
   // Creative sets the weather. `pending` is a choice about to take effect and
   // `by` the player who made it, or 0 for this device.
@@ -54,7 +61,12 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   // How much a tornado, or a strike, is felt from here: all of it nearby and
   // nothing from under another sky.
   const felt = (p,from,reach=stormReach) => from && p ? clamp((reach-Math.hypot(p[0]-from[0],p[2]-from[2]))/90,0,1) : 0
-  const wetAt = (x,z) => !inRealm(x) && over(x,z).power>.25
+  // Any weather at all, then rain or snow, then rain alone.
+  const underAt = (x,z) => !inRealm(x) && over(x,z).power>.25
+  const wetAt = (x,z) => (climate(x,z)==='rain' || climate(x,z)==='snow') && underAt(x,z)
+  const rainAt = (x,z) => climate(x,z)==='rain' && underAt(x,z)
+  // Snow falls on high ground anywhere, but dust and ash stay what they are.
+  const formAt = (x,z,y) => { const f = climate(x,z); return f==='rain' && y>=snowLine ? 'snow' : f }
 
   // The first open cell above the ground, looking down through any trees.
   // Undefined on a building, which sheds no stream and grows no snow.
@@ -82,12 +94,12 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
 
   const isWater = (x,y,z) => liquids.get(x,y,z)?.type==='water'
   // What the rain leaves standing. See puddles.js.
-  const puddles = game.puddles = makePuddles(world,{ ground,wetAt,snowLine,
+  const puddles = game.puddles = makePuddles(world,{ ground,wetAt:rainAt,snowLine,
     level (x,y,z) {
       const c = liquids.get(x,y,z)
       return c?.type==='water' && !c.rain ? Math.min(1,c.level/8) || .01 : 0
     },
-    wasWet:(x,z)=>!inRealm(x) && forecast.at(hour-1.2,x,z).power>.25 })
+    wasWet:(x,z)=>!inRealm(x) && climate(x,z)==='rain' && forecast.at(hour-1.2,x,z).power>.25 })
   function snow () {
     for (let i=0;i<3 && frozen<500;i++) {
       const at = spot(34)
@@ -96,7 +108,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (y===undefined || !wetAt(x,z)) continue
       let top = y
       while (liquids.get(x,top,z)?.type==='water') top++
-      if (Math.max(y,top)<snowLine) continue
+      if (formAt(x,z,Math.max(y,top))!=='snow') continue
       if (top>y && game.dream?.glows(x,z)) continue
       if (top>y) game.volley.set(x,top-1,z,blocks.ice)
       else if (!liquids.get(x,y,z) && !icy.has(kindAt(x,y-1,z)) && kindAt(x,y-1,z)!==blocks.treasure.index &&
@@ -140,6 +152,10 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       return 'treasure'
     }
     if (roll<.4 && feet && mobs.haunt(x,y,z,feet,now)) return 'wraiths'
+    if (sandy.has(kindAt(x,y-1,z))) {
+      game.volley.set(x,y-1,z,blocks.glass)
+      return 'glass'
+    }
     return 'nothing'
   }
   function lightning () {
@@ -149,7 +165,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       const at = spot(34,9)
       if (!at || !world.loaded(...at)) continue
       const f = over(...at)
-      if (f.kind!=='storm' || f.power<.6) continue
+      if (f.kind!=='storm' || f.power<.6 || climate(...at)==='snow') continue
       if (players().some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<7)) continue
       // Trees soak up a strike, so look a few times for open ground.
       if (i<4 && foliage.has(kindAt(at[0],world.roof(...at)-1,at[1]))) continue
@@ -323,6 +339,15 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       mobs.stats.current[2] += (-dz*.6+dx)/d*force
     }
   }
+  // The wind of a blizzard or a dust storm. Any roof or wall of rock overhead
+  // keeps it off, and so does water.
+  function shove () {
+    const at = mobs.stats.current, force = gale[form]
+    if (!force || kind!=='storm' || !at || mobs.stats.swimming || gear.pull || gear.toss || !exposed(...feet)) return
+    const size = Math.hypot(...wind) || 1, push = force*clamp((power-.4)/.4,0,1)*(.75+.25*Math.sin(now*.0011)*Math.sin(now*.00037+2))
+    at[0] += wind[0]/size*push
+    at[2] += wind[1]/size*push
+  }
   // Which way to look for it and how far, or what to do once it is close.
   function bearing () {
     const [x,y,z] = feet ?? eyes, dx = twister.p[0]-x, dz = twister.p[2]-z, d = Math.hypot(dx,dz)
@@ -338,8 +363,10 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   }
   function announce () {
     chime()
-    const text = felt(feet,twister?.p) ? 'Tornado · Get under cover!' : power<.05 || kind==='clear' ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and puddles fill'
-    if (text===said) return
+    const hard = kind==='storm' ? 1 : 0
+    const text = felt(feet,twister?.p) ? 'Tornado · Get under cover!' : power<.05 || kind==='clear' ? '' : forms[form].names[hard]+' · '+forms[form].tips[hard]
+    // Over a border the land says its own name first.
+    if (text===said || now<told) return
     said = text
     if (text && home(feet)) gear.notice(text,now)
   }
@@ -362,6 +389,28 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     gloom += clamp(f.gloom-gloom,-most,most)
     if (!power) kind = f.kind
     ahead = home(eye) ? forecast.distant(time,eye[0],eye[2]) : undefined
+    const dt = Math.min(1,Math.max(0,(at-(sensed ?? at))/1000)), first = sensed===undefined
+    const here = home(eye) ? climate(eye[0],eye[2]) : 'rain'
+    if (here===form) turned = undefined
+    else if (first || at-(turned ??= at)>1500) { form = here; turned = undefined; told = first ? 0 : at+3500 }
+    for (const k in cast) {
+      const goal = k===form ? power : 0
+      cast[k] += first ? goal-cast[k] : clamp(goal-cast[k],-dt/3,dt/3)
+    }
+    // The wind veers slowly with the clock, so everyone feels the same one.
+    const way = time*.35, gust = .7+.3*Math.sin(at*.0011)*Math.sin(at*.00037+2), hard = kind==='storm'
+    const speed = hard ? 13 : form==='dust' ? 6 : 1.2
+    wind[0] = Math.sin(way)*speed
+    wind[1] = Math.cos(way)*speed
+    blown[0] += wind[0]*dt*gust
+    blown[1] += wind[1]*dt*gust
+    if (ahead) {
+      // The color of a far bank comes from the land beneath its near side.
+      const goal = walls[climate(eye[0]+ahead[0]*ahead[4],eye[2]+ahead[1]*ahead[4])]
+      wall ??= [...goal]
+      for (let i=0;i<3;i++) wall[i] += (goal[i]-wall[i])*(1-Math.exp(-dt/2))
+      ahead = Object.assign(ahead.slice(0,4),{wall})
+    } else wall = undefined
     alert = home(eye) || !eye ? forecast.alert(time,eye?.[0],eye?.[2]) : undefined
     // The sky is green and the wind howls only under a tornado that is there
     // to be seen. `felt` decides all of it, and twister-view.js draws further.
@@ -396,7 +445,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       pending.sent = true
       if (!game.guest || now>pending.due+2500) pending = undefined
     }
-    const wet = power>.25, rains = !game.guest && players().some(p=>wetAt(p[0],p[2]))
+    const wet = power>.25 && (form==='rain' || form==='snow'), rains = !game.guest && players().some(p=>wetAt(p[0],p[2]))
     if (!game.guest) {
       // The forecast returns once whoever set the weather leaves Creative.
       if (by!==undefined && (by===0 ? gear.survival : game.coop?.players.get(by)?.survival!==false)) set('natural')
@@ -405,17 +454,17 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       wreck.update(now,dt,twister,feet && home(feet) ? feet : undefined)
       spin()
       blaze()
-      if (players().some(p=>{ const f = over(p[0],p[2]); return f.kind==='storm' && f.power>.6 })) lightning()
+      if (players().some(p=>{ const f = over(p[0],p[2]); return f.kind==='storm' && f.power>.6 && climate(p[0],p[2])!=='snow' })) lightning()
       else nextBolt = now+2500
       if (!rains) frozen = 0
       if (now>=next) {
         next = now+beat
-        liquids.raining = wetAt
+        liquids.raining = rainAt
         if (rains) {
-          liquids.rain((x,y,z)=>wetAt(x,z) && exposed(x,y,z))
+          liquids.rain((x,y,z)=>rainAt(x,z) && exposed(x,y,z))
           for (let i=0;i<4;i++) {
             const at = game.regrow?.puddle()
-            if (at && wetAt(at[0],at[2]) && at[1]<snowLine && liquids.cells.size<1400 && exposed(...at)) liquids.add(...at,1)
+            if (at && rainAt(at[0],at[2]) && at[1]<snowLine && liquids.cells.size<1400 && exposed(...at)) liquids.add(...at,1)
           }
           snow()
           for (const [id,{p}] of game.flames) if (wetAt(p[0],p[2]) && !fierce(p) && exposed(...p)) game.flames.delete(id)
@@ -431,12 +480,16 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     }
     if (feet && home(feet)) {
       sweep()
+      shove()
       if (wet && mobs.stats.burning>now && dries(feet)) mobs.stats.burning = 0
     }
     announce()
     const here = feet && home(feet), open = here && exposed(...feet)
     const outside = here ? feet[1]<0 ? .12 : open ? 1 : .45 : 0
-    ambience(power*outside*(kind==='storm' ? 1 : .7),here ? howl() : 0,open)
+    // Snow falls without a sound. A gale rushes, lower than rain and in gusts.
+    const storm = kind==='storm', loud = form==='rain' ? storm ? 1 : .7 : form==='snow' ? storm ? .8 : .06 : form==='dust' ? storm ? .95 : .4 : storm ? .45 : .1
+    const gusty = form==='rain' ? 1 : .72+.28*Math.sin(now*.0011)*Math.sin(now*.00037+2)
+    ambience(power*outside*loud*gusty,here ? howl() : 0,open,form==='rain' ? 1500 : form==='snow' ? 520 : form==='dust' ? 760 : 380)
   }
   // How loud the howl is: far off through the warning, deafening up close.
   function howl () {
@@ -496,12 +549,14 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     if (planted) middle = undefined
   }
   const api = gear.weather = { sense,update,set,cycle,
-    get choice () { return choice() }, get label () { return choices[choice()] },
+    get choice () { return choice() }, get label () { const n = ['rain','storm'].indexOf(choice()); return n<0 ? choices[choice()] : forms[form].names[n] },
     strike,bolt,exposed,shared,receive,reset,bolts,
     get kind () { return kind }, get power () { return power }, get twister () { return twister },
     // Rain keeps every creature from appearing. A storm lets monsters out.
     calmAt (p) { const f = home(p) ? over(p[0],p[2]) : calmSky; return f.kind==='rain' && f.power>.25 },
-    wetAt,
+    wetAt,underAt,formAt,cast,blown,wind,
+    get form () { return form },
+    get thick () { let n = 0; for (const k in cast) n = Math.max(n,cast[k]*thickness[k][kind==='storm' ? 1 : 0]); return n },
     get ahead () { return ahead },
     get storm () { return kind==='storm' && power>.25 },
     get gloom () { return gloom },
@@ -512,7 +567,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (felt(feet ?? eyes,twister?.p)) return {kind:'tornado',text:'🌪 Tornado! '+bearing()}
       if (!alert) return
       const time = Math.floor(alert.seconds/60)+':'+String(alert.seconds%60).padStart(2,'0')
-      return {kind:alert.kind,text:{rain:'🌧 Rain in ',storm:'⛈ Storm in ',tornado:'🌪 Tornado in '}[alert.kind]+time}
+      return {kind:alert.kind,text:(alert.kind==='tornado' ? '🌪 Tornado' : forms[form].icons[+(alert.kind==='storm')]+' '+forms[form].soon[+(alert.kind==='storm')])+' in '+time}
     },
     // One soft pulse for each strike, never a flicker.
     flash (at) {

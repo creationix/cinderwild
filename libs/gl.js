@@ -46,6 +46,7 @@ export const air = `${mist}${firelight}
 vec3 gold () { return ember.r*vec3(1.,.66,.30); }
 uniform float horizon;
 uniform float damp;
+uniform float thick;
 vec3 air (vec3 color, vec3 way, float height) {
   float far = length(way.xz);
   vec3 end = mist(way);
@@ -53,15 +54,18 @@ vec3 air (vec3 color, vec3 way, float height) {
   color = mix(color, end*mix(vec3(.70,.72,.98),vec3(1.),smoothstep(.35,1.,far/horizon)), layer);
   float low = exp(-max(0.,height-9.)*.16);
   color = mix(color, end*1.04, damp*low*.8*(1.-exp(-max(0.,far-22.)*.009)));
+  // Snow, dust or ash in the air hides everything a little way off.
+  color = mix(color, end, 1.-exp(-length(way)*thick));
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
 }`
-export function setAir (gl, uniforms, { fog, ember, sun, damp, fires }, horizon) {
+export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires }, horizon) {
   if (uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)
   gl.uniform3fv(uniforms.haze,fog)
   gl.uniform3fv(uniforms.ember,ember)
   gl.uniform3fv(uniforms.sun,sun)
   gl.uniform1f(uniforms.horizon,horizon)
   gl.uniform1f(uniforms.damp,damp)
+  gl.uniform1f(uniforms.thick,thick)
 }
 
 /**

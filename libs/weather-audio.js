@@ -81,8 +81,8 @@ export function weatherAudio (audio,output) {
   const making = makeHowl()
   let made
   // Levels run from 0 to 1. Walls muffle the howl but don't stop it.
-  return (wet,wind,open) => {
-    rain(wet,1500)
+  return (wet,wind,open,tone = 1500) => {
+    rain(wet,tone)
     // Two milliseconds a frame, so slow devices don't wait long or stutter.
     const until = performance.now()+2
     while (wind && !made && performance.now()<until) made = making.next().value

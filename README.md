@@ -615,6 +615,15 @@ start. Every other region has a calendar of its own.
   darker sky, but monsters come out, even by day. A strike on bare stone
   leaves a crystal. On soil it may wake storm wraiths or, rarely, leave a
   treasure chest. Lightning keeps at least seven blocks from players.
+- **The land decides what falls.** The same front changes as it crosses a
+  border. Over the white reach it brings snow, or a blizzard, and water freezes
+  at any height. Over the dunes and the red mesas it is blowing dust, or a dust
+  storm, whose lightning turns sand to glass. Over the cinder land ash and
+  embers drift down. Dust and ash leave no puddles and put out no fires.
+  Blizzards and dust storms hide what is far off and push anyone in the open,
+  but not under a roof, and a blizzard has no lightning. From outside, the bank
+  on the horizon takes the color of what is in it. Worlds from before the lands
+  have rain everywhere. `libs/climate.js` holds the table.
 - **Anything cut off from the ground falls.** Trees and towers tip over
   whole, away from the last block that held them or into the hole a blast left.
   Squat houses drop as they stand. What survives turns back into real blocks: a
@@ -662,7 +671,7 @@ way.
 Ponds and springs at Y 24 and up freeze within 15 to 30 seconds in any weather,
 so melted ice comes back. Glowing lakes stay open. With reduced motion set,
 lightning doesn't light up the sky. The lands beyond the lakes have no weather.
-`libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
+`libs/forecast.js` is the calendar, `libs/climate.js` what it brings where, `libs/weather.js` runs it on the host and
 `libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
 the howl. `libs/puddles.js` is the water it leaves standing. Run
 `node tests/weather.mjs` and `node tests/puddles.mjs`.

@@ -5,6 +5,9 @@ export const dayLength = 720000
 // it. A new world's first midnight has a full moon.
 export const month = 28
 // The start may run past 24 hours: its whole days set the moon's age.
+// The color of air full of snow, dust or ash by day, then what each does to
+// the light.
+const airs = { snow:[.80,.84,.92,1.15,1.2,1.28],dust:[.80,.56,.33,1.12,.94,.72],ash:[.33,.27,.29,.94,.84,.82] }
 export function makeDay (start = 8) {
   let epoch
   const sun = new Float32Array(3)
@@ -17,8 +20,9 @@ export function makeDay (start = 8) {
   const sky = { sun, tint, fog, ember, moonAt, update }
   // The realm keeps one long night of its own while the clock runs on.
   // `gloom` is how far clouds cover the sky and `flash` how lightning lights it.
-  // `green` is the cast of a sky with a tornado in it.
-  function update (now, hostHour, realm = false, gloom = 0, flash = 0, green = 0) {
+  // `green` is the cast of a sky with a tornado in it. `dust` is how much
+  // snow, dust and ash there is in the air.
+  function update (now, hostHour, realm = false, gloom = 0, flash = 0, green = 0, dust) {
     sky.realm = realm
     epoch ??= now
     // A host sends its whole clock, so guests see the same moon.
@@ -59,6 +63,11 @@ export function makeDay (start = 8) {
       for (let i=0;i<3;i++) {
         tint[i] = tint[i]*(1-.5*gloom)*(1+(cast[i]-1)*green)+.56*bolt[i]*flash
         fog[i] += ((.03+(i===1 ? .05*green : 0)+grey[i]*light)-fog[i])*gloom*.9
+        if (dust) for (const k in airs) {
+          const part = dust[k]*(1-green)
+          fog[i] += (airs[k][i]*(.12+.88*light)-fog[i])*part*.85
+          tint[i] *= 1+(airs[k][i+3]-1)*part
+        }
         fog[i] += (bolt[i]-fog[i])*.5*flash
       }
       return
