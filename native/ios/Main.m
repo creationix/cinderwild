@@ -1,10 +1,10 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 
-@interface Craft : UIViewController <WKNavigationDelegate>
+@interface Game : UIViewController <WKNavigationDelegate>
 @end
 
-@implementation Craft
+@implementation Game
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 - (void)loadView {
@@ -41,14 +41,14 @@
         decide(WKNavigationActionPolicyAllow);
         return;
     }
-    if ([url.scheme isEqualToString:@"https"] && [url.host isEqualToString:@"craft.revision.site"] && !url.port) {
+    if ([url.scheme isEqualToString:@"https"] && [url.host isEqualToString:@"cinderwild.com"] && !url.port) {
         if ([url.path isEqualToString:@"/ipad-menu"]) {
             decide(WKNavigationActionPolicyCancel);
             [self showMenu:game];
             return;
         }
         if (action.sourceFrame.request.URL.isFileURL && [url.query isEqualToString:@"browser"]) {
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://craft.revision.site/app/"] options:@{} completionHandler:nil];
+            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://cinderwild.com/app/"] options:@{} completionHandler:nil];
         } else {
             decide(WKNavigationActionPolicyAllow);
             return;
@@ -76,7 +76,7 @@
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
   options:(UISceneConnectionOptions *)options {
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = [Craft new];
+    self.window.rootViewController = [Game new];
     [self.window makeKeyAndVisible];
 }
 @end

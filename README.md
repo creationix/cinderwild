@@ -172,7 +172,7 @@ shadows off. XR defaults to low when enabled. Try `&shadows=off`,
 Pause → Send feedback, or Send feedback in the lobby, sends answers
 to pick and a rating of one to five stars to Tim’s inbox through Revision’s
 `/_revision/feedback.js`. Cinderwild keeps no table of its own. The offline
-package posts the same request to craft.revision.site and needs a
+package posts the same request to cinderwild.com and needs a
 connection. After the sky is restored, a Rate Cinderwild button shows for a
 minute once the fireworks end. There is no text box,
 because children play this. Written feedback goes through

@@ -6,7 +6,7 @@
   const bench = document.querySelector('#workbench')
   const local = location.protocol === 'file:'
   const lobby = tv && location.pathname==='/app/'
-  const home = tv ? (local ? 'https://craft.revision.site/app/' : '/app/') : (local ? 'index.html' : '/native-menu')
+  const home = tv ? (local ? 'https://cinderwild.com/app/' : '/app/') : (local ? 'index.html' : '/native-menu')
   window.tvBack = () => {
     const dialog = document.querySelector('dialog.pad-keys[open]') || document.querySelector('dialog[open]')
     if (dialog === pause && pause) pause.querySelector('#resume').click()

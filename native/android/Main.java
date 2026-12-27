@@ -1,4 +1,4 @@
-package studio.roama.craft;
+package com.creationix.cinderwild;
 
 import android.app.Activity;
 import android.os.Bundle;
@@ -16,7 +16,7 @@ public final class Main extends Activity {
   private static final String ROOT = "file:///android_asset/";
   private boolean tv;
   private String menuUrl;
-  private static final String SITE = "https://craft.revision.site";
+  private static final String SITE = "https://cinderwild.com";
   private boolean menu, controls;
 
   private boolean craftPage(String url) {
@@ -65,7 +65,7 @@ public final class Main extends Activity {
           Intent browser = new Intent(Intent.ACTION_VIEW,Uri.parse(SITE + "/app/"));
           try { startActivity(browser); }
           catch (android.content.ActivityNotFoundException e) {
-            android.widget.Toast.makeText(Main.this,"Open craft.revision.site/app/ in your browser",1).show();
+            android.widget.Toast.makeText(Main.this,"Open cinderwild.com/app/ in your browser",1).show();
           }
           return true;
         }
@@ -81,8 +81,8 @@ public final class Main extends Activity {
         if (!"https".equals(uri.getScheme()) || uri.getPort()!=-1) return true;
         String host = uri.getHost();
         // Revision's own pages sign a TV or phone in, with a code a signed-in phone approves.
-        if ("craft.revision.site".equals(host) || "app.revision.studio".equals(host)) return false;
-        android.widget.Toast.makeText(Main.this,"This link is unavailable in Craft",0).show();
+        if ("cinderwild.com".equals(host) || "app.revision.studio".equals(host)) return false;
+        android.widget.Toast.makeText(Main.this,"This link is unavailable in Cinderwild",0).show();
         return true;
       }
       public void onPageStarted(WebView web, String url, android.graphics.Bitmap icon) {

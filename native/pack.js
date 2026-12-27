@@ -36,7 +36,7 @@ const game = await bundle('./fly/app.js')
 const tvScript = '<script>'+read('fly/tv.js')+'</script>'
 // The apps show their own copy of the website's privacy page.
 const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;')
-const privacy = '<dialog id="privacy" style="max-width:680px;background:#172737;color:white"><button autofocus style="width:auto;margin:0;padding:10px 20px" onclick="this.parentNode.close()">Close</button>'+
+const privacy = '<dialog id="privacy" style="max-width:680px;background:#1a153d;color:white"><button autofocus style="width:auto;margin:0;padding:10px 20px" onclick="this.parentNode.close()">Close</button>'+
   '<pre style="white-space:pre-wrap;text-align:left;font:15px/1.5 system-ui">'+escape(read('privacy.md').replace(/^#+ /gm,''))+'</pre></dialog>'+
   '<script>document.addEventListener("click",e=>{if(e.target.closest?.(\'a[href="/privacy"]\')){e.preventDefault();document.getElementById("privacy").showModal()}})</script>'
 const html = read('fly/index.html')

@@ -3,7 +3,7 @@
 // it, so it posts the same request itself and reads no answers.
 import { sharing, hosted } from './sharing.js'
 
-const home = 'https://craft.revision.site'
+const home = 'https://cinderwild.com'
 const client = async () => (await import('/_revision/feedback.js')).feedback
 
 export async function sendNote (text, rating, play) {

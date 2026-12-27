@@ -5,7 +5,7 @@ import { inRealm } from './realm-place.js'
 // where the story stalls, how fights and deaths go, how fast it ran and
 // what broke. It holds no name, account or typed text, and nothing leaves
 // unless sharing is on when it's sent. See _server/plays.ver.
-const home = 'https://craft.revision.site'
+const home = 'https://cinderwild.com'
 const limit = 12000
 const round = n => Math.round(n*10)/10
 

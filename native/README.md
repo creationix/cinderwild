@@ -6,14 +6,17 @@ Copy the resulting three HTML files from `dist/` into an otherwise empty
 `web/` directory under a private staging directory on the Mac.
 Run the small platform packaging steps with that directory's absolute path.
 
-    bash native/android/build.sh /tmp/craft-package
-    bash native/ios/build.sh /tmp/craft-package
+    bash native/android/build.sh /tmp/cinderwild-package
+    bash native/ios/build.sh /tmp/cinderwild-package
 
-Android uses the local Android debug signing identity. The iPad build
+Android signs with Cinderwild’s own key, `~/.android/cinderwild-upload.jks`, and reads its
+password from `~/.android/cinderwild-key.properties`. The iPad build
 uses the Mac's Apple Development identity and matching wildcard profile.
+The app ID is `com.creationix.cinderwild` on both. Builds before 27 December 2026
+were called Craft, with other IDs, so they stay installed beside this one.
 Keep signed packages and provisioning files out of git and the public site.
-Use adb to install Craft.apk and launch studio.roama.craft/.Main on TV.
-Use xcrun devicectl to install Craft.app on provisioned iPads.
+Use adb to install Cinderwild.apk and launch com.creationix.cinderwild/.Main on TV.
+Use xcrun devicectl to install Cinderwild.app on provisioned iPads.
 
 TV starts in the hosted family lobby at /app/. Choose Play now, join or
 watch a live game, enter a code or open the separate Offline world.
@@ -32,7 +35,7 @@ CraftMouse.capture, and Main.java answers with nativeMouse.
 The Android APK also runs on phones. It selects the touch menu on phones
 and the remote menu on TVs. Install with adb install -r on the target device.
 
-On a Mac, install Craft from the website instead. It plays offline too.
+On a Mac, install Cinderwild from the website instead. It plays offline too.
 
 On iPad, choose a mode from the main menu and tap Pause while playing to
 return. Family Games opens in WKWebView and accepts guest login codes.
