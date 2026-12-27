@@ -133,3 +133,23 @@ run(15)
 assert.equal(units(),16)
 assert.equal(game.splash.blobs.length,0)
 console.log('TNT, landing blasts and refilling the rim passed')
+
+// More water than a block holds, buried and then drained, once counted down
+// forever here. The dice are fixed, since the leveling rolls some of its own.
+{
+  const real = Math.random, rocks = new Set(), id = (...p) => p.join()
+  let dice = 11001*7919+1, clock = 0
+  const roll = Math.random = () => (dice = dice*16807%2147483647)/2147483647, spot = n => Math.floor(roll()*n)
+  for (let i=0;i<120;i++) rocks.add(id(spot(11)-5,1+spot(6),spot(11)-5))
+  const pit = { ...world,loaded:() => true,kindAt:() => 1,flammable:() => false,edits:[],place (x,y,z) { rocks.add(id(x,y,z)) },
+    solid:(x,y,z) => y<=0 || rocks.has(id(x,y,z)) || Math.max(Math.abs(x),Math.abs(z))>5 && y<9 }
+  const flood = makeBlast(pit), { liquids } = flood
+  for (let i=0;i<300;i++) {
+    const x = spot(11)-5, z = spot(11)-5, what = roll(), y = 1+spot(8)
+    if (what<.25 && !pit.solid(x,y,z)) liquids.add(x,y,z,1+spot(40))
+    else if (what<.35 && liquids.cells.size) { const [c] = liquids.cells.values(); liquids.scoop(c.x,c.y,c.z) }
+    flood.update(clock += 100,null)
+  }
+  assert.ok(liquids.cells.size>50)
+  Math.random = real
+}

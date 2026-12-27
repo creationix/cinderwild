@@ -251,9 +251,10 @@ export function makeLiquids (world) {
     }
     return {
       get height () {
-        while (h > -Infinity && !high.get(h)?.length) {
+        // What a drained cell uncovers can stand higher than the cell did.
+        while (high.size && !high.get(h)?.length) {
           high.delete(h)
-          h = high.size ? h - 1 : -Infinity
+          h = Math.max(...high.keys())
         }
         return h
       },
@@ -262,7 +263,11 @@ export function makeLiquids (world) {
         if (fill(x, y, z, level - 1)) file(high, top(y, level - 1), get(x, y, z))
         else {
           const under = get(x, y - 1, z)
-          if (pooled(under)) file(high, top(y - 1, under.level), under)
+          if (pooled(under)) {
+            const at = top(y - 1, under.level)
+            file(high, at, under)
+            h = Math.max(h, at)
+          }
           for (const [a, b, c] of neighbors) {
             const n = get(x + a, y + b, z + c)
             if (n) wake(n)
@@ -305,7 +310,8 @@ export function makeLiquids (world) {
     while (left && low.size) {
       const list = low.get(h)
       if (!list?.length) {
-        low.delete(h++)
+        low.delete(h)
+        h = Math.min(...low.keys())
         continue
       }
       if (from.height - h < 2) break
