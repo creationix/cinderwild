@@ -121,7 +121,7 @@ makeScene(gl).then(scene => {
   const fullscreen = document.getElementById('fullscreen')
   function syncFullscreen () {
     const active = !!document.fullscreenElement
-    fullscreen.textContent = active ? 'Exit fullscreen · F' : 'Fullscreen · F'
+    fullscreen.firstChild.data = active ? 'Exit fullscreen' : 'Fullscreen'
     if (!active) navigator.keyboard?.unlock?.()
     else navigator.keyboard?.lock?.(['KeyW']).catch(() => {})
   }

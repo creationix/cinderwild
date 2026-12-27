@@ -50,8 +50,9 @@ export function workbench (scene, release, capture, slot, equip) {
   function paint () {
     showSky()
     const { wood, stone, gems, fiber, cord, handle, coil, copper, crystal, sand } = gear.stats
-    stock.textContent = gear.survival ? 'Wood '+wood+' · Fiber '+fiber+' · Stone '+stone+' · Sand '+sand+' · Gems '+gems+
-      '\nCopper '+copper+' · Crystal '+crystal+' · Cord '+cord+' · Handles '+handle+' · Coils '+coil : 'Unlimited tools · Stone '+stone+' · Gems '+gems
+    // Keep each number on the line of its name.
+    stock.textContent = (gear.survival ? 'Wood '+wood+' · Fiber '+fiber+' · Stone '+stone+' · Sand '+sand+' · Gems '+gems+
+      '\nCopper '+copper+' · Crystal '+crystal+' · Cord '+cord+' · Handles '+handle+' · Coils '+coil : 'Unlimited tools · Stone '+stone+' · Gems '+gems).replace(/ (?=\d)/g,'\u00a0')
     buttons.forEach((row,i) => {
       const recipe = choices[i]
       const status = gear.status(recipe)

@@ -379,12 +379,22 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       // Villagers only run.
       const harm = m.type==='villager' ? 0 : Math.round(blastHarm(d*radius/blastRadius,radius,14,6.5))
       if (harm) damage(m,harm,now)
-      if (m.dead || harm && m.hostile) continue
+      if (m.dead) continue
+      // The blast throws them outward, a bigger one farther. Villagers only hop.
+      const near = 1-d/10, size = Math.min(2,Math.sqrt(radius/blastRadius)), flat = Math.hypot(dx,dz) || 1
+      if (m.type!=='villager') {
+        m.push = [dx/flat*16*near*size,dz/flat*16*near*size]
+        m.vy = 4+9*near*size
+        m.grounded = false
+      } else if (m.grounded) m.vy = 4+5*near
+      if (harm && m.hostile) {
+        m.stunned = Math.max(m.stunned || 0,now+600)
+        continue
+      }
       m.goal = Math.atan2(dx, dz)
       m.scared = now + 2200
       m.think = m.scared
       m.moving = true
-      if (m.grounded) m.vy = 4 + (10 - d) * 0.5
     }
   }
 
