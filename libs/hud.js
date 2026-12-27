@@ -325,8 +325,8 @@ export function makeCombatView (gl, game, seed) {
     } else {
       const age = game.now - Math.max(gear.rewardUntil-4200,gear.gemUntil-2500)
       const pop = age >= 0 && age < 320 ? .12*Math.sin(Math.PI*age/320) : 0
-      const scale = tv ? gl.drawingBufferWidth/window.innerWidth : 1
-      const hudScale = tv ? .68*scale : 1
+      const scale = gl.drawingBufferWidth/window.innerWidth
+      const hudScale = tv ? .68*scale : scale
       const w = Math.min((reward || gems ? 296 : 210)*(1+pop)*hudScale, gl.drawingBufferWidth*.52)
       const h = w*ctx.canvas.height/420
       const sx = w/gl.drawingBufferWidth, sy = h/gl.drawingBufferHeight

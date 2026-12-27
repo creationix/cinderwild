@@ -1,7 +1,7 @@
 import { extraTiles } from './tiles.js'
 import { firelight } from './firelight.js'
 import { useSpecks } from './style.js'
-import { graphics } from './graphics.js'
+import { graphics, density } from './graphics.js'
 
 // Test a cube against each clip plane using its most positive corner.
 export function visible (m, x, y, z, size = 16) {
@@ -54,10 +54,9 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
   vec3 end = mist(way);
   float layer = 1.-exp(-far*.0036);
   color = mix(color, end*mix(vec3(.70,.72,.98),vec3(1.),smoothstep(.35,1.,far/horizon)), layer);
-  float low = exp(-max(0.,height-9.)*.16);
-  color = mix(color, end*1.04, damp*low*.8*(1.-exp(-max(0.,far-22.)*.009)));
+  if (far>22.) color = mix(color, end*1.04, damp*exp(-max(0.,height-9.)*.16)*.8*(1.-exp((22.-far)*.009)));
   // Snow, dust or ash in the air hides everything a little way off.
-  color = mix(color, end, 1.-exp(-length(way)*thick));
+  if (thick>0.) color = mix(color, end, 1.-exp(-length(way)*thick));
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
 }`
 export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires }, horizon) {
@@ -235,7 +234,7 @@ export function createArrayTexture (gl, w, h, d, img) {
 // TV WebViews expose a logical viewport (often 960×540 on a 1080p surface).
 // Resize only the backing buffer, leaving the CSS layout and controls alone.
 export function resizeView (gl, width, height, tv) {
-  const scale = (tv ? Math.min(window.devicePixelRatio || 1,1920/width,1080/height) : 1)*(graphics().sharp ?? 1)
+  const scale = (tv ? Math.min(window.devicePixelRatio || 1,1920/width,1080/height) : density(width,height,window.devicePixelRatio))*(graphics().sharp ?? 1)
   const w = Math.round(width*scale), h = Math.round(height*scale)
   const canvas = gl.canvas
   if (canvas.width===w && canvas.height===h) return false

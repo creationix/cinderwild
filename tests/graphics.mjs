@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chosen, levels, graphics, nextGraphics, makePace, stepDown, shapes, toggleShapes } from '../libs/graphics.js'
+import { chosen, density, levels, graphics, nextGraphics, makePace, stepDown, shapes, toggleShapes } from '../libs/graphics.js'
 import { makeDay, dayLength } from '../libs/day.js'
 
 const desktop = { tv:false, xr:false, cores:12, memory:16 }
@@ -51,6 +51,20 @@ for (let i=0;i<4;i++) nextGraphics()
 assert.deepEqual([graphics().level,graphics().sharp],['classic',1])
 assert.deepEqual(cuts(50,49,50),[.8,1,1])
 const run = (ms,seconds) => { const pace = makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
+assert.equal(run(20,60),0)
+// A phone draws sharper than its page counts, and gives that up first.
+const phone = () => +density(450,800,3).toFixed(2)
+assert.equal(phone(),1)
+nextGraphics()
+assert.equal(graphics().level,'beautiful')
+assert.equal(density(1440,900,2),1)
+assert.equal(density(450,800,1),1)
+assert.equal(phone(),2.04)
+assert.ok(run(20,12)>=1)
+stepDown(40)
+assert.deepEqual([graphics().level,phone()],['beautiful',1])
+nextGraphics()
+assert.equal(phone(),2.04)
 assert.equal(run(16,60),0)
 assert.equal(run(40,8),0)
 assert.ok(run(40,12)>=1)
