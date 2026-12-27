@@ -30,7 +30,7 @@ for (const [x,y,z] of [[-1,-16,0],[1,-17,-1],[-4,-16,0],[0,-12,0],[0,-20,0],[0,-
 column(4,0).kinds[index(4,-16,0)]=blocks.ice.index+1
 fire.ignite(-1,-16,0,0)
 fire.ignite(0,-16,6,0)
-fire.blast([0,-16,0],3,100)
+fire.blast([0,-16,0,3],100)
 assert.deepEqual(melted,[[4,-16,0]])
 assert.ok(!world.flammable(-1,-16,0) && !world.flammable(1,-17,-1))
 assert.deepEqual(new Set(fire.flames.keys()),new Set(['0,-16,6','-4,-16,0','0,-12,0','0,-20,0']))

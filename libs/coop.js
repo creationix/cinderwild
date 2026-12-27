@@ -12,6 +12,7 @@ import { materials } from './materials.js'
 import { fireLimit } from './fire.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
+import { blastEdit, blastRadius, blastSize, cracks } from './crater.js'
 
 // Validate incoming work against the same coordinate domain as player poses.
 const coordinateLimit = 1e7
@@ -23,10 +24,11 @@ const validBlock = (kind, rotation) => materials.some(m => m.kind === kind && !m
 const impactCell = p => validPoint(p) && p.every(Number.isInteger) && p[1]>floorY && p[1]<=ceiling
 function validEdit (e) {
   if (!Array.isArray(e)) return false
-  if (e[4]==='impact') {
+  if (e[4]==='burst') return e.length===5 && e[3]>0 && Number.isInteger(e[3]) && blastSize(e)<=blastRadius && impactCell(e.slice(0,3))
+  if (cracks(e[4])) {
     // A guest impact carries its sender so only that player skips the echoed hit.
     const guest = e.length===6 && (typeof e[5]==='string' || Number.isInteger(e[5]))
-    return (e.length===5 || guest) && validImpact(e[3]) && impactCell(e.slice(0,3))
+    return (e.length===5 || guest) && validImpact(blastSize(e)) && impactCell(e.slice(0,3))
   }
   return cell(e.slice(0,3)) &&
     (e.length === 4 ? Number.isInteger(e[3]) && e[3] >= 0 && e[3] <= 4 : e.length === 6 && e[3] === 0 && validBlock(e[4], e[5]))
@@ -240,7 +242,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       // The local fall already dealt damage. Play feedback on contact,
       // but wait for the host's ordered edit to cut the actual terrain.
       if (op==='impact') {
-        if (a>=16) world.predict([...p,a,'impact'])
+        if (a>=16) world.predict(blastEdit(p,a,true))
         game.detonate(p,game.now,a,false)
       }
       return
@@ -407,11 +409,12 @@ export async function connect (code, seed, observer, shared = true, open = false
           world.edits.push(e)
           if (!observer && e.length===4 && e[3]===0) game.confirmMine(e)
           if (e[3]) {
-            if (synced && e[4]==='impact' && e[5]===room.id && e[3]>=16) world.confirmImpact(e)
-            const caught = game.liquids.blast(e,e[3])
-            if (synced) game.splash.blast(e,e[3],caught,game.now)
+            const size = blastSize(e)
+            if (synced && cracks(e[4]) && e[5]===room.id && size>=16) world.confirmImpact(e)
+            const caught = game.liquids.blast(e)
+            if (synced) game.splash.blast(e,size,caught,game.now)
             if (synced && observer) game.burst(e.slice(0,3),game.now,true)
-            else if (synced && e[5]!==room.id) game.detonate(e.slice(0,3),game.now,e[3])
+            else if (synced && e[5]!==room.id) game.detonate(e.slice(0,3),game.now,size)
           }
         }
         offset += data.edits.length

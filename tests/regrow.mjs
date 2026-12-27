@@ -3,7 +3,7 @@ import { makeBlast } from '../libs/blast.js'
 import { makeRegrow, quiet } from '../libs/regrow.js'
 import { createWorld } from '../libs/world.js'
 import { buildSave, appendBuild } from '../libs/build-save.js'
-import { crater } from '../libs/crater.js'
+import { blastEdit, crater } from '../libs/crater.js'
 import { blocks, blockNames } from '../libs/blocks.js'
 import { index } from '../libs/height.js'
 import { materials } from '../libs/materials.js'
@@ -30,7 +30,7 @@ function stage (height=10,middle=0,turf=blocks.grass) {
     build (x,y,z,b) { built.set(key(x,y,z),b.index); put(x,y,z,b.index) },
     explode (p,r,impact) {
       game.explode(p,now,r,impact)
-      crater(...p,r,impact,(a,b,c,rim)=>{ if (!rim && at(a,b,c)>=0) put(a,b,c,-1) })
+      crater(blastEdit(p,r,impact),(a,b,c,rim)=>{ if (!rim && at(a,b,c)>=0) put(a,b,c,-1) })
       changed.length = 0
     },
     run (seconds,each) { for (let i=0;i<seconds*4;i++) { now += 250; game.now = now; regrow.update(now); each?.() } } }

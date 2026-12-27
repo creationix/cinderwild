@@ -1,6 +1,6 @@
 import { index, layers, slotY, editable } from './height.js'
 import { blockNames } from './blocks.js'
-import { blastRadius } from './crater.js'
+import { blastRadius, cracks, inCrater } from './crater.js'
 
 export const buildPrefix = (seed,shared) => 'craft.build.1.' + JSON.stringify([seed,shared]) + '/'
 
@@ -35,7 +35,7 @@ export function buildSave (storage, seed, shared, world, liquids) {
     const n=Number(name.slice(impactPrefix.length))
     const e=JSON.parse(storage.getItem(name))
     if (!Number.isSafeInteger(n) || n<0 || !Array.isArray(e) ||
-        !(e.length===5 && e[4]==='impact' || e.length===4 && e[3]<=blastRadius) ||
+        !(e.length===5 && (cracks(e[4]) || e[4]==='burst') || e.length===4 && e[3]<=blastRadius) ||
         !e.slice(0,4).every(Number.isSafeInteger) || e[3]<=0) throw Error('Invalid impact')
     impacts[n]=e
   }
@@ -55,7 +55,7 @@ export function buildSave (storage, seed, shared, world, liquids) {
       if (!impact) throw Error('Missing impact')
       // Restore natural exclusions first. A later bucket placement in
       // the same cell is restored independently from its saved source.
-      if (restore) liquids.blast(impact,impact[3])
+      if (restore) liquids.blast(impact)
       stages.push({impact,columns:new Map()})
     }
     for (const name of storage.keys()) {
@@ -96,7 +96,7 @@ export function buildSave (storage, seed, shared, world, liquids) {
     for (; pending<world.edits.length; pending++) {
       const [x,y,z,r,kind,rotation=24] = world.edits[pending]
       if (r>0) {
-        const impact=kind==='impact' ? [x,y,z,r,kind] : [x,y,z,r]
+        const impact=kind ? [x,y,z,r,kind] : [x,y,z,r]
         storage.setItem(impactPrefix+impacts.length,JSON.stringify(impact))
         impacts.push(impact)
         continue
@@ -122,9 +122,7 @@ export function buildSave (storage, seed, shared, world, liquids) {
   }
   function changed (x,y,z) {
     // Dormant TNT inside an excavated volume is spent even before loading.
-    for (const [a,b,c,r] of impacts) {
-      if ((a-x)**2+(b-y)**2+(c-z)**2<=r*r) return true
-    }
+    if (impacts.some(e=>inCrater(e)(x,y,z))) return true
     const id = key(x,z)
     const data = dirty.get(id) ?? JSON.parse(storage.getItem(prefix+id) || '{}')
     return data[index(x,y,z)]?.[0] != null

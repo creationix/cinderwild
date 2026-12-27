@@ -87,7 +87,8 @@ export function makeFire (world, charges, sound, liquids) {
   }
 
   // A cold blast clears its crater but leaves the edge unlit.
-  function blast ([x, y, z], radius, now, cold) {
+  function blast (edit, now, cold) {
+    const [x, y, z, radius] = edit
     if (!world.flammable) return
     for (const [id,{p}] of flames) {
       const dx=p[0]-x, dy=p[1]-y, dz=p[2]-z
@@ -97,7 +98,7 @@ export function makeFire (world, charges, sound, liquids) {
     // Only wood, snow and ice on the shell need the full ignition checks.
     const columns=world.columns
     const snow=blocks.snow.index+1, ice=blocks.ice.index+1
-    craterRows(x,y,z,radius,true,(lo,hi,b,c,left,right)=>{
+    craterRows(edit,true,(lo,hi,b,c,left,right)=>{
       if (!columns) {
         for (let a=lo;a<=hi;a++) {
           if (a>=left && a<=right) world.clearFuel?.(a,b,c)

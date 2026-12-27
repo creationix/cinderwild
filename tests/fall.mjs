@@ -28,14 +28,14 @@ for (const dt of [1/90,1/30,.1]) {
   assert.deepEqual(fall(6,dt),[4,[]])
   assert.deepEqual(fall(13,dt),[3,[]])
   assert.deepEqual(fall(17,dt),[3,[]])
-  assert.deepEqual(fall(18,dt),[3,[[0,8,0,2,'impact']]])
-  assert.deepEqual(fall(25,dt),[2,[[0,8,0,2,'impact']]])
-  assert.deepEqual(fall(32,dt),[2,[[0,8,0,3,'impact']]])
-  assert.deepEqual(fall(80,dt),[2,[[0,8,0,10,'impact']]])
-  assert.deepEqual(fall(80,dt,'shield'),[5,[[0,8,0,10,'impact']]])
-  assert.deepEqual(fall(128,dt),[2,[[0,8,0,15,'impact']]])
-  assert.deepEqual(fall(256,dt),[2,[[0,8,0,21,'impact']]])
-  assert.deepEqual(fall(2048,dt),[2,[[0,8,0,39,'impact']]])
+  assert.deepEqual(fall(18,dt),[3,[blastEdit([0,8,0],2,true)]])
+  assert.deepEqual(fall(25,dt),[2,[blastEdit([0,8,0],2,true)]])
+  assert.deepEqual(fall(32,dt),[2,[blastEdit([0,8,0],3,true)]])
+  assert.deepEqual(fall(80,dt),[2,[blastEdit([0,8,0],10,true)]])
+  assert.deepEqual(fall(80,dt,'shield'),[5,[blastEdit([0,8,0],10,true)]])
+  assert.deepEqual(fall(128,dt),[2,[blastEdit([0,8,0],15,true)]])
+  assert.deepEqual(fall(256,dt),[2,[blastEdit([0,8,0],21,true)]])
+  assert.deepEqual(fall(2048,dt),[2,[blastEdit([0,8,0],39,true)]])
   for (const mode of ['water','fly']) assert.deepEqual(fall(30,dt,mode),[5,[]])
 }
 console.log('Safe jumps, water, flight and scaled landing impacts passed')
@@ -68,7 +68,7 @@ console.log('Still accelerating at 330 blocks/sec after ten seconds')
 // Keep the jumper's damage separate, including when a shield absorbs it.
 const arena = {
   solid: (x,y,z)=>y<=8, loaded:()=>true, edits:[],
-  flammable: (x,y,z)=>x===4 && y===8 && z===0
+  flammable: (x,y,z)=>x>2 && x<6 && y===8 && z===0
 }
 const impactGame = makeBlast(arena)
 const monster = {hostile:true,hp:3,p:[2.5,9,.5],staggerReady:0}
@@ -79,7 +79,7 @@ impactGame.charges.push(near,rim,far)
 impactGame.update(100,null,[.5,9,.5],[.5,10.62,.5],{fall:32,p:[0,8,0],wetCheck:[.5,9,.5]})
 assert.ok(monster.dead)
 assert.equal(impactGame.mobs.stats.hearts,5)
-assert.ok(impactGame.flames.has('4,8,0'))
+assert.ok([3,4,5].some(x=>impactGame.flames.has(x+',8,0')))
 assert.ok(near.velocity && near.due===1300)
 assert.ok(!rim.velocity && rim.due===1300)
 assert.equal(far.due,Infinity)
@@ -89,6 +89,7 @@ console.log('Landing fire, lethal mob damage, shield, debris and TNT chain passe
 
 // Sprinting or jumping down a long stair is an ordinary landing.
 import { blocks } from '../libs/blocks.js'
+import { blastEdit } from '../libs/crater.js'
 for (const hop of [false,true]) {
   const height=x=>x<0 ? 60 : Math.max(8,60-Math.floor(x))
   const solid=(x,y,z)=>y<=height(x)

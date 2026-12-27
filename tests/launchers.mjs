@@ -7,6 +7,7 @@ import { heldTool } from '../libs/held-tool.js'
 import { volleyView, boxesPerShot } from '../libs/volley-view.js'
 import { toolArt } from '../fly/tool-art.js'
 import { ceiling } from '../libs/height.js'
+import { blastSize } from '../libs/crater.js'
 
 const { stone, ice, snow, dirt, oakLog, strippedOak, spruce, moonwood, fir, glowLeaves, leaves, glass, oakPlanks } = blocks
 // A small world that applies its own edits at once: flat stone up to y=8.
@@ -92,13 +93,13 @@ const after = (id,build,way) => {
   return stage
 }
 let s = after('fireball',set=>{ for (let z=-3;z<4;z++) set(14,8,z,oakPlanks) })
-assert.ok(s.world.edits.some(e=>e[4]==='impact' && e[3]===2))
+assert.ok(s.world.edits.some(e=>e[4]==='rough' && blastSize(e)===2))
 s = after('rocket')
-assert.ok(s.world.edits.some(e=>e[4]==='impact' && e[3]===6))
+assert.ok(s.world.edits.some(e=>e[4]==='rough' && blastSize(e)===6))
 for (const id of ['cannon','missile','blizzard']) {
   s = arena(set=>{ for (let x=4;x<30;x++) for (let z=-6;z<7;z++) set(x,8,z,oakPlanks) })
   shoot(s,id,undefined,1,1.2)
-  assert.ok(s.world.edits.some(e=>e[4]==='impact' && e[3]===launcher(id).r),id)
+  assert.ok(s.world.edits.some(e=>e[4]==='rough' && blastSize(e)===launcher(id).r),id)
   assert.equal(s.game.flames.size,0,id+' starts no fire')
 }
 assert.ok(count(s,ice)+count(s,snow)>40,'a blizzard lines its crater with ice')
@@ -125,15 +126,15 @@ shoot(s,'drill',[1,0,0])
 for (let x=8;x<17;x++) assert.equal(s.at(x,10,0),-1,'tunnel at '+x)
 assert.equal(s.at(24,10,0),stone.index,'and it ends')
 s = after('meteor')
-assert.ok(s.world.edits.some(e=>e[4]==='impact' && e[3]===16))
+assert.ok(s.world.edits.some(e=>e[4]==='rough' && blastSize(e)===16))
 // Called under a roof, low or high above, it still comes from the sky and hits
 // the roof, not what is below.
 for (const top of [13,60]) {
   s = arena(set=>{ for (let x=-20;x<60;x++) for (let z=-20;z<20;z++) set(x,top,z,stone) })
   s.world.roof = () => top+1
   shoot(s,'meteor')
-  const hits = s.world.edits.filter(e=>e[4]==='impact')
-  assert.ok(hits.length===1 && hits[0][1]===top && hits[0][3]===16,top+' '+JSON.stringify(hits))
+  const hits = s.world.edits.filter(e=>e[4]==='rough')
+  assert.ok(hits.length===1 && hits[0][1]===top && blastSize(hits[0])===16,top+' '+JSON.stringify(hits))
 }
 
 // Frost stops on the surface of water and lava.
@@ -189,7 +190,7 @@ assert.deepEqual([sent.length,sent[0].id,flown.length],[1,'cannon',1])
 const host = arena()
 host.game.now = 100
 host.game.volley.strike(sent[0],'guest')
-assert.ok(host.world.edits.some(e=>e[4]==='impact'))
+assert.ok(host.world.edits.some(e=>e[4]==='rough'))
 // The copies everyone else sees change nothing.
 s = arena()
 s.game.now = 1

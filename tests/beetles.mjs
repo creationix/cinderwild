@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
 import { maxHearts } from '../libs/mobs.js'
+import { blastEdit } from '../libs/crater.js'
 
 const kinds = new Uint8Array(8192)
 kinds.fill(blocks.grass.index + 1, 8*256, 9*256)
@@ -54,7 +55,7 @@ assert.ok(bug.dead)
 assert.equal(stats.hearts,maxHearts,'sidestep avoided the blast')
 assert.equal(game.charges.length,1)
 assert.ok(Number.isFinite(game.charges[0].due),'ignites nearby TNT')
-assert.deepEqual(world.edits[0],[14,9,23,4])
+assert.deepEqual(world.edits[0],blastEdit([14,9,23],4))
 game.charges.length=0
 setup('ember',2)
 tick(5600)

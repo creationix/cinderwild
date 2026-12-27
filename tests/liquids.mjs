@@ -127,7 +127,7 @@ game.update(now,null)
 for (const x of [13,14,20]) assert.ok(!flow.get(x,1,0))
 flow.pour(11,1,0,'water')
 game.apply('impact',[16,1,0],4)
-assert.ok(!flow.get(12,1,0))
+assert.ok(!flow.get(13,1,0))
 run(15)
 // The water the TNT threw up came down again beside it.
 assert.equal(units(),16)

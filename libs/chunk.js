@@ -1,5 +1,5 @@
 import { floorY, ceiling, editable, index, bit, word, surface } from './height.js'
-import { openFloor } from './crater.js'
+import { cracks, openFloor } from './crater.js'
 import { blocks as kindsByName } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows } from './shadows.js'
@@ -411,7 +411,7 @@ export default async function makeWorld (gl, seed, open = false) {
       // A worker reply may predate placements queued during its mesh job.
       for (const edit of edits) {
         const [bx, by, bz, radius, kind, rotation] = edit
-        if (kind==='impact' && api.remote && radius>=16) openFloor(pending,edit)
+        if (cracks(kind) && api.remote && radius>=16) openFloor(pending,edit)
         if ((bx >> 4) !== x || (bz >> 4) !== z) continue
         if (typeof kind === 'number') fill(pending,index(bx,by,bz),kind,rotation)
         else if (radius === 0) empty(pending,index(bx,by,bz))

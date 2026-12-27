@@ -22,33 +22,82 @@ export const soften = kind => cracked.get(kind)
 
 export const maxFragments = 640
 
+// A blast is recorded as [x,y,z,r,kind]. Plain ones, and `impact`, which also
+// cracks what is around it, are the round craters of older saves and must stay
+// as they are. New ones are lumpy: `burst` and, with cracks, `rough`. Their `r`
+// is the farthest a lump may reach, so nothing outside it ever changes.
+const lumpy = kind => kind==='burst' || kind==='rough'
+export const cracks = kind => kind==='impact' || kind==='rough'
+export const blastEdit = ([x,y,z],r,impact) => [x,y,z,Math.ceil(r*1.2),impact ? 'rough' : 'burst']
+export const blastSize = ([,,,r,kind]) => lumpy(kind) ? Math.floor(r/1.2) : r
+// How far a blast reaches in one direction. Its place alone decides the lumps,
+// so everybody digs the same hole, now and after loading. The rolls are whole
+// number hashes, since browsers differ in the last digits of a sine.
+function roll (x,y,z,n) {
+  let h = Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1274126177)^Math.imul(n+1,1103515245)
+  h = Math.imul(h^(h>>>15),2246822519)
+  h = Math.imul(h^(h>>>13),3266489917)
+  return ((h^(h>>>16))>>>0)/4294967296
+}
+function shape (edit) {
+  const [x,y,z,r,kind] = edit
+  if (!lumpy(kind)) return () => r
+  const size = blastSize(edit)
+  const waves = [[1.9,.12],[3.4,.09],[5.8,.06]].map(([pace,tall],n)=>{
+    const a = roll(x,y,z,n)*Math.PI*2, up = roll(x,y,z,n+9)*2-1, flat = Math.sqrt(1-up*up)
+    return [Math.cos(a)*flat*pace,up*pace,Math.sin(a)*flat*pace,roll(x,y,z,n+20)*Math.PI*2,tall]
+  })
+  return (a,b,c) => {
+    const d = Math.hypot(a,b,c) || 1
+    let far = 1
+    for (const [i,j,k,turn,tall] of waves) far += tall*Math.sin((a*i+b*j+c*k)/d+turn)
+    return Math.min(r,size*far+(roll(x,y+b,z+c,40)-.5)*.9)
+  }
+}
+export function inCrater (edit) {
+  const far = shape(edit), [x,y,z] = edit
+  return (a,b,c) => Math.hypot(a-x,b-y,c-z)<=far(a-x,b-y,c-z)
+}
+
 // Inclusive horizontal spans. The shell is outside [left,right]. When a
 // row is all shell, left = right+1 so the two halves meet at the center.
-export function craterRows (x,y,z,r,impact,visit,back=-Infinity,front=Infinity) {
-  const reach = impact ? r+1 : r
+export function craterRows (edit,shell,visit,back=-Infinity,front=Infinity) {
+  const [x,y,z,r] = edit, far = shape(edit), reach = shell ? r+1 : r
+  // The end of a row on one side, or -1 where the row misses the hole.
+  function end (side,dy,dz,more) {
+    const d = dy*dy+dz*dz
+    let a = 0
+    for (let i=0;i<3;i++) {
+      const left = (far(a*side,dy,dz)+more)**2-d
+      if (left<0) return i ? Math.floor(a) : -1
+      a = Math.sqrt(left)
+    }
+    return Math.floor(a)
+  }
   for (let dz=Math.max(-reach,back-z);dz<=Math.min(reach,front-z);dz++) {
     for (let dy=Math.max(-reach,floorY+1-y);dy<=Math.min(reach,ceiling-1-y);dy++) {
-      const d = dy*dy + dz*dz
-      if (d>reach*reach) continue
-      const width = Math.floor(Math.sqrt(reach*reach-d))
-      const inner = !impact ? width : d>r*r ? -1 : Math.floor(Math.sqrt(r*r-d))
-      visit(x-width,x+width,y+dy,z+dz,x-Math.max(0,inner),x+inner)
+      const low = end(-1,dy,dz,shell ? 1 : 0), high = end(1,dy,dz,shell ? 1 : 0)
+      if (low<0 || high<0) continue
+      const left = shell ? end(-1,dy,dz,0) : low, right = shell ? end(1,dy,dz,0) : high
+      const none = left<0 || right<0
+      visit(x-low,x+high,y+dy,z+dz,none ? x : x-left,none ? x-1 : x+right)
     }
   }
 }
 
-export function crater (x,y,z,r,impact,visit) {
-  craterRows(x,y,z,r,impact,(lo,hi,b,c,left,right)=>{
+export function crater (edit,visit) {
+  craterRows(edit,cracks(edit[4]),(lo,hi,b,c,left,right)=>{
     for (let a=lo;a<=hi;a++) visit(a,b,c,a<left || a>right)
   })
 }
 
 // Clear the support under the jumper on confirmation, before the
 // replacement mesh arrives. Only the local nine columns need this.
-export function openFloor (column,[x,y,z,r]) {
+export function openFloor (column,edit) {
+  const [x,,z] = edit
   if (!column || Math.abs(column.x-(x>>4))>1 || Math.abs(column.z-(z>>4))>1) return
   const start=column.x*16, back=column.z*16
-  craterRows(x,y,z,r,false,(lo,hi,b,c)=>{
+  craterRows(edit,false,(lo,hi,b,c)=>{
     lo=Math.max(lo,start)
     hi=Math.min(hi,start+15)
     if (lo>hi) return
@@ -62,9 +111,9 @@ export function openFloor (column,[x,y,z,r]) {
 
 // A saved impact is applied only when its column is generated. This never
 // causes live effects, item drops or the creation of neighboring columns.
-export function restoreImpact (data,cx,cz,[x,y,z,r,kind]) {
+export function restoreImpact (data,cx,cz,edit) {
   const start=cx*16
-  craterRows(x,y,z,r,kind==='impact',(lo,hi,b,c,left,right)=>{
+  craterRows(edit,cracks(edit[4]),(lo,hi,b,c,left,right)=>{
     lo=Math.max(start,lo)
     hi=Math.min(start+15,hi)
     if (lo>hi) return
