@@ -73,6 +73,7 @@ const roundVert = `#version 300 es
   in vec2 skin;
   in vec4 push;
   in vec4 face;
+  in vec2 blend;
   out vec3 uv;
   out vec3 normal;
   out vec3 position;
@@ -82,7 +83,9 @@ const roundVert = `#version 300 es
   out float bend;
   out float hard;
   out vec3 tuft;
+  out vec2 meet;
   void main () {
+    meet = vec2(blend.x,blend.y/255.);
     vec3 at = spot/256.;
     int marks = int(push.w), side = marks&7;
     float out1 = (side&1)==0 ? 1. : -1.;
@@ -133,6 +136,7 @@ const frag = `#version 300 es
   in float bend;
   in float hard;
   in vec3 tuft;
+  in vec2 meet;
   const vec4 rim = vec4(99.);
   const int glassEdges = -1;
 #else
@@ -177,7 +181,15 @@ const frag = `#version 300 es
     vec3 lie = normal;
 #endif
 #ifdef SOFT
+#ifdef ROUND
+    // Where two kinds of ground meet, the line between them wanders.
+    float over = meet.y<=0. ? 0. : meet.y>=1. ? 1. : smoothstep(.45,.55,meet.y+.55*(dab(world*1.1+3.)-.5)+.25*(dab(world*4.3)-.5));
+    vec3 second = vec3(uv.xy,meet.x);
+    vec3 ground = over<1. ? painted(textureColor.rgb,uv,world,lie) : vec3(0.);
+    textureColor.rgb = over>0. ? mix(ground,painted(texture(blocks,second).rgb,second,world,lie),over) : ground;
+#else
     if (glassEdges<0) textureColor.rgb = painted(textureColor.rgb,uv,world,lie);
+#endif
 #ifdef ROUND
     if (tuft.z>.5) textureColor.rgb *= .80+.16*tuft.z*smoothstep(.1,.9,length(tuft.xy));
 #endif
@@ -509,8 +521,8 @@ export default async function makeWorld (gl, seed, open = false) {
   }
 
   const ordered = []
-  function rounded (viewProjection,eyePos,{ spot,skin,push,face },offsetLocation,reach=Infinity) {
-    const all = [spot,skin,push,face].filter(a => a!==undefined)
+  function rounded (viewProjection,eyePos,{ spot,skin,push,face,blend },offsetLocation,reach=Infinity) {
+    const all = [spot,skin,push,face,blend].filter(a => a!==undefined)
     for (const a of all) gl.enableVertexAttribArray(a)
     ordered.length = 0
     for (const c of columns.values()) if (c.round?.count) {
@@ -532,6 +544,7 @@ export default async function makeWorld (gl, seed, open = false) {
       if (skin!==undefined) gl.vertexAttribPointer(skin,2,gl.UNSIGNED_BYTE,false,stride,6)
       gl.vertexAttribPointer(push,4,gl.BYTE,false,stride,8)
       if (face!==undefined) gl.vertexAttribPointer(face,4,gl.BYTE,false,stride,12)
+      if (blend!==undefined) gl.vertexAttribPointer(blend,2,gl.UNSIGNED_BYTE,false,stride,16)
       gl.drawArrays(gl.TRIANGLES,0,round.count)
     }
     for (const a of all) gl.disableVertexAttribArray(a)

@@ -73,6 +73,36 @@ for (let i=0;i<mesh.length/stride;i++) if (view.getUint8(i*stride+6)===blocks.oa
   const cliff = roundMesh((x,y,z) => y<(x<8 ? 4 : 20) ? at(y===3 && x<8 || y===19 ? 'grass' : 'stone') : 0,0,0)
   const w = new DataView(cliff.buffer,cliff.byteOffset)
   let stone = 0
-  for (let i=0;i<cliff.length/stride;i++) if (w.getUint8(i*stride+6)===blocks.stone[0] && w.getInt16(i*stride+2,true)>8*256) stone++
-  assert.ok(stone>1000,'bare cliff: '+stone)
+  for (let i=0;i<cliff.length/stride;i++) if (w.getUint8(i*stride+(w.getUint8(i*stride+17)>127 ? 16 : 6))===blocks.stone[0] && w.getInt16(i*stride+2,true)>8*256) stone++
+  assert.ok(stone>850,'bare cliff: '+stone)
+}
+
+// Where two kinds of ground meet, the faces on both sides of an edge agree on
+// how much of either is there, also across two columns of the world.
+{
+  const at = n => (blocks[n].index+1)<<5|24
+  const patch = cx => (x,y,z) => y<6 ? at(y===5 ? ((x+cx*16)*7+z*3)%11<5 ? 'heather' : 'grass' : 'dirt') : 0
+  const seen = new Map()
+  let mixed = 0
+  for (const cx of [0,1]) {
+    const m = roundMesh(patch(cx),cx,0), v = new DataView(m.buffer,m.byteOffset)
+    for (let i=0;i<m.length/stride;i++) {
+      const o = i*stride, share = v.getUint8(o+17), id = [v.getInt16(o,true)+cx*4096,v.getInt16(o+2,true),v.getInt16(o+4,true)].join()
+      if (share>0 && share<255) mixed++
+      const [a,b] = [v.getUint8(o+6),v.getUint8(o+16)], grass = blocks.grass[2]
+      // The share of grass, whichever way round a face names the two.
+      const green = (a===grass ? 255-share : 0)+(b===grass ? share : 0)
+      if (seen.has(id)) assert.ok(Math.abs(seen.get(id)-green)<=1,'both sides agree at '+id+': '+seen.get(id)+' and '+green)
+      else seen.set(id,green)
+    }
+  }
+  assert.ok(mixed>500,'mixed corners '+mixed)
+  // One block of another kind still shows.
+  const lone = roundMesh((x,y,z) => y<6 ? at(y<5 || x===8 && z===8 ? 'dirt' : 'grass') : 0,0,0), v = new DataView(lone.buffer)
+  let most = 0
+  for (let i=0;i<lone.length/stride;i++) {
+    const o = i*stride, share = v.getUint8(o+17)
+    most = Math.max(most,v.getUint8(o+6)===blocks.dirt[2] ? 255-share : 0,v.getUint8(o+16)===blocks.dirt[2] ? share : 0)
+  }
+  assert.ok(most>150,'a lone block shows: '+most)
 }

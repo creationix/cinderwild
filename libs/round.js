@@ -38,6 +38,7 @@ const voxels = new Uint16Array(area*H)
 const edges = new Float32Array(area*H*3*8), edgeDone = new Uint8Array(area*H*3)
 const corners = new Float32Array(area*H*11), cornerDone = new Uint8Array(area*H)
 const slopes = new Float32Array(area*H*7), slopeDone = new Uint8Array(area*H)
+const covers = new Uint8Array(area*H*16), coverDone = new Uint8Array(area*H)
 let left = 0, back = 0
 const mid = 1-Math.SQRT1_2
 
@@ -83,6 +84,27 @@ function slope (cell) {
     slopes[o+1+i] = Math.max(-.95,Math.min(.95,n[i]*off))
     slopes[o+4+i] = n[i]
   }
+  return o
+}
+// What lies on top of a column near this block. Snow, turf or sand runs on
+// down a slope, but a cliff too steep for turf keeps its stone.
+const groundAt = at => { const v = voxels[at]; return v && kinds[(v>>5)-1].ground ? v>>5 : 0 }
+function lying (at,steep) {
+  if (groundAt(at)) for (let k=0;k<4 && groundAt(at+area);k++) at += area
+  else for (let k=0;k<4 && at>=area && !voxels[at];k++) at -= area
+  if (steep) for (let k=0;k<3 && at>=area && kinds[groundAt(at)-1]?.turf && groundAt(at-area);k++) at -= area
+  return groundAt(at)
+}
+// The same for the sixteen columns around a lattice point. The four that
+// touch it come first.
+const around = [[-1,-1],[0,-1],[-1,0],[0,0],[-2,-2],[-1,-2],[0,-2],[1,-2],[-2,-1],[1,-1],[-2,0],[1,0],[-2,1],[-1,1],[0,1],[1,1]]
+const isSteep = cell => slopes[slope(cell)+5]<.3
+function cover (cell) {
+  const o = cell*16
+  if (coverDone[cell]) return o
+  coverDone[cell] = 1
+  const steep = isSteep(cell)
+  for (let i=0;i<16;i++) covers[o+i] = lying(cell-area+around[i][0]+around[i][1]*W,steep)
   return o
 }
 // Each edge of the lattice, from the four blocks around it: one block alone
@@ -205,9 +227,9 @@ function room (more) {
   view = new DataView(bytes)
 }
 const small = v => Math.max(-127,Math.min(127,Math.round(v)))
-// Sixteen bytes a vertex: the cube's own place, texture and shade, then how
-// far to move and the way the surface faces.
-export const stride = 16, pushScale = 1/127
+// Twenty bytes a vertex: the cube's own place, texture and shade, then how far
+// to move, the way the surface faces, and a second ground with its share.
+export const stride = 20, pushScale = 1/127
 
 // `read(x,y,z)` gives a voxel for X and Z from -2 to 17. Far away only the
 // open ground is made, with its corners moved and no worn edges.
@@ -219,6 +241,7 @@ export function roundMesh (read,cx,cz,far = false) {
   edgeDone.fill(0)
   cornerDone.fill(0)
   slopeDone.fill(0)
+  coverDone.fill(0)
   voxels.fill(17<<5)
   for (let y=0;y<=layers;y++) for (let z=-2;z<=17;z++) for (let x=-2;x<=17;x++) {
     voxels[cellAt(x,y,z)] = y===layers ? 0 : read(x,y+floorY,z)
@@ -228,7 +251,8 @@ export function roundMesh (read,cx,cz,far = false) {
     while (y>0 && !roof.has(voxels[x+z*W+(y+1)*area]>>5)) y--
     tops[x+z*W] = y
   }
-  const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,ao:0,smooth:0 })), ao = [0,0,0,0]
+  const tally = new Uint8Array(kinds.length+1), share = [0,0,0,0]
+  const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,share:0,ao:0,smooth:0 })), ao = [0,0,0,0]
   for (let y=0;y<layers;y++) for (let z=0;z<16;z++) for (let x=0;x<16;x++) {
     const cell = cellAt(x,y,z), value = voxels[cell]
     if (!value) continue
@@ -255,20 +279,32 @@ export function roundMesh (read,cx,cz,far = false) {
         ao[i] += (3-ao[i])*kind.melt*.6
       }
       const lie = c.map(o => slope(o/11)), smooth = lie.map(o => slopes[o])
-      // Snow, turf or sand runs on down a slope. The painter bares the rock
-      // where it gets too steep, so no line shows between blocks.
       let skin = kind
-      if (kind.ground && N!==1 && Math.min(...smooth)>.5) for (let k=1;k<5;k++) {
-        const above = voxels[cell+k*area], next = above && kinds[(above>>5)-1]
-        if (!next || !next.ground) break
-        skin = next
+      // Two kinds of ground meet in a line that wanders, whatever the blocks
+      // do. Each corner says how much of either is around it, so the faces on
+      // both sides of an edge agree. The painter draws the line.
+      let first = 0, second = 0, own = 0
+      share.fill(0)
+      if (kind.ground && Math.min(...smooth)>.5) {
+        const near = c.map(o => cover(o/11))
+        tally.fill(0)
+        for (const o of near) for (let k=0;k<16;k++) tally[covers[o+k]]++
+        for (let k=1;k<tally.length;k++) if (tally[k]) {
+          if (tally[k]>tally[first] || !first) { second = first; first = k }
+          else if (!second || tally[k]>tally[second]) second = k
+        }
+        if (first) {
+          if (second && second<first) [first,second] = [second,first]
+          skin = kinds[first-1]
+          own = lying(cell,isSteep(base))
+          if (second) near.forEach((o,i) => {
+            let a = 0, b = 0
+            for (let k=0;k<16;k++) { const more = k<4 ? 3 : 1; if (covers[o+k]===first) a += more; else if (covers[o+k]===second) b += more }
+            share[i] = a+b ? b/(a+b) : .5
+          })
+        }
       }
-      // Turf needs a gentler slope than snow does, so a cliff keeps its stone.
-      if (skin.turf && Math.min(...smooth)>.5 && lie.reduce((sum,o) => sum+slopes[o+5],0)<1.2) {
-        const under = kinds[(voxels[cell-area]>>5)-1]
-        skin = kind.turf && under?.ground ? under : kind
-      }
-      let worn = false
+      let worn = second>0
       for (const i of e) if (edges[i] || edges[i+1] || edges[i+2]) worn = true
       for (const i of c) if (corners[i] || corners[i+1] || corners[i+2]) worn = true
       const steps = worn && !far ? 4 : 2
@@ -298,12 +334,15 @@ export function roundMesh (read,cx,cz,far = false) {
         g.smooth = over(smooth)
         if (g.smooth) for (let k=0;k<3;k++) g.n[k] = g.n[k]*(1-g.smooth)+over(lie.map(o => slopes[o+4+k]))*g.smooth
         else if (g.n[N]*out<=.05) { g.n[0] = g.n[1] = g.n[2] = 0; g.n[N] = out }
-        g.hard = skin.hard
+        // One block alone still shows, so a face leans to its own in the middle.
+        g.share = over(share)
+        if (second && !sideA && !sideB && (own===first || own===second)) g.share = g.share*.4+(own===second ? .6 : 0)
+        g.hard = second ? skin.hard*(1-g.share)+kinds[second-1].hard*g.share : skin.hard
         g.ao = over(ao)
         g.ao += (3-g.ao)*g.smooth*.8
       }
       const rotation = value&31, mapping = rotation<24 ? faceMap[rotation*6+side] : side
-      const layer = skin.skins[skin===kind ? mapping&7 : 2], marks = side|(mapping>>3&1)<<3
+      const layer = skin.skins[skin===kind && !first ? mapping&7 : 2], other = second ? kinds[second-1].skins[2] : layer, marks = side|(mapping>>3&1)<<3
       const put = g => {
         view.setInt16(n,Math.round(g.p[0]*256),true)
         view.setInt16(n+2,Math.round((g.p[1]+floorY)*256),true)
@@ -315,6 +354,8 @@ export function roundMesh (read,cx,cz,far = false) {
         view.setInt8(n+11,marks|(g.smooth>.5 ? 32 : 0))
         for (let k=0;k<3;k++) view.setInt8(n+12+k,small(g.n[k]*127))
         view.setInt8(n+15,small(g.hard*127))
+        view.setUint8(n+16,other)
+        view.setUint8(n+17,Math.round(g.share*255))
         n += stride
       }
       room(steps*steps*6*stride)
@@ -350,6 +391,8 @@ export function roundMesh (read,cx,cz,far = false) {
           view.setInt8(n+11,side|16|k<<5)
           for (let d=0;d<3;d++) view.setInt8(n+12+d,small(near[d]/long*127))
           view.setInt8(n+15,small(h(7)*127))
+          view.setUint8(n+16,layer)
+          view.setUint8(n+17,0)
           n += stride
         }
       }
