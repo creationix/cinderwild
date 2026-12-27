@@ -11,6 +11,29 @@ Imagine diving into this valley. The fox looks up as you pass. Your scarf whips 
 
 **The goal is to take both title pictures as screenshots inside Cinderwild.** Leave off the lettering, hide the controls and capture a frame. Then turn the controls back on and keep playing.
 
+## Where the work pays off
+
+**Start with the sky, lighting and mist.** They change nearly every outdoor view. A day or two spent giving distant hills distinct layers of color could make the valley feel deeper before we draw a single extra mountain.
+
+These are the original priorities and rough estimates in developer days. Visual impact means how much closer each change should bring ordinary gameplay to the title art.
+
+| Priority | Effort | Visual impact |
+| --- | --- | --- |
+| 1. Sky, sunsets, auroras and stars | 1–3 days | Huge |
+| 2. Directional lighting and colored shadows | 2–4 days | Huge |
+| 3. Bloom, glowing materials and color grading | 2–4 days | Huge |
+| 4. Atmospheric perspective and layered fog | 1–2 days | Huge |
+| 5. Distant terrain and mountain silhouettes | 4–8 days | Huge |
+| 6. Grass, flowers, foliage and trees | 3–6 days | High |
+| 7. Rivers, waterfalls and reflective water | 4–8 days | High |
+| 8. Pip’s scarf, poses and flight animation | 2–4 days | High |
+| 9. Expressive animal animation | 2–4 days | High |
+| 10. Comet fire, sparks and drifting particles | 2–4 days | High |
+| 11. Material detail and subtle block edge highlights | 2–5 days | Medium |
+| 12. Performance tuning and device compatibility | 5–10 days | Essential |
+
+The first playable scenes below try several ideas together. Their estimates cover a first pass, so they overlap with the work in the table. Performance testing starts with the first sunset.
+
 ## What the game already gets right
 
 <div class="shots">

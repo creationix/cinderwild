@@ -13,6 +13,11 @@
     main img { width:100%; height:auto; display:block; border-radius:.55rem }
     main p,main figure { max-width:none }
     main strong { color:var(--sun) }
+    main table { width:100%; border-collapse:collapse; font-size:clamp(.84rem,2vw,1rem); line-height:1.4 }
+    main th,main td { padding:.65em .35em; text-align:left; border-bottom:1px solid var(--line) }
+    main th { color:var(--sun); background:var(--panel) }
+    main td:nth-child(2) { white-space:nowrap; font-variant-numeric:tabular-nums }
+    main td:last-child { color:var(--mint); font-weight:700 }
     .shots { display:grid; grid-template-columns:1fr 1fr; gap:1rem }
     .shots img { aspect-ratio:1.75; object-fit:cover }
     .shots figcaption { font-size:.85rem; margin-top:.45rem }
