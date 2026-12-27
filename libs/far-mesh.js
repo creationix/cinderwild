@@ -59,6 +59,16 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
     quad(4,[x0,y0,z1],[x1,y1,z1],layer,1)
     quad(5,[x0,y0,z0],[x1,y1,z0],layer,1)
   }
+  // One ring of a crown, from radius r at the bottom to s at the top. Few
+  // sides, each turned a little by where it stands, so no two line up.
+  function ring (x,z,r,low,s,high,layer) {
+    const sides = step===16 ? 5 : 6, skin = (layer&63) | (layer&64)<<15 | 2<<16, turn = x*1.7+z*2.3
+    for (let k=0;k<sides;k++) {
+      const at = (j,wide,y,ao) => out.push(x+wide*Math.cos(turn+j*2*Math.PI/sides)+inset,y,z+wide*Math.sin(turn+j*2*Math.PI/sides),skin | ao<<19)
+      if (r) { at(k,r,low,1); at(k,s,high,3); at(k+1,r,low,1) }
+      if (s) { at(k,s,high,3); at(k+1,s,high,3); at(k+1,r,low,1) }
+    }
+  }
   // Slopes: each corner takes the height between the four samples around it.
   const topOf = c => c.h+(c.wet ? -.1 : 1)
   const point = (i,j) => {
@@ -86,6 +96,13 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
     if (i===n-1 || step===4 && i%per===per-1) skirt(1,3,false)
     if (!j || step===4 && j%per===0) skirt(0,1,false)
     if (j===n-1 || step===4 && j%per===per-1) skirt(2,3,true)
+  }
+  // How far the drawn hill is above the real one at a place in the tile, so
+  // that a tree stands on what shows.
+  function seat (a,b,h) {
+    const i = Math.floor(a/step), j = Math.floor(b/step), u = a/step-i, v = b/step-j
+    if (cell(i,j).layer) return 0
+    return (point(i,j)*(1-u)+point(i+1,j)*u)*(1-v)+(point(i,j+1)*(1-u)+point(i+1,j+1)*u)*v-h-1
   }
   const per = 16/step
   for (let cz=0;cz<4;cz++) for (let cx=0;cx<4;cx++) {
@@ -127,15 +144,30 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
       for (let z=0;z<16;z++) for (let x=0;x<16;x++) {
         // Farther off, fewer and stouter trees stand for the forest.
         if (step>4 && ((x*7+z*13)%16)*4>=(step===8 ? 40 : 18)) continue
-        const t = tree(X+x,Z+z)
-        if (!t) continue
-        const a = cx*16+x+.5, b = cz*16+z+.5, layer = t.leaf ? skins[(t.leaf>>5)-1][0] : t.fir ? fir : leaf, stout = step>4 ? 1.35 : 1
+        const found = tree(X+x,Z+z)
+        if (!found) continue
+        const a = cx*16+x+.5, b = cz*16+z+.5, up = soft ? seat(a,b,found.h) : 0
+        const t = { ...found,h:found.h+up,top:found.top+up }
+        const layer = t.leaf ? skins[(t.leaf>>5)-1][0] : t.fir ? fir : leaf, stout = step>4 ? 1.35 : 1
         const tier = (r,low,high) => block(a-r*stout,low,b-r*stout,a+r*stout,high,b+r*stout,layer)
+        const skirt = (r,low,s,high) => ring(a,b,r*stout,low,s*stout,high,layer)
+        // A round crown swells from its foot and closes over at the top.
+        const crown = (r,low,high,wide = .4) => {
+          const y = low+(high-low)*wide
+          skirt(r*.55,low,r*1.15,y)
+          if (step===4) { skirt(r*1.15,y,r*.7,y+(high-y)*.7); skirt(r*.7,y+(high-y)*.7,0,high+.4) }
+          else skirt(r*1.15,y,0,high+.8)
+        }
         if (t.shape && t.shape!=='round' && t.shape!=='fir') {
           const bark = skins[(t.log>>5)-1][0], r = t.shape==='cactus' ? .6 : .5
           if (!t.leaf) { if (step<16) block(a-r,t.h,b-r,a+r,t.top,b+r,bark); continue }
           if (step===4) block(a-r,t.h,b-r,a+r,t.top-1,b+r,bark)
-          if (t.shape==='umbrella') { tier(4,t.top-2,t.top-1); tier(2.8,t.top-1,t.top) }
+          if (soft) {
+            if (t.shape==='umbrella') crown(4.2,t.top-2.2,t.top+.3,.35)
+            else if (t.shape==='palm') crown(2.8,t.top-1,t.top+1,.3)
+            else if (t.shape==='birch') crown(2,t.h+3.5,t.top+.5)
+            else crown(3.7,t.top-3.4,t.top+1)
+          } else if (t.shape==='umbrella') { tier(4,t.top-2,t.top-1); tier(2.8,t.top-1,t.top) }
           else if (t.shape==='palm') { tier(2.6,t.top-1,t.top); tier(1.2,t.top,t.top+1) }
           else if (t.shape==='birch') tier(1.9,t.h+4,t.top)
           else { tier(3.6,t.top-3,t.top-1); tier(2.4,t.top-1,t.top+1) }
@@ -145,7 +177,12 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
         const trunk = step===4 || t.giant
         if (trunk) { const r = t.giant ? 1.5 : .5; block(a-r,t.h,b-r,a+r,t.h+(t.giant ? 9 : 3),b+r,log) }
         const from = t.h+(t.giant ? 9 : trunk ? 3 : 1), tall = t.top+1-from
-        if (t.giant) {
+        if (soft) {
+          // Needles hang in skirts, each tucked under the one above.
+          const parts = t.giant ? [[6.4,0,2.6,.42],[4.7,.34,1.6,.74],[2.9,.66,0,1]] : [[3,0,1.1,.6],[2.1,.45,0,1.05]]
+          if (t.giant || t.fir) for (const [r,low,s,high] of step===16 && !t.giant ? [[2.8,0,0,1.05]] : parts) skirt(r,from+tall*low,s,from+tall*high)
+          else crown(2.5,from,t.top+1)
+        } else if (t.giant) {
           tier(5.5,from,from+tall*.4)
           tier(3.6,from+tall*.4,from+tall*.75)
           tier(1.6,from+tall*.75,t.top+1)
