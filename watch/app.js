@@ -37,7 +37,7 @@ async function watch (code) {
         !(info.type==='craft-view' || (!subject && info.type==='craft-build')) ||
         !session.members.has(info.host)) {
       session.close()
-      get('#error').textContent = info?.follow ? roomError('left') : 'Ask the host to update Craft for 3D watching.'
+      get('#error').textContent = info?.follow ? roomError('left') : 'Ask the host to update Cinderwild for 3D watching.'
       return
     }
     room = session

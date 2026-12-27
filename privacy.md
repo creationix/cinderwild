@@ -1,12 +1,12 @@
 # Privacy
 
-Craft is made by Tim Caswell at revision.studio. This page says what Craft
-sends, when, how long it is kept and how to stop it. Craft has no ads and no
+Cinderwild is made by Tim Caswell at revision.studio. This page says what Cinderwild
+sends, when, how long it is kept and how to stop it. Cinderwild has no ads and no
 outside analytics.
 
 ## Play data
 
-Craft can send Tim a short summary of each game, to fix and balance it.
+Cinderwild can send Tim a short summary of each game, to fix and balance it.
 
 - What it holds: how long you played, quest progress, fights, deaths, how far
   you went, how many blocks you placed, places found and lost, badges, the
@@ -34,7 +34,7 @@ limit yet.
 Worlds you build stay on your device, and so do players you make without
 signing in.
 
-You can play without signing in. If you sign in, Craft keeps these on its
+You can play without signing in. If you sign in, Cinderwild keeps these on its
 server so they work on your other devices:
 
 - an account number from Revision, which runs the sign-in
@@ -45,8 +45,8 @@ server so they work on your other devices:
   game about a minute after it ends
 
 These have no time limit. Revision keeps your devices and friends, for all
-of Tim's games: you can remove them at app.revision.studio. Craft only asks
-Revision which of your friends play Craft too, to show them your games.
+of Tim's games: you can remove them at app.revision.studio. Cinderwild only asks
+Revision which of your friends play Cinderwild too, to show them your games.
 
 When you play together, the other players see your player's name, look,
 position and what you do. Use a nickname. Anyone with a game's code can join
@@ -54,4 +54,4 @@ or watch it.
 
 ## Changes
 
-This page changes in the same update as anything Craft sends.
+This page changes in the same update as anything Cinderwild sends.

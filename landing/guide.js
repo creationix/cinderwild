@@ -21,6 +21,8 @@
       const result = await fetch('/')
       const page = new DOMParser().parseFromString(await result.text(), 'text/html')
       if (!result.ok || !page.getElementById('story')) throw Error()
+      // Its script doesn't run here, so the title picture would be an empty link.
+      page.querySelector('.title')?.remove()
       loading.replaceWith(...page.querySelectorAll('body > header,body > main,body > footer'))
     } catch {
       loading.querySelector('p').textContent = 'Guide unavailable. Reconnect and try again.'

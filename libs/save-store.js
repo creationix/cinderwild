@@ -48,7 +48,7 @@ export async function saveStore (prefix, keys, notify) {
     function delayed () {
       for (const name of batch) pending.add(name)
       failed = true
-      notify('Save delayed on this device. Keep playing here while Craft retries. Check free space.')
+      notify('Save delayed on this device. Keep playing here while Cinderwild retries. Check free space.')
       if (!retry) retry = setTimeout(()=>{ retry = null; commit() },2000)
     }
     try {

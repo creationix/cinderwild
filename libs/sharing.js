@@ -48,8 +48,8 @@ export const sharing = {
 }
 
 const words = 'Sends quest progress, fights, deaths, how fast the game ran, errors and the game’s version, with no name or account.'
-export const explain = () => (sharing.channel==='web' ? 'Craft tells Tim, who makes it, how each game went. ' :
-  'Share how your games go with Tim, who makes Craft. ')+words
+export const explain = () => (sharing.channel==='web' ? 'Cinderwild tells Tim, who makes it, how each game went. ' :
+  'Share how your games go with Tim, who makes Cinderwild. ')+words
 // A switch for the pause menu, the lobby and the offline menu.
 export function sharingSwitch (button) {
   const show = () => {

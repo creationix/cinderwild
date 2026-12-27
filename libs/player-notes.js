@@ -37,7 +37,7 @@ export function feedbackForm (root, play = () => {}) {
   root.innerHTML = '<div class="stars" role="group" aria-label="Rating, 1 to 5 stars"></div>'+
     '<div class="picks" role="group" aria-label="What was it like?"></div>'+
     '<button type="button" class="send">Send to Tim</button><p role="status"></p>'+
-    '<small>Goes to Tim, who makes Craft, with the game’s version.</small>'
+    '<small>Goes to Tim, who makes Cinderwild, with the game’s version.</small>'
   const stars = root.querySelector('.stars'), answers = root.querySelector('.picks')
   const send = root.querySelector('.send'), status = root.querySelector('[role=status]')
   let rating = 0

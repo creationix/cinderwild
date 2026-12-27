@@ -1,15 +1,17 @@
-# Craft
+# Cinderwild
 
-Craft is a voxel sandbox and adventure game for browsers and WebXR.
+Cinderwild, called Craft until December 2026, is a voxel sandbox and adventure game for browsers and WebXR.
 
 **Returning to development?** Start with the [handoff and prioritized tasks](dev/README.md) in the repository. It includes the two-browser high-drop test.
 
 Chunk meshing is compiled from Encantis (`libs/mesh.ents`) to `libs/mesh.wasm`. Rebuild it with `sh dev/mesh.sh`, which pins the Encantis version (0.9.0).
 
-Revision serves `master` from the `revision` remote at https://craft.revision.site/.
+Revision serves `master` from the `revision` remote at https://cinderwild.com/ and
+https://craft.revision.site/. Stored names, the project's slug and the `craft` seed
+keep the old name.
 
 The public page at `/` links to the player lobby at `/app/`. Install
-Craft there and wait for **Ready offline** before disconnecting.
+Cinderwild there and wait for **Ready offline** before disconnecting.
 Revision caches the game, including the worker, WebAssembly and textures.
 Solo play uses local saves. Sign-in, sharing and multiplayer need a connection.
 Where immersive VR is available the lobby shows a **VR mode** button. It starts
@@ -169,9 +171,9 @@ shadows off. XR defaults to low when enabled. Try `&shadows=off`,
 
 Pause → Send feedback, or Send feedback in the lobby, sends answers
 to pick and a rating of one to five stars to Tim’s inbox through Revision’s
-`/_revision/feedback.js`. Craft keeps no table of its own. The offline
+`/_revision/feedback.js`. Cinderwild keeps no table of its own. The offline
 package posts the same request to craft.revision.site and needs a
-connection. After the sky is restored, a Rate Craft button shows for a
+connection. After the sky is restored, a Rate Cinderwild button shows for a
 minute once the fireworks end. There is no text box,
 because children play this. Written feedback goes through
 https://testers.revision.site/. The lobby shows Tim’s answers the next time
@@ -248,7 +250,7 @@ Survival reach is five blocks from your eyes for mining, placement and interacti
 
 Use WASD to move and Ctrl to sprint. Press F or choose Fullscreen
 from the pause menu to enter game fullscreen. In supported browsers
-Craft then captures W so Ctrl+W can sprint without closing the tab.
+Cinderwild then captures W so Ctrl+W can sprint without closing the tab.
 Exit fullscreen to restore the browser shortcut. Press Space to jump or hold Shift to
 sneak along ledges. Double-tap Space to toggle flight when available.
 In flight, hold Space to rise or Shift to descend. All movement respects solid
@@ -340,7 +342,7 @@ Builds, inventory and position use IndexedDB. Existing local saves move when ope
 The game saves your position, velocity, flight, view, hotbar, health, burn
 and breath timers, time of day, mode, collected blocks, gems and equipped
 gear. When a signed-in or paired player joins someone else's Playground,
-Craft saves their character and inventory together on Revision every 1.5
+Cinderwild saves their character and inventory together on Revision every 1.5
 seconds when changed, and on leaving. Choose the same player and join that
 host's world to resume on another device. Only the most recent session can
 save that character in that world. The host's builds stay on the host device.
@@ -667,7 +669,7 @@ Sign in with Revision on a phone or laptop. On a TV, a tablet or anything
 else that can't sign in, choose **Sign in with a phone** in the lobby. It
 shows a code: scan it with a signed-in phone, or type it at
 app.revision.studio/devices/approve, and approve the device as a guest.
-Craft lets guest devices in (`"guests": true` in `revision-config.json`).
+Cinderwild lets guest devices in (`"guests": true` in `revision-config.json`).
 
 A guest device plays as the account and manages nothing. It can select,
 rename and dress the account's players, host, play, watch and carry a
@@ -683,7 +685,7 @@ choose Add player to create a profile or select an existing player. Each
 tab remembers who is playing. On a new device, accounts with several
 players open the picker. New tabs start with the device’s last choice.
 Choose Edit avatar to change a nickname, jacket, trim, headwear or backpack.
-An account new to Craft starts with Pip, Sol and Kit.
+An account new to Cinderwild starts with Pip, Sol and Kit.
 
 For a family game, start a Playground on one device. On the others, select
 different players and choose Play or Watch beside the host under Family & friends.
@@ -693,15 +695,15 @@ hosted world. Signed-out guest progress stays on the device. The host provides
 the shared world. Offline-only games stay local. Online family discovery works across networks.
 
 Friends pair on app.revision.studio, under Friends: one shows a code and the
-other scans it. Either can end it there, which stops discovery. Craft lists
-a friend once they have played Craft too, by their first player's name.
+other scans it. Either can end it there, which stops discovery. Cinderwild lists
+a friend once they have played Cinderwild too, by their first player's name.
 Previously shared room codes remain usable until that session ends.
 
 Family & friends lists your own sessions and paired friends’ sessions. Each
 hosted Playground offers Play and Watch. Play follows the lobby’s VR mode. A guest’s own perspective
 offers Watch only. The game list refreshes every
 five seconds and entries expire after a minute without a heartbeat.
-Craft's server code is Verso, in `_server/`: players, character saves in
+Cinderwild's server code is Verso, in `_server/`: players, character saves in
 hosted worlds, live game listings and shared play summaries. Revision keeps
 the account, its devices and its friends. Solo and host saves stay in browser storage.
 Preview and production have separate sign-ins and databases.

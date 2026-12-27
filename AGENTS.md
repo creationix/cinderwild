@@ -45,7 +45,9 @@ Fetch only relevant guides with `curl -fsSL` before the work.
 - https://revision.studio/usage/changes.md for recent changes since your last check.
 - https://revision.studio/usage/all.md for the full reference on request.
 
-## Craft
+## Cinderwild
+
+The game was called Craft until December 2026. Its page is https://cinderwild.com/. The slug, stored names and the `craft` seed keep the old name, and so do the crafting menu's labels.
 
 Revision slug: `craft`. Keep serving from the repository root: `/`, `/fly/`, `/xr/`, `/libs/`, `/imgs/`, `/vendor/`.
 
