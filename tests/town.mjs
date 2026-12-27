@@ -207,11 +207,13 @@ assert.match(chat.current.line,/The letter is for \w+ the scout, at a watchtower
 assert.deepEqual(town.lead(),{title:'Letter for '+town.call(1).split(' ')[0],p:[10,9,145]})
 assert.match(town.action('letter',0),/Deliver the letter you carry first/)
 assert.match(town.action('deliver',0),/someone else/)
-// The tower is blown up on the way. The letter moves on to the next
-// scout, and a lost mill sends the story to the next farmer.
+// A blast at the tower leaves the scout beside it. When the scout is gone,
+// the letter moves on to the next, and a farmer's death moves the story.
 town.disaster([10,9,140],4,'blast')
+assert.match(town.address(),/125m away/)
+town.fallen({place:town.find(1)})
 assert.match(town.address(),/at a watchtower, 126m away at X -110, Z -10/)
-town.disaster([140,9,10],4,'blast')
+town.fallen({place:town.find(2)})
 assert.match(town.locate(2),/257m away at X 270, Z 10/)
 assert.equal(town.shared.lost.length,2)
 visit(1)

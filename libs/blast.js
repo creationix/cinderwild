@@ -147,6 +147,7 @@ export function makeBlast (world, sound = () => {}) {
     if (guest!==undefined) world.publish?.()
     splash.blast(center,radius,liquids.blast(center,radius),now)
     game.town?.disaster(center,radius)
+    game.town?.homes.blast(center,radius)
     game.regrow?.blast(center,radius,now)
     fire.blast(center,radius,now,style==='rock' || style==='ice')
     detonate(p,now,radius,!impact || guest!==undefined || !!style,style)
@@ -183,7 +184,7 @@ export function makeBlast (world, sound = () => {}) {
     }
   }
   const pendingMines = new Map()
-  const game = { booms, loosen, wonders, wonder, show, stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
+  const game = { booms, loosen, wonders, wonder, show, stairAt:world.solid.step, piles:[], confirmMine, apply, blame, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
     // A guest asks the host to change the world. Everyone else changes it here.
     get guest () { return !!this.coop && !this.coop.hosting },
     // One figure for the fire of a comet fall or of fast flight.
@@ -257,6 +258,11 @@ export function makeBlast (world, sound = () => {}) {
   function occupied (x, y, z) {
     return world.solid(x, y, z) || charges.some(c => !c.sweep && c.p[0] === x && c.p[1] === y && c.p[2] === z)
   }
+  // Who did it, for the people whose homes these are. `id` is a guest.
+  function blame (op,p,a,b,id) {
+    if (op==='place') game.town?.homes.built(p,id)
+    else if (op==='mine' || op==='impact' || op==='light' || op==='fire' || op==='pour' && a==='lava') game.town?.homes.deed(p,id)
+  }
   // Only the host runs chain reactions, fire and fluid simulation.
   function apply (op, p, a, b) {
     const [x,y,z] = p
@@ -291,6 +297,7 @@ export function makeBlast (world, sound = () => {}) {
     }
   }
   function command (...args) {
+    if (!game.guest) blame(...args)
     if (game.coop) game.coop.command(...args)
     else apply(...args)
   }
@@ -321,6 +328,7 @@ export function makeBlast (world, sound = () => {}) {
     game.preview = null
     if (!input?.mine) interacting = false
     game.now = now
+    game.eye = eye
     if (!game.guest) stores?.refresh(now,feet,game.coop?.players)
     volley.update(now,feet,eye)
     if (landing && !(now<game.soft) && !mobs.stats.respawn && !liquids.underwater(landing.wetCheck)) {

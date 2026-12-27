@@ -183,6 +183,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       flashAt([x+.5,y+1,z+.5])
       embers.push({p:[x,y,z],until:now+8000})
       if (embers.length>8) embers.shift()
+      game.town?.homes.deed([x,y,z],undefined,true)
       game.explode([x,y,z],now,2,true,undefined,'fire')
       return [x,y,z]
     }
@@ -241,6 +242,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
         const k = kindAt(x,y,z)
         if (k<0 || k===undefined) continue
         if (natural.has(k)) break
+        if (!n) game.town?.homes.deed([x,y,z],undefined,true)
         game.volley.clear(x,y,z)
         n++
         left--

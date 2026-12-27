@@ -1,0 +1,119 @@
+import { blocks, foliage, ofKind } from './blocks.js'
+import { index } from './chunk-data.js'
+import { slotY } from './height.js'
+import { aim } from './ray.js'
+
+// Which homes have been wrecked, by whom, and who watched. A record is
+// { by, storm, night, saw, sorry, left, builder, mended }, kept by home.
+// `saw` lists people: a hermit by their place, a resident by village/slot.
+const most = 64, memory = 60000, sight = 40
+const wild = ofKind(foliage+' glowLeaves grass dirt sand snow')
+const personOf = m => m.place ? m.place.key : m.town && m.town.key+'/'+m.resident
+
+export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
+  const shapes = new Map(), watch = new Map()
+  let records = {}, deeds = [], next = 0
+  // The blocks a home was built with. What fills them now says how much stands.
+  function shape (home) {
+    let list = shapes.get(home.key)
+    if (list || typeof gen!=='function') return list || []
+    list = []
+    const { x,y,z,r,tall } = home
+    for (let cx=(x-r)>>4;cx<=(x+r)>>4;cx++) for (let cz=(z-r)>>4;cz<=(z+r)>>4;cz++) {
+      const data = gen(cx,cz,[],[],[],[])
+      for (let i=index(0,y,0);i<data.length;i++) {
+        if (!data[i] || wild.has((data[i]>>5)-1)) continue
+        const a = cx*16+(i&15), b = slotY(i), c = cz*16+(i>>4&15)
+        if (b>=y && b<y+tall && Math.max(Math.abs(a-x),Math.abs(c-z))<=r) list.push([a,b,c])
+      }
+    }
+    if (shapes.size>=32) shapes.clear()
+    shapes.set(home.key,list)
+    return list
+  }
+  // How much of the first building stands, and how much building there is now.
+  function standing (home) {
+    const list = shape(home), { x,y,z,r,tall } = home
+    if (!list.length || ![[-r,-r],[r,-r],[-r,r],[r,r]].every(([a,b]) => world.loaded(x+a,z+b))) return
+    let now = 0
+    for (let a=x-r;a<=x+r;a++) for (let c=z-r;c<=z+r;c++) for (let b=y;b<y+tall;b++) {
+      if (world.solid(a,b,c) && !wild.has(world.kindAt(a,b,c))) now++
+    }
+    return { whole:list.filter(p => world.solid(...p)).length/list.length, built:now/list.length }
+  }
+  const eyeOf = id => (id===undefined ? game.eye : game.coop?.players.get(id)?.eye)
+  const nameOf = id => (id===undefined ? game.look : game.coop?.players.get(id)?.look)?.name || 'Explorer'
+  // Someone awake, near enough and with nothing in the way.
+  function witnesses (eye) {
+    if (!eye) return []
+    return game.mobs.animals.filter(m => {
+      if (m.type!=='villager' || m.dead) return false
+      const way = [eye[0]-m.p[0],eye[1]-m.p[1]-1.5,eye[2]-m.p[2]], far = Math.hypot(...way)
+      return far<sight && (far<1 || !aim([m.p[0],m.p[1]+1.5,m.p[2]],way.map(n => n/far),world.solid,far))
+    }).map(personOf).filter(Boolean)
+  }
+  const reaches = (home,p,r=0) => Math.hypot(home.x-p[0],home.z-p[2])<home.r+6+r && Math.abs(home.y+4-p[1])<home.tall+r
+  // A player is about to change something here, or a storm is. What follows
+  // within a minute, such as a fire or a falling roof, is put down to them.
+  function deed (p,id,storm = false) {
+    const now = game.now ?? 0, list = around(p).filter(h => reaches(h,p))
+    if (!list.length || game.guest) return
+    deeds.push({ p,at:now,storm,by:storm ? undefined : nameOf(id),saw:storm ? [] : witnesses(eyeOf(id)) })
+    if (deeds.length>48) deeds.shift()
+    for (const h of list) watch.set(h.key,{ home:h,until:now+memory })
+  }
+  // One blast sets off the next, and the blame goes with it.
+  function blast (p,r) {
+    const last = deeds.findLast(d => (game.now ?? 0)-d.at<memory && Math.hypot(...d.p.map((v,i) => v-p[i]))<r+12)
+    const list = around(p).filter(h => reaches(h,p,r))
+    if (!list.length || game.guest) return
+    if (last) deeds.push({ ...last,p,at:game.now ?? 0 })
+    for (const h of list) watch.set(h.key,{ home:h,until:(game.now ?? 0)+memory })
+  }
+  function built (p,id) {
+    for (const h of around(p)) if (records[h.key] && reaches(h,p)) records[h.key].builder = nameOf(id)
+  }
+  function assess (home,now,night) {
+    const state = standing(home), old = records[home.key]
+    if (!state) return
+    if (old && !old.mended) {
+      if (state.built<old.left) old.left = state.built
+      // Any walls and roof will do, as long as there are enough of them.
+      if (state.built>=.85 && state.built>=old.left+.2) {
+        old.mended = true
+        changed()
+      }
+    } else if (state.whole<.7 && (!old || state.built<old.left-.2)) {
+      const near = deeds.filter(d => now-d.at<memory && reaches(home,d.p,4)), last = near.at(-1)
+      const saw = [...new Set(near.filter(d => last.by && d.by===last.by).flatMap(d => d.saw))].slice(0,8)
+      const keys = Object.keys(records)
+      if (keys.length>=most) delete records[keys[0]]
+      records[home.key] = { by:last?.by,storm:!!last?.storm,night,saw,left:state.built }
+      wrecked(home,records[home.key])
+      changed()
+    } else if (old) old.left = Math.max(old.left,state.built)
+  }
+  function tick (now,p,night) {
+    if (now<next || game.guest) return
+    next = now+1500
+    deeds = deeds.filter(d => now-d.at<memory)
+    for (const h of around(p)) if (records[h.key] && !records[h.key].mended) watch.set(h.key,{ home:h,until:now+1 })
+    for (const [key,w] of watch) {
+      assess(w.home,now,night)
+      if (now>=w.until) watch.delete(key)
+    }
+  }
+  const text = v => v===undefined || typeof v==='string' && v.length<=40
+  function receive (data) {
+    records = {}
+    if (data && typeof data==='object') for (const [key,r] of Object.entries(data).slice(-most)) {
+      if (r && text(r.by) && text(r.builder) && Array.isArray(r.saw) && r.saw.every(s => typeof s==='string')) records[key] = r
+    }
+  }
+  return { deed,blast,built,tick,receive, reset () { records = {}; deeds = []; watch.clear(); next = 0 },
+    get records () { return records } }
+}
+// What each kind of person misses most, in the order of `villagers`.
+export const losses = ['My hammers are under there somewhere.','Every map I ever drew was on that wall.','My seed for the spring was in the rafters.',
+  'My notebooks were in there. So was the clock.','Forty years of star charts, gone.','The foxes slept under that floor.','My lamps are all broken.',
+  'My cart is fine. The bed I slept in is not.','My oven is cold for the first time in years.','I had a blanket on the loom, nearly done.','The lambs won’t go near what’s left.']

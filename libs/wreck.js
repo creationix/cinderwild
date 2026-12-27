@@ -43,6 +43,7 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
     const x = Math.floor(twister.p[0]+Math.sin(a)*r), z = Math.floor(twister.p[2]+Math.cos(a)*r)
     const found = world.loaded(x,z) && piece(x,z)
     if (!found) return
+    game.town?.homes.deed([x,found.y,z],undefined,true)
     for (const [i,j,k] of found.blocks) game.volley.clear(x+i,found.y+j,z+k)
     const p = [x+.5,found.y+.5,z+.5], dx = p[0]-twister.p[0], dz = p[2]-twister.p[2]
     wrecks.push({ id:++ids,p,way:tumbles,blocks:found.blocks,born:now,time:now,spin:0,turn:.7+random()*.9,

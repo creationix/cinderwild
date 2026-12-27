@@ -1,3 +1,5 @@
+import { losses } from './homes.js'
+
 // Dialogue is a graph of authored questions. Only the selected branch is
 // expanded. Every variable line comes from a local fact or a named speaker.
 // Each row is a kind of person: where they live, title, coat, then lines.
@@ -70,6 +72,8 @@ const solitude={tower:'Not many climb all the way up here.',mill:'Visitors! The 
 // next to the line it answers. A deliberate subject change opens other paths.
 export function conversation (game,view,life) {
   let session
+  // What each person has already said about a wrecked home, by how it stood.
+  const told=new Map()
   function meet (actor) {
     const {town,near}=view()
     const place=actor.place ?? (actor.home?.[0]==='@' ? life.place(actor.home.slice(1)) : undefined)
@@ -82,6 +86,8 @@ export function conversation (game,view,life) {
     const [,role,,friend,memory,habit,myth]=villagers[who]
     const here=place?.key ?? t.key
     const current=session={actor,name,role,history:[]}
+    const person=place ? place.key : t.key+'/'+slot
+    const me=game.look?.name || 'Explorer'
     let encounters=0
     function say (line,replies=[],note='') {
       if (session!==current) return
@@ -116,6 +122,32 @@ export function conversation (game,view,life) {
         say(next.lead,[],life.locate(next.who))
       })])
       say(s.line,answers,game.coop?'Your choice changes the story for everyone.':'')
+    }
+    // The first thing on anyone's mind is the home they lost. What they say
+    // depends on what they saw, and on who is asking.
+    function home (r) {
+      const saw=r.saw.includes(person), teller=r.saw.length && !saw ? life.called(r.saw[0]) : '', you=r.by===me
+      const others=['Can we talk about something else?',opening]
+      const lost=['What did you lose?',()=>say(losses[who],[rebuild,others])]
+      const rebuild=['Can it be rebuilt?',()=>say('Walls and a roof on the same spot. It doesn’t have to look the same. I’d be happy just to be out of the rain.',[others],'Build on the same spot to give '+name+' a home again')]
+      const confess=label=>[label,()=>send('home',place ? 6 : slot,()=>say(saw ? 'Sorry doesn’t keep the rain off. But I heard you.' :
+        'I would have wondered about that for years. Thank you for telling me. I’m still angry.',[rebuild,others]))]
+      if (r.mended) {
+        const line=r.builder!==me ? 'I have a roof over my head again. You never know how much you’ll miss a door.' :
+          you && (r.sorry || r.saw.length) ? 'You broke my home, and you built it back. I didn’t think you would. We’re even.' : 'You rebuilt my home! I didn’t know how to ask. Thank you.'
+        return say(line,[others])
+      }
+      if (r.storm) return say('The storm took my home. I held on to the door until there was only a door.',[lost,rebuild,others])
+      if (r.sorry) return say(you ? 'You said you were sorry. I’m still sleeping under the stars.' :
+        r.by+' wrecked my home, and came to tell me so. That took some nerve.',[lost,rebuild,others])
+      if (saw && you) return say('You! I stood right there and watched you wreck my home. What did I ever do to you?',[confess('I’m sorry.'),
+          ['It was in my way.',()=>say('It was in your way? I lived there!',[confess('You’re right. I’m sorry.'),others])],others])
+      if (saw) return say(r.by+' wrecked my home. I saw the whole thing. Keep an eye on that one.',[lost,rebuild,others])
+      if (teller && you) return say('My home is in pieces, and '+teller+' says it was you. Is that true?',[confess('It’s true. I’m sorry.'),
+        ['It wasn’t me.',()=>say(teller+' has never lied to me. I can’t say the same for you.',[confess('All right. It was me.'),others])],others])
+      if (teller) return say('My home is in pieces. '+teller+' saw '+r.by+' do it. I hope '+r.by+' stays far away from me.',[lost,rebuild,others])
+      say((r.night ? 'I woke up with the walls coming down around me.' : 'I came back to find my home in pieces.')+' Nobody saw who did it. Did you?',[
+        you ? confess('It was me. I’m sorry.') : lost,['I didn’t see anything.',()=>say('Then I’ll keep asking. Somebody must have seen something.',[rebuild,others])],others])
     }
     function favor () {
       const {favor:f}=view()
@@ -170,13 +202,14 @@ export function conversation (game,view,life) {
       ])
     }
     function about () {
+      const r=life.homeOf(person), ruined=r && !r.mended
       const replies=[
-        ['Who are you close to?',()=>say('That would be '+friend+'. '+memory)],
+        ruined ? ['What happened to your home?',()=>home(r)] : ['Who are you close to?',()=>say('That would be '+friend+'. '+memory)],
         ['Ever seen anything strange?',()=>say(myth,[['Tell me about the bell.',bell]])]
       ]
       if (t) replies.push(['What’s the latest news?',()=>say(t.news[slot%t.news.length] || 'It’s quiet today. Everyone is busy building.',
         [['I can help with supplies.',work]])])
-      say(habit,replies)
+      say(ruined ? losses[who]+' It’s hard to think about anything else.' : habit,replies)
     }
     function travel () {
       say('The roads are quiet, but keep an eye out for monsters.',[
@@ -191,14 +224,28 @@ export function conversation (game,view,life) {
       const [warning,dodge,tip]=hints[(who+encounters++)%hints.length]
       say(warning,[['How do I stay safe?',()=>say(dodge+' '+tip,[['Teach me about another monster.',fight]])]])
     }
-    const story=game.town.story()
-    const f=t && view().favor
-    if (life.letter?.to===here) deliver()
-    else if (f && f.who===slot && (f.ready || !story.answers || story.who!==who)) favor()
-    else if (story.answers && (story.who===who || t===life.first)) bell(story)
-    else say((place ? solitude[place.kind]+' ' : '')+'I’m '+name+', the '+role.toLowerCase()+(t ? ' here in '+t.name : '')+'.',[
-      ['I’m looking for work.',work],['Tell me about yourself.',about],['I’m planning a trip.',travel]
-    ])
+    function opening () {
+      const story=game.town.story()
+      const f=t && view().favor
+      if (life.letter?.to===here) deliver()
+      else if (f && f.who===slot && (f.ready || !story.answers || story.who!==who)) favor()
+      else if (story.answers && (story.who===who || t===life.first)) bell(story)
+      else say((place ? solitude[place.kind]+' ' : '')+'I’m '+name+', the '+role.toLowerCase()+(t ? ' here in '+t.name : '')+'.',[
+        ['I’m looking for work.',work],['Tell me about yourself.',about],['I’m planning a trip.',travel]
+      ])
+    }
+    // They bring it up once, and again when something about it has changed.
+    const r=life.homeOf(person), other=life.witnessed(person,me)
+    const news=r ? [me,r.by,r.sorry,r.mended,r.storm].join() : other && 'saw '+other
+    if (!news || told.get(person)===news) opening()
+    else {
+      told.set(person,news)
+      if (r) home(r)
+      else say('I saw what you did to '+other+'’s home. People here talk, you know.',[
+        ['I’ll put it right.',()=>say('Tell that to '+other+', not to me.',[['Can we talk about something else?',opening]])],
+        ['Mind your own business.',()=>say('It’s a small place. Everything is my business.',[['Can we talk about something else?',opening]])]
+      ])
+    }
     return current
   }
   function choose (i) {

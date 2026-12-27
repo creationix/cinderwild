@@ -3,6 +3,7 @@ import { advanceBell, bellScene } from './bell.js'
 import { blocks } from './blocks.js'
 import { villagers, households, hermits, nameOf, projects, supplies, costText, request, conversation } from './council.js'
 import { atlas, hash, placeKinds } from './places.js'
+import { makeHomes } from './homes.js'
 
 const front=['Hearth','Rowan','Mist','Copper','Fox','Cloud','Star','West','Amber','Birch','Clover','Dawn',
   'Elder','Fern','Heron','Juniper','Kestrel','Linden','Maple','Otter','Quarry','Raven','Thistle','Willow']
@@ -46,7 +47,7 @@ export function settlementLife (game,world,gen) {
   const flat=(a,p)=>Math.hypot(a.x-p[0],a.z-p[2])
   function update () { dirty=true;version++;memo.clear() }
   function save () {
-    if (dirty && !game.guest) persist?.({towns,lost,letter,sent})
+    if (dirty && !game.guest) persist?.({towns,lost,letter,sent,homes:homes.records})
     dirty=false
   }
   function reset () {
@@ -55,7 +56,45 @@ export function settlementLife (game,world,gen) {
     letter=null
     next=nextGuard=nextDim=selected=sent=0
     pending=undefined
+    homes.reset()
     update()
+  }
+  const cottages=t=>{
+    if (!doors.has(t.key)) doors.set(t.key,gen.homes?.(t.x,t.z) || [])
+    return doors.get(t.key)
+  }
+  // The homes near a point, each with the people who live there. Six
+  // residents may share five cottages.
+  const homes=makeHomes(game,world,gen,{changed:update,around(p) {
+    const list=places.near(p,48).filter(v=>v.kind!=='village' && v.kind!=='cave' && !gone(v.key))
+      .map(v=>({key:v.key,x:v.x,y:v.y,z:v.z,r:6,tall:16,people:[v.key]}))
+    for (const t of towns) if (alive(t) && flat(t,p)<64) cottages(t).forEach((s,k,all)=>list.push({key:t.key+'#'+k,x:s.x,y:s.y+1,z:s.z,r:5,tall:10,
+      people:households.map((_,i)=>i).filter(i=>i%all.length===k && !t.gone.includes(i)).map(i=>t.key+'/'+i)}))
+    return list
+  },wrecked(home,r) {
+    const names=home.people.map(called)
+    if (!names.length) return
+    const t=townAt(home.key.split('#')[0]), whose=names.join(' and ')+'’s home', seen=r.saw.length ? called(r.saw[0]) : ''
+    if (t) remember(t,whose+(r.storm ? ' was lost to the storm.' : ' was wrecked. '+(seen ? seen+' saw '+r.by+' do it.' : 'Nobody saw who did it.')))
+    if (r.by) gear.notice(whose+' is wrecked · '+(seen ? seen+' saw '+(r.by===identity() ? 'you' : r.by) : 'Nobody saw'),game.now)
+  }})
+  // A person's name from their place, or from their village and household.
+  const called=id=>{
+    const [key,slot]=id.split('/')
+    return personAt(key,Number(slot || 0))
+  }
+  const homeOf=id=>{
+    const [key,slot]=id.split('/'), t=slot && townAt(key)
+    return homes.records[t ? key+'#'+slot%cottages(t).length : key]
+  }
+  // The wrecked home of someone else that this person watched a player ruin.
+  function witnessed (id,name) {
+    const found=Object.entries(homes.records).find(([,r])=>r.by===name && !r.mended && !r.sorry && r.saw.includes(id) && r!==homeOf(id))
+    if (!found) return
+    const [key,k]=found[0].split('#'), t=townAt(key)
+    if (k===undefined) return called(key)
+    const slot=t ? [0,1,2,3,4,5].find(i=>i%cottages(t).length===+k && !t.gone.includes(i)) : undefined
+    if (slot!==undefined) return called(key+'/'+slot)
   }
   reset()
   function townName (key) {
@@ -172,7 +211,7 @@ export function settlementLife (game,world,gen) {
     if (place) return {title:(s.ready?'Talk to ':'Find ')+nameAt(place,s.who)+' the '+title(s.who),p:place.stand}
   }
   const chat=conversation(game,view,{name,call,locate,resident,routes,address,neighbors,place:byKey,
-    get letter(){return letter},get first(){return towns[0]}})
+    homeOf,witnessed,called,get letter(){return letter},get first(){return towns[0]}})
   // A letter never waits on someone who is gone. It goes to the next
   // person of the same kind.
   function reroute (key) {
@@ -218,8 +257,7 @@ export function settlementLife (game,world,gen) {
     if (m.place) return [m.place.stand[0]+.5,m.place.stand[2]+.5]
     const {town:t,resident:i}=m
     if (hour<12) {
-      if (!doors.has(t.key)) doors.set(t.key,gen.homes?.(t.x,t.z) || [])
-      const list=doors.get(t.key)
+      const list=cottages(t)
       const s=list[i%list.length]
       if (s) return [s.x+[0,5,0,-5][s.turn],s.z+[5,0,-5,0][s.turn]]
     }
@@ -245,6 +283,7 @@ export function settlementLife (game,world,gen) {
     feet=p;hour=h
     if (now<next) return
     next=now+500
+    homes.tick(now,p,h<6 || h>=18)
     if (!game.guest) {
       // Limit site lookups to one explorer per check, including guests.
       const peers=game.coop?.players
@@ -290,8 +329,9 @@ export function settlementLife (game,world,gen) {
       // The starter village of older worlds sits beside its own powder.
       if (alive(t) && range(t,p)<r+1 && (open || t!==towns[0])) lose(t.key)
     }
+    // A hermit stays beside a wrecked home. A vault that caves in has no beside.
     for (const place of places.near(p,r+2)) {
-      if (place.kind!=='village' && Math.hypot(place.x-p[0],place.y-p[1],place.z-p[2])<r+1) {
+      if (place.kind==='cave' && Math.hypot(place.x-p[0],place.y-p[1],place.z-p[2])<r+1) {
         lose(place.key,personAt(place.key,0)+' the '+title(hermits[place.kind])+' has moved away')
       }
     }
@@ -343,6 +383,14 @@ export function settlementLife (game,world,gen) {
       if (from) from.letters++
       if (here) remember(here,name+' brought a letter up the road.')
       result='Letter delivered · +2 gems'
+    } else if (op==='home') {
+      // Owning up to it, to a resident by their slot or to a hermit nearby.
+      const t=towns[id], place=around(p).find(v=>v.kind!=='village')
+      const who=n<6 ? t && range(t,p)<36 && t.key+'/'+n : place?.key
+      const r=who && homeOf(who)
+      if (!r || r.by!==name) return 'That isn’t yours to answer for'
+      r.sorry=true
+      result='You told '+called(who)+' the truth'
     } else {
       const t=towns[id]
       if (!Number.isInteger(id) || !alive(t) || range(t,p)>=36) return 'Visit the town first'
@@ -395,10 +443,10 @@ export function settlementLife (game,world,gen) {
     return text
   }
   function action (op,n,respond) {
-    const roaming=op==='bell' || op==='letter' || op==='deliver'
+    const roaming=op!=='favor' && op!=='supply'
     if (!roaming && !view().near) return 'Visit the town first'
     if (pending && performance.now()-pending.at<5000) return 'Waiting for the council'
-    if (!gear.survival) return 'Switch to Survival to help'
+    if (!gear.survival && op!=='home') return 'Switch to Survival to help'
     const cost=op==='supply' && supplies[n][1]
     if (cost && Object.entries(cost).some(([k,v])=>!(gear.stats[k]>=v))) return 'Bring '+costText(cost)
     pending={respond,cost,ticket:++ticket,at:performance.now()}
@@ -429,7 +477,7 @@ export function settlementLife (game,world,gen) {
   }
   const sound=t=>t && [t.x,t.y,t.z].every(Number.isFinite) && [0,1,2,3,4].includes(t.level) &&
     typeof t.name==='string' && [t.path,t.news,t.gone].every(Array.isArray)
-  const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,
+  const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,
     market:open ? null : [13,9,15],
     bind(data,write) {
       persist=write
@@ -438,6 +486,7 @@ export function settlementLife (game,world,gen) {
       lost=data.lost||[]
       letter=data.letter||null
       sent=data.sent||0
+      homes.receive(data.homes)
       memo.clear()
     },
     receive(data) {
@@ -445,6 +494,7 @@ export function settlementLife (game,world,gen) {
       if (!Array.isArray(list) || list.length>limit || !(list.length || open) || !list.every(sound)) return
       towns=list.map(tidy)
       if (!Array.isArray(data)) {
+        homes.receive(data.homes)
         lost=Array.isArray(data.lost) ? data.lost.filter(k=>typeof k==='string').slice(-256) : []
         const mail=data.letter
         letter=mail && typeof mail.to==='string' && typeof mail.from==='string' ? {to:mail.to,from:mail.from} : null
@@ -452,7 +502,7 @@ export function settlementLife (game,world,gen) {
       memo.clear()
       gear.version++
     },
-    get shared(){return {towns,lost,letter}},get letter(){return letter},get sent(){return sent},
+    get shared(){return {towns,lost,letter,homes:homes.records}},get letter(){return letter},get sent(){return sent},
     get version(){return version},get towns(){return towns}}
   return api
 }

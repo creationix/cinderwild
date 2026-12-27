@@ -143,7 +143,14 @@ distance and coordinates. Cave directions give the entrance and the depth.
 Anyone can also hand you a letter for the next village or for someone who
 lives alone. Delivering it pays two gems and they offer a reply to carry on.
 
-A home is abandoned when its person dies or a blast reaches it. A village
+People talk about a wrecked home, their own or a neighbor's. Losing 30% of its
+blocks wrecks it, whatever did it. `libs/homes.js` puts it down to the player
+who last acted there within a minute, or to the storm, and keeps who had a
+clear view of them. The owner confronts someone they saw, repeats what a
+neighbor saw, or asks who did it. You can own up, or build walls and a roof on
+the same spot. Run `node tests/homes.mjs`.
+
+A home is abandoned when its person dies or its ground is gone. A village
 empties when a blast reaches its square or its last resident dies. Story,
 the arrow and any letter then move to the next such place further out.
 The starter village of an older world survives blasts in its square.

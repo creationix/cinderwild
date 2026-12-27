@@ -258,6 +258,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   function strike ({id,p,near,home},owner) {
     const spell = launcher(id), now = game.now
     if (!spell) return
+    game.town?.homes.deed(p,owner)
     if (spell.does!=='pierce' && inRealm(p[0])) return void mobs.charm(near,2.5+(spell.r || 1)*.4,now)
     const m = home!==undefined && mobs.animals.find(a=>a.home===home && a.hostile && !a.dead)
     if (m) {

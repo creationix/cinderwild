@@ -369,7 +369,7 @@ export async function connect (code, seed, observer, shared = true, open = false
         const {id:index,op,n,ticket}=data.council
         if (!Number.isSafeInteger(ticket) || ticket<1 || !Number.isInteger(index) || ticket<=(tickets.get(id)||0)) return
         tickets.set(id,ticket)
-        const result=!peer.survival ? 'Switch to Survival' :
+        const result=!peer.survival && op!=='home' ? 'Switch to Survival' :
           game.town.decide(index,op,n,peer.feet,peer.look?.name||'Explorer')
         room.send(id,{councilReply:{ticket,...(typeof result==='string'?{error:result}:result)},towns:game.town.shared})
       } else if (typeof data.attack==='string' && peer) {
@@ -386,7 +386,10 @@ export async function connect (code, seed, observer, shared = true, open = false
       } else if (data.op && (data.op==='impact' ? impactCell : cell)(data.p)) {
         if (data.op === 'impact' && !validImpact(data.a)) return
         const player = players.get(id)
-        if (player && Math.hypot(...data.p.map((n,i) => n-player.eye[i])) < 27) command(data.op, data.p, data.a, data.op==='impact' ? id : data.b)
+        if (player && Math.hypot(...data.p.map((n,i) => n-player.eye[i])) < 27) {
+          game.blame?.(data.op,data.p,data.a,data.b,id)
+          command(data.op, data.p, data.a, data.op==='impact' ? id : data.b)
+        }
       }
     } else if (id === host) {
       if (!observer && synced) {
