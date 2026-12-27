@@ -167,13 +167,11 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     if (!shot.mine) return
     cast({id:spell.id,p,near,home:m?.home})
     if (spell.next) {
-      // Fall from as high as the open space above allows.
-      const at = [near[0]+.5,near[1]+.5,near[2]+.5]
-      const roof = aim(at,[0,1,0],solid,40)
-      const height = Math.max(1,Math.min(38,roof ? roof.near[1]-near[1] : 38))
-      const lean = roof ? 0 : 9
-      const line = [-lean,-height,-lean*.5], length = Math.hypot(...line)
-      launch(spell.next,[at[0]-line[0],at[1]-line[1],at[2]-line[2]],line.map(n=>n/length),true)
+      // It always falls from the open sky, and hits whatever is in the way.
+      const at = [near[0]+.5,near[1]+.5,near[2]+.5], x = at[0]+9, z = at[2]+4.5
+      const top = Math.max(near[1]+38,(world.roof?.(Math.floor(x),Math.floor(z)) ?? 0)+12)
+      const line = [-9,at[1]-top,-4.5], length = Math.hypot(...line)
+      launch(spell.next,[x,top,z],line.map(n=>n/length),true)
     }
   }
 
