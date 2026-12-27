@@ -38,12 +38,12 @@ export const choices = [...parts, ...recipes,
   { id:'mode', name:'Game mode', effect:'Switch between Creative and Survival', icon:'🌎', cost:{} }
 ]
 const wood = new Set([blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.bookshelf,
-  blocks.craftingTable, blocks.barrel, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair, blocks.loom, blocks.musicBox, blocks.moonwood].map(b => b.index))
-const stone = new Set([blocks.stone, blocks.sandstone, blocks.limestone, blocks.shale, blocks.marble, blocks.granite, blocks.gabbro,
+  blocks.craftingTable, blocks.barrel, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair, blocks.loom, blocks.musicBox, blocks.moonwood, blocks.birch].map(b => b.index))
+const stone = new Set([blocks.stone, blocks.sandstone, blocks.redRock, blocks.magma, blocks.limestone, blocks.shale, blocks.marble, blocks.granite, blocks.gabbro,
   blocks.stoneBrick, blocks.mossBrick, blocks.slateBrick, blocks.basalt, blocks.cobblestone, blocks.furnace, blocks.furnaceOn].map(b => b.index))
 const baseResource = kind => wood.has(kind) ? 'wood' : stone.has(kind) ? 'stone' : null
 const resources = new Map(materials.map(({name,kind})=>[name,
-  baseResource(kind) || (['Leaves','Fir','Hay','Glow leaves'].includes(name) ? 'fiber' :
+  baseResource(kind) || (['Leaves','Fir','Hay','Glow leaves','Amber leaves','Scarlet leaves','Blossom','Cactus'].includes(name) ? 'fiber' :
   ['Copper','Patina'].includes(name) ? 'copper' :
   ['Sand','Crystal'].includes(name) ? name.toLowerCase() : null)]))
 for (const part of parts) resources.set(part.name,part.id)

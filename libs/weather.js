@@ -1,4 +1,4 @@
-import { blocks } from './blocks.js'
+import { blocks, turf, foliage as leafy } from './blocks.js'
 import { tall } from './twister.js'
 import { makeWreck } from './wreck.js'
 import { makeForecast, kinds } from './forecast.js'
@@ -6,11 +6,11 @@ import { findStreams } from './streams.js'
 import { inRealm } from './realm-place.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
-const rock = set('stone limestone shale marble granite gabbro basalt sandstone')
-const soil = set('grass dirt sand')
+const rock = set('stone limestone shale marble granite gabbro basalt sandstone redRock magma')
+const soil = set(turf+' dirt sand redSand ash')
 const natural = new Set([...rock,...soil,...set('snow ice crystal treasure')])
-const foliage = set('leaves fir')
-const tree = set('leaves fir oakLog spruce')
+const foliage = set(leafy)
+const tree = set(leafy+' oakLog spruce birch cactus')
 const icy = set('snow ice')
 // Water freezes from this height up, as flowing water already does.
 export const snowLine = 24

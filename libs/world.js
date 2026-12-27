@@ -1,6 +1,6 @@
 import { floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
 import { crater, soften, restoreImpact, maxFragments } from './crater.js'
-import { blocks } from './blocks.js'
+import { blocks, turf, ofKind } from './blocks.js'
 import terrain, { index } from './chunk-data.js'
 import { seededRandom } from './noise.js'
 import { roundMesh, flatParts, pondVoxel } from './round.js'
@@ -9,15 +9,16 @@ const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
   blocks.barrel, blocks.barrelOpen, blocks.bookshelf, blocks.craftingTable,
   blocks.loom, blocks.musicBox, blocks.spruce, blocks.cherry, blocks.parquet, blocks.stair,
-  blocks.moonwood, blocks.glowLeaves
+  blocks.moonwood, blocks.glowLeaves, blocks.birch, blocks.amberLeaves, blocks.scarletLeaves, blocks.blossom
 ].map(block => block.index + 1))
 
 // What grows on top of a block, as the plant's number and its chance.
 const growing = {}
-for (const [name,kind,chance] of [['grass',5,.62],['leaves',8,.5],['fir',9,.5],['stone',7,.07],['cobblestone',7,.12],['oakLog',7,.2]]) {
+for (const [name,kind,chance] of [['grass',5,.62],['goldGrass',10,.72],['heather',11,.6],['leaves',8,.5],['fir',9,.5],['stone',7,.07],['cobblestone',7,.12],['oakLog',7,.2]]) {
   growing[blocks[name].index+1] = [kind,chance]
 }
 
+const grassy = ofKind(turf)
 const regrown = ((blocks.grass.index+1)<<5)|24
 const key = (x, z) => x + ',' + z
 
@@ -321,7 +322,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const flowers = []
     for (let i=0; i<c.flowers.length; i+=2) {
       const slot = c.flowers[i]
-      if (visibleData[slot] >> 5 === blocks.grass.index+1 && !visibleData[slot+256]) {
+      if (grassy.has((visibleData[slot]>>5)-1) && !visibleData[slot+256]) {
         flowers.push(slot,c.flowers[i+1])
       }
     }

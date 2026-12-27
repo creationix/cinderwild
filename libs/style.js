@@ -24,8 +24,30 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   float a = wash(w);
   vec3 grass = mix(vec3(.21,.44,.24),vec3(.49,.63,.24),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
   vec3 earth = mix(vec3(.34,.20,.22),vec3(.60,.38,.29),a);
-  if (layer==11) return grass;
-  if (layer==12) {
+  if (layer==78 || layer==79) grass = mix(vec3(.62,.46,.20),vec3(.93,.76,.36),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
+  if (layer==80 || layer==81) grass = mix(vec3(.33,.31,.27),vec3(.68,.38,.62),smoothstep(.2,.7,a*.6+.4*dab(w*.31+4.)));
+  if (layer==11 || layer==78 || layer==80) return grass;
+  if (layer==82 || layer==83) {
+    // Beds of red rock run level through every cliff, with sand on the flats.
+    highp float bed = w.y*.62+1.1*dab(w*.11);
+    float k = fract(sin(floor(bed)*12.99)*437.5), next = fract(sin(floor(bed+1.)*12.99)*437.5);
+    k = mix(k,next,smoothstep(.8,1.,fract(bed)));
+    vec3 rock = mix(mix(vec3(.55,.22,.20),vec3(.84,.42,.26),smoothstep(0.,.55,k)),vec3(.96,.78,.56),smoothstep(.72,.95,k))*(.84+.3*a);
+    float level = smoothstep(.45,.75,n.y+.2*(dab(w*.9)-.5));
+    return mix(rock,mix(vec3(.72,.34,.22),vec3(.93,.55,.34),a),layer==82 ? level : level*.35);
+  }
+  if (layer==90) {
+    // Dark crust with fire showing through the cracks.
+    float crack = 1.-abs(dab(w*.8)-.5)*2., fine = 1.-abs(dab(w*2.3+5.)-.5)*2.;
+    return mix(vec3(.20,.09,.10),mix(vec3(1.,.30,.05),vec3(1.,.80,.30),smoothstep(.82,.98,crack)),smoothstep(.62,.86,crack*.75+fine*.3));
+  }
+  if (layer==89) return mix(vec3(.19,.17,.21),vec3(.38,.34,.37),a);
+  if (layer==88) return mix(vec3(.16,.36,.24),vec3(.42,.62,.34),.5+.5*sin((w.x+w.z)*25.))*(.8+.3*a);
+  if (layer==87) {
+    float mark = smoothstep(.62,.72,dab(vec3(w.x*2.5,w.y*6.,w.z*2.5)));
+    return mix(vec3(.90,.86,.80)*(.84+.22*a),vec3(.22,.18,.20),mark);
+  }
+  if (layer==12 || layer==79 || layer==81) {
     // Turf hangs over the earth in uneven tongues.
     // Where a step has melted into a slope, the turf runs on down it.
     float slope = smoothstep(.22,.42,n.y+.16*(dab(w*2.1)-.5));
@@ -42,9 +64,13 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
     return mix(rock,mix(vec3(.72,.82,.98),vec3(1.,.985,.95),smoothstep(.15,.7,a)),lies);
   }
   if (layer==35) return mix(vec3(.82,.63,.45),vec3(.98,.86,.62),a*.7+.3*dab(vec3(w.x*2.,w.y*7.,w.z*2.)));
-  if (layer==32 || layer==36) {
+  if (layer==32 || layer==36 || (layer>=84 && layer<=86)) {
     float tuft = smoothstep(.15,.85,dab(w*5.1)*.55+dab(w*2.3)*.45);
     vec3 low = layer==32 ? vec3(.15,.37,.24) : vec3(.07,.25,.28), high = layer==32 ? vec3(.42,.60,.25) : vec3(.16,.43,.37);
+    // Every crown takes a slightly different turn of its color.
+    if (layer==84) { low = vec3(.66,.27,.08); high = mix(vec3(.98,.58,.16),vec3(.98,.80,.27),dab(w*.13)); }
+    if (layer==85) { low = vec3(.48,.09,.13); high = mix(vec3(.88,.24,.15),vec3(.95,.46,.18),dab(w*.13)); }
+    if (layer==86) { low = vec3(.78,.38,.56); high = mix(vec3(1.,.72,.82),vec3(1.,.90,.91),dab(w*.13)); }
     return mix(low,high,tuft*.65+a*.35)*(.85+.25*max(0.,n.y));
   }
   if (layer==6 || layer==44 || layer==8) {

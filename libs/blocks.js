@@ -98,8 +98,24 @@ export const blocks = {
   glowLeaves: all(74),
   blueCap: all(75),
   pinkCap: all(76),
-  goldCap: all(77)
+  goldCap: all(77),
+  // The lands of the fourth layout.
+  goldGrass: [79, 79, 78, DIRT_BLOCK, 79, 79],
+  heather: [81, 81, 80, DIRT_BLOCK, 81, 81],
+  redSand: all(82),
+  redRock: all(83),
+  amberLeaves: all(84),
+  scarletLeaves: all(85),
+  blossom: all(86),
+  birch: all(87),
+  cactus: all(88),
+  ash: all(89),
+  magma: all(90)
 }
+// Names by what they are, for rules that hold for all of a kind.
+export const turf = 'grass goldGrass heather'
+export const foliage = 'leaves fir amberLeaves scarletLeaves blossom'
+export const ofKind = names => new Set(names.split(' ').map(n => blocks[n].index))
 
 export const transLevel = {
   glass: 1

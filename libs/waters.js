@@ -15,7 +15,7 @@ const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
 const dryland = [[12,15,46],[-376,8,60],[392,8,60],[8,392,60]]
 const size = 2048
 
-export function waters (dx,dz,landmarks) {
+export function waters (dx,dz,landmarks,lands) {
   const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
   const brook = (x,z) => simplex2(x/210+5,z/210+71)+.17*simplex2(x/46+11,z/46)+.035*simplex2(x/15,z/15+3)
   // Roughly how many blocks away a field's zero line is.
@@ -28,6 +28,9 @@ export function waters (dx,dz,landmarks) {
     let reach = 1
     for (const [a,b,r] of dryland) reach = Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/34))
     if (!reach) return
+    reach *= smooth((lands.volcano(x,z)-120)/50)
+    if (!reach) return
+    const { wet,bog:boggy,bank:wide } = lands.land(x,z)
     const X = x+dx, Z = z+dz, fall = simplex2(X/230+7,Z/230+91)
     // Lakes and marshes keep clear of the falls between levels, and of castles.
     let clear = reach
@@ -39,13 +42,13 @@ export function waters (dx,dz,landmarks) {
       const lake = calm*smooth((simplex2(X/88,Z/88+17)-.2)/.45)
       const w = 2.4*reach+lake*(10+3*simplex2(X/19,Z/19+9))
       s = main-w
-      pull = reach*(1-smooth((s-24)/8))
+      pull = reach*(1-smooth((s-wide*.8)/8))
       // Islands stand where a lake is wide.
       const rise = (simplex2(X/14+61,Z/14)-.5)*14-20*(1-smooth((lake-.3)/.3))
       if (rise>s) { s = rise; isle = rise }
     }
-    // Brooks stay out of the high mountains, and begin and end in a trickle.
-    const low = 1-smooth((simplex2(X/330+8,Z/330)-.08)/.2)
+    // Brooks keep to the lands that suit them, and begin and end in a trickle.
+    const low = wet
     if (low) {
       const course = Math.min(low,clear,smooth((simplex2(X/190+3,Z/190+29)+.35)/.35))
       const d = course>0 ? line(brook,X,Z,.3) : Infinity
@@ -54,7 +57,7 @@ export function waters (dx,dz,landmarks) {
         if (b<s) { s = b; deep = 1; soft = true; isle = 0 }
         pull = Math.max(pull,smooth(course/.25)*(1-smooth((b-3)/9)))
       }
-      const bog = Math.min(low,calm)*smooth((simplex2(X/90+40,Z/90)-.66)/.14)
+      const bog = Math.min(low,calm)*boggy*smooth((simplex2(X/90+40,Z/90)-.72+.5*boggy)/.14)
       if (bog>0) {
         const m = (.12-simplex2(X/8,Z/8+33)-.35*simplex2(X/3.7+2,Z/3.7))*4+7*(1-bog)
         if (m<s) { s = m; deep = 1; soft = true; isle = 0 }
@@ -62,7 +65,7 @@ export function waters (dx,dz,landmarks) {
       }
     }
     if (!pull || s>40) return
-    return { s, pull, level:level(fall), bank:level(fall+.075), isle, soft,
+    return { s, pull, level:level(fall), bank:level(fall+.075), isle, soft, wide:soft ? Math.min(14,wide) : wide,
       depth:s>=0 ? 0 : Math.min(deep,s<-7 ? 3 : s<-1.6 ? 2 : 1) }
   }
   // Heights, trees, houses and caves all ask about the same places.

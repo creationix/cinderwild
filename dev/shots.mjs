@@ -34,7 +34,7 @@ let failed = false
 async function take (name) {
   const s = scenes[name]
   const page = await browser.newPage({ viewport:{ width:size[0], height:size[1] }, serviceWorkers:'block' })
-  page.on('pageerror',e => { failed = true; console.log(name,'error:',e.message) })
+  page.on('pageerror',e => { failed = true; console.log(name,'error:',e.message); if (/compiled/.test(e.message)) process.exit(1) })
   page.on('console',m => { if (['error','warning'].includes(m.type()) && !m.text().includes('Service Worker')) console.log(name,m.type(),m.text().slice(0,300)) })
   await page.addInitScript(([seed,layout]) => {
     Object.defineProperty(navigator,'getGamepads',{ value:() => [] })

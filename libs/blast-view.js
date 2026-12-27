@@ -110,7 +110,7 @@ void main() {
       vec3 mean = textureLod(terrain, vec3(uv, float(layer)), 4.).rgb;
       float brush = sin(uv.x*5.+paint.x+sin(uv.y*7.))*sin(uv.y*6.+paint.x*2.);
       vec2 lip = min(uv, 1.-uv);
-      texel.rgb = mix(mean*(1.+.16*brush), texel.rgb, layer>70 ? 1. : .12)*(1.+.30*smoothstep(.10,.0,min(lip.x,lip.y)));
+      texel.rgb = mix(mean*(1.+.16*brush), texel.rgb, layer>70 && layer<78 ? 1. : .12)*(1.+.30*smoothstep(.10,.0,min(lip.x,lip.y)));
 #endif
       color = vec4(texel.rgb * light, 1.0);
     }

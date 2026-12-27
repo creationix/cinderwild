@@ -52,6 +52,17 @@ for (const [name,faces] of [['Snow',blocks.snow],['Basalt',blocks.basalt],
   ['Glow leaves',blocks.glowLeaves],
   ['Blue cap',blocks.blueCap],
   ['Pink cap',blocks.pinkCap],
-  ['Gold cap',blocks.goldCap]]) {
+  ['Gold cap',blocks.goldCap],
+  ['Gold grass',blocks.goldGrass],
+  ['Heather',blocks.heather],
+  ['Red sand',blocks.redSand],
+  ['Red rock',blocks.redRock],
+  ['Amber leaves',blocks.amberLeaves],
+  ['Scarlet leaves',blocks.scarletLeaves],
+  ['Blossom',blocks.blossom],
+  ['Birch',blocks.birch],
+  ['Cactus',blocks.cactus],
+  ['Ash',blocks.ash],
+  ['Magma',blocks.magma]]) {
   materials.push({ name, faces, kind: faces.index })
 }

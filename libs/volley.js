@@ -1,5 +1,5 @@
 import { aim } from './ray.js'
-import { blocks } from './blocks.js'
+import { blocks, foliage } from './blocks.js'
 import { editable, floorY, ceiling } from './height.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
@@ -12,8 +12,8 @@ const tick = 1/60
 const fade = 420
 const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 const wool = ['ruby','tangerine','lemon','lime','teal','blue','violet','pink'].map(n => blocks[n].index)
-const brittle = new Set(['glass','ice','leaves','glowLeaves','fir','pumpkin','lantern','aquaLamp','roseTile','starTile'].map(n => blocks[n].index))
-const loose = new Set(['leaves','glowLeaves','fir','hay','snow'].map(n => blocks[n].index))
+const brittle = new Set(['glass','ice',...foliage.split(' '),'glowLeaves','pumpkin','lantern','aquaLamp','roseTile','starTile'].map(n => blocks[n].index))
+const loose = new Set([...foliage.split(' '),'glowLeaves','hay','snow'].map(n => blocks[n].index))
 
 // Every cell within r of the center, nearest layer first.
 function ball ([x,y,z],r,visit) {

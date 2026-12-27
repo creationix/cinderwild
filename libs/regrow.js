@@ -1,4 +1,4 @@
-import { blocks } from './blocks.js'
+import { blocks, foliage as leafy } from './blocks.js'
 import { floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 import { snowLine } from './weather.js'
@@ -6,9 +6,9 @@ import { snowLine } from './weather.js'
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 // Ground a blast can leave bare. Sand stays a beach.
 const bare = set('dirt cobblestone stone limestone shale marble granite gabbro basalt')
-const green = set('grass moonGrass')
-const earth = new Set([...bare,...green,...set('sand snow')])
-const foliage = set('leaves fir glowLeaves')
+const green = set('grass moonGrass goldGrass heather')
+const earth = new Set([...bare,...green,...set('sand snow redSand ash')])
+const foliage = set(leafy+' glowLeaves')
 // A blasted place is left alone this long before anything grows.
 export const quiet = 45000
 const beat = 2500

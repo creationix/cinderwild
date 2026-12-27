@@ -120,6 +120,17 @@ extraTiles.push(
   tile((x,y,n) => n>36 ? 0xd4ffe9 : n>22 ? 0x4ff0c0 : shade(0x128f8d,n)),
   cap(0x2f74dc,0xd6f6ff), cap(0xdc4cc4,0xffe3fb), cap(0xdc8c2c,0xfff6c8)
 )
+// The lands of the fourth layout.
+const turf = rgb => [tile((x,y,n) => shade(rgb,n*.9)), tile((x,y,n) => y<3+((x*7+3)%5>>1) ? shade(rgb,n*.9) : shade(0x70503b,n*.5))]
+extraTiles.push(...turf(0xb58f35),...turf(0x7d4a7c),
+  tile((x,y,n) => shade(0xc0643a,n*.8)),
+  tile((x,y,n) => shade([0xb4512f,0xc87345,0x8f3a2a,0xd6a070][(y+(x>>3))>>2&3],n*.5)),
+  ...[0xb8691c,0x9c2a20,0xd98aa6].map(rgb => tile((x,y,n) => shade(rgb,n*1.1))),
+  tile((x,y,n) => (y*5+(x>>2)*3)%7===0 && n>14 ? 0x3b3433 : shade(0xd2cbbd,n*.6)),
+  tile((x,y,n) => shade(x%4===0 ? 0x2f5f35 : 0x4c8a48,n*.5)),
+  tile((x,y,n) => shade(0x3b3840,n*.7)),
+  tile((x,y,n) => (x*3+y*5+(x*y>>3))%11<3 ? 0x3a2226 : shade(0xff6a14,n*.9))
+)
 // Distant water. The shader paints it, so its pixels hardly matter.
 export const waterLayer = 32+extraTiles.length
 extraTiles.push(tile(() => 0x2f6fd0))

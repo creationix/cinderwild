@@ -10,7 +10,10 @@ export const tileSize = 64
 export const inset = 16
 const grass = blocks.grass[2], dirt = blocks.dirt[0], stone = blocks.stone[0], snow = blocks.snow[0]
 const log = blocks.oakLog[0], leaf = blocks.leaves[0], fir = blocks.fir[0]
-const surface = h => h>=24 ? snow : h>=18 ? stone : grass
+const skins = blockNames.map(name => blocks[name])
+// A land says what lies on top of a place and what shows where it is steep.
+const surface = c => c.layer ?? (c.top ? skins[(c.top>>5)-1][2] : c.h>=24 ? snow : c.h>=18 ? stone : grass)
+const cliff = c => c.side && skins[(c.side>>5)-1][0]
 
 // `edits` maps a column's "x,z" to its remembered { tops, kinds }.
 export function farTile (generate,tx,tz,step,edits,soft = false) {
@@ -68,8 +71,9 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
     return sum/4
   }
   function slope (i,j) {
-    const c = cell(i,j), layer = c.wet ? waterLayer : c.layer ?? surface(c.h)
-    const x0 = i*step+inset, z0 = j*step, h = [point(i,j),point(i+1,j),point(i,j+1),point(i+1,j+1)]
+    const c = cell(i,j), h = [point(i,j),point(i+1,j),point(i,j+1),point(i+1,j+1)], steep = Math.max(...h)-Math.min(...h)>step*1.6
+    const layer = c.wet ? waterLayer : steep && cliff(c) || surface(c)
+    const x0 = i*step+inset, z0 = j*step
     const at = k => out.push(x0+(k&1)*step,h[k],z0+(k>>1)*step,(layer&63) | (layer&64)<<15 | 2<<16 | 3<<19)
     for (const k of Math.abs(h[0]-h[3])<Math.abs(h[1]-h[2]) ? [0,3,1,0,2,3] : [0,2,1,1,2,3]) at(k)
     // Skirts hide the seam where finer or real ground begins.
@@ -88,14 +92,14 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
     const start = out.length/4
     for (let j=cz*per;j<(cz+1)*per;j++) for (let i=cx*per;i<(cx+1)*per;) {
       if (soft && !cell(i,j).layer) { slope(i++,j); continue }
-      const c = cell(i,j), layer = c.wet ? waterLayer : c.layer ?? surface(c.h)
+      const c = cell(i,j), layer = c.wet ? waterLayer : surface(c)
       const top = c.h+(c.wet ? -.1 : 1)
       // One quad for a level run of the same ground.
       let end = i+1
       while (end<(cx+1)*per) {
         const d = cell(end,j)
         if (soft && !d.layer) break
-        if (d.h!==c.h || !d.wet!==!c.wet || (d.layer ?? surface(d.h))!==(c.layer ?? surface(c.h))) break
+        if (d.h!==c.h || !d.wet!==!c.wet || surface(d)!==surface(c)) break
         end++
       }
       const z0 = j*step, z1 = z0+step
@@ -104,7 +108,7 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
         const next = cell(k,m).h+1
         // Real ground may sit a little lower than its sample next door.
         const low = seam ? Math.min(next,top)-4 : next
-        if (low<top) quad(side,[x0,low,za],[x1,top,zb],c.wet ? cell(k,m).wet ? waterLayer : stone : top-next>3 ? layer===snow ? stone : layer===grass ? dirt : layer : layer,2)
+        if (low<top) quad(side,[x0,low,za],[x1,top,zb],c.wet ? cell(k,m).wet ? waterLayer : stone : top-next>3 ? cliff(c) || (layer===snow ? stone : layer===grass ? dirt : layer) : layer,2)
       }
       const seam = (k,edge) => k%edge===0
       const edge = step===4 ? per : n
@@ -125,8 +129,18 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
         if (step>4 && ((x*7+z*13)%16)*4>=(step===8 ? 40 : 18)) continue
         const t = tree(X+x,Z+z)
         if (!t) continue
-        const a = cx*16+x+.5, b = cz*16+z+.5, layer = t.fir ? fir : leaf, stout = step>4 ? 1.35 : 1
+        const a = cx*16+x+.5, b = cz*16+z+.5, layer = t.leaf ? skins[(t.leaf>>5)-1][0] : t.fir ? fir : leaf, stout = step>4 ? 1.35 : 1
         const tier = (r,low,high) => block(a-r*stout,low,b-r*stout,a+r*stout,high,b+r*stout,layer)
+        if (t.shape && t.shape!=='round' && t.shape!=='fir') {
+          const bark = skins[(t.log>>5)-1][0], r = t.shape==='cactus' ? .6 : .5
+          if (!t.leaf) { if (step<16) block(a-r,t.h,b-r,a+r,t.top,b+r,bark); continue }
+          if (step===4) block(a-r,t.h,b-r,a+r,t.top-1,b+r,bark)
+          if (t.shape==='umbrella') { tier(4,t.top-2,t.top-1); tier(2.8,t.top-1,t.top) }
+          else if (t.shape==='palm') { tier(2.6,t.top-1,t.top); tier(1.2,t.top,t.top+1) }
+          else if (t.shape==='birch') tier(1.9,t.h+4,t.top)
+          else { tier(3.6,t.top-3,t.top-1); tier(2.4,t.top-1,t.top+1) }
+          continue
+        }
         // Close enough to see daylight under the crown, a tree has a trunk.
         const trunk = step===4 || t.giant
         if (trunk) { const r = t.giant ? 1.5 : .5; block(a-r,t.h,b-r,a+r,t.h+(t.giant ? 9 : 3),b+r,log) }

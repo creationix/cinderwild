@@ -4,7 +4,7 @@
 # change it here, run this, and commit the wasm along with it.
 #   ENCANTIS (default: encantis) is the compiler's command.
 set -e
-ENCANTIS_VERSION=0.9.0
+ENCANTIS_VERSION=0.9.1
 cd "$(dirname "$0")/.."
 ENCANTIS=${ENCANTIS:-encantis}
 have=$($ENCANTIS --version 2>/dev/null | awk '{print $2}')

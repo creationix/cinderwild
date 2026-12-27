@@ -18,21 +18,25 @@ export function dreams (game,gen) {
   // Is this cell of water part of a glowing lake?
   const glows = (x,z) => lakes(x,z).some(p=>Math.hypot((x-p.x)*p.stretch,z-p.z)<p.r+.5)
   const lit = (x,z) => inRealm(x) || (game.night && glows(Math.floor(x),Math.floor(z)))
+  // Say where somebody is once they have been there a moment.
+  function name (now,here) {
+    if (here.id===land) entered = now
+    else if (now-entered>1500) {
+      if (land) gear.notice(here.icon+' '+here.name,now)
+      land = here.id
+    }
+  }
   function tick (now,feet,solid) {
     const [x,y,z] = feet.map(Math.floor)
     if (inRealm(x)) {
       if (!gen.realm) return
       // An older save can wake up inside ground that has changed since.
       if (game.loaded?.(x,z) && solid(x,y,z) && solid(x,y+1,z) && gear.quest) gear.quest.warp ??= gen.arrive(x,z)
-      const here = gen.realm.biome(x,z)
-      if (here.id===land) entered = now
-      else if (now-entered>1500) {
-        if (land) gear.notice(here.icon+' '+here.name,now)
-        land = here.id
-      }
+      name(now,gen.realm.biome(x,z))
       return
     }
-    land = undefined
+    if (!gen.land) land = undefined
+    else name(now,gen.land(x,z))
     // Come back to the last dry step before the water.
     if (!stats.swimming && solid(x,y-1,z) && !game.liquids.get(x,y,z)) dry = [x,y,z]
     if (game.night && now-hinted>120000 && lakes(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<p.r+7 && Math.abs(p.y-y)<8)) {

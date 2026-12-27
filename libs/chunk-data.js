@@ -9,6 +9,7 @@ import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
 import { settlements } from './settlements.js'
 import { landscape, entranceDistance } from './landscape.js'
 import { shapePond } from './waters.js'
+import { lands as every, plant, shapeTop, crater } from './lands.js'
 import { realmTerrain } from './realm.js'
 import { inRealm } from './realm-place.js'
 
@@ -16,13 +17,15 @@ const tile = {}
 for (const [name, block] of Object.entries(blocks)) tile[name] = ((block.index + 1) << 5) | 24
 const { stone, grass, dirt, oakLog, oakPlanks, cobblestone, glass, leaves, pumpkin } = tile
 
+const grassy = new Set([grass,tile.goldGrass,tile.heather])
+
 export { index }
 
 export default function terrain (seed, open = false) {
   const random = seededRandom(seed), shaped = open===4
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
-  const { ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open>=3 && open,grandNear)
+  const { lands, ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open>=3 && open,grandNear)
 
   // Where the large landmark of a district really stands, as settlements.js puts it.
   const castle = (i,j) => [i*64-15+Math.floor(random(i,j,515)*47),j*64-15+Math.floor(random(i,j,516)*47)]
@@ -58,6 +61,8 @@ export default function terrain (seed, open = false) {
   generate.sites = (i,j) => inRealm(i*64) ? [] : sites(i,j)
   generate.open = open
   generate.height = height
+  // The land a place is in: { id, name, icon, cold, dry }.
+  if (lands) generate.land = (x,z) => inRealm(x) ? undefined : every[lands.land(Math.floor(x),Math.floor(z)).n]
   // The cottages of the village around a square, for its people's mornings.
   generate.homes = (x,z) => open ? (clusterAt(x,z)?.lots.filter(s=>s.type===0) || []) :
     Math.hypot(x-13,z-15)<40 ? sites(0,0).filter(s=>s.village) : []
@@ -155,13 +160,18 @@ export default function terrain (seed, open = false) {
         const h = height(x,z), r = river(x,z)
         if (r && r.s<0) return { h:r.level, wet:true }
         const pond = ponds.find(p => pondAt(p,x,z)<(p.size ?? p.r))
-        return pond ? { h:pond.y, wet:true } : { h }
+        if (pond) return { h:pond.y, wet:true }
+        if (!lands) return { h }
+        if (lands.volcano(x,z)<crater) return { h:h+1, top:tile.tangerine }
+        const { n } = lands.land(x,z), kinds = lands.soil(n,x,z)
+        return kinds ? { h, top:kinds[0], side:kinds[2] } : { h }
       },
       tree (x,z) {
         const t = treeAt(x,z,caves,ponds)
         if (!t) return
+        if (t.shape && t.shape!=='round' && t.shape!=='fir') return { h:t.h, top:t.h+shapeTop[t.shape], ...t }
         if (t.giant) return { h:t.h, top:t.h+28+Math.floor(random(x,z,94)*12), giant:true, fir:true }
-        return { h:t.h, top:t.h+(t.density>.28 ? 7 : 5)+Math.floor(random(x,z,7)*5), fir:t.density>.28 && random(x,z,85)<.62 }
+        return { h:t.h, top:t.h+(t.density>.28 ? 7 : 5)+Math.floor(random(x,z,7)*5), fir:t.shape ? t.shape==='fir' : t.density>.28 && random(x,z,85)<.62, leaf:t.leaf }
       }
     }
   }
@@ -182,18 +192,20 @@ export default function terrain (seed, open = false) {
     const density = woodland(x,z)
     const patch = simplex2((x+dx)/21,(z+dz)/21)
     const cover = density+.32*patch+.12*simplex2((x+dx)/8,(z+dz)/8)
-    const giant = density>.48 && rank<.012 && Math.hypot(x-12,z-15)>56 && dominant(x,z,rank,8)
-    if (!giant && (rank>Math.max(.00035,.115*(cover+.09)) || !dominant(x,z,rank,2))) return
+    const n = lands && lands.land(x,z).n, r = river(x,z), pond = shaped && ponds.some(p => pondAt(p,x,z)<p.size+6)
+    const nearWater = pond || r?.s<9, sparse = lands && every[n].woods[0]<-1 || lands && every[n].id==='cinder'
+    const giant = !sparse && density>.48 && rank<(lands && lands.isGiants(n) ? .02 : .012) && Math.hypot(x-12,z-15)>56 && dominant(x,z,rank,8)
+    if (sparse ? !lands.sparse(n,rank,nearWater) || !dominant(x,z,rank,4) : !giant && (rank>Math.max(.00035,.115*(cover+.09)) || !dominant(x,z,rank,2))) return
     if (caves && entranceDistance(caves,x,z)<10) return
     const site = landmark(x,z)
     const gap = site.type>=3 ? 21 : site.build ? 11 : 9
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant?4:0)) return
     if (Math.hypot(x-15,z-22)<10 || lane(x,z)) return
     if (ponds.some(p => shaped ? pondAt(p,x,z)<p.size+2.5 : Math.hypot(x-p.x,z-p.z)<10)) return
-    const r = river(x,z)
     if (r && r.s<(r.soft ? 2 : 3)) return
     const h = bank(height(x,z),x,z,caves)
-    if (h >= 18) return
+    if (h >= (lands ? every[n].tall ?? 30 : 18)) return
+    if (lands && !giant) return { h,giant,density,...lands.species(n,x,z,density,nearWater) }
     return { h,giant,density }
   }
 
@@ -243,15 +255,19 @@ export default function terrain (seed, open = false) {
           if (next?.s<0) h = Math.max(h,next.bank)
           for (const pond of ponds) if (pondAt(pond,x+p,z+q)<pond.size) h = Math.max(h,pond.y)
         }
+        // The volcano holds a lake of lava.
+        if (lands && lands.volcano(x,z)<crater) pool?.(x,h+1,z)
         const a = x - site.x, b = z - site.z
         const u = site.turn === 1 ? -b : site.turn === 2 ? -a : site.turn === 3 ? b : a
         const v = site.turn === 1 ? a : site.turn === 2 ? -b : site.turn === 3 ? -a : b
         const path = lane(x,z) || (!site.village && site.type===0 && v>=3 && v<14 &&
           Math.abs(u-Math.round(Math.sin((v-3)/3)))<=1)
-        const alpine = h >= 18 && !beach && !path
-        const surface = beach ? tile.sand : path ? dirt : h >= 24 ? tile.snow : alpine ? stone : grass
+        const n = lands && lands.land(x,z).n, kinds = lands && lands.soil(n,x,z)
+        const alpine = !kinds && h >= 18 && !beach && !path
+        const shoreline = kinds && !every[n].cold && every[n].under!==dirt && every[n].under!==tile.limestone ? kinds[0] : tile.sand
+        const surface = beach ? shoreline : path ? dirt : kinds ? kinds[0] : h >= 24 ? tile.snow : alpine ? stone : grass
         for (let y = 0; y <= h; y++) {
-          data[index(x, y, z)] = y === h ? surface : (alpine || y < h - 2 ? stone : dirt)
+          data[index(x, y, z)] = y === h ? surface : kinds ? y < h - 2 ? kinds[2] : kinds[1] : (alpine || y < h - 2 ? stone : dirt)
         }
         const extent = site.type>=3 ? 18 : site.build ? 7 : 6
         if (Math.abs(u)<=extent && Math.abs(v)<=extent) {
@@ -271,7 +287,7 @@ export default function terrain (seed, open = false) {
           else arch(u, v, stack)
         }
         carve(x,z,caves,put,tile,pool,water)
-        if (flowers && data[index(x,h,z)] === grass && !path && !depth) {
+        if (flowers && grassy.has(data[index(x,h,z)]) && !path && !depth) {
           const kind = flower(x,z)
           if (kind >= 0) flowers.push(index(x,h,z),kind)
         }
@@ -282,8 +298,15 @@ export default function terrain (seed, open = false) {
     for (let x=left-6;x<=left+21;x++) {
       for (let z=back-6;z<=back+21;z++) {
         const tree = treeAt(x,z,caves,ponds)
-        if (!tree || (!tree.giant && (x<left-2 || x>left+17 || z<back-2 || z>back+17))) continue
-        const { h,giant,density } = tree
+        if (!tree || (!tree.giant && !tree.shape && (x<left-2 || x>left+17 || z<back-2 || z>back+17))) continue
+        const { h,giant,density,shape } = tree
+        if (shape && shape!=='round' && shape!=='fir') {
+          plant(shape,tree,h,random(x,z,7),Math.floor(random(x,z,94)*4),(a,y,b,value) => {
+            const at = x+a>=left && x+a<left+16 && z+b>=back && z+b<back+16 && index(x+a,y,z+b)
+            if (at!==false && y<ceiling && (!data[at] || value===tree.log)) data[at] = value
+          })
+          continue
+        }
         if (giant) {
           const top = h+28+Math.floor(random(x,z,94)*12)
           for (let y=h-2;y<=top;y++) {
@@ -301,14 +324,14 @@ export default function terrain (seed, open = false) {
           }
           continue
         }
-        const fir = density > .28 && random(x,z,85) < .62
+        const fir = shape ? shape==='fir' : density > .28 && random(x,z,85) < .62
         const top = h + (density > .28 ? 7 : 5) + Math.floor(random(x,z,7) * 5)
         for (let y = h + 1; y <= top; y++) {
           const r = y < h+3 ? -1 : y === top ? 0 : y >= top-2 ? 1 :
             fir ? 2-(top-y)%2 : y === h+4 ? 1 : 2
           for (let a = -r; a <= r; a++) {
             for (let b = -r; b <= r; b++) {
-              if (a*a + b*b <= r*r + 1 && (a*a+b*b<4 || random(x+a,z+b,600+y)>.25) && !data[index(x+a,y,z+b)]) put(x+a,y,z+b,fir ? tile.fir : leaves)
+              if (a*a + b*b <= r*r + 1 && (a*a+b*b<4 || random(x+a,z+b,600+y)>.25) && !data[index(x+a,y,z+b)]) put(x+a,y,z+b,fir ? tile.fir : tree.leaf ?? leaves)
             }
           }
           if (y < top) put(x, y, z, oakLog)
@@ -324,7 +347,7 @@ export default function terrain (seed, open = false) {
       let top = ceiling-1
       while (top>0 && !data[index(x,top,z)]) top--
       const surface = data[index(x,top,z)]
-      if (surface!==grass && surface!==tile.snow && surface!==stone) continue
+      if (!grassy.has(surface) && surface!==tile.snow && surface!==stone) continue
       const y = top-4-Math.floor(random(x,z,430)*4)
       for (let h=top-1;h>=y;h--) {
         const block = data[index(x,h,z)]

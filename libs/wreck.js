@@ -1,4 +1,4 @@
-import { blocks, blockNames } from './blocks.js'
+import { blocks, blockNames, foliage, ofKind } from './blocks.js'
 import { floorY } from './height.js'
 import { radius, sway, tall } from './twister.js'
 
@@ -8,7 +8,7 @@ import { radius, sway, tall } from './twister.js'
 export const mostWrecks = 8, mostBlocks = 44
 const mostParts = 32, mostTree = 140, mostFalling = 1100
 export const mostDrawn = mostWrecks*mostBlocks+mostFalling
-const light = new Set([blocks.leaves,blocks.fir,blocks.glowLeaves].map(b=>b.index))
+const light = ofKind(foliage+' glowLeaves')
 const reach = 6, gravity = 26
 const near = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 

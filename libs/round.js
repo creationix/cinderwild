@@ -11,9 +11,11 @@ import { floorY, layers } from './height.js'
 const natural = {
   grass:[.46,0,.09,.95], dirt:[.42,.3,.09,.85], stone:[.44,.9,.13,.9], snow:[.47,.35,.10,1], sand:[.46,0,.07,.95], leaves:[.48,0,.10,.55], fir:[.46,.05,.09,.5],
   basalt:[.4,.9,.12,.8], granite:[.42,.9,.12,.8], gabbro:[.42,.9,.12,.8], shale:[.4,.9,.12,.8], limestone:[.42,.6,.11,.85], marble:[.42,.7,.1,.8], sandstone:[.42,.5,.1,.85],
-  ice:[.3,.8,.05,.5], crystal:[.2,1,.1,0], moonGrass:[.46,0,.09,.95], glowLeaves:[.42,0,.15,.75], blueCap:[.44,0,.07,.9], pinkCap:[.44,0,.07,.9], goldCap:[.44,0,.07,.9]
+  ice:[.3,.8,.05,.5], crystal:[.2,1,.1,0], moonGrass:[.46,0,.09,.95], glowLeaves:[.42,0,.15,.75], blueCap:[.44,0,.07,.9], pinkCap:[.44,0,.07,.9], goldCap:[.44,0,.07,.9],
+  goldGrass:[.46,0,.09,.95], heather:[.46,0,.13,.95], redSand:[.46,0,.08,.9], redRock:[.42,.7,.1,.6], ash:[.45,.4,.12,.95], magma:[.45,.3,.12,.95],
+  amberLeaves:[.48,0,.10,.55], scarletLeaves:[.48,0,.10,.55], blossom:[.48,0,.10,.6]
 }
-const trunk = { oakLog:[.26,0,0], moonwood:[.26,0,0], strippedOak:[.2,0,0] }
+const trunk = { oakLog:[.26,0,0], moonwood:[.26,0,0], strippedOak:[.2,0,0], birch:[.26,0,0], cactus:[.34,0,0] }
 const built = { cobblestone:[.16,.2,0], hay:[.2,0,0], pumpkin:[.3,0,0], stoneBrick:[.1,.5,0], mossBrick:[.12,.4,0], slateBrick:[.09,.5,0], redBrick:[.09,.5,0] }
 const kinds = blockNames.map(name => {
   const [rho,hard,wobble,melt = 0] = natural[name] || trunk[name] || built[name] || [.07,.5,0]
@@ -23,7 +25,10 @@ const kinds = blockNames.map(name => {
 kinds.push({ ...kinds[blocks.sand.index],through:true })
 export const pondVoxel = kinds.length<<5
 // Crowns carry loose tufts of leaves, which break up their outline.
-const leafy = new Set([blocks.leaves[0],blocks.fir[0],blocks.glowLeaves?.[0]])
+const crowns = ['leaves','fir','glowLeaves','amberLeaves','scarletLeaves','blossom']
+const leafy = new Set(crowns.map(n => blocks[n][0]))
+// What makes a roof over a cave. A tall tree doesn't: the ground under it shows.
+const roof = new Set(blockNames.filter(n => natural[n] && !crowns.includes(n)).map(n => blocks[n].index+1))
 const W = 18, H = layers+2, area = W*W
 const cellAt = (x,y,z) => x+1+(z+1)*W+(y+1)*area
 const strides = [1,area,W]
@@ -177,7 +182,7 @@ export function roundMesh (read,cx,cz,far = false) {
   }
   if (far) for (let z=0;z<W;z++) for (let x=0;x<W;x++) {
     let y = layers-1
-    while (y>0 && !voxels[x+z*W+(y+1)*area]) y--
+    while (y>0 && !roof.has(voxels[x+z*W+(y+1)*area]>>5)) y--
     tops[x+z*W] = y
   }
   const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,ao:0 })), ao = [0,0,0,0]

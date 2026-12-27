@@ -1,5 +1,7 @@
 import { slotY } from './height.js'
-import { blocks } from './blocks.js'
+import { blocks, turf, ofKind } from './blocks.js'
+
+const ground = ofKind(turf+' snow stone sand redSand ash')
 
 // Search on a pet, never on a render tick. Keep both headroom and support
 // in the search. Only target covered chests, never a landmark’s visible loot.
@@ -15,7 +17,7 @@ export function findTrail (world,liquids,p) {
       let surface = y+1
       while (surface<=y+7 && world.solid(x,surface,z)) surface++
       const cover = world.kindAt(x,surface-1,z)
-      if (surface<y+5 || (cover!==blocks.grass.index && cover!==blocks.snow.index && cover!==blocks.stone.index)) continue
+      if (surface<y+5 || !ground.has(cover)) continue
       if (world.solid(x,surface,z) || world.solid(x,surface+1,z) || liquids.get(x,surface,z)) continue
       goals.set([x,surface,z].join(),{y,d:Math.abs(d-26)})
     }

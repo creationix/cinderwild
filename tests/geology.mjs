@@ -25,3 +25,17 @@ for (const name of ['sandstone','limestone','shale','marble','granite','gabbro']
   assert.equal(miningPlan(kind,{survival:true,held:'pick'}).harvest,true)
 }
 console.log('Underground biomes, deep passages, protected floor and rock harvesting passed')
+
+// The mesher keeps its own table of every block's faces, in the same order,
+// and its own count of them. Send each block through it.
+const { readFileSync } = await import('node:fs')
+const file = name => readFileSync(new URL('../libs/'+name,import.meta.url))
+const table = file('mesh.ents').toString().split('data textures = [')[1].split('\n]')[0].replace(':u8','')
+assert.deepEqual([...table.matchAll(/\[([\d, ]+)\]/g)].map(m=>m[1].split(',').map(Number)),Object.values(blocks).map(b=>[...b]))
+const mesher = (await WebAssembly.instantiate(file('mesh.wasm'))).instance.exports
+const input = new Uint16Array(mesher.memory.buffer,mesher.chunk_ptr(),18**3)
+for (const b of Object.values(blocks)) {
+  input.fill(0)
+  input[5*(1+18+324)] = (b.index+1)<<5|24
+  assert.ok(mesher.generate_mesh()>=36*4)
+}

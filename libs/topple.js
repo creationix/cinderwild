@@ -1,10 +1,10 @@
-import { blocks } from './blocks.js'
+import { blocks, foliage as leafy } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
-const foliage = set('leaves fir glowLeaves')
-const wood = set('oakLog spruce')
+const foliage = set(leafy+' glowLeaves')
+const wood = set('oakLog spruce birch cactus')
 const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
 // Anything bigger than this counts as ground.
 const most = 1500

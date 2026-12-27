@@ -233,7 +233,8 @@ const frag = `#version 300 es
     float shine = 0.;
     if (uv.z == 37. && textureColor.g > .46) { color = textureColor.rgb; shine = .55; }
     if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) { color = textureColor.rgb; shine = .5; }
-    if (uv.z >= 74.) { color = max(color,textureColor.rgb*.86); shine = .22; }
+    if (uv.z >= 74. && uv.z <= 77.) { color = max(color,textureColor.rgb*.86); shine = .22; }
+    if (uv.z == 90. && textureColor.r > .5) { color = textureColor.rgb*1.1; shine = .5*textureColor.r; }
     if (uv.z >= 38. && uv.z <= 39.) color = max(color,textureColor.rgb*.96);
     if (uv.z == 52. || uv.z == 53.) { color = max(color,textureColor.rgb*.96); shine = .28; }
     if (uv.z == 20. && textureColor.r > .7 && textureColor.b < .5) { color = textureColor.rgb; shine = .6; }

@@ -6,7 +6,7 @@ import { seededRandom } from './noise.js'
 import { findTrail } from './fox.js'
 import { ceiling, surface as groundHeight, slotY } from './height.js'
 import { makeGear, harm, slack } from './gear.js'
-import { blocks } from './blocks.js'
+import { blocks, turf, ofKind } from './blocks.js'
 import { makeSweep } from './player.js'
 import { households } from './council.js'
 import { inRealm } from './realm-place.js'
@@ -17,6 +17,7 @@ export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, sn
 export const mobLimit = 14
 export const hostileLimit = 5
 const tau = Math.PI * 2
+const ground = ofKind(turf+' moonGrass dirt redSand ash')
 const meadow = [[6, 17, 'sheep'], [11, 16, 'pig'], [8, 18, 'chicken'], [13, 15, 'villager'], [16, 27, 'villager'], [21, 10, 'villager']]
 const species = ['pig', 'sheep', 'chicken']
 const predators = ['hopper','ram','bandit','archer','shaman','bandit','ember','streak']
@@ -147,7 +148,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
-      if (!kin && type!=='villager' && surface===undefined && kind !== blocks.grass.index && kind !== blocks.moonGrass.index && kind !== blocks.dirt.index &&
+      if (!kin && type!=='villager' && surface===undefined && !ground.has(kind) &&
           !(type==='fox' && (kind===blocks.snow.index || kind===blocks.stone.index))) return
     }
     x += 0.5

@@ -1,5 +1,6 @@
 import { simplex2 } from './noise.js'
 import { waters } from './waters.js'
+import { makeLands, lands as every } from './lands.js'
 
 const clamp = t => Math.max(0, Math.min(1,t))
 const smooth = t => clamp(t)**2 * (3-2*clamp(t))
@@ -10,7 +11,7 @@ const smooth = t => clamp(t)**2 * (3-2*clamp(t))
 const dryland = [[12,15,190],[-376,8,75],[392,8,75],[8,392,75]]
 
 export function landscape (random, dx, dz, rivers, landmarks) {
-  const water = rivers===4 && waters(dx,dz,landmarks)
+  const lands = rivers===4 && makeLands(random,dx,dz,hills), water = lands && waters(dx,dz,landmarks,lands)
   // Large-scale masks are sampled in world space. Smaller noise breaks up
   // their edges without changing the forest or mountain at chunk seams.
   function hills (x,z) {
@@ -51,10 +52,10 @@ export function landscape (random, dx, dz, rivers, landmarks) {
     return { d, s:d-w, reach, depth:d<w ? d<w*.45 ? 2 : 1 : 0, level:level(fall), bank:level(fall+.075) }
   }
   function ridge (x,z) {
-    const h = hills(x,z), r = river(x,z)
+    const h = lands ? lands.land(x,z).h : hills(x,z), r = river(x,z)
     if (!r) return h
     if (water) {
-      const t = smooth((r.s-1.5)/(r.soft ? 14 : 30))
+      const t = smooth((r.s-1.5)/r.wide)
       return h+(Math.max(r.bank,h*t+r.bank*(1-t))-h)*r.pull+(r.isle>1.5 ? Math.min(3,(r.isle-1.5)*.7) : 0)
     }
     const t = smooth((r.s-1.5)/30)
@@ -64,6 +65,7 @@ export function landscape (random, dx, dz, rivers, landmarks) {
   function banks (x,z,r) {
     if (!rivers) return false
     if (water) {
+      if (lands.volcano(x,z)<75+r) return true
       // Look closely enough that no brook slips between. Castles
       // only need to look for rivers, as brooks go round them.
       const n = Math.ceil(r/(r>20 ? 8 : 3))
@@ -78,6 +80,10 @@ export function landscape (random, dx, dz, rivers, landmarks) {
     const blend = smooth((Math.hypot(x-12,z-15)-48)/72)
     const moisture = (1-blend)*simplex2((x+dx)/72,(z+dz)/72+27) +
       blend*simplex2((x+dx)/240,(z+dz)/240+27)
+    if (lands) {
+      const [least,share] = every[lands.land(x,z).n].woods
+      if (least || share<1) return Math.min(.9,least+share*moisture)
+    }
     const grove = 1-Math.hypot(x+24,z-22)/16
     const meadow = 1-Math.hypot(x-9,z-48)/19
     return Math.min(Math.max(moisture,grove),.8-meadow*1.55)
@@ -87,7 +93,8 @@ export function landscape (random, dx, dz, rivers, landmarks) {
     const garden = Math.hypot(x-4,z-19) < 4.6 || Math.hypot(x-21,z-10) < 4.5
     const patch = simplex2((x+dx)/12,(z+dz)/12)
     const density = garden ? .49 : woodland(x,z) < -.19 ? .36 + .28*patch : .015
-    if (random(x,z,201) >= density) return -1
+    const more = lands ? every[lands.land(x,z).n].bloom : 0
+    if (random(x,z,201) >= (more ? more*(.7+.6*patch) : density)) return -1
     return Math.floor(random(x,z,202)*4 + patch*2 + 4) % 5
   }
 
@@ -96,7 +103,7 @@ export function landscape (random, dx, dz, rivers, landmarks) {
     const d = entranceDistance(cave,x,z)
     return d<9 ? Math.round(8+(h-8)*smooth((d-4)/5)) : h
   }
-  return { ridge, river, banks, woodland, flower, bank }
+  return { lands, ridge, river, banks, woodland, flower, bank }
 }
 
 export function entranceDistance (cave,x,z) {
