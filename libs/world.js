@@ -57,7 +57,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     for (const [id,slots] of history) if (slots instanceof Map) history.set(id,[slots])
   }
   const dirty = new Set()
-  let cx, cz, queue, radius
+  let cx, cz, queue, radius, hurry = false, lead
 
   function column (x, z) {
     const id = key(x, z)
@@ -99,7 +99,9 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
         }
       }
     }
-    queue.sort((a, b) => b.d - a.d)
+    // In fast flight the nearest is what is nearest to where they'll be.
+    const order = hurry ? new Map(queue.map(j => [j,(j.x-x-lead[0])**2+(j.z-z-lead[1])**2])) : null
+    queue.sort((a, b) => order ? order.get(b)-order.get(a) : b.d - a.d)
   }
 
   function change (owner, x, z, slot, block, impact) {
@@ -274,11 +276,14 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
   }
 
   // Someone flying fast needs ground ahead more than a finer shape below.
-  let hurry = false, was, since = 0
+  let was, since = 0
   function pace (eye) {
     const now = performance.now(), seconds = (now-since)/1000
     if (was && seconds<.25) return
-    hurry = !!was && seconds<1 && Math.hypot(eye[0]-was[0],eye[2]-was[2])>30*seconds
+    const go = was ? [(eye[0]-was[0])/seconds,(eye[2]-was[2])/seconds] : [0,0], v = Math.hypot(...go)
+    hurry = v>30 && seconds<1
+    // Half the view ahead at most, in columns.
+    lead = go.map(n => n/16*Math.min(.8,radius*8/v))
     was = [...eye]
     since = now
   }
