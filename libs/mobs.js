@@ -19,6 +19,8 @@ export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, sn
 // Allow both groups during the change of light.
 export const mobLimit = 14
 export const hostileLimit = 5
+// How long from one wave of hunters to the next, and how long each one lasts.
+const hunts = [70000,42000]
 const tau = Math.PI * 2
 const ground = ofKind(turf+' moonGrass dirt redSand ash')
 const meadow = [[6, 17, 'sheep'], [11, 16, 'pig'], [8, 18, 'chicken'], [13, 15, 'villager'], [16, 27, 'villager'], [21, 10, 'villager']]
@@ -493,6 +495,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.slack = slack[(m.prey!=null ? game.coop.players.get(m.prey)?.level : gear.level) ?? 1] ?? 1
       const chasing = tactical ? !!prey && !fleeing : m.hostile && (gear.survival || m.angry) && feet && !fleeing && !stats.respawn &&
         distance < (aggressive ? 20 : 13) && (m.aquatic ? liquids.underwater(feet,.1) : Math.abs(feet[1] - p[1]) < 2.1)
+      // At night they come looking for the player, in waves with a rest between.
+      const prowling = tactical && !chasing && !fleeing && !m.aquatic && night && now%hunts[0]<hunts[1] && gear.survival && !stats.respawn && distance>4
       if (!chasing) m.warning = m.charge = m.exposed = m.recover = 0
       const following = !m.hostile && m.type !== 'villager' && lure && distance < 13 && !fleeing
       const guiding = trail?.home===m.home && m.type==='fox' && !fleeing && now>=m.petUntil
@@ -546,6 +550,12 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       } else if (tactical && m.listen>now && !fleeing && (gear.survival || m.angry)) {
         m.goal=Math.atan2(m.heard[0]-p[0],m.heard[2]-p[2])
         m.moving=Math.hypot(m.heard[0]-p[0],m.heard[2]-p[2])>1
+      } else if (prowling) {
+        if (now>=m.think) {
+          m.goal = Math.atan2(dx,dz)+(Math.random()-.5)*.9
+          m.moving = true
+          m.think = now+700+700*Math.random()
+        }
       } else if ((m.town || m.place) && !fleeing && now>=m.petUntil) {
         if (now>=m.think) {
           const dest=game.town.work(m)
@@ -598,7 +608,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (ox*sx + oz*sz > 0 && Math.hypot(ox, oz) < m.r + other.r + 0.25) walk = false
         }
       }
-      const speed = !walk || m.still ? 0 : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : following || guiding ? 2.6 : 0.85
+      const speed = !walk || m.still ? 0 : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : prowling ? 2.4 : following || guiding ? 2.6 : 0.85
       if (m.charge) m.speed = walk ? m.rush : 0
       else m.speed += (speed - m.speed) * Math.min(1, dt * 9)
       const travelSpeed = now < m.recoil ? -3 : m.speed

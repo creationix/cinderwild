@@ -15,7 +15,7 @@ export function sense (m,game,feet,now,clear) {
       if (!p || dead || !(survival || m.angry)) return
       const d=gap(m.p,p)
       if (d>=best || d>(m.angry?20:14) || (m.aquatic && !game.liquids.underwater(p,.1))) return
-      if (Math.abs(p[1]-m.p[1])>(ranged(m.type)?5:2.1)) return
+      if (Math.abs(p[1]-m.p[1])>(ranged(m.type)?5:3.6)) return
       if (d>3 && !clear(m.p,p)) {
         if (d<7) {m.heard=p.slice();m.listen=now+2000}
         return

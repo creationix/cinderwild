@@ -234,3 +234,20 @@ console.log('Dodges, counters and a held sword passed at 16, 50 and 100 ms')
   assert.ok(a.hp<8 && a.foe===m,'bowled over, and cross about it')
 }
 console.log('Wide swings, monsters turning on each other and bowling them over passed')
+// At night one that hasn't seen the player comes looking, but not between waves
+// and not in Creative.
+function prowl (start,creative) {
+  const { game,pos,view,animals,m,place } = arena()
+  animals.length = 1
+  game.town = { victory () {}, fallen () {}, tick () {}, near () {}, folk:()=>[] }
+  if (creative) game.mobs.gear.toggleMode(0)
+  place(m,'ram',14.5,0.5)
+  m.ready = Infinity
+  const far = () => Math.hypot(m.p[0]-pos[0],m.p[2]-pos[2]), before = far()
+  for (let t=start;t<start+4000;t+=50) { animals.length = 1; game.update(t,null,pos,view) }
+  return before-far()
+}
+assert.ok(prowl(70000)>4,'it closes in')
+assert.ok(prowl(70000+45000)<4,'a rest between waves')
+assert.ok(prowl(70000,true)<4,'Creative is left alone')
+console.log('Monsters come looking at night, in waves')

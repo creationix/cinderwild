@@ -137,8 +137,10 @@ export function settlementLife (game,world,gen) {
   }
   // The nearest home of this kind of person that still stands. Villages
   // count before anyone has visited them.
-  // `limit` is for the compass, which can wait a few frames for its answer.
-  function find (who,p=feet,except,limit) {
+  // The compass can wait a few frames for its answer, so while it asks every
+  // search has a limit in milliseconds, the names in the story's text too.
+  let patience
+  function find (who,p=feet,except,limit=patience) {
     const kind=villagers[who][0]
     const id=who+'|'+(p[0]>>5)+','+(p[2]>>5)+'|'+except
     if (memo.has(id)) return memo.get(id)
@@ -208,8 +210,9 @@ export function settlementLife (game,world,gen) {
       const place=byKey(letter.to)
       return {title:'Letter for '+nameAt(place,tenant(place)),p:place.stand}
     }
-    const s=story()
-    const place=s.answers && find(s.who,feet,undefined,4)
+    patience=3
+    const s=story(), place=s.answers && find(s.who)
+    patience=undefined
     if (place) return {title:(s.ready?'Talk to ':'Find ')+nameAt(place,s.who)+' the '+title(s.who),p:place.stand}
   }
   const chat=conversation(game,view,{name,call,locate,resident,routes,address,neighbors,place:byKey,

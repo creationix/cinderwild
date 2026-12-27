@@ -274,3 +274,21 @@ assert.equal(far.story().ready,true)
 assert.equal(far.decide(1,'bell',0,[nextVillage.x,nextVillage.y,nextVillage.z],'Kit').reward,0)
 assert.equal(far.story().stage,1)
 console.log('Open country, first village, every kind of home and a second chance passed')
+
+// With the smith gone the next one may be far off. The compass looks a few
+// tiles at a time, so no frame waits for the whole search.
+{
+  const real=terrain('craft',true), slowly=Object.create(real)
+  let looks=0
+  slowly.sites=(i,j)=>{ looks++; for (const until=performance.now()+1;performance.now()<until;); return real.sites(i,j) }
+  const life=settlementLife(game,world,slowly), {x,y,z}=firstVillage, here=[x+3,y,z]
+  life.tick(0,here,9)
+  const [t]=life.towns, home=[t.x,t.y,t.z]
+  life.fallen({town:t,resident:0})
+  let lead, most=0, goes=0
+  do { looks=0; lead=life.lead(); most=Math.max(most,looks); goes++ } while (!lead && goes<2000)
+  assert.ok(goes>1 && most<=10,'at most '+most+' tiles in one of '+goes+' goes')
+  assert.deepEqual(lead.p,life.find(0).stand)
+  assert.notDeepEqual(lead.p,home)
+  console.log('The compass finds a far smith in '+goes+' short goes')
+}
