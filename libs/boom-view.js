@@ -1,4 +1,5 @@
 import { air, createProgram, setAir } from './gl.js'
+import { noise } from './style.js'
 import { lasts, puffs, sparks } from './booms.js'
 import { graphics } from './graphics.js'
 import { makeSmoke, rises } from './smoke.js'
@@ -104,32 +105,24 @@ void main () {
   gl_Position = life>0. ? vp*vec4(p,1.) : vec4(2.,2.,2.,1.);
 }`
 const fragment = `#version 300 es
-precision highp float;
-in vec2 at;
-in vec3 position;
+precision mediump float;
+in highp vec2 at;
+in highp vec3 position;
 in vec3 across;
 in vec3 above;
 flat in float heat;
 flat in float life;
-flat in float number;
+flat in highp float number;
 uniform highp int look;
 uniform highp int part;
 uniform highp float age;
 uniform vec3 tint;
-uniform float eyeY;
+uniform highp float eyeY;
 uniform bool mark;
 uniform float calm;
 ${air}
 out vec4 color;
-float dab (vec3 p) {
-  vec3 i = floor(p), f = p-i;
-  f = f*f*(3.-2.*f);
-  vec4 n = fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-  vec4 m = fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-  vec4 x = mix(n,m,f.x);
-  vec2 y = mix(x.xz,x.yw,f.y);
-  return mix(y.x,y.y,f.z);
-}
+${noise}
 void main () {
   float r = length(at), a = 0., shine = 0.;
   vec3 c = vec3(1.);
@@ -137,13 +130,17 @@ void main () {
     if (r>1.) discard;
     // A lumpy ball: the noise rolls outward, so it boils.
     float z = sqrt(1.-r*r);
-    vec3 ball = vec3(at,z), n = normalize(across*at.x+above*at.y-normalize(position)*z);
+    highp vec3 ball = vec3(at,z);
+    // Noise can't bring back an edge that has thinned this far.
+    float thin = .12+(1.-life)*(part==5 ? .45 : .75);
+    if ((part==5 ? z*.9+.73 : z*.95+.575)<thin) discard;
+    vec3 n = normalize(across*at.x+above*at.y-normalize(position)*z);
     float broad = dab(ball*1.6+number-vec3(0.,age*.9,age*.5)), fine = dab(ball*4.1+number*2.-age*.7);
     float lump = broad*.65+fine*.35;
     float edge = z*.95+(lump-.5)*1.15;
     if (part==5) edge = z*.9-.32+(lump-.5)*2.1;
     // Smoke tears open as it thins, from the edges in.
-    a = smoothstep(.12,.46,edge-(1.-life)*(part==5 ? .45 : .75))*smoothstep(0.,.25,life);
+    a = smoothstep(0.,.34,edge-thin)*smoothstep(0.,.25,life);
     float side = .5+.5*dot(n,normalize(sun+vec3(0.,.4,0.)));
     vec3 dark = look==2 ? vec3(.46,.62,.80) : part==1 || look==1 ? vec3(.42,.31,.27) : vec3(.14,.12,.17);
     vec3 pale = look==2 ? vec3(.93,.98,1.) : part==1 || look==1 ? vec3(.84,.68,.53) : vec3(.55,.49,.52);
@@ -183,14 +180,14 @@ void main () {
 }`
 
 export function makeBoomView (gl,game) {
-  let made
+  // Made as the world loads: the first blast is no time to stop for it.
+  const made = createProgram(gl,vertex,fragment)
   const smoke = makeSmoke()
   function draw (vp,{ eyePos },sky,calm) {
     const list = game.booms?.list ?? []
     smoke.update(game.now,game.flames)
     const fires = smoke.near(eyePos)
     if (!list.length && !fires.length) return
-    made ??= createProgram(gl,vertex,fragment)
     const { program,uniforms } = made, now = game.now
     const share = Math.min(1,.45+graphics().plants*.6)
     gl.useProgram(program)
@@ -215,6 +212,8 @@ export function makeBoomView (gl,game) {
       gl.uniform1f(uniforms.seed,seed)
       gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.round(Math.min(30,12+4*Math.sqrt(n))*share))
     }
+    // On Classic a blast among others starts with fewer puffs, and keeps to it.
+    const crowd = graphics().glow ? 1 : list.filter(b => now-b.born<2500).length
     const far = b => Math.hypot(...b.p.map((v,i) => v-eyePos[i]))
     for (const b of [...list].sort((a,b) => far(b)-far(a))) {
       const age = (now-b.born)/1000
@@ -224,7 +223,8 @@ export function makeBoomView (gl,game) {
       gl.uniform1f(uniforms.age,age)
       gl.uniform1f(uniforms.seed,b.seed)
       gl.uniform1i(uniforms.look,b.look)
-      for (const [part,count,until] of [[3,1,.62],[1,Math.round(26*share),2],[0,Math.round(puffs*share),9],[2,Math.round(sparks*share),2],[4,1,.16]]) {
+      const some = share*(b.some ??= Math.max(.35,Math.min(1,1.6/crowd)))
+      for (const [part,count,until] of [[3,1,.62],[1,Math.round(26*some),2],[0,Math.round(puffs*some),9],[2,Math.round(sparks*share),2],[4,1,.16]]) {
         if (age>until) continue
         gl.uniform1i(uniforms.part,part)
         for (const mark of sky.gleam && (part===2 || part===4 || (!part && age<1.4)) ? [0,1] : [0]) {
@@ -239,5 +239,5 @@ export function makeBoomView (gl,game) {
     gl.depthMask(true)
     gl.disable(gl.BLEND)
   }
-  return { draw,dispose () { if (made) gl.deleteProgram(made.program) } }
+  return { draw,dispose () { gl.deleteProgram(made.program) } }
 }

@@ -273,14 +273,23 @@ export function makeLiquidView (gl, game, world) {
     molten = false
     origin[0] = Math.floor(eye[0])
     origin[2] = Math.floor(eye[2])
+    // Looking a cell up is what costs, so each cell's height and neighbors are
+    // found once. Neighbors run -X-Z, -Z, +X-Z, -X and on, with the cell itself
+    // at 4.
+    const tops = new Map(), around = []
+    let falls = false
+    for (const cell of flow.cells.values()) {
+      tops.set(cell,height(cell))
+      falls ||= falling(cell)
+    }
     // The average over the water that meets at a corner, or all the way up
     // where some of it goes on above.
     function corner (cell, dx, dz) {
       let sum = 0, count = 0
-      for (const [a,b] of [[0,0],[dx,0],[0,dz],[dx,dz]]) {
-        const n = flow.get(cell.x+a,cell.y,cell.z+b)
+      for (let i=0;i<4;i++) {
+        const n = around[4+(i&1 ? dx : 0)+(i&2 ? dz*3 : 0)]
         if (n?.type !== cell.type || (n.rain && !cell.rain)) continue
-        const h = height(n)
+        const h = tops.get(n)
         if (h >= 1) return 1
         sum += h
         count++
@@ -302,17 +311,18 @@ export function makeLiquidView (gl, game, world) {
       if (cell.type!=='water') molten = true
       const { x, y, z } = cell
       if (!game.loaded(x, z)) continue
-      const top = height(cell)
+      const top = tops.get(cell)
+      for (let i=0;i<9;i++) if (i&1 || top<1) around[i] = i===4 ? cell : flow.get(x-1+i%3,y,z-1+Math.floor(i/3))
       if (top >= 1) rim.fill(1)
       else for (let i=0; i<4; i++) rim[i] = corner(cell, i&1 ? 1 : -1, i&2 ? 1 : -1)
       let shore = 0
       if (cell.type==='water') {
         for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
         // Falling water lands here, on the ground or on a pool.
-        for (const [dx,dz] of sides) {
-          if (!cell.rain && falling(flow.get(x+dx,y+1,z+dz)) && !world.solid(x+dx,y,z+dz)) shore |= 16
+        if (falls && !cell.rain) for (const [dx,dz] of sides) {
+          if (falling(flow.get(x+dx,y+1,z+dz)) && !world.solid(x+dx,y,z+dz)) shore |= 16
         }
-        if (!falling(cell) && falling(flow.get(x,y+1,z))) {
+        if (falls && !falling(cell) && falling(flow.get(x,y+1,z))) {
           for (let i=0;i<5 && spray<mostSpray;i++,spray++) quad(cell,6,i,0)
         }
       }
@@ -320,10 +330,10 @@ export function makeLiquidView (gl, game, world) {
       if (!flow.get(x, y - 1, z)) quad(cell, 5, 0, top)
       for (let i = 0; i < sides.length; i++) {
         const [dx, dz] = sides[i]
-        const next = flow.get(x+dx, y, z+dz)
+        const next = around[4+dx+3*dz]
         // Only the edge shows, or the part of a fall above the next surface.
-        if (next?.type === cell.type && (top < 1 || height(next) >= 1)) continue
-        const bottom = height(next)
+        if (next?.type === cell.type && (top < 1 || tops.get(next) >= 1)) continue
+        const bottom = next ? tops.get(next) : 0
         if (bottom < top) quad(cell, i, bottom, top)
       }
     }

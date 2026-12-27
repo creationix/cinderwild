@@ -1,4 +1,5 @@
 import { air, createProgram, setAir } from './gl.js'
+import { noise } from './style.js'
 import { funnel, shape } from './twister.js'
 
 // A tornado: thin turning skins of cloud, one inside another, that flare into
@@ -64,15 +65,7 @@ uniform float flash;
 uniform float pulse;
 ${air}
 out vec4 color;
-float dab (highp vec3 p) {
-  highp vec3 i = floor(p), f = p-i;
-  f = f*f*(3.-2.*f);
-  highp vec4 n = fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-  highp vec4 m = fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-  vec4 x = mix(n,m,f.x);
-  vec2 y = mix(x.xz,x.yw,f.y);
-  return mix(y.x,y.y,f.z);
-}
+${noise}
 void main () {
   float a = at.x, h = at.y;
   bool dust = skin>${skins-1}.5;
@@ -114,11 +107,10 @@ void main () {
 }`
 
 export function makeTwisterView (gl,game) {
-  let made
+  const made = createProgram(gl,vertex,fragment)
   function draw (vp,{ eyePos },sky,calm = false) {
     const now = game.now ?? 0, f = game.weather && !sky.realm && funnel(game.weather,now)
     if (!f) return
-    made ??= createProgram(gl,vertex,fragment)
     const { program,uniforms } = made, t = now*.001
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
@@ -148,5 +140,5 @@ export function makeTwisterView (gl,game) {
     gl.depthMask(true)
     gl.disable(gl.BLEND)
   }
-  return { draw,dispose () { if (made) gl.deleteProgram(made.program) } }
+  return { draw,dispose () { gl.deleteProgram(made.program) } }
 }

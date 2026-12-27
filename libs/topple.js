@@ -163,17 +163,22 @@ export function makeTopple (game, world, random=Math.random) {
     if (game.guest) { checks.length = 0; return }
     patrol(now,feet)
     const ready = []
-    for (let i=checks.length;i--;) if (now>=checks[i].due) ready.push(...checks.splice(i,1))
+    // One blast a frame, the longest due first, so several at once don't add up.
+    let blast
+    for (const c of checks) if (c.r>1 && now>=c.due && !(blast?.due<=c.due)) blast = c
+    for (let i=checks.length;i--;) if (now>=checks[i].due && (checks[i].r===1 || checks[i]===blast)) ready.push(...checks.splice(i,1))
     if (!ready.length) return
     const held = new Set(), looked = new Set(), loose = [], gone = new Set()
     const look = (x,y,z,from) => {
+      if (y<=floorY || y>=ceiling || !world.solid(x,y,z)) return
       const n = id(x,y,z)
-      if (y<=floorY || y>=ceiling || looked.has(n)) return
+      if (looked.has(n)) return
       looked.add(n)
       if (gone.has(n) || held.has(n) || !world.loaded(x,z)) return
       const k = kind(x,y,z)
-      if (k===-1) return
       if (foliage.has(k)) { loose.push([x,y,z]); return }
+      // Most cells sit on ground already known to hold.
+      if (y===floorY+1 || held.has(n-1) || near.some(([a,b,c]) => held.has(id(x+a,y+b,z+c)))) { held.add(n); return }
       const found = cut([x,y,z],held)
       if (!found) return
       const { cells,mine } = found

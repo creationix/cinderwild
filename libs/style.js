@@ -3,10 +3,7 @@
 export const soft = typeof document!=='undefined' && new URLSearchParams(location.search).get('shape')!=='cubes'
 export const styled = source => soft ? source.replace('#version 300 es','#version 300 es\n#define SOFT') : source
 
-// Painted surfaces, from the place in the world and not from pixels, so the
-// brushwork runs on across blocks. `tile` is the block's own texture, and
-// anything with a picture on it keeps that.
-export const paint = `
+export const noise = `
 uniform mediump sampler3D specks;
 // Smooth noise. One read of a small texture: working it out here instead takes
 // eight sines, several times a pixel, and small tablets can't keep up.
@@ -14,6 +11,12 @@ float dab (highp vec3 p) {
   highp vec3 i = floor(p), f = p-i;
   return textureLod(specks,(i+f*f*(3.-2.*f)+.5)/32.,0.).r;
 }
+`
+
+// Painted surfaces, from the place in the world and not from pixels, so the
+// brushwork runs on across blocks. `tile` is the block's own texture, and
+// anything with a picture on it keeps that.
+export const paint = `${noise}
 // Broad washes with short strokes over them.
 float wash (highp vec3 w) { return dab(w*.23)*.45+dab(w*.9+7.)*.33+smoothstep(.35,.65,dab(w*3.7+19.))*.22; }
 float line (float at, float wide) { return smoothstep(wide,wide*.35,abs(at)); }
