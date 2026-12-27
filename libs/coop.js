@@ -9,6 +9,7 @@ import { worldId } from './character-save.js'
 import { roomCode } from './room-code.js'
 import { maxCharges, craterRadius } from './blast.js'
 import { materials } from './materials.js'
+import { blockNames } from './blocks.js'
 import { fireLimit } from './fire.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
@@ -19,10 +20,12 @@ const coordinateLimit = 1e7
 const validImpact = r => Number.isInteger(r) && r > 0 && r <= craterRadius(coordinateLimit)
 const validPoint = p => Array.isArray(p) && p.length === 3 && p.every(n => Number.isFinite(n) && Math.abs(n) < coordinateLimit)
 const cell = p => validPoint(p) && p.every(Number.isInteger) && editable(p[1])
-const validBlock = (kind, rotation) => materials.some(m => m.kind === kind && !m.liquid) &&
-  Number.isInteger(rotation) && rotation >= 0 && rotation <= 24
+const turned = rotation => Number.isInteger(rotation) && rotation >= 0 && rotation <= 24
+const validBlock = (kind, rotation) => materials.some(m => m.kind === kind && !m.liquid) && turned(rotation)
 const impactCell = p => validPoint(p) && p.every(Number.isInteger) && p[1]>floorY && p[1]<=ceiling
-function validEdit (e) {
+// What the host says happened. It may set blocks nobody carries, such as a chest
+// that fell with its tower. Refusing one edit would hold up all that follow.
+export function validEdit (e) {
   if (!Array.isArray(e)) return false
   if (e[4]==='burst') return e.length===5 && e[3]>0 && Number.isInteger(e[3]) && blastSize(e)<=blastRadius && impactCell(e.slice(0,3))
   if (cracks(e[4])) {
@@ -31,7 +34,7 @@ function validEdit (e) {
     return (e.length===5 || guest) && validImpact(blastSize(e)) && impactCell(e.slice(0,3))
   }
   return cell(e.slice(0,3)) &&
-    (e.length === 4 ? Number.isInteger(e[3]) && e[3] >= 0 && e[3] <= 4 : e.length === 6 && e[3] === 0 && validBlock(e[4], e[5]))
+    (e.length === 4 ? Number.isInteger(e[3]) && e[3] >= 0 && e[3] <= 4 : e.length === 6 && e[3] === 0 && Number.isInteger(e[4]) && !!blockNames[e[4]] && turned(e[5]))
 }
 
 // Keep the original guest save for the first local guest. Other tabs need
@@ -307,6 +310,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       look: data.look ? appearance(data.look) : undefined,
       survival: typeof data.survival === 'boolean' ? data.survival : undefined,
       level: [0,1,2].includes(data.level) ? data.level : 1,
+      lift: Number.isFinite(data.lift) ? Math.max(-2.6,Math.min(1.5,data.lift)) : 0, oldLift: old?.lift || 0,
       comet: Number.isFinite(data.comet) ? Math.max(0,Math.min(1,data.comet)) : 0,
       magnet: !!data.magnet, respawning: !!data.respawning,
       using: !!data.using, burning: !!data.burning, torch: !!data.torch })
@@ -443,6 +447,9 @@ export async function connect (code, seed, observer, shared = true, open = false
     if (hosting) Object.assign(pose,{story:game.quest?.state},game.weather?.shared())
     // Peers draw the wake of a fall or of fast flight from one figure.
     if (game.heat) pose.comet = game.heat
+    // The feet are where a body collides. On a slope it is drawn off them, and
+    // so are the eyes.
+    if (game.lift) pose.lift = game.lift
     if (game.gear?.torch) pose.torch = true
     pose.magnet = game.gear.equipped.has('magnet')
     pose.respawning = !!game.mobs.stats.respawn
@@ -460,8 +467,8 @@ export async function connect (code, seed, observer, shared = true, open = false
       if (feeds.size>1) {
         const peers = []
         for (const [id,p] of players) {
-          const {eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch} = p
-          peers.push({id,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch})
+          const {eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift} = p
+          peers.push({id,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift})
         }
         mirror({...pose,peers})
       }

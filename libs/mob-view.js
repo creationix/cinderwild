@@ -523,6 +523,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         const t = Math.min(1,(now-remote.at)/100)
         const mix = (p,q) => p.map((v,i) => v + (q[i]-v)*t)
         const feet = mix(remote.from,remote.feet)
+        feet[1] += remote.oldLift+(remote.lift-remote.oldLift)*t
         const hands = remote.hands?.map((hand,i) => hand && remote.oldHands?.[i] ? mix(remote.oldHands[i],hand) : hand)
         const turn = remote.yaw-remote.oldYaw
         const yaw = remote.oldYaw + t*Math.atan2(Math.sin(turn),Math.cos(turn))

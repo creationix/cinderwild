@@ -188,6 +188,7 @@ function onXRFrame (time, frame) {
     const viewYaw = movement.yaw + Math.atan2(head[8],head[10])
     const viewPitch = Math.atan2(-head[9],Math.hypot(head[8],head[10]))
     const avatar = { xr: true, seat: scene.blast.coop?.seat || 0, eye: Array.from(eyePos), feet: movement.stance, yaw, hands }
+    scene.blast.lift = movement.stance[1]-movement.feet[1]
     const action = tools(frame, xrRefSpace, movement, playTime)
     if ((movement.landing || !scene.blast.gear.open) &&
         scene.update(eyePos, movement.feet, action, playTime, yaw, hands, movement.landing, glLayer.framebuffer, viewYaw, viewPitch)) {
