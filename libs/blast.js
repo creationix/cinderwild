@@ -2,7 +2,7 @@ import { makeBooms } from './booms.js'
 import { makeWonders } from './wonders.js'
 import { inRealm } from './realm-place.js'
 import { aim } from './ray.js'
-import { blastHarm, blastRadius, maxFragments } from './crater.js'
+import { blastEdit, blastHarm, blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
 import { editable, slotY, floorY } from './height.js'
 import { powderStores } from './powder.js'
@@ -139,19 +139,18 @@ export function makeBlast (world, sound = () => {}) {
       }
       return wonder(center,now,radius)
     }
-    const edit = [...center,radius]
-    if (impact) edit.push('impact')
+    const edit = blastEdit(center,radius,impact), hole = edit.slice()
     if (guest!==undefined) edit.push(guest)
     if (!impact) game.quest?.event('boom')
     world.edits.push(edit)
     if (guest!==undefined) world.publish?.()
-    const hit = liquids.blast(center,radius)
+    const hit = liquids.blast(hole)
     splash.blast(center,radius,hit,now)
     if (radius>2 && hit.molten>2) spit(center,Math.min(5,hit.molten),now)
     game.town?.disaster(center,radius)
     game.town?.homes.blast(center,radius)
-    game.regrow?.blast(center,radius,now)
-    fire.blast(center,radius,now,style==='rock' || style==='ice')
+    game.regrow?.blast(center,hole[3],now)
+    fire.blast(hole,now,style==='rock' || style==='ice')
     detonate(p,now,radius,!impact || guest!==undefined || !!style,style)
     for (const other of charges) {
       const gap = distance(p,other.p)

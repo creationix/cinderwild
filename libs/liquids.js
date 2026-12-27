@@ -1,5 +1,6 @@
 import { editable, slotY } from './height.js'
 import { blocks } from './blocks.js'
+import { inCrater } from './crater.js'
 import { lake, makeLava } from './lava.js'
 
 export const liquidLimit = 9216
@@ -31,24 +32,23 @@ export function makeLiquids (world) {
   // A blast can hit a pond outside the host's loaded area. Index the
   // original spheres by column, so even unseen natural sources stay gone.
   const craters = new Map()
-  const inside = (x,y,z,[a,b,c,r]) => (x-a)**2+(y-b)**2+(z-c)**2<=r*r
   function missing (x,y,z) {
-    return (drained.size && drained.has(name(x,y,z))) || craters.get((x>>4)+','+(z>>4))?.some(e=>inside(x,y,z,e))
+    return (drained.size && drained.has(name(x,y,z))) || craters.get((x>>4)+','+(z>>4))?.some(within=>within(x,y,z))
   }
   // Answers what water it took out, and how high any left beside it stands.
-  function blast ([x,y,z],r) {
+  function blast (edit) {
+    const [x,y,z,r] = edit, within = inCrater(edit)
     const lost = []
     let near, molten = 0
-    const sphere=[x,y,z,r]
     for (let i=(x-r)>>4;i<=(x+r)>>4;i++) {
       for (let j=(z-r)>>4;j<=(z+r)>>4;j++) {
         const id=i+','+j
         if (!craters.has(id)) craters.set(id,[])
-        craters.get(id).push(sphere)
+        craters.get(id).push(within)
         const sources=sleeping.get(id)
         if (!sources) continue
         const keep=sources.filter(c=>{
-          if (!inside(c.x,c.y,c.z,sphere)) return true
+          if (!within(c.x,c.y,c.z)) return true
           world.sourceChanged?.(c.x,c.y,c.z,'dry')
           return false
         })
@@ -59,7 +59,7 @@ export function makeLiquids (world) {
     // Recheck surviving edges, not every empty voxel of the crater.
     for (const [id,c] of cells) {
       const d=(x-c.x)**2+(y-c.y)**2+(z-c.z)**2
-      if (d<=r*r) {
+      if (d<=r*r && within(c.x,c.y,c.z)) {
         if (!c.natural && (c.type === 'lava' || pooled(c))) world.sourceChanged?.(c.x,c.y,c.z,'dry')
         if (c.natural && c.type==='water') basins.set(id,[c.x,c.y,c.z])
         unsaved.delete(id)

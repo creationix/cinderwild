@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { cruise, cruiseLimit, crashSpeed, moveSpeed, makePlayer } from '../libs/player.js'
 import { makeBlast, craterRadius } from '../libs/blast.js'
+import { blastEdit, blastSize } from '../libs/crater.js'
 
 const base = moveSpeed(true,false,false)
 const near = (a,b,slack=.3) => assert.ok(Math.abs(a-b)<=slack,a+' is not '+b)
@@ -100,7 +101,7 @@ const crash = speed => {
   game.update(1000,null,p.feet,p.eye,landing)
   return world.edits
 }
-assert.deepEqual(crash(60),[[10,10,-1,craterRadius(55),'impact']])
-assert.equal(crash(28)[0][3],2)
+assert.deepEqual(crash(60),[blastEdit([10,10,-1],craterRadius(55),true)])
+assert.equal(blastSize(crash(28)[0]),2)
 assert.ok(crash(72)[0][3]>crash(60)[0][3])
 console.log('Flight build-up, coasting, turns, braking and crashes passed')

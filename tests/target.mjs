@@ -4,6 +4,7 @@ import { blocks } from '../libs/blocks.js'
 import { adventure } from '../libs/quest.js'
 import { makeBlast } from '../libs/blast.js'
 import { makePlayer } from '../libs/player.js'
+import { blastSize } from '../libs/crater.js'
 
 const seed='craft', generate=terrain(seed)
 const x=-368,z=25, y=58
@@ -44,7 +45,7 @@ function land (height, dx, leave=false, creative=false) {
   quest.event('impact',{x,y:y-5,z,radius:10})
   assert.equal(gear.record.badges.includes('strike'),!creative && dx===0 && height>=32)
   for(let now=100;now<=16500;now+=100) game.update(now,null,leave ? [8,9,8] : undefined)
-  return world.edits.filter(e=>e[3]===4 && e.length===4)
+  return world.edits.filter(e=>e[4]==='burst' && blastSize(e)===4)
 }
 assert.equal(land(31,0).length,0)
 assert.equal(land(32,6).length,0)

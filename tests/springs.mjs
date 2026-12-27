@@ -22,7 +22,7 @@ function valley () {
     dig (x,y,z) { set.set(key(x,y,z),false); flow.columnReady(x>>4,z>>4) },
     crater (x,y,z,r) {
       for (let a=-r;a<=r;a++) for (let b=-r;b<=r;b++) for (let c=-r;c<=r;c++) if (a*a+b*b+c*c<=r*r && y+b>0) set.set(key(x+a,y+b,z+c),false)
-      flow.blast([x,y,z],r)
+      flow.blast([x,y,z,r])
     },
     run (seconds) { for (let i=0;i<seconds*10;i++) { const at = performance.now(); flow.update(now += 100,null); worst = Math.max(worst,performance.now()-at) } },
     get worst () { return worst },

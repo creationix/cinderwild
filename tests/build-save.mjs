@@ -123,7 +123,7 @@ for (const e of [[-1,8,0,4],[-1,8,0,4,'impact']]) {
   liquids.pour(1,8,0,'lava')
   liquids.columnGone(0,0)
   liquids.pour(-3,8,0,'water')
-  liquids.blast(e,e[3])
+  liquids.blast(e)
   world.edits.push(e)
   save.flush()
   liquids.columnReady(0,0,pond,lava)

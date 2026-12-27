@@ -1,5 +1,5 @@
 import { floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
-import { crater, soften, restoreImpact, maxFragments } from './crater.js'
+import { crater, cracks, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks, turf, ofKind } from './blocks.js'
 import { lopsided } from './orientation.js'
 import terrain, { index } from './chunk-data.js'
@@ -37,7 +37,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
   // instead of generating every affected column just to destroy it.
   function deferBlast (edit) {
     const [x,,z,r,kind]=edit
-    const extent=kind==='impact' ? r+1 : r
+    const extent=cracks(kind) ? r+1 : r
     let live=false
     for (let i=(x-extent)>>4;i<=(x+extent)>>4;i++) {
       for (let j=(z-extent)>>4;j<=(z+extent)>>4;j++) {
@@ -159,11 +159,11 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     // Only live blasts roll salvage. Count actual removals before
     // erasing them, including distant columns and overlapping blasts.
     const piles = salvage && radius>0 ? new Map() : null
-    const impact=kind==='impact' ? [x,y,z,radius,kind] : null
+    const edit=kind ? [x,y,z,radius,kind] : [x,y,z,radius], impact=cracks(kind) ? edit : null
     const defer=radius>0 && !salvage
-    if (defer && !deferBlast(impact || [x,y,z,radius])) return
+    if (defer && !deferBlast(edit)) return
     let owner,ox,oz
-    crater(x,y,z,radius,!!impact,(a,b,c,rim) => {
+    crater(edit,(a,b,c,rim) => {
       if (ox!==(a>>4) || oz!==(c>>4)) {
         ox=a>>4
         oz=c>>4
