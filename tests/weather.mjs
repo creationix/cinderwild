@@ -248,6 +248,24 @@ assert.ok(pulled && lifted,'throws people')
 assert.ok(tossed,'throws creatures')
 for (let x=-30;x<30;x++) for (let z=-30;z<30;z++) assert.ok(t.at(x,7,z)>=0,'the ground holds')
 
+// It catches a flyer from ten blocks off, high up the funnel, and in Creative.
+// Outside that the wind only drags them in. A roof still shelters.
+for (const [off,up,held,over] of [[9,0,true],[9,40,true],[14,0,false],[9,80,false],[9,0,true,'leaves'],[9,0,false,'oakPlanks']]) {
+  t = stage(()=>8,'tornado',{survival:false,live:true})
+  let grabbed = 0, thrown = false, wind = 0
+  t.run(20,()=>{
+    const w = t.weather.twister
+    if (!w || thrown) return
+    if (!grabbed) { t.feet[0] = t.eye[0] = w.p[0]+off; t.feet[2] = t.eye[2] = w.p[2]; t.feet[1] = w.p[1]+up; t.eye[1] = t.feet[1]+1.62
+      if (over) t.set(Math.floor(t.feet[0]),12,Math.floor(t.feet[2]),blocks[over]) }
+    if (t.game.gear.pull) { grabbed ||= t.now; assert.ok(t.game.gear.grounded,'out of flight') }
+    if (t.game.gear.toss) { thrown = true; assert.ok(t.now-grabbed>1500) }
+    wind = Math.min(wind,t.game.mobs.stats.current?.[0] ?? 0)
+  })
+  assert.equal(!!grabbed && thrown,held,'caught at '+off+', '+up+' '+over)
+  if (off===14) assert.ok(wind<-1,'dragged '+wind)
+}
+
 // Rain keeps every creature away. A storm keeps animals away and lets
 // monsters out, even at noon.
 for (const [forced,animals,monsters] of [[undefined,true,false],['rain',false,false],['storm',false,true]]) for (const night of [false,true]) {

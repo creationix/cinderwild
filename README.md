@@ -560,11 +560,12 @@ here are game days of 12 real minutes.
   last one, the next storm brings one for about 75 seconds. It crosses the
   ground in a random direction, rips up trees and buildings, and lifts
   monsters, animals and people before it throws them far in a high arc. A
-  player flies about a hundred blocks. That landing blasts a crater but costs
+  player is caught from ten blocks away, flying or not, and thrown about a
+  hundred blocks. That landing blasts a crater but costs
   one heart at most, and so does hitting something on the way. The wind leaves ground, rock and chests
   alone, but lightning strikes around it with small explosions, and those
   fires hold out against the rain for a while. Take cover under a roof or
-  below ground. The sky turns green through the warning, and the tornado
+  below ground. Trees don't count. The sky turns green through the warning, and the tornado
   howls like a distant freight train, louder as it nears
   and muffled indoors. The funnel (`libs/twister-view.js`) reaches down out of
   the cloud, carries planks and whole trees, and thins to a rope as it dies.

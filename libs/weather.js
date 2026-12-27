@@ -1,4 +1,5 @@
 import { blocks } from './blocks.js'
+import { tall } from './twister.js'
 import { makeForecast, kinds } from './forecast.js'
 import { findStreams } from './streams.js'
 import { inRealm } from './realm-place.js'
@@ -14,6 +15,10 @@ const icy = set('snow ice')
 export const snowLine = 24
 export const throwRange = 3.4
 const liftTime = 1000
+// People are caught from farther off, all the way up the funnel, and flying
+// is no way out. The wind drags at them from farther still.
+export const grabRange = 10, windRange = 26
+const grabTime = 1700
 // Blocks a second outward and up. It carries a player about a hundred blocks.
 export const throwOut = 46, throwUp = 34
 // Cells of rain water at once, over every stream.
@@ -286,6 +291,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       caught = 0
       thrown = now+5000
       gear.pull = null
+      gear.grounded = true
       gear.toss = [Math.sin(a)*throwOut,throwUp,Math.cos(a)*throwOut]
       gear.notice('The tornado threw you!',now)
       return
@@ -295,18 +301,20 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     if (caught) {
       // Circle up the funnel. The pull is renewed until the throw.
       const a = now*.007
-      gear.pull = [x+Math.sin(a)*2,feet[1]+6,z+Math.cos(a)*2,.3]
+      gear.grounded = true
+      gear.pull = [x+Math.sin(a)*2,feet[1]+(feet[1]<y+tall/2 ? 6 : 0),z+Math.cos(a)*2,.3]
       return
     }
     const dx = feet[0]-x, dz = feet[2]-z, d = Math.hypot(dx,dz) || 1
-    if (d>11 || feet[1]<y-4 || feet[1]>y+16 || !exposed(...feet)) return
-    if (d<throwRange && now>=thrown) {
-      caught = now+liftTime
+    if (d>windRange || feet[1]<y-4 || feet[1]>y+tall || !exposed(...feet)) return
+    const inside = d<grabRange
+    if (inside && now>=thrown) {
+      caught = now+grabTime
       gear.notice('The tornado has you!',now)
     }
     // The wind drags at anyone near. Inside the funnel it lifts, even in flight.
     if (mobs.stats.current) {
-      const inside = d<throwRange, force = inside ? 11 : 3.2*(1-d/13)
+      const force = inside ? 11 : 6*(1-d/(windRange+2))
       if (inside) mobs.stats.current[1] += 7
       mobs.stats.current[0] += (-dx*.6-dz)/d*force
       mobs.stats.current[2] += (-dz*.6+dx)/d*force
