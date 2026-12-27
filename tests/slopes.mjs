@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { makePlayer } from '../libs/player.js'
+import { stairRotation } from '../libs/orientation.js'
 
 // Land as steps: `ground(x,z)` is the height of its top.
 function land (ground, natural = true, roof = Infinity) {
@@ -41,10 +42,14 @@ assert.ok(walk(land(x => x<3 ? 0 : 2),0,4,60,2).p.feet[0]<3)
 const drop = walk(land(x => x<3 ? 2 : 0),2,4,60,2)
 assert.ok(drop.path.some(q => q[2]<-5) && drop.p.feet[1]===0)
 // So does the tall side of a stair, but without auto-jump it just stops you.
-for (const auto of [true,false]) {
-  const stairs = land(x => x<3 ? 0 : 1,false)
-  stairs.step = () => 8
-  assert.equal(walk(stairs,0,4,60,2,{ auto }).p.feet[1],auto ? 1 : 0)
+for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) for (const auto of [true,false]) {
+  const stair = (x,y,z) => y===0 && x===dx*3 && z===dz*3
+  const solid = (x,y,z) => y<0 || stair(x,y,z)
+  solid.step = (x,y,z) => stair(x,y,z) && stairRotation(-dx,-dz)
+  const p = makePlayer(solid,.5,0,.5)
+  let top = 0
+  for (let i=0;i<60;i++) { p.move(1/60,dx/20,dz/20,false,null,1.62,false,null,false,auto); top = Math.max(top,p.feet[1]) }
+  assert.ok(auto ? top>1 : top===0 && Math.hypot(p.feet[0]-.5,p.feet[2]-.5)<2.5,'stair from '+[dx,dz,auto,top])
 }
 // The land carries you up without auto-jump, and a low roof stops you.
 assert.equal(walk(land(x => x<3 ? 0 : 1),0,4,60,2,{ auto:false }).p.feet[1],1)
