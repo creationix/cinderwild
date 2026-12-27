@@ -27,6 +27,7 @@ import { makeRegrow } from './regrow.js'
 import { kinds as forecasts } from './forecast.js'
 import { graphics, makePace, stepDown } from './graphics.js'
 import { makeGlow } from './glow.js'
+import { makeTwisterView } from './twister-view.js'
 import { gatherFires, most } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
@@ -177,6 +178,7 @@ export default async function makeScene (gl, observer) {
   const combat = !observer ? makeCombatView(gl, blast, seed) : null
   const mobs = makeMobView(gl, blast)
   const liquids = makeLiquidView(gl, blast, world)
+  const twister = makeTwisterView(gl, blast)
   const feedback = !observer && makeFeedback(gl, blast)
   const log = !observer && playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
     page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop }})
@@ -271,6 +273,7 @@ export default async function makeScene (gl, observer) {
       mobs.draw(viewProjection, positions, day)
       view.draw(viewProjection, positions, day)
       liquids.draw(viewProjection, positions, day)
+      twister.draw(viewProjection, positions, day, still.matches)
       if (glowing) glow.draw(day.shafts && viewProjection,day)
       if (positions.dialogue) return
       if (feedback) feedback.draw(positions.projection)
@@ -284,6 +287,7 @@ export default async function makeScene (gl, observer) {
       mobs.dispose()
       combat?.dispose()
       liquids.dispose()
+      twister.dispose()
       glow?.dispose()
       view.dispose()
       audio?.dispose()

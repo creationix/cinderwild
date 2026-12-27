@@ -566,7 +566,10 @@ here are game days of 12 real minutes.
   fires hold out against the rain for a while. Take cover under a roof or
   below ground. The sky turns green through the warning, and the tornado
   howls like a distant freight train, louder as it nears
-  and muffled indoors.
+  and muffled indoors. The funnel (`libs/twister-view.js`) reaches down out of
+  the cloud, carries planks and whole trees, and thins to a rope as it dies.
+  `libs/twister.js` holds its shape, and only its looks: the wind's reach is in
+  `libs/weather.js`.
 
 The display counts down the last minute before rain or a storm and the last
 30 seconds before a tornado. Storms and tornadoes chime as well.

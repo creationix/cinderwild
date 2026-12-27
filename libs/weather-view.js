@@ -1,13 +1,15 @@
 import { snowLine } from './weather.js'
+import { funnel, radius, sway, tall } from './twister.js'
 
 // Drawn with the animals' batch: drops around the viewer, a bolt or two and
-// the funnel. Each drop keeps its place in the world as the viewer moves.
-export const drops = 360, funnel = 170
-export const weatherBoxes = drops*2+funnel+4*18
+// what a tornado carries. Each drop keeps its place in the world as the viewer moves.
+export const drops = 360
+const pieces = 84, trees = 4, litter = 54
+export const weatherBoxes = drops*2+pieces+trees*4+litter+4*18
 const wrap = (n,size) => ((n%size)+size)%size-size/2
 
 export function weatherView (box,weather,eye,now) {
-  const { power,kind,bolts,twister } = weather
+  const { power,kind,bolts } = weather
   const storm = kind==='storm', slant = storm ? .28 : .08
   const count = Math.round(drops*Math.min(1,power)*(storm ? 1 : .75))
   for (let i=0;i<count;i++) {
@@ -41,17 +43,43 @@ export function weatherView (box,weather,eye,now) {
     }
     box(p[0],p[1]+.3,p[2],1.5*(1-age/400),-.5,1.5*(1-age/400),0xe9f1ff,seed)
   }
-  if (!twister) return
-  const grow = Math.min(1,(now-twister.born)/1500), t = now*.001
-  for (let i=0;i<funnel;i++) {
-    const h = (i+.5)/funnel, y = Math.pow(h,1.5)*30
-    const r = (.7+h*h*8.5)*grow
-    // Scatter the pieces, or equal steps line up into stripes.
-    const spot = Math.sin(i*127.1)*43758.5, a = (spot-Math.floor(spot))*6.283+t*(6-3.4*h)
-    const bend = Math.sin(t*1.3+h*4)*h*2.4, lean = Math.cos(t*1.1+h*3)*h*2.4
-    const debris = i%6===0
-    const s = debris ? .42 : (.55+h*2.1)*grow
-    box(twister.p[0]+bend+Math.sin(a)*r,twister.p[1]+y+.3,twister.p[2]+lean+Math.cos(a)*r,s,debris ? s : s*.55,debris ? s : s*1.6,
-      debris ? [0x7d5a35,0x4f7f3a,0x8b8b8f][i%3] : [0x767c88,0x656b78,0x888e99][i%3],a,debris ? t*5+i : 0)
+  wreckage(box,funnel(weather,now),now*.001,eye)
+}
+
+const part = (i,k) => { const n = Math.sin(i*127.1+k*311.7)*43758.5; return n-Math.floor(n) }
+// What the wind has picked up: planks, earth and leaves climbing the funnel,
+// whole trees going round it, and litter racing in along the ground.
+function wreckage (put,f,t,eye) {
+  if (!f) return
+  // Nothing passes right in front of the eyes.
+  const box = (x,y,z,w,...rest) => { if (Math.hypot(x-eye[0],y-eye[1],z-eye[2])>2.5+w) put(x,y,z,w,...rest) }
+  const [x,y,z] = f.p, size = f.grow*f.fade
+  if (size<=0) return
+  for (let i=0;i<pieces;i++) {
+    const seed = part(i,1), climb = (seed+t*(.055+.05*part(i,2)))%1
+    const up = Math.pow(climb,1.25)*38, h = up/tall, [sx,sz] = sway(h,t)
+    const r = radius(h)*(1.02+.75*part(i,3))+(1-climb)*2.2*part(i,4)
+    const a = part(i,5)*6.283+t*(4.4-2*part(i,3)), s = size*Math.min(1,climb*9,(1-climb)*5)*(.7+.8*part(i,6))
+    const kind = i%5
+    box(x+sx+Math.sin(a)*r,y+up+.3,z+sz+Math.cos(a)*r,s*[1.5,.42,.46,.3,.95][kind],s*[.12,.38,.1,.3,.1][kind],s*[.3,.42,.4,.3,.6][kind],
+      [0xb9834f,0x6d4630,0x5e9440,0x8b8b98,0x8a4a34][kind],a+t*2,t*(3+3*part(i,7))+i)
+  }
+  for (let i=0;i<trees;i++) {
+    const rise = (t*.045+i/trees)%1, up = 5+rise*24, h = up/tall, [sx,sz] = sway(h,t)
+    const a = i*2.4+t*(1.9-.3*i), r = radius(h)+3.2+i, s = size*Math.min(1,rise*7,(1-rise)*7)
+    const yaw = a+1.2, tilt = t*(1.1+.3*i)+i
+    // The way its trunk points, so the crown stays on the end.
+    const way = [Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)]
+    const limb = (along,w,tall,color) => box(x+sx+Math.sin(a)*r+way[0]*along*s,y+up+way[1]*along*s,z+sz+Math.cos(a)*r+way[2]*along*s,w*s,tall*s,w*s,color,yaw,tilt)
+    limb(0,.5,3.4,0x6b4632)
+    limb(-1.8,1.1,.5,0x583a2c)
+    limb(1.7,2.7,1.5,0x3f7a3a)
+    limb(2.8,1.7,1.1,0x5b9a42)
+  }
+  for (let i=0;i<litter;i++) {
+    const near = (part(i,1)+t*(.28+.2*part(i,2)))%1, r = 14-11.5*near
+    const a = part(i,3)*6.283+t*.9+near*near*5, s = size*Math.min(1,near*5,(1-near)*8)
+    box(x+Math.sin(a)*r,y+.25+near*near*2.4+.3*part(i,4),z+Math.cos(a)*r,s*.09,s*.07,s*(.45+.6*near),
+      [0x7fae49,0xc89a5c,0x9b7350][i%3],a+1.35,.1)
   }
 }
