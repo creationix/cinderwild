@@ -1,7 +1,9 @@
 * { box-sizing:border-box }
 [hidden] { display:none!important }
-:root { color-scheme:dark; font:16px/1.45 system-ui,sans-serif; background:#101923; color:#f4f7fa }
-body { margin:0 }
+:root { color-scheme:dark; font:16px/1.45 system-ui,sans-serif; background:#0e0b26; color:#f7f4ff }
+/* The night sky, aurora and dusk of the title pictures. */
+body { margin:0; min-height:100vh; background:radial-gradient(1.5px 1.5px at 12% 22%,#fff9,transparent),radial-gradient(1px 1px at 34% 68%,#fff8,transparent),radial-gradient(1.5px 1.5px at 58% 14%,#ffe9b0aa,transparent),radial-gradient(1px 1px at 76% 46%,#fff8,transparent),radial-gradient(1.5px 1.5px at 91% 80%,#fff8,transparent),radial-gradient(55rem 30rem at 90% 0,#1f8f8638,transparent),radial-gradient(60rem 36rem at 10% 100%,#8a2f7a4d,transparent) }
+.logo { width:1.25em; height:1.25em }
 main { width:min(100%, 780px); margin:auto; padding:max(18px,env(safe-area-inset-top)) 18px 40px }
 header,.bar,.row,.join,h1,.intro,.layout { display:flex; align-items:center; gap:10px }
 header,.bar { justify-content:space-between }
@@ -9,25 +11,25 @@ header { margin-bottom:22px }
 h1,h2,p { margin:0 }
 h1 { font-size:34px; letter-spacing:-1.5px; font-weight:900 }
 h2 { font-size:21px; letter-spacing:-.5px }
-button,input,select,.start a,.row a { border:1px solid #405368; padding:10px 15px; border-radius:9px; font:inherit; color:inherit; background:#26394d; min-height:44px; min-width:0 }
+button,input,select,.start a,.row a { border:1px solid #54469a; padding:10px 15px; border-radius:9px; font:inherit; color:inherit; background:#2a2359; min-height:44px; min-width:0 }
 button,.start a,.row a { font-size:15px; font-weight:700; text-decoration:none; text-align:center; cursor:pointer }
 button:hover,a:hover { filter:brightness(1.15) }
-:focus-visible { outline:3px solid #ffd679; outline-offset:3px }
+:focus-visible { outline:3px solid #7df5dc; outline-offset:3px }
 button:disabled { opacity:.6 }
-a { color:#93ebc0; text-underline-offset:3px }
-input,select { background:#101b28; width:100% }
-.primary { background:#9af1b8!important; color:#0e3428!important; border-color:transparent!important; box-shadow:0 3px #459e76 }
-.intro,.card,dialog { border-radius:18px; border:1px solid #2d3e50; background:#192634; padding:22px }
-.intro { background:linear-gradient(112deg,#224c58,#203247 68%); padding:0 24px 0 4px; overflow:hidden }
+a { color:#6ff2cf; text-underline-offset:3px }
+input,select { background:#120e30; width:100% }
+.primary { background:linear-gradient(#ffcf5a,#ff8a24)!important; color:#3a1206!important; background-origin:border-box!important; border-color:transparent!important; box-shadow:0 3px #b5400f,0 5px 22px #ff7a2438 }
+.intro,.card,dialog { border-radius:18px; border:1px solid #3b3170; background:#1a153ddd; padding:22px }
+.intro { background:radial-gradient(38rem 13rem at 24% 118%,#ff8a3dcc,#c2477a88 42%,transparent 72%),linear-gradient(112deg,#17506b,#3a2a7c 55%,#241a55); padding:0 24px 0 4px; overflow:hidden }
 #portrait { width:30%; flex-shrink:0; background:radial-gradient(ellipse 32% 5% at var(--foot,50%) 90%,#101c2d88 95%,transparent) }
 canvas { display:block; width:100%; touch-action:pan-y }
 .welcome { flex:1; min-width:0 }
-.eyebrow { font-size:12px; color:#9ee8dc; font-weight:800; letter-spacing:1.4px; text-transform:uppercase }
+.eyebrow { font-size:12px; color:#8ff0dc; font-weight:800; letter-spacing:1.4px; text-transform:uppercase }
 #name { margin:3px 0 12px; font-size:clamp(21px,4vw,30px); line-height:1.16; overflow-wrap:anywhere }
 .start a { overflow-wrap:anywhere }
 .start { display:grid; gap:12px; width:31%; padding-block:16px }
 .card { margin-top:16px }
-p,small,#notice,#version { color:#b4c6d6 }
+p,small,#notice,#version { color:#c6bfe2 }
 .card p,dialog p,#account-note,#notice:not(:empty) { margin:14px 0 10px }
 #account-note,#notice { font-size:14px; padding:0 5px }
 #notice:empty,dialog p:empty { display:none }
@@ -35,18 +37,18 @@ p,small,#notice,#version { color:#b4c6d6 }
 .join { margin-top:16px; flex-wrap:wrap }
 .join input { flex:1 1 160px; text-transform:uppercase; letter-spacing:1px }
 .join input::placeholder { text-transform:none; letter-spacing:0 }
-.row { margin:12px 0; padding-top:12px; border-top:1px solid #344558; flex-wrap:wrap }
+.row { margin:12px 0; padding-top:12px; border-top:1px solid #3b3170; flex-wrap:wrap }
 .row b { flex:1; overflow-wrap:anywhere }
 .row small { display:block; font-weight:500 }
-#games:empty::before,#people:empty::before { display:block; padding:16px 0; color:#bdcedd; content:'No games open yet' }
+#games:empty::before,#people:empty::before { display:block; padding:16px 0; color:#c6bfe2; content:'No games open yet' }
 #people:empty::before { content:'No friends paired yet' }
-dialog { color:inherit; width:min(94%,610px); max-height:94dvh; margin:auto }
-dialog::backdrop { background:#060d18cc }
+dialog { color:inherit; background:#1a153d; width:min(94%,610px); max-height:94dvh; margin:auto }
+dialog::backdrop { background:#070418cc }
 #editor { width:min(94%,780px) }
 .wardrobe { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px }
 .wardrobe select { padding-inline:6px }
 .layout { align-items:flex-start; margin:18px 0; gap:22px }
-.studio { position:sticky; top:0; z-index:1; flex:1; background:linear-gradient(#20374c,#305966); border-radius:12px; padding:10px; text-align:center }
+.studio { position:sticky; top:0; z-index:1; flex:1; background:linear-gradient(#251c5c,#7a3a80 78%,#e07a4a); border-radius:12px; padding:10px; text-align:center }
 .options { width:52% }
 .options label,legend { font-size:14px; font-weight:700 }
 .options label { display:block; margin:8px 0 4px }
@@ -56,7 +58,7 @@ fieldset div { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margi
 fieldset button { padding:0; min-height:36px; border:1px solid #ffffff45; border-radius:6px; box-shadow:inset 0 -4px #0002 }
 fieldset [aria-pressed=true] { outline:2px solid white; outline-offset:2px; color:white; text-shadow:0 1px 3px #000,0 0 2px #000 }
 #look>.primary { width:100% }
-output { color:#97f1c6; font:bold 20px monospace; display:block; margin:12px 0 }
+output { color:#6ff2cf; font:bold 20px monospace; display:block; margin:12px 0 }
 #version { text-align:center; font-size:13px; margin:0 10px 28px }
 @media(max-width:600px) {
   main { padding-inline:12px }
@@ -75,7 +77,7 @@ output { color:#97f1c6; font:bold 20px monospace; display:block; margin:12px 0 }
 }
 .profile-actions { display:flex; gap:6px; flex-wrap:wrap }
 .profile-actions button { font-size:14px; padding:8px 10px }
-#profiles .row::before { content:''; width:34px; height:34px; border-radius:6px; background:linear-gradient(var(--coat) 25%,#102033 25% 52%,var(--trim) 52% 67%,var(--coat) 67%) }
+#profiles .row::before { content:''; width:34px; height:34px; border-radius:6px; background:linear-gradient(var(--coat) 25%,#17123a 25% 52%,var(--trim) 52% 67%,var(--coat) 67%) }
 #party #add-player { width:100%; margin-top:10px }
 @media(max-width:700px) {
   .welcome { padding-block:10px }
@@ -107,15 +109,15 @@ output { color:#97f1c6; font:bold 20px monospace; display:block; margin:12px 0 }
   .pad-help b { color:#ffe095; margin-left:1vh }
   :is(.tv,.pad-nav) #look .options { width:100%; min-width:0 }
   :is(.tv,.pad-nav) #look .pad-colors { display:block }
-  :is(.tv,.pad-nav) #look label { display:grid; grid-template-columns:38% 62%; align-items:center; margin:0; height:6.7vh; font-size:2.8vh; color:#c0d4e6 }
+  :is(.tv,.pad-nav) #look label { display:grid; grid-template-columns:38% 62%; align-items:center; margin:0; height:6.7vh; font-size:2.8vh; color:#cfc9ea }
   :is(.tv,.pad-nav) #look label:focus-within { color:#ffe095 }
   :is(.tv,.pad-nav) #look :is(input,select,button) { margin:0; min-height:0; height:5.4vh; padding:0 1.5vh; font-size:2.9vh; scroll-margin:0 }
   :is(.tv,.pad-nav) #look select { appearance:none; text-align:center; font-weight:700 }
   :is(.tv,.pad-nav) #look label:has(select) { position:relative }
-  :is(.tv,.pad-nav) #look label:has(select)::before,:is(.tv,.pad-nav) #look label:has(select)::after { position:absolute; top:0; line-height:6.3vh; font-size:4vh; color:#99ecca; pointer-events:none }
+  :is(.tv,.pad-nav) #look label:has(select)::before,:is(.tv,.pad-nav) #look label:has(select)::after { position:absolute; top:0; line-height:6.3vh; font-size:4vh; color:#6ff2cf; pointer-events:none }
   :is(.tv,.pad-nav) #look label:has(select)::before { content:'‹'; left:40% }
   :is(.tv,.pad-nav) #look label:has(select)::after { content:'›'; right:2% }
-  :is(.tv,.pad-nav) #look .pad-colors select { background:radial-gradient(circle at 15% 50%,var(--chip) 1.25vh,#fff9 1.3vh,transparent 1.5vh),#101b28 }
+  :is(.tv,.pad-nav) #look .pad-colors select { background:radial-gradient(circle at 15% 50%,var(--chip) 1.25vh,#fff9 1.3vh,transparent 1.5vh),#120e30 }
   :is(.tv,.pad-nav) #look .primary { grid-column:2; grid-row:3; height:6vh }
   :is(.tv,.pad-nav) #look [role=status] { grid-column:1/-1; margin:0 }
   dialog.name-keys { width:min(88vw,120vh); font-size:3vh }
@@ -145,8 +147,8 @@ output { color:#97f1c6; font:bold 20px monospace; display:block; margin:12px 0 }
 #feedback .stars { display:flex; justify-content:center; gap:6px; margin:14px 0 }
 #feedback .stars button { background:none; border-color:transparent; color:#ffd75e; font-size:30px; line-height:1; padding:6px 10px }
 #feedback .picks { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px }
-#feedback .picks [aria-pressed=true] { background:#2f7d57 }
-#feedback .send { width:100%; margin-top:10px; background:#2f7d57 }
+#feedback .picks [aria-pressed=true] { background:#a8441a }
+#feedback .send { width:100%; margin-top:10px; background:#a8441a }
 #feedback p { min-height:1.5em }
 .reply { display:block }
 .reply p { margin:6px 0 0; color:inherit; white-space:pre-wrap; overflow-wrap:anywhere }

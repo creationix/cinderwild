@@ -1,7 +1,7 @@
 // Controller navigation for pages without a running game loop.
 ;(() => {
   const style = document.createElement('style')
-  style.textContent = 'body.pad-nav :focus{outline:4px solid #ffda69!important;outline-offset:2px}.pad-keys{background:#172737;color:white;padding:18px}.pad-keys section{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.pad-keys button{padding:10px 4px}.pad-keys output{display:block;min-height:2em}'
+  style.textContent = 'body.pad-nav :focus{outline:4px solid #7df5dc!important;outline-offset:2px}.pad-keys{background:#172737;color:white;padding:18px}.pad-keys section{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.pad-keys button{padding:10px 4px}.pad-keys output{display:block;min-height:2em}'
   document.head.append(style)
   document.addEventListener('pointerdown', () => document.body.classList.remove('pad-nav'))
   const X = 1<<2, Y = 1<<3, LB = 1<<4, RB = 1<<5, START = 1<<9

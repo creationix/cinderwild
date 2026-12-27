@@ -23,13 +23,13 @@ export function showJoinError (error, code) {
   const hosting = code === 'new'
   const panel = document.createElement('main')
   panel.id = 'join-error'
-  panel.style.cssText = 'position:fixed;inset:0;z-index:300;overflow:auto;background:#101b22;color:#f1f7fa;font:17px/1.5 system-ui;padding:6vh 1rem'
+  panel.style.cssText = 'position:fixed;inset:0;z-index:300;overflow:auto;background:#0e0b26;color:#f1f7fa;font:17px/1.5 system-ui;padding:6vh 1rem'
   panel.innerHTML = `<style>
     #join-error section { max-width:28rem; margin:auto }
-    #join-error a { color:#99edb8 }
+    #join-error a { color:#6ff2cf }
     #join-error input, #join-error button { font:inherit; padding:.6em; border:0; border-radius:.5em }
     #join-error input { width:8em; text-transform:uppercase }
-    #join-error button { background:#99edb8; color:#102a22; cursor:pointer }
+    #join-error button { background:#ffac3f; color:#3a1206; cursor:pointer }
     #join-error form { margin:1.4rem 0 }
   </style>
   <section>
