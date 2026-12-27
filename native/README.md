@@ -1,7 +1,7 @@
 # Offline device builds
 
 Run `bun native/pack.js` at the repository root on ryze in a copy containing
-`native`, `fly`, `libs`, `vendor`, `imgs`, `phone.js` and `update.js`.
+`native`, `fly`, `libs`, `vendor`, `imgs`, `phone.js`, `update.js` and `privacy.md`.
 Copy the resulting three HTML files from `dist/` into an otherwise empty
 `web/` directory under a private staging directory on the Mac.
 Run the small platform packaging steps with that directory's absolute path.

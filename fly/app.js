@@ -121,7 +121,7 @@ makeScene(gl).then(scene => {
   const fullscreen = document.getElementById('fullscreen')
   function syncFullscreen () {
     const active = !!document.fullscreenElement
-    fullscreen.textContent = active ? 'Exit fullscreen · F' : 'Fullscreen · F'
+    fullscreen.firstChild.data = active ? 'Exit fullscreen' : 'Fullscreen'
     if (!active) navigator.keyboard?.unlock?.()
     else navigator.keyboard?.lock?.(['KeyW']).catch(() => {})
   }
@@ -323,6 +323,7 @@ makeScene(gl).then(scene => {
     if (action && position !== player.eye) action.camera = position
     const yaw = face(playTime, delta, ry + Math.PI, third, T, action)
     scene.blast.comet = player.comet
+    scene.blast.lift = player.stance[1]-player.feet[1]
     // Fast flight trails fire too. It goes by the ground actually covered, so a wall puts it out.
     if (delta > 0) pace += (Math.min(120,Math.hypot(player.feet[0]-fromX,player.feet[1]-fromY,player.feet[2]-fromZ)*1000/delta)-pace)*Math.min(1,delta/150)
     scene.blast.wake = flying ? wakeHeat(pace) : 0

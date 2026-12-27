@@ -217,6 +217,19 @@ assert.equal(requests.length,1)
   assert.equal(hit('hopper',7,4),0)
   assert.ok(hit('pig',2,4)>2)
   assert.equal(hit('villager',1,4),0)
+  // What lives through it is thrown outward, farther by a bigger or closer one.
+  const thrown = (type,far,radius) => {
+    const game = makeBlast({...world, edits:[]}), m = { type,hostile:type==='hopper',p:[.5,9,far+.5],r:.4,height:1,hp:99,vy:0,grounded:true,dead:0,staggerReady:0,home:'x' }
+    game.mobs.animals.push(m)
+    game.mobs.frighten([0,9,0],1000,radius)
+    return m.push ? m.push[1]*2*m.vy/22 : 0
+  }
+  for (const type of ['pig','hopper']) {
+    assert.ok(thrown(type,4,4)>6 && thrown(type,-4,4)<-6,type+' flies off '+thrown(type,4,4))
+    assert.ok(thrown(type,16,16)>thrown(type,8,4)*4 && thrown(type,2,4)>thrown(type,7,4)*2)
+    assert.equal(thrown(type,11,4),0)
+  }
+  assert.equal(thrown('villager',4,4),0)
 }
 
 // TNT left in the air falls and is a crate again. A stack on a wall holds.
