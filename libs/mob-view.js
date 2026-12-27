@@ -575,7 +575,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         monster(m, wave, casting)
         continue
       }
-      const blink = (game.now + m.x*414) % 3700 < 130
+      const blink = Math.abs(game.now + m.x*414) % 3700 < 130
       const flap = m.grounded ? .035 * wave : .15 * Math.sin(game.now * .028)
       const bob = Math.abs(wave) * .045 + .015 * Math.sin(game.now * .003 + m.x)
       const sheep = m.type === 'sheep', bird = m.type === 'chicken'

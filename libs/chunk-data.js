@@ -15,9 +15,24 @@ import { inRealm } from './realm-place.js'
 
 const tile = {}
 for (const [name, block] of Object.entries(blocks)) tile[name] = ((block.index + 1) << 5) | 24
-const { stone, grass, dirt, oakLog, oakPlanks, cobblestone, glass, leaves, pumpkin } = tile
+const { stone, grass, dirt, oakLog, glass, leaves, pumpkin } = tile
 
 const grassy = new Set([grass,tile.goldGrass,tile.heather])
+
+// What each land builds with, in place of planks, stripped oak, logs, spruce and
+// cobblestone, then its roofs. Dry lands with no roof here build them flat.
+const local = {
+  dunes:'quartz lemon quartz parquet redBrick', mesas:'redBrick tangerine spruce spruce stoneBrick',
+  steppe:'strippedOak oakPlanks oakLog hay redBrick hay', pillars:'stoneBrick quartz oakLog spruce mossBrick mossBrick',
+  blossom:'quartz roseTile cherry cherry stoneBrick teal', snows:'spruce oakLog oakLog spruce stoneBrick snow',
+  moor:'cobblestone stoneBrick oakLog spruce stoneBrick heather', giants:'oakLog spruce oakLog spruce mossBrick spruce',
+  amber:'birch strippedOak birch cherry cobblestone redBrick', cinder:'slateBrick stoneBrick patina copper slateBrick copper'
+}
+const palettes = every.map(({ id }) => {
+  if (!local[id]) return tile
+  const [oakPlanks,strippedOak,oakLog,spruce,cobblestone,roof] = local[id].split(' ').map(n => tile[n])
+  return { ...tile,oakPlanks,strippedOak,oakLog,spruce,cobblestone,roof,flat:!roof }
+})
 
 export { index }
 
@@ -283,9 +298,10 @@ export default function terrain (seed, open = false) {
             }
             put(x, site.y + y, z, value)
           }
-          if (site.build) site.build(u,v,stack,tile)
-          else if (site.type === 0) cottage(u, v, stack, site.variant)
-          else if (site.type === 1) tower(u,v,stack,tile)
+          const kit = lands ? palettes[lands.land(site.x,site.z).n] : tile
+          if (site.build) site.build(u,v,stack,kit)
+          else if (site.type === 0) cottage(u, v, stack, kit, site.variant)
+          else if (site.type === 1) tower(u,v,stack,kit)
           else if (site.type === 3) keep(u,v,stack,tile)
           else if (site.type === 4) library(u,v,stack,tile)
           else if (site.type === 5) targetTower(u,v,stack,tile)
@@ -368,23 +384,28 @@ export default function terrain (seed, open = false) {
   }
 }
 
-function cottage (u, v, stack, variant = 0) {
-  const wall = variant === 2 ? tile.strippedOak : oakPlanks
-  const roof = variant === 1 ? oakLog : variant === 3 ? oakPlanks : tile.strippedOak
+function cottage (u, v, stack, t, variant = 0) {
+  const { oakLog,oakPlanks,cobblestone,flat } = t
+  const wall = variant === 2 ? t.strippedOak : oakPlanks
+  const roof = t.roof ?? (variant === 1 ? oakLog : variant === 3 ? oakPlanks : t.strippedOak)
   const a = Math.abs(u)
   const b = Math.abs(v)
   if (a <= 4 && b <= 3) {
     stack(0, cobblestone)
     if (a === 4 || b === 3) {
-      for (let y = 1; y <= (b === 3 ? 8 - a : 4); y++) {
+      for (let y = 1; y <= (flat ? a === 4 && b === 3 ? 7 : 6 : b === 3 ? 8 - a : 4); y++) {
         if (v === 3 && !u && y <= 2) continue
         const window = (y === 2 || y === 3) && (a === 4 ? b <= 1 : a === 2)
         stack(y, a === 4 && b === 3 ? oakLog : window ? glass : wall)
       }
     }
     if (v === -2 && a <= 3) stack(1, [tile.craftingTable, tile.furnaceOn, tile.bookshelf, tile.barrel][a])
+    if (flat) stack(5, cobblestone)
   }
-  if (a <= 5 && b <= 4) {
+  if (flat) {
+    // Beam ends stick out under the flat roof.
+    if (a <= 4 && a % 2 === 0 && b === 4) stack(5, tile.oakLog)
+  } else if (a <= 5 && b <= 4) {
     stack(9 - a, roof)
     // Join adjacent steps face-to-face so flames travel up the rafters.
     if (a < 5) stack(8 - a, roof)
