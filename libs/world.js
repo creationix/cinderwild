@@ -1,6 +1,7 @@
 import { floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
 import { crater, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks, turf, ofKind } from './blocks.js'
+import { lopsided } from './orientation.js'
 import terrain, { index } from './chunk-data.js'
 import { seededRandom } from './noise.js'
 import { roundMesh, flatParts, pondVoxel } from './round.js'
@@ -351,13 +352,14 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const occupancy = new Uint32Array(maskSize)
     const kinds = new Uint8Array(c.data.length)
     const fuel = new Uint32Array(maskSize)
-    let slices = 0, treasures, stairs
+    let slices = 0, treasures, stairs, turns
     for (let i = 0; i < c.data.length; i++) {
       if (!c.data[i]) continue
       if (visibleData[i]) slices |= 1 << (i >> 12)
       occupancy[word(i)] |= bit(i)
       kinds[i] = c.data[i] >> 5
       if (kinds[i]===blocks.stair.index+1) (stairs ??= new Map()).set(i,8+(c.data[i]&3))
+      else if ((c.data[i]&31)<24 && lopsided.has(kinds[i]-1)) (turns ??= new Map()).set(i,c.data[i]&31)
       if (kinds[i]===blocks.treasure.index+1) (treasures ??= []).push(i)
       if (wood.has(c.data[i] >> 5)) fuel[word(i)] |= bit(i)
     }
@@ -369,6 +371,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const shape = near ? worn(c,meshes) : null
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length || near) }
+    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length || near) }
   }
 }

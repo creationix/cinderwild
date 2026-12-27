@@ -12,6 +12,7 @@ function stage (ground=(x,y,z)=>y<10 ? grass.index : -1) {
   const at = (x,y,z) => cells.get(key(x,y,z)) ?? ground(x,y,z)
   const salvaged = [], world = { edits:[],loaded:(x,z)=>x>=-48 && x<48 && z>=-48 && z<48,solid:(x,y,z)=>y<-31 || at(x,y,z)>=0,kindAt:at,flammable:()=>false,
     roof (x,z) { for (let y=63;y>=0;y--) if (at(x,y,z)>=0) return y+1; return 0 },
+    place (x,y,z,k) { cells.set(key(x,y,z),k); world.edits.push([x,y,z,0,k]) },
     melt (x,y,z) { cells.set(key(x,y,z),-1); world.edits.push([x,y,z,0]) } }
   const game = makeBlast(world)
   world.salvage = list=>salvaged.push(...list)
@@ -55,11 +56,12 @@ s.run(1)
 assert.equal(s.count(0,0,4),whole-1,'losing a leaf fells nothing')
 s.mine(0,11,0)
 s.run(.4)
-assert.equal(s.count(0,0,4),1,'only the stump stays')
+assert.equal(s.count(0,0,4),1,'only the stump stays until it lands')
 assert.equal(s.game.wreck.wrecks.length,1,'in one piece')
-s.run(5)
+s.run(6)
 assert.equal(s.game.wreck.wrecks.length,0)
-assert.ok(s.salvaged.some(d=>d.kind===oakLog.index) && s.game.fragments.length>10,'broken up')
+assert.ok(s.salvaged.some(d=>d.kind===leaves.index) && s.game.fragments.length>10,'most leaves break off')
+assert.ok(s.count(0,0,9)>4,'and the trunk lies there')
 assert.ok(s.salvaged.every(d=>!s.world.solid(...d.p)))
 
 // In the game a mined block goes only once the worker has replied.
@@ -77,7 +79,7 @@ s = stage()
 tree(s,0,0); tree(s,4,0)
 s.mine(0,10,0)
 s.run(5)
-for (let y=10;y<16;y++) { assert.ok(s.at(0,y,0)<0); assert.equal(s.at(4,y,0),oakLog.index) }
+for (let y=11;y<16;y++) { assert.ok(s.at(0,y,0)<0); assert.equal(s.at(4,y,0),oakLog.index) }
 assert.equal(s.at(5,16,0),leaves.index)
 
 // Taking the trunk out from the top drops the leaves too.
@@ -87,7 +89,7 @@ for (let y=15;y>=10;y--) s.mine(0,y,0)
 s.run(5)
 assert.equal(s.count(0,0,4),0)
 
-// A house stands on its last post, and falls in pieces without it.
+// A house stands on its last post, and comes down without it.
 s = stage()
 house(s,0,0,[[0,0],[6,6]])
 s.mine(0,11,0)
@@ -97,11 +99,10 @@ assert.equal(s.most,0)
 s.mine(6,10,6)
 s.run(.3)
 assert.equal(s.at(3,18,3),-1)
-assert.ok(s.most>2)
-s.run(6)
+s.run(8)
 assert.equal(s.game.wreck.wrecks.length,0)
 assert.ok(s.salvaged.some(d=>d.kind===oakPlanks.index))
-for (let x=-5;x<12;x++) assert.equal(s.at(x,9,3),grass.index,'the ground holds')
+for (let x=-5;x<12;x++) assert.ok(s.at(x,7,3)>=0,'the ground holds')
 
 // Leaves do carry a house in a treetop.
 s = stage()

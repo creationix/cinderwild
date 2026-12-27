@@ -605,8 +605,15 @@ start. Every other region has a calendar of its own.
   darker sky, but monsters come out, even by day. A strike on bare stone
   leaves a crystal. On soil it may wake storm wraiths or, rarely, leave a
   treasure chest. Lightning keeps at least seven blocks from players.
-- **Anything cut off from the ground falls.** A cut tree tips over whole and
-  breaks into wood, and a building with nothing left under it drops in pieces.
+- **Anything cut off from the ground falls.** Trees and towers tip over
+  whole, away from the last block that held them or into the hole a blast left.
+  Squat houses drop as they stand. What survives turns back into real blocks: a
+  trunk on its side, or a ruin. On flat ground a tower keeps about 70% of its
+  blocks and dents the turf, which greens over like a crater. Uneven ground
+  breaks more of it, and glass and leaves mostly shatter. Half of what breaks
+  can be picked up. It costs a player underneath two hearts and kills most
+  monsters. Pieces over 1,500 blocks count as ground and never fall.
+  `libs/ruins.js` decides how a piece lands. Run `node tests/ruins.mjs`.
   This is checked only where a block has just been removed, so builds that
   already float stay until someone digs into them.
 - **Tornadoes** come only in a storm. Once five days have passed since the

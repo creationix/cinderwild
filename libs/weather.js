@@ -400,7 +400,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (by!==undefined && (by===0 ? gear.survival : game.coop?.players.get(by)?.survival!==false)) set('natural')
       freeze()
       advance(brewing(),dt)
-      wreck.update(now,dt,twister)
+      wreck.update(now,dt,twister,feet && home(feet) ? feet : undefined)
       spin()
       blaze()
       if (players().some(p=>{ const f = over(p[0],p[2]); return f.kind==='storm' && f.power>.6 })) lightning()

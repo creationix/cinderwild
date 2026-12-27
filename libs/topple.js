@@ -93,11 +93,11 @@ export function makeTopple (game, world) {
     }
     return held
   }
-  function fall (cells, now) {
+  function fall (cells, now, from) {
     if (!cells.length || !cells.every(p=>game.volley.safe(...p))) return
-    const list = cells.map(p=>[...p,kind(...p)])
+    const list = cells.map(p=>[...p,kind(...p),world.turnAt?.(...p) ?? 24])
     for (const p of cells) game.volley.clear(...p)
-    game.wreck?.drop(list,now,list.some(c=>wood.has(c[3])) && list.every(c=>wood.has(c[3]) || foliage.has(c[3])))
+    game.wreck?.drop(list,now,from)
   }
   function update (now) {
     if (game.guest) { checks.length = 0; return }
@@ -105,7 +105,7 @@ export function makeTopple (game, world) {
     for (let i=checks.length;i--;) if (now>=checks[i].due) ready.push(...checks.splice(i,1))
     if (!ready.length) return
     const held = new Set(), looked = new Set(), loose = [], gone = new Set()
-    const look = (x,y,z) => {
+    const look = (x,y,z,from) => {
       const n = id(x,y,z)
       if (y<=floorY || y>=ceiling || looked.has(n)) return
       looked.add(n)
@@ -124,7 +124,7 @@ export function makeTopple (game, world) {
       const crown = leaves(cells,limb), others = grip(crown,mine,Infinity)
       for (const [m,{ p,d }] of crown) if (d<=(others.get(m) ?? Infinity)) { cells.push(p); mine.add(m) }
       for (const m of mine) gone.add(m)
-      fall(cells,now)
+      fall(cells,now,from)
     }
     for (const check of ready) {
       const { x,y,z,r } = check
@@ -134,9 +134,9 @@ export function makeTopple (game, world) {
           if (now<check.until) checks.push({ ...check,due:now+60 })
           continue
         }
-        for (const [a,b,c] of near) look(x+a,y+b,z+c)
+        for (const [a,b,c] of near) look(x+a,y+b,z+c,[x,y,z])
       } else for (let b=Math.max(floorY+1,y-r);b<=Math.min(ceiling-1,y+r);b++) for (let a=-r;a<=r;a++) for (let c=-r;c<=r;c++) {
-        if (a*a+(b-y)**2+c*c<=r*r) look(x+a,b,z+c)
+        if (a*a+(b-y)**2+c*c<=r*r) look(x+a,b,z+c,[x,y,z,r])
       }
     }
     // Leaves left behind with no branch to hang on.
