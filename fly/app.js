@@ -198,7 +198,7 @@ makeScene(gl).then(scene => {
 
   const touch = touchControls(canvas,playground,scene)
   const jumpSetting = document.getElementById('auto-jump')
-  let autoJump = document.body.classList.contains('touch')
+  let autoJump = true
   try {
     const saved = localStorage.getItem('craft.autoJump')
     if (saved !== null) autoJump = saved === 'true'
