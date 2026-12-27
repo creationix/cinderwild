@@ -211,11 +211,13 @@ const frag = `#version 300 es
 #endif
     // Turn the light around outside edges, as if they were worn round. It fades
     // before the edge gets thinner than a pixel.
-    float worn = 1.-smoothstep(18.,42.,length(position));
-    vec4 turn = max(vec4(0.),1.-rim/.2);
-    turn *= worn;
-    vec3 flank = abs(normal);
-    vec3 bent = normalize(normal+flank.zxy*(turn.y-turn.x)+flank.yzx*(turn.w-turn.z));
+    highp float away = length(position);
+    vec4 turn = max(vec4(0.),1.-rim/.2)*(1.-smoothstep(18.,42.,away));
+    vec3 bent = normal;
+    if (turn!=vec4(0.)) {
+      vec3 flank = abs(normal);
+      bent = normalize(normal+flank.zxy*(turn.y-turn.x)+flank.yzx*(turn.w-turn.z));
+    }
     float hemi = bent.y * 0.5 + 0.5;
     vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
     float light1 = max(dot(bent, normalize(light1Pos - position)), 0.0) * 0.32;
@@ -250,7 +252,6 @@ const frag = `#version 300 es
 #ifdef ROUND
     color *= 1.+.28*min(1.,bend)*smoothstep(-.1,.6,normal.y);
 #endif
-    highp float away = length(position);
     float nearby = 1. - smoothstep(1., 7.+lamp*9., away);
     color *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
     if (elevation < 8.) {
@@ -260,6 +261,7 @@ const frag = `#version 300 es
     color += textureColor.rgb*ao*warmth(position,normal);
     // Self-lit tiles, and how much each one glows.
     float shine = 0.;
+    if (uv.z >= 20.) {
     if (uv.z == 37. && textureColor.g > .46) { color = textureColor.rgb; shine = .55; }
     if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) { color = textureColor.rgb; shine = .5; }
     if (uv.z >= 74. && uv.z <= 77.) { color = max(color,textureColor.rgb*.86); shine = .22; }
@@ -273,8 +275,9 @@ const frag = `#version 300 es
       color = mix(vec3(.07,.46,.70)*tint, mist(r)*vec3(.64,.86,1.04), .22+.55*pow(1.-abs(way.y),3.));
       color += gold()*1.5*pow(max(0.,dot(r,sun)),40.);
     }
+    }
     // Alpha tells the glow pass what shines: 1 is nothing.
-    outColor = vec4(air(color,position,elevation), 1.-gleam*shine*exp(-away*.012));
+    outColor = vec4(air(color,position,elevation), shine>0. ? 1.-gleam*shine*exp(-away*.012) : 1.);
   }
 `
 

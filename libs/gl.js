@@ -54,10 +54,9 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
   vec3 end = mist(way);
   float layer = 1.-exp(-far*.0036);
   color = mix(color, end*mix(vec3(.70,.72,.98),vec3(1.),smoothstep(.35,1.,far/horizon)), layer);
-  float low = exp(-max(0.,height-9.)*.16);
-  color = mix(color, end*1.04, damp*low*.8*(1.-exp(-max(0.,far-22.)*.009)));
+  if (far>22.) color = mix(color, end*1.04, damp*exp(-max(0.,height-9.)*.16)*.8*(1.-exp((22.-far)*.009)));
   // Snow, dust or ash in the air hides everything a little way off.
-  color = mix(color, end, 1.-exp(-length(way)*thick));
+  if (thick>0.) color = mix(color, end, 1.-exp(-length(way)*thick));
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
 }`
 export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires }, horizon) {

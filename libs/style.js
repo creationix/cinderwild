@@ -23,7 +23,8 @@ float line (float at, float wide) { return smoothstep(wide,wide*.35,abs(at)); }
 vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   int layer = int(uv.z+.5);
   float a = wash(w);
-  vec3 grass = mix(vec3(.21,.44,.24),vec3(.49,.63,.24),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
+  vec3 grass;
+  if (layer==11 || layer==12) grass = mix(vec3(.21,.44,.24),vec3(.49,.63,.24),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
   vec3 earth = mix(vec3(.34,.20,.22),vec3(.60,.38,.29),a);
   if (layer==78 || layer==79) grass = mix(vec3(.62,.46,.20),vec3(.93,.76,.36),smoothstep(.15,.85,a*.75+.25*dab(w*.045)));
   if (layer==80 || layer==81) grass = mix(vec3(.33,.31,.27),vec3(.68,.38,.62),smoothstep(.2,.7,a*.6+.4*dab(w*.31+4.)));
