@@ -52,7 +52,7 @@ export function makeShadows (gl) {
   let next = 0, strength = 0
   function update (now,day,body,framebuffer,terrain,mobs) {
     const sun = day.sun
-    strength = Math.min(1,Math.max(0,(sun[1]-.05)*5))*(1-(day.gloom || 0))
+    strength = Math.min(1,Math.max(0,(sun[1]-.01)*11))*(1-(day.gloom || 0))
     if (!strength || now<next) return
     next = now+(high ? 50 : 110)
     // Use a camera-relative origin even far from the world spawn.

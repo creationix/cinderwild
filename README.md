@@ -23,6 +23,18 @@ next touch, and the gamepad guide waits for a gamepad's own button or stick.
 Chrome on Android before 144 can't capture the mouse, so its movement turns
 the view instead, and pushing against a screen edge keeps turning.
 
+## Graphics
+
+`libs/graphics.js` has three levels: Classic, Beautiful and Cinematic. A TV or a
+device with four cores or less starts on Classic, the rest on Beautiful.
+`?graphics=classic` picks one for a visit. Every outdoor shader fades color
+through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam.
+Shaders mark what shines in alpha while `gleam` is on. `libs/glow.js` blurs only
+that, before the controls are drawn, so snow and pale fur never bloom.
+
+`dev/scenes.json` keeps each comparison view's seed, spot, camera, hour and
+weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
+
 ## The Shattered Sky
 
 In Survival, open Quests from Craft or press J. In XR press Y then X.

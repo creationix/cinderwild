@@ -1,0 +1,121 @@
+// Take the saved scenes as screenshots, always from the same spot, or time
+// their frames. Run on ryze against a live preview:
+//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--time] [--query=view=8&graphics=classic]
+import { readFileSync, mkdirSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+
+const flags = process.argv.slice(2).filter(a => a.startsWith('--'))
+const [url,folder,only] = process.argv.slice(2).filter(a => !a.startsWith('--'))
+const origin = new URL(url).origin
+const timing = flags.includes('--time')
+const query = flags.find(f => f.startsWith('--query='))?.slice(8) || ''
+const size = flags.find(f => f.startsWith('--size='))?.slice(7).split('x').map(Number) || [1280,720]
+const scenes = JSON.parse(readFileSync(new URL('./scenes.json',import.meta.url),'utf8'))
+const names = only ? only.split(',') : Object.keys(scenes)
+mkdirSync(folder,{recursive:true})
+
+const browser = await chromium.launch({ channel:'chrome', args:['--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist',
+  ...(timing ? ['--disable-gpu-vsync','--disable-frame-rate-limit'] : [])] })
+// Only this test's page gets these hooks. The game has none.
+const hooks = [
+  ['makeScene(gl).then(scene => {',m => m+'window.scene=scene;'],
+  ['  const T = vec3.create()\n',m => 'window.pilot={player,move,set flying (v) {flying=v},set third (v) {third=v}};\n'+m],
+  [/ +let position = third .*\n/,m => m+`    if (window.cam) {
+      quat.identity(Q)
+      quat.rotateY(Q,Q,cam.yaw*Math.PI/180)
+      quat.rotateX(Q,Q,cam.pitch*Math.PI/180)
+      mat4.fromQuat(V,Q)
+      position = cam.at
+    }\n`],
+  [/eyePos: position(, screen: true)? }\)/,(m,screen='') => `eyePos: position${screen}, hideHud: true })`]
+]
+let failed = false
+async function take (name) {
+  const s = scenes[name]
+  const page = await browser.newPage({ viewport:{ width:size[0], height:size[1] }, serviceWorkers:'block' })
+  page.on('pageerror',e => { failed = true; console.log(name,'error:',e.message) })
+  page.on('console',m => { if (['error','warning'].includes(m.type()) && !m.text().includes('Service Worker')) console.log(name,m.type(),m.text().slice(0,300)) })
+  await page.addInitScript(seed => {
+    Object.defineProperty(navigator,'getGamepads',{ value:() => [] })
+    localStorage.setItem('craft.layout.'+JSON.stringify([seed,false]),'2')
+  },s.seed)
+  await page.route('**/libs/scene.js',async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response,body:(await response.text()).replace('solid: world.solid,','solid: world.solid, columns: world.columns,') })
+  })
+  await page.route('**/fly/app.js',async route => {
+    const response = await route.fetch()
+    let body = await response.text()
+    for (const [find,put] of hooks) {
+      const next = body.replace(find,put)
+      if (next === body) throw Error('Update the hook at '+find)
+      body = next
+    }
+    await route.fulfill({ response,body })
+  })
+  await page.goto(`${origin}/fly/?seed=${s.seed}&hour=${s.hour}&weather=${s.weather || 'clear'}&view=12&${query}`)
+  await page.waitForFunction(() => window.pilot && scene.blast.gear)
+  await page.addStyleTag({ content:'body > :not(canvas) { visibility:hidden !important }' })
+  await page.evaluate(async s => {
+    window.cam = s.camera
+    const { stats } = scene.blast.mobs, full = stats.hearts
+    setInterval(() => { stats.hearts = full },50)
+    const { player,move } = pilot
+    pilot.flying = !!s.flying
+    move.rotateY = s.yaw ?? s.camera?.yaw ?? 0
+    move.rotateX = s.pitch ?? 0
+    player.feet.splice(0,3,s.feet[0]+.5,s.feet[1],s.feet[2]+.5)
+    for (let i=0;i<3;i++) player.eye[i] = player.feet[i]+(i===1 ? 1.62 : 0)
+    const wait = ms => new Promise(r => setTimeout(r,ms))
+    // Every column within view has to be meshed before the picture.
+    for (let last=-1,n=0,i=0;i<160 && n<6;i++) {
+      await wait(250)
+      const now = scene.columns.size
+      n = now===last ? n+1 : 0
+      last = now
+    }
+    if (s.fox) {
+      const { animals } = scene.blast.mobs
+      let m = animals.find(a => a.type==='fox') || animals.find(a => !a.hostile && a.role==null)
+      if (m) {
+        const [x,z] = s.fox
+        let y = 60
+        while (!scene.solid(x,y-1,z)) y--
+        Object.assign(m,{ type:'fox',height:.95,yaw:Math.atan2(player.feet[0]-x,player.feet[2]-z)-.9,moving:false,speed:0,think:Infinity,departing:false })
+        m.p.splice(0,3,x+.5,y,z+.5)
+        m.x = x
+        m.z = z
+      }
+    }
+    if (s.heat) Object.defineProperty(scene.blast,'heat',{ get:() => s.heat })
+    await wait(700)
+  },s)
+  if (timing) {
+    const ms = await page.evaluate(() => new Promise(done => {
+      const times = []
+      let last = performance.now()
+      requestAnimationFrame(function tick (now) {
+        now = performance.now()
+        times.push(now-last)
+        last = now
+        if (times.length<900) requestAnimationFrame(tick)
+        else { times.sort((a,b) => a-b); done([times[450],times[855],times[891]].map(t => t.toFixed(2))) }
+      })
+    }))
+    console.log(name.padEnd(16),'median',ms[0],'ms  p95',ms[1],' p99',ms[2])
+  } else await page.screenshot({ path:folder+'/'+name+'.jpg', type:'jpeg', quality:88 })
+  await page.close()
+}
+// Timings run alone. Pictures can share the machine.
+const queue = names.slice()
+await Promise.all(Array.from({ length:timing ? 1 : 8 },async () => {
+  while (queue.length) await take(queue.shift())
+}))
+if (!timing) {
+  const sheet = await browser.newPage({ viewport:{ width:1640, height:Math.ceil(names.length/2)*466 } })
+  const pictures = names.map(n => `<img src="data:image/jpeg;base64,${readFileSync(folder+'/'+n+'.jpg','base64')}">`)
+  await sheet.setContent('<style>body{margin:0;background:#222}img{width:816px;margin:2px;float:left}</style>'+pictures.join(''))
+  await sheet.screenshot({ path:folder+'.jpg', type:'jpeg', quality:85 })
+}
+await browser.close()
+process.exit(failed ? 1 : 0)

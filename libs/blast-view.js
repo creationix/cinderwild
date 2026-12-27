@@ -70,6 +70,7 @@ flat in vec2 paint;
 flat in highp int face;
 uniform sampler2D label;
 uniform highp sampler2DArray terrain;
+uniform float gleam;
 flat in highp int layer;
 out vec4 color;
 void main() {
@@ -87,7 +88,7 @@ void main() {
     if (heat < 0.0) discard;
     color = vec4(heat > 0.52 ? vec3(1,.93,.40) :
                  heat > 0.29 ? vec3(1,.64,.05) :
-                 heat > 0.12 ? vec3(1,.29,.02) : vec3(.93,.10,.02), 1.0);
+                 heat > 0.12 ? vec3(1,.29,.02) : vec3(.93,.10,.02), 1.-.7*gleam);
   } else if (layer >= 0) {
     vec4 texel = texture(terrain, vec3(uv, float(layer)));
     if (paint.y <= -100.0) {
@@ -117,7 +118,7 @@ void main() {
   } else {
     vec3 colors[6] = vec3[6](vec3(1,.95,.57), vec3(1,.55,.04), vec3(1,.19,.03),
       vec3(.27,.24,.24),vec3(.52,.33,.17),vec3(.68,.63,.55));
-    color = vec4(colors[kind-1] * light,1.0);
+    color = vec4(colors[kind-1] * light,kind<=3 ? 1.-.7*gleam : 1.);
   }
 }`
 
@@ -166,7 +167,7 @@ export function makeBlastView (gl, game, terrain) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.generateMipmap(gl.TEXTURE_2D)
 
-  function draw (vp, { eyePos }) {
+  function draw (vp, { eyePos }, sky) {
     let n = 0
     function cube (p, size, kind, progress = 0, x = 0, y = 0, z = 0) {
       data[n++] = p[0] + 0.5 - eyePos[0] + x
@@ -272,6 +273,7 @@ export function makeBlastView (gl, game, terrain) {
     batch.upload(n)
     if (stair || game.preview?.rotation !== undefined) gl.uniformMatrix3fv(uniforms.previewRotation, false, rotations[stair || game.preview.rotation])
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
+    gl.uniform1f(uniforms.gleam,sky?.gleam || 0)
     batch.draw(n)
   }
   function dispose () {

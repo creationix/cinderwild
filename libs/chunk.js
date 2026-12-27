@@ -4,7 +4,7 @@ import { blocks as kindsByName } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows } from './shadows.js'
 import { viewDistance } from './view-distance.js'
-import { visible, createArrayTexture, createProgram, loadImage, mist } from './gl.js'
+import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
 
 const vert = `#version 300 es
   precision highp float;
@@ -47,9 +47,9 @@ const frag = `#version 300 es
 
   uniform highp sampler2DArray blocks;
   uniform vec3 tint;
-  uniform float horizon;
   uniform float lamp;
-  ${mist}
+  uniform float gleam;
+  ${air}
 #ifdef SHADOWS
   uniform highp sampler2DShadow sunDepth;
   uniform highp mat4 sunVP;
@@ -84,8 +84,8 @@ const frag = `#version 300 es
     }
     float hemi = normal.y * 0.5 + 0.5;
     vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
-    float light1 = max(dot(normal, normalize(light1Pos - position)), 0.0) * 0.42;
-    float light2 = max(dot(normal, normalize(light2Pos - position)), 0.0) * 0.50;
+    float light1 = max(dot(normal, normalize(light1Pos - position)), 0.0) * 0.32;
+    float light2 = max(dot(normal, normalize(light2Pos - position)), 0.0) * 0.34;
     float light = max(0.,dot(normal,sun));
     float shade = 0.;
 #ifdef SHADOWS
@@ -99,20 +99,31 @@ const frag = `#version 300 es
     }
 #endif
     vec3 illumination = (ambient+light1+light2)*mix(vec3(1.),vec3(.57,.56,.80),shade);
-    illumination += (vec3(.21,.15,.07)*smoothstep(.0,.4,sun.y)+ember*.9)*light*(1.-shade);
+    // Gold from a low sun, and a little of its sky on every wall facing it.
+    vec3 key = vec3(.50,.43,.30)*smoothstep(.0,.4,sun.y)+gold()*1.15*smoothstep(-.10,.10,sun.y);
+    illumination += key*light*(1.-shade);
+    illumination += gold()*.30*(1.-.6*shade)*max(0.,dot(normal.xz,sun.xz));
     vec3 color = illumination * ao * textureColor.rgb;
-    float fog = smoothstep(horizon*.53, horizon, length(position.xz));
-    float nearby = 1. - smoothstep(1., 7.+lamp*9., length(position));
+    float away = length(position);
+    // Each block's outer pixels catch the light close up.
+    vec2 rim = abs(fract(uv.xy)-.5);
+    if (glassEdges<0 && max(rim.x,rim.y)>.4375) color += key*light*(1.-shade)*textureColor.rgb*.34*(1.-smoothstep(7.,26.,away));
+    float nearby = 1. - smoothstep(1., 7.+lamp*9., away);
     color *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
     if (elevation < 8.) {
       float depth = 1.-smoothstep(3.,8.,elevation);
       color *= mix(vec3(1.),vec3(.39,.29,.32)+nearby*vec3(.72,.6,.46),depth);
     }
-    if (uv.z == 37. && textureColor.g > .46) color = textureColor.rgb;
-    if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) color = textureColor.rgb;
-    if (uv.z >= 74.) color = max(color,textureColor.rgb*.86);
-    if ((uv.z >= 38. && uv.z <= 39.) || uv.z == 52. || uv.z == 53.) color = max(color,textureColor.rgb*.96);
-    outColor = vec4(mix(color, mist(position), fog), 1.0);
+    // Self-lit tiles, and how much each one glows.
+    float shine = 0.;
+    if (uv.z == 37. && textureColor.g > .46) { color = textureColor.rgb; shine = .55; }
+    if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) { color = textureColor.rgb; shine = .5; }
+    if (uv.z >= 74.) { color = max(color,textureColor.rgb*.86); shine = .22; }
+    if (uv.z >= 38. && uv.z <= 39.) color = max(color,textureColor.rgb*.96);
+    if (uv.z == 52. || uv.z == 53.) { color = max(color,textureColor.rgb*.96); shine = .28; }
+    if (uv.z == 20. && textureColor.r > .7 && textureColor.b < .5) { color = textureColor.rgb; shine = .6; }
+    // Alpha tells the glow pass what shines: 1 is nothing.
+    outColor = vec4(air(color,position,elevation), 1.-gleam*shine*exp(-away*.012));
   }
 `
 
@@ -284,15 +295,17 @@ export default async function makeWorld (gl, seed, open = false) {
     reset = false
   }
 
-  function draw (viewProjection, positions, { tint, fog, ember, sun, lamp }) {
+  function draw (viewProjection, positions, sky) {
     const { eyePos } = positions
+    const { tint, lamp } = sky
     for (let i = 0; i < 3; i++) {
       light1Pos[i] = positions.light1Pos[i] - eyePos[i]
       light2Pos[i] = positions.light2Pos[i] - eyePos[i]
     }
     gl.useProgram(program)
     gl.uniform1f(uniforms.lamp,lamp ? 1 : 0)
-    gl.uniform1f(uniforms.horizon,api.horizon)
+    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
+    setAir(gl,uniforms,sky,api.horizon)
     gl.uniform1f(uniforms.cameraY, eyePos[1])
     gl.uniform1i(uniforms.blocks, 0)
     gl.activeTexture(gl.TEXTURE0)
@@ -301,12 +314,9 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.uniform3fv(uniforms.light1Pos, light1Pos)
     gl.uniform3fv(uniforms.light2Pos, light2Pos)
     gl.uniform3fv(uniforms.tint, tint)
-    gl.uniform3fv(uniforms.haze, fog)
-    gl.uniform3fv(uniforms.ember, ember)
-    gl.uniform3fv(uniforms.sun,sun)
     shadows?.bind(uniforms,eyePos)
     terrain(viewProjection,eyePos,attributes.data,uniforms.offset)
-    fields.draw(viewProjection, eyePos, tint, cx, cz)
+    fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
   function terrain (viewProjection,eyePos,location,offsetLocation,reach=Infinity) {

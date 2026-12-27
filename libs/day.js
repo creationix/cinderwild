@@ -41,13 +41,15 @@ export function makeDay (start = 8) {
     // The glow starts well before sunset and lasts until the light has gone.
     const low = Math.max(0,1-Math.abs(sun[1]-.05)/.55)
     const dusk = low*low*(3-2*low)
-    tint[0] = .30+.70*light+.22*dusk
-    tint[1] = .32+.68*light+.01*dusk
-    tint[2] = .56+.44*light-.07*dusk
+    tint[0] = .33+.67*light+.22*dusk
+    tint[1] = .36+.64*light+.01*dusk
+    tint[2] = .62+.38*light-.09*dusk
     fog[0] = .075+.565*light+.17*dusk
     fog[1] = .06+.69*light-.08*dusk
     fog[2] = .19+.77*light+.02*dusk
     sky.gloom = realm ? 0 : gloom
+    // Mist gathers at both ends of the day and under rain.
+    sky.damp = realm ? .5 : Math.min(1,.12+.62*dusk+.22*(1-light)+.4*gloom)
     const warm = realm ? 0 : dusk*(1-gloom)
     ember.set([.54*warm,.25*warm,-.29*light*warm])
     if (!realm) {

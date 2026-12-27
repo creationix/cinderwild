@@ -309,7 +309,7 @@ makeScene(gl).then(scene => {
       scene.feedback.update(playTime, player.eye, pad.pad)
       scene.feedback.shake(V)
     }
-    scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position })
+    scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position, screen: true })
     updateWhenIdle()
 
     window.requestAnimationFrame(render)

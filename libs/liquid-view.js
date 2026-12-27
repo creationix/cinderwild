@@ -1,5 +1,5 @@
 import { slotY } from './height.js'
-import { createProgram, cubeCorner, instances, mist } from './gl.js'
+import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
 
 // Each instance describes one exposed quad. The four sides only cover the
@@ -9,6 +9,7 @@ in vec4 cell;
 in vec3 shape;
 uniform mat4 vp;
 uniform vec3 eye;
+uniform bool molten;
 out vec2 uv;
 out vec3 way;
 flat out float kind;
@@ -21,7 +22,7 @@ void main() {
   p.y = mix(shape.x, shape.y, p.y);
   vec3 rel = cell.xyz - eye + p;
   way = rel;
-  gl_Position = vp * vec4(rel, 1.0);
+  gl_Position = (shape.z<0.)==molten ? vp * vec4(rel, 1.0) : vec4(2.,2.,2.,1.);
   kind = shape.z;
   shade = face == 4 ? 1.0 : face >= 2 ? .77 : .86;
   uv += (face >= 4 ? cell.xz : vec2(face >= 2 ? cell.z : cell.x, cell.y));
@@ -35,9 +36,10 @@ flat in float kind;
 flat in float shade;
 uniform float time;
 uniform vec3 tint;
-${mist}
-uniform float horizon;
+uniform vec3 eye;
+${air}
 uniform float glow;
+uniform float gleam;
 out vec4 color;
 void main() {
   bool lava = kind < 0.;
@@ -60,7 +62,6 @@ void main() {
   bool lit = kind > 2.5 && !stream;
   if (abs(kind) > 1. && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
   float depth = length(way.xz);
-  float fog = smoothstep(horizon*.53, horizon, depth);
   vec3 far = mist(way);
   if (!lava) c *= tint;
   // Seen from low down, still water mirrors the sky.
@@ -71,7 +72,7 @@ void main() {
     vec3 shine = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
     c = mix(c, shine, glow);
   }
-  color = vec4(mix(c*shade, far, fog), lava ? 1. : lit ? mix(.68,.86,glow) : .68);
+  color = vec4(air(c*shade,way,way.y+eye.y), lava ? 1.-.5*gleam : lit ? mix(.68,.86,glow) : .68);
 }`
 
 export function makeLiquidView (gl, game, world) {
@@ -80,7 +81,7 @@ export function makeLiquidView (gl, game, world) {
   const { data } = batch
   const flow = game.liquids
   const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
-  let version = -1, waterVersion = -1, n = 0
+  let version = -1, waterVersion = -1, n = 0, molten = false
   const origin = [0, 0, 0]
   const height = flow.height
   // A pond's slots never change, so find the ones with no water above once.
@@ -94,6 +95,7 @@ export function makeLiquidView (gl, game, world) {
   }
   function rebuild (eye) {
     n = 0
+    molten = false
     origin[0] = Math.floor(eye[0])
     origin[2] = Math.floor(eye[2])
     function quad (cell, face, bottom, top) {
@@ -106,6 +108,7 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.rain && cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
     }
     for (const cell of flow.cells.values()) {
+      if (cell.type!=='water') molten = true
       const { x, y, z } = cell
       if (!game.loaded(x, z)) continue
       const top = height(cell)
@@ -138,14 +141,18 @@ export function makeLiquidView (gl, game, world) {
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     gl.uniform3f(uniforms.eye, eyePos[0]-origin[0], eyePos[1], eyePos[2]-origin[2])
     gl.uniform3fv(uniforms.tint, sky.tint)
-    gl.uniform3fv(uniforms.haze, sky.fog)
-    gl.uniform3fv(uniforms.ember, sky.ember)
-    gl.uniform3fv(uniforms.sun, sky.sun)
-    gl.uniform1f(uniforms.horizon,world.horizon)
+    setAir(gl,uniforms,sky,world.horizon)
+    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
     gl.uniform1f(uniforms.glow,Math.min(1,Math.max(0,(.12-sky.sun[1])*5)))
     gl.uniform1f(uniforms.time, (game.now % 60000) / 1000)
+    // Lava is solid and marks its own glow. Water blends over that mark.
+    if (molten) {
+      gl.uniform1i(uniforms.molten,1)
+      batch.draw(n, 6)
+    }
+    gl.uniform1i(uniforms.molten,0)
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
     batch.draw(n, 6)
     gl.disable(gl.BLEND)
   }

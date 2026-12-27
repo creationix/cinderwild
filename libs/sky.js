@@ -1,3 +1,4 @@
+import { graphics } from './graphics.js'
 import { createCubeMap, createProgram, cubeCorner, loadImage, mist } from './gl.js'
 
 const vert = `#version 300 es
@@ -25,13 +26,42 @@ const frag = `#version 300 es
   uniform float gloom;
   uniform vec4 meteor;
   uniform vec3 wake;
+  uniform float gleam;
+  uniform float drift;
   ${mist}
+
+  float spot (vec2 p) {
+    vec3 q = fract(p.xyx*vec3(.1031,.1030,.0973));
+    q += dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  // Smooth noise read once per block of cloud, so banks have square edges.
+  float bank (vec2 p) {
+    p = floor(p+vec2(drift,drift*.4))*.115;
+    vec2 i = floor(p), f = p-i;
+    f *= f*(3.-2.*f);
+    float a = mix(mix(spot(i),spot(i+vec2(1,0)),f.x),mix(spot(i+vec2(0,1)),spot(i+vec2(1,1)),f.x),f.y);
+    p = p*2.7+7.;
+    i = floor(p); f = p-i;
+    float b = mix(mix(spot(i),spot(i+vec2(1,0)),f.x),mix(spot(i+vec2(0,1)),spot(i+vec2(1,1)),f.x),f.y);
+    return a*.68+b*.32;
+  }
+  // A hanging curtain: sharp along its hem, fading upward in rays.
+  float curtain (float a, float y, float hem, float tall) {
+    float up = y-hem;
+    float rays = .62+.24*sin(a*47.+aurora*1.3+3.*sin(a*5.))+.14*sin(a*113.-aurora*2.1);
+    return smoothstep(-.012,.012,up)*exp(-max(0.,up)*tall)*rays;
+  }
 
   void main (void) {
     vec3 d = normalize(texCoord);
     float horizon = smoothstep(0., .48-.2*min(1.,ember.r*1.8), d.y);
     float daylight = smoothstep(-.26,.26,sun.y);
+#ifdef CLOUDS
+    vec3 clouds = mix(vec3(.66,.83,.98),vec3(.26,.47,.86),smoothstep(.0,.75,d.y));
+#else
     vec3 clouds = texture(cubemap, d).rgb;
+#endif
     // Indigo overhead, violet lower down.
     float high = smoothstep(.02,.85,d.y);
     vec3 night = mix(vec3(.085,.045,.19),vec3(.018,.012,.085),high) + clouds * vec3(.06,.045,.12);
@@ -39,9 +69,8 @@ const frag = `#version 300 es
     vec3 fog = mist(d);
     if (ember.r > 0.) {
       // Pink over the low sun, deepening to indigo, with lit banks of cloud.
-      vec3 dusk = mix(vec3(.66,.31,.58),vec3(.13,.09,.38),smoothstep(.04,.72,d.y));
+      vec3 dusk = mix(vec3(.70,.34,.58),vec3(.15,.10,.42),smoothstep(.02,.60,d.y));
       dusk += (fog-haze)*(1.-smoothstep(.0,.55,d.y));
-      dusk += vec3(.42,.17,.20)*smoothstep(.66,.95,dot(clouds,vec3(.333)))*(1.-.6*high);
       sky = mix(sky,dusk,min(1.,ember.r*1.8));
     }
     // Stable points on the celestial sphere, with no star geometry.
@@ -50,9 +79,14 @@ const frag = `#version 300 es
       vec3 cell = fract(floor(p)*vec3(.1031,.11369,.13787));
       cell += dot(cell,cell.yzx+19.19);
       float star = fract((cell.x+cell.y)*cell.z);
-      sky += step(.965,star)*(1.-smoothstep(.08,.26,length(fract(p)-.5)))*(1.-daylight);
+      // Most are faint. A few are bright, and those twinkle.
+      float big = smoothstep(.985,1.,star);
+      float twinkle = 1.-.35*big*(.5+.5*sin(drift*9.+star*4000.));
+      sky += step(.955,star)*(.38+.9*big)*twinkle*mix(vec3(.80,.86,1.),vec3(1.,.90,.78),fract(star*917.))*
+        (1.-smoothstep(.06,.20+.14*big,length(fract(p)-.5)))*(1.-daylight);
     }
     sky = mix(fog,sky,horizon);
+    float shine = 0.;
     // The moon trails the sun by its age, lit on the side that faces the
     // sun. By day it is pale and its dark side is lost in the sky.
     float facing = dot(sun,moon);
@@ -68,7 +102,9 @@ const frag = `#version 300 es
     if (sun.y >= 0.) {
       float alignment = max(0., dot(sun,d));
       sky += vec3(1.,.72,.25)*.33*pow(alignment,55.);
-      sky = mix(sky, vec3(1.,.99,.78), smoothstep(.9977,.9981,alignment)*rim);
+      float disc = smoothstep(.9977,.9981,alignment)*rim;
+      sky = mix(sky, vec3(1.,.99,.78), disc);
+      shine = disc*.42*(1.-gloom);
     }
     // Now and then a shooting star, bright at the head.
     if (meteor.w > 0.) {
@@ -79,17 +115,48 @@ const frag = `#version 300 es
     // The glow thins out toward the horizon and ends a little below it,
     // so there is no edge to see, even from high in the air.
     if (blaze>0. && d.y>-.1) {
-      float a=atan(d.z,d.x);
-      float band=d.y-.42-.12*sin(4.*a+aurora)-.06*sin(9.*a-aurora);
-      sky+=mix(vec3(.04,.72,.55),vec3(.50,.18,.9),.5+.5*sin(3.*a))*
-        exp(-abs(band)*9.)*(.75+.22*sin(90.*a+aurora))*blaze*smoothstep(-.1,.25,d.y);
+      float a = atan(d.z,d.x), y = d.y;
+      float one = curtain(a,y,.30+.10*sin(2.*a+aurora*.6)+.05*sin(5.*a-aurora),5.5);
+      float two = curtain(a+1.7,y,.50+.12*sin(3.*a-aurora*.5)+.04*sin(7.*a+aurora),7.);
+      float hue = .5+.5*sin(3.*a+aurora*.3);
+      vec3 light = mix(vec3(.03,.95,.56),vec3(.06,.72,.80),hue*.8)*(one+.7*two);
+      // Violet along the tops, where the rays thin out.
+      light += vec3(.40,.12,.75)*(one*smoothstep(.02,.34,y-.30)+two*smoothstep(.02,.3,y-.5)*.8)*.8;
+      light *= blaze*smoothstep(-.1,.25,y)*(1.-smoothstep(.90,1.,y));
+      sky += light;
+      shine = max(shine,.30*min(1.,light.g));
     }
+#ifdef CLOUDS
+    // Square banks of cloud on a flat ceiling. A second look a little higher
+    // finds their sides, which face the light.
+    if (d.y>.035) {
+      vec2 at = d.xz/d.y*19.;
+      float veil = smoothstep(.035,.16,d.y)*(1.-smoothstep(.0,.9,gloom));
+      float under = step(.635,bank(at)), side = step(.635,bank(at*1.07));
+      float body = max(under,side)*veil;
+      if (body > 0.) {
+        float ahead = .5+.5*dot(normalize(d.xz),normalize(sun.xz+.0001));
+        float thick = smoothstep(.635,.80,bank(at));
+        vec3 day = mix(vec3(.95,.97,1.),vec3(.78,.84,.96),under*(.35+.65*thick));
+        vec3 warm = mix(vec3(.98,.60,.56),vec3(.47,.27,.55),under*(.3+.7*thick))+vec3(.30,.14,-.06)*pow(ahead,5.);
+        vec3 dark = mix(vec3(.17,.14,.31),vec3(.075,.06,.17),under);
+        vec3 cloud = mix(dark,day,daylight);
+        cloud = mix(cloud,warm*mix(.42,1.,smoothstep(-.30,.12,sun.y)),min(1.,ember.r*1.9));
+        sky = mix(sky,mix(fog,cloud,smoothstep(.02,.26,d.y)),body*mix(.62,.90,daylight));
+        shine *= 1.-body;
+      }
+    }
+#endif
     // Clouds close over everything, a little lighter toward the horizon.
     if (gloom > 0.) {
+      #ifdef CLOUDS
+      float lump = d.y>.03 ? (bank(d.xz/d.y*11.)-.5)*.75 : 0.;
+#else
       float lump = dot(clouds,vec3(.33))-.6;
+#endif
       sky = mix(sky, fog*(1.-.42*horizon+lump*.5*horizon), min(1.,gloom*1.05));
     }
-    fragColor = vec4(sky,1.);
+    fragColor = vec4(sky,1.-gleam*shine);
   }
 `
 
@@ -97,7 +164,8 @@ const frag = `#version 300 es
  * @param {WebGL2RenderingContext} gl
  */
 export default async function makeSky (gl, url) {
-  const { program, uniforms } = createProgram(gl, vert, frag)
+  const { program, uniforms } = createProgram(gl, vert,
+    graphics().clouds ? frag.replace('#version 300 es','#version 300 es\n#define CLOUDS') : frag)
   const cubemap = createCubeMap(gl, await loadImage(url))
   // One shooting star every nine seconds, somewhere new each time.
   function shoot (time) {
@@ -111,7 +179,7 @@ export default async function makeSky (gl, url) {
     gl.uniform4f(uniforms.meteor,...at(age),Math.sin(Math.PI*age))
     gl.uniform3f(uniforms.wake,...at(age-.32))
   }
-  function draw (viewProjection, { sun, fog, ember, restored, moonAt, gloom = 0 }, still) {
+  function draw (viewProjection, { sun, fog, ember, restored, moonAt, gloom = 0, gleam = 0 }, still) {
     gl.useProgram(program)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubemap)
@@ -122,9 +190,11 @@ export default async function makeSky (gl, url) {
     gl.uniform3fv(uniforms.haze, fog)
     gl.uniform3fv(uniforms.ember, ember)
     gl.uniform1f(uniforms.gloom, gloom)
+    gl.uniform1f(uniforms.gleam, gleam)
+    gl.uniform1f(uniforms.drift, still ? 0 : performance.now()*.00035 % 4096)
     // Faint most nights. Restoring the sky sets it ablaze, even by day.
     const light = Math.min(1,Math.max(0,(sun[1]+.26)/.52))
-    gl.uniform1f(uniforms.blaze, restored ? 1-.54*light : .42*Math.max(0,1-1.6*light))
+    gl.uniform1f(uniforms.blaze, restored ? 1-.54*light : .62*Math.max(0,1-1.6*light))
     gl.uniform1f(uniforms.aurora, performance.now()*.0004)
     shoot(still ? 8 : performance.now()*.001)
     gl.drawArrays(gl.TRIANGLES, 0, 36)

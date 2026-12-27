@@ -1,5 +1,5 @@
 import { slotY } from './height.js'
-import { createProgram, instances } from './gl.js'
+import { createProgram, instances, air, setAir } from './gl.js'
 
 // Nearby flowers share one instance buffer and one draw per eye. They
 // don't add faces to the terrain mesh or obstruct movement and mining.
@@ -8,6 +8,7 @@ in vec4 flower;
 uniform mat4 vp;
 uniform vec3 eye;
 out vec2 uv;
+out vec3 way;
 flat out int kind;
 void main () {
   vec3 p = flower.xyz - eye;
@@ -17,14 +18,18 @@ void main () {
   p += right*(corner.x-.5)*scale*.78;
   p.y += corner.y*scale;
   gl_Position = vp*vec4(p,1.);
+  way = p;
   uv = corner;
   kind = int(flower.w);
 }`
 const fragment = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 uv;
+in vec3 way;
 flat in int kind;
 uniform vec3 tint;
+uniform vec3 eye;
+${air}
 out vec4 color;
 void main () {
   vec2 pixel = floor(uv*vec2(9.,12.));
@@ -37,7 +42,9 @@ void main () {
   else if (pixel.y<=5. && x==0.) c = vec3(.15,.48,.08);
   else if (pixel.y<5. && x<=3. && abs(pixel.y-x-1.)<=.5) c = vec3(.42,.76,.12);
   else discard;
-  color = vec4(c*tint,1.);
+  // Petals let a low sun through.
+  c *= tint+ember*.55*(.4+.6*uv.y);
+  color = vec4(air(c,way,way.y+eye.y),1.);
 }`
 
 export function makeFlowers (gl, columns) {
@@ -45,7 +52,7 @@ export function makeFlowers (gl, columns) {
   const batch = instances(gl,attributes,[['flower',4]],4096)
   const { data } = batch
   let dirty = true, count = 0
-  function draw (vp, eye, tint, cx, cz) {
+  function draw (vp, eye, sky, horizon, cx, cz) {
     if (dirty) {
       dirty = false
       count = 0
@@ -66,7 +73,8 @@ export function makeFlowers (gl, columns) {
     if (!count) return
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
-    gl.uniform3fv(uniforms.tint,tint)
+    gl.uniform3fv(uniforms.tint,sky.tint)
+    setAir(gl,uniforms,sky,horizon)
     gl.uniform3f(uniforms.eye,eye[0]-cx*16,eye[1],eye[2]-cz*16)
     batch.draw(count,4,gl.TRIANGLE_STRIP)
   }

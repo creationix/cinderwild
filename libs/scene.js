@@ -24,6 +24,8 @@ import { dreams } from './dream.js'
 import { inRealm } from './realm-place.js'
 import { makeWeather } from './weather.js'
 import { kinds as forecasts } from './forecast.js'
+import { graphics } from './graphics.js'
+import { makeGlow } from './glow.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -165,6 +167,7 @@ export default async function makeScene (gl, observer) {
     }
   }
   const view = makeBlastView(gl, blast, world.blocks)
+  const glow = graphics().glow ? makeGlow(gl) : null
   const combat = !observer ? makeCombatView(gl, blast, seed) : null
   const mobs = makeMobView(gl, blast)
   const liquids = makeLiquidView(gl, blast, world)
@@ -245,11 +248,15 @@ export default async function makeScene (gl, observer) {
     draw (viewProjection, positions) {
       day.restored=quest.chapter()===5 || day.realm
       day.lamp=blast.gear.tier>=3
+      // Only a view that fills the canvas gets the glow, never one eye of two.
+      const glowing = glow && positions.screen
+      day.gleam = glowing ? 1 : 0
       world.draw(viewProjection, positions, day)
       sky.draw(viewProjection, day, still.matches)
       mobs.draw(viewProjection, positions, day)
-      view.draw(viewProjection, positions)
+      view.draw(viewProjection, positions, day)
       liquids.draw(viewProjection, positions, day)
+      if (glowing) glow.draw()
       if (positions.dialogue) return
       if (feedback) feedback.draw(positions.projection)
       if (combat && !positions.hideHud) combat.draw(positions)
@@ -262,6 +269,7 @@ export default async function makeScene (gl, observer) {
       mobs.dispose()
       combat?.dispose()
       liquids.dispose()
+      glow?.dispose()
       view.dispose()
       audio?.dispose()
       world.dispose()

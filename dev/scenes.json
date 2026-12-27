@@ -1,0 +1,10 @@
+{
+  "hillside": {"seed": "valley", "hour": 17.45, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": -8}, "fox": [299, 303]},
+  "turn-back": {"seed": "valley", "hour": 17.45, "feet": [300, 14, 306], "camera": {"at": [297, 17.5, 300], "yaw": 233, "pitch": -6}, "fox": [299, 303]},
+  "dusk": {"seed": "valley", "hour": 18.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 2}, "fox": [299, 303]},
+  "night": {"seed": "valley", "hour": 23, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 12}, "fox": [299, 303]},
+  "noon": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": -8}, "fox": [299, 303]},
+  "rain": {"seed": "valley", "hour": 15, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": -8}, "weather": "rain", "fox": [299, 303]},
+  "aloft": {"seed": "valley", "hour": 17.3, "feet": [300, 75, 306], "flying": true, "camera": {"at": [304, 77, 309], "yaw": 53, "pitch": -14}},
+  "other-seed": {"seed": "ember", "hour": 17.45, "feet": [408, 14, -378], "camera": {"at": [412.5, 17.5, -374.5], "yaw": 53, "pitch": -7}, "fox": [407, -381]}
+}

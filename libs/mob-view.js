@@ -21,12 +21,13 @@ const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, gla
 const vertex = `#version 300 es
 uniform mat4 vp;
 uniform vec3 tint;
+uniform float gleam;
 ${mist}
 in vec3 center;
 in vec3 size;
 in vec3 paint;
 in vec4 heading;
-out vec3 rgb;
+out vec4 rgb;
 ${cubeCorner}
 void main() {
   int face = gl_VertexID / 6;
@@ -37,15 +38,21 @@ void main() {
   v.yz = mat2(heading.z,heading.w,-heading.w,heading.z) * v.yz;
   v.xz = mat2(heading.x,-heading.y,heading.y,heading.x) * v.xz;
   float light = face >= 4 ? (side * heading.z > 0. ? 1. : .53) : face >= 2 ? .74 : .91;
-  vec3 lit = size.y < 0. ? paint*(.82+.18*light) : paint * light * mix(tint,vec3(1.),.45);
-  rgb = mix(lit, mist(center), smoothstep(28.,46.,length(center.xz)));
+  // The box's own normal, turned like its corners, catches a low sun.
+  vec3 normal = face >= 4 ? vec3(0.,side,0.) : face >= 2 ? vec3(side,0.,0.) : vec3(0.,0.,side);
+  normal.yz = mat2(heading.z,heading.w,-heading.w,heading.z) * normal.yz;
+  normal.xz = mat2(heading.x,-heading.y,heading.y,heading.x) * normal.xz;
+  vec3 gold = ember.r*vec3(.86,.60,.34)*max(0.,dot(normal,sun)+.18);
+  bool own = size.y < 0.;
+  vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + gold);
+  rgb = vec4(mix(lit, mist(center), smoothstep(28.,46.,length(center.xz))), own ? 1.-.7*gleam : 1.);
   gl_Position = vp * vec4(center + v,1.);
 }`
 const fragment = `#version 300 es
 precision mediump float;
-in vec3 rgb;
+in vec4 rgb;
 out vec4 color;
-void main() { color = vec4(rgb,1.); }`
+void main() { color = rgb; }`
 
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
@@ -586,6 +593,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     gl.useProgram(program)
     batch.upload(n)
     gl.uniform3fv(uniforms.tint, sky.tint)
+    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
     gl.uniform3fv(uniforms.haze, sky.fog)
     gl.uniform3fv(uniforms.ember, sky.ember)
     gl.uniform3fv(uniforms.sun, sky.sun)

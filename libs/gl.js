@@ -37,6 +37,31 @@ vec3 mist (vec3 way) {
   return haze + ember*a*a;
 }`
 
+// What the air does to a color on its way to the eye. Hills fade through
+// cooler, violet layers before they reach the horizon's own color, and
+// ground mist pools below about Y 12. `height` is the point's own Y.
+export const air = `${mist}
+// The mist's ember takes blue away. Light on a surface must not.
+vec3 gold () { return ember.r*vec3(1.,.66,.30); }
+uniform float horizon;
+uniform float damp;
+vec3 air (vec3 color, vec3 way, float height) {
+  float far = length(way.xz);
+  vec3 end = mist(way);
+  float layer = 1.-exp(-far*.0036);
+  color = mix(color, end*mix(vec3(.70,.72,.98),vec3(1.),smoothstep(.35,1.,far/horizon)), layer);
+  float low = exp(-max(0.,height-9.)*.16);
+  color = mix(color, end*1.04, damp*low*.8*(1.-exp(-max(0.,far-22.)*.009)));
+  return mix(color, end, smoothstep(horizon*.6,horizon,far));
+}`
+export function setAir (gl, uniforms, { fog, ember, sun, damp }, horizon) {
+  gl.uniform3fv(uniforms.haze,fog)
+  gl.uniform3fv(uniforms.ember,ember)
+  gl.uniform3fv(uniforms.sun,sun)
+  gl.uniform1f(uniforms.horizon,horizon)
+  gl.uniform1f(uniforms.damp,damp)
+}
+
 /**
  * Load an image as a promise
  * @param {string} src
