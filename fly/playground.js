@@ -9,6 +9,7 @@ import { workbench } from './workbench.js'
 import { feedbackForm } from '../libs/player-notes.js'
 import { sharing, sharingSwitch, explain } from '../libs/sharing.js'
 import { materials as blocks } from '../libs/materials.js'
+import { updateNow } from '../update.js'
 import * as vec3 from '../vendor/gl-matrix-3.3.0/vec3.js'
 
 export function controls (canvas, scene, drag) {
@@ -237,6 +238,18 @@ export function controls (canvas, scene, drag) {
     showLevel()
   }
   pause.querySelector('#share-words').textContent = explain()
+  // The banner needs a pointer. This does the same from a gamepad or remote.
+  const update = pause.querySelector('#update-now')
+  const showUpdate = () => {
+    update.hidden = !window.appUpdate?.waiting || !!pause.dataset.ended
+    update.textContent = scene.coop?.hosting && scene.coop.players.size
+      ? 'Update now · Ends the shared game' : 'Update now · New version'
+  }
+  window.appUpdate?.addEventListener('updatefound',showUpdate)
+  update.onclick = () => {
+    update.textContent = 'Updating…'
+    updateNow()
+  }
   const rate = document.getElementById('rate')
   let celebrated = false, rateUntil = 0
   const hosted = !!scene.coop
@@ -263,6 +276,8 @@ export function controls (canvas, scene, drag) {
     repeatAt = Infinity
   }
   function updateHint () {
+    const banner = document.getElementById('update')
+    if (banner) banner.textContent = 'New version' + (document.body.classList.contains('tv') ? ' · Press Start or Back' : padMode ? ' · Press Start' : '')
     if (tool==='build' && !selected()) {
       hint.textContent = 'Empty slot · Open your pack to choose an item'
     } else if (tool === 'build' && selected()?.name === 'Grass') {
@@ -296,6 +311,7 @@ export function controls (canvas, scene, drag) {
         : 'WASD to move · Ctrl to sprint · Shift to sneak or descend · Double-tap Space to toggle flight · V to switch view'
     resume.textContent = noting ? 'Back' : confirming ? 'Cancel' : 'Back to game'
     showLevel()
+    showUpdate()
     restart.textContent = confirming ? 'Erase and rebuild' : 'Rebuild world'
     if (!pause.open) pause.showModal()
     resume.focus()

@@ -271,6 +271,9 @@ running or flight boost. A (Cross) jumps. Hold B (Circle) to sneak and
 stay on ledges. Double-tap A to toggle flight when available. While
 flying, hold A to ascend or B to descend.
 
+When a new version is out, press Start and choose Update now. The game
+reloads where you left off.
+
 ## Destruction Playground
 
 Open `/fly/` or `/xr/`. New games and Rebuild start in **Survival**.
