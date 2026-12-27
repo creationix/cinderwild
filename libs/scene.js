@@ -64,6 +64,7 @@ export default async function makeScene (gl, observer) {
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
   const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
   blast.realm=gen.realm
+  blast.land=gen.land
   blast.dream=dreams(blast,gen)
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{land:gen.land,sound:audio?.play,ambience:audio?.ambience,
