@@ -1,7 +1,7 @@
 import { slotY } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
-import { styled } from './style.js'
+import { soft, styled } from './style.js'
 import { mostRings } from './splash.js'
 
 const mostSpray = 600
@@ -19,6 +19,7 @@ uniform bool molten;
 uniform vec2 origin;
 uniform float time;
 flat out int shore;
+out float dry;
 out vec2 uv;
 out vec3 way;
 flat out float kind;
@@ -41,6 +42,7 @@ float lift(vec3 at) {
 void main() {
   int face = int(cell.w) & 7;
   swell = 0.;
+  dry = 0.;
   shore = int(cell.w) >> 3;
   if (face == 6) {
     // A drop of spray hops up from the foot of a fall and sinks again.
@@ -61,6 +63,15 @@ void main() {
   float lip = p.z < .5 ? (p.x < .5 ? rim.x : rim.y) : (p.x < .5 ? rim.z : rim.w);
   bool upper = p.y > .5;
   p.y = upper ? lip : shape.x;
+  // How much land meets at this corner. Water runs on under a worn shore.
+  dry = float((shore>>(5+3*((p.x<.5 ? 0 : 1)+(p.z<.5 ? 0 : 2))))&7)*.25;
+#ifdef SOFT
+  if (face == 4 && lip < .999) {
+    if (p.x>.5 ? (shore&4)!=0 : (shore&8)!=0) p.x += p.x>.5 ? .3 : -.3;
+    if (p.z>.5 ? (shore&1)!=0 : (shore&2)!=0) p.z += p.z>.5 ? .3 : -.3;
+    uv = p.xz;
+  }
+#endif
   if (upper && ripples > 0 && shape.z > 0. && lip < .999) {
     swell = lift(cell.xyz+p);
     p.y = max(.03,lip+swell);
@@ -80,6 +91,7 @@ in vec3 way;
 flat in float kind;
 flat in float shade;
 flat in int shore;
+in float dry;
 in float swell;
 uniform float time;
 uniform vec3 tint;
@@ -88,6 +100,12 @@ ${air}
 uniform float glow;
 uniform float gleam;
 out vec4 color;
+float grain (vec2 p) {
+  vec2 i = floor(p), f = p-i;
+  f = f*f*(3.-2.*f);
+  vec4 n = fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec2(1.,57.)))*43758.5453);
+  return mix(mix(n.x,n.y,f.x),mix(n.z,n.w,f.x),f.y);
+}
 void main() {
   if (kind > 8.) {
     color = vec4(air(vec3(.80,.93,1.)*tint+ember*.4,way,way.y+eye.y),.75);
@@ -110,6 +128,21 @@ void main() {
     float along = dot(pixel,way), across = dot(pixel,abs(way.yx));
     wave = sin(across*9. + sin(along*2. - t*2.5)) + sin(along*3.5 - t*7. + 1.6*sin(across*7.));
   }
+#ifdef SOFT
+  if (!lava) {
+    if (shade < .9) {
+      // Long threads of water, breaking up as they drop.
+      float thread = grain(vec2(pixel.x*7.,pixel.y*.9+t*2.2)), fine = grain(vec2(pixel.x*17.+3.,pixel.y*2.2+t*3.6));
+      wave = (thread*.6+fine*.4)*4.2-1.75;
+    } else {
+      // Slow broad ripples with a few bright crests, never in rows.
+      vec2 run = !stream ? vec2(t*.10,t*.07) : kind < 4.5 ? vec2(-t*.8,0.) : kind < 5.5 ? vec2(t*.8,0.) : kind < 6.5 ? vec2(0.,-t*.8) : vec2(0.,t*.8);
+      float a = grain(pixel*1.3+run), b = grain(pixel*2.9+run*1.6+a*2.);
+      wave = 1.62-abs(a*.45+b*.55-.5)*(22.+14.*a);
+      wave = max(wave,(a+b-1.)*1.5);
+    }
+  }
+#endif
   vec3 c = lava ? mix(vec3(.89, .13, .01), vec3(1., .54, .02), wave*.25+.5)
                 : mix(vec3(.015, .33, .81), vec3(.06, .79, 1.), wave*.2+.5);
   if (wave > 1.55) c = lava ? vec3(1., .86, .19) : vec3(.55, .96, 1.);
@@ -139,6 +172,10 @@ void main() {
     if ((shore&8)!=0) near = min(near,at.x);
     float lap = .10+.07*sin(t*1.1+pixel.x*2.3+pixel.y*1.9);
     if ((shore&16)!=0 && fract(sin(dot(pixel+floor(t*5.)*.37,vec2(12.99,78.23)))*43758.5)>.45) near = 0.;
+#ifdef SOFT
+    // The land's own line, not the edges of blocks.
+    near = (shore&16)!=0 && grain(pixel*7.+t*1.7)>.52 ? 0. : (.5-dry)*1.1+.10*(grain(pixel*3.+t*.3)-.5);
+#endif
     if (near<lap && !lit) { c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62); clear = .84; }
     c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55));
   } else if (!lava && wave > .9) c = mix(c,vec3(.86,.95,1.)*tint,.4);
@@ -153,7 +190,7 @@ void main() {
 }`
 
 export function makeLiquidView (gl, game, world) {
-  const { program, attributes, uniforms } = createProgram(gl, vertex, styled(fragment))
+  const { program, attributes, uniforms } = createProgram(gl, styled(vertex), styled(fragment))
   const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray)
   const { data } = batch
   const flow = game.liquids
@@ -171,6 +208,17 @@ export function makeLiquidView (gl, game, world) {
       surfaces.set(pond,pond.filter(slot => !slots.has(slot+256)))
     }
     return surfaces.get(pond)
+  }
+  // For each corner of a surface, how many of the four columns there are land.
+  function land (x,y,z) {
+    if (!soft) return 0
+    let solid = 0, bits = 0
+    for (let i=0;i<9;i++) if (i!==4 && world.solid(x-1+i%3,y,z-1+Math.floor(i/3))) solid |= 1<<i
+    if (solid) for (let i=0;i<4;i++) {
+      const at = (i&1)+(i>>1)*3
+      bits |= ((solid>>at&1)+(solid>>at+1&1)+(solid>>at+3&1)+(solid>>at+4&1))<<5+3*i
+    }
+    return bits
   }
   function rebuild (eye) {
     n = 0
@@ -221,7 +269,7 @@ export function makeLiquidView (gl, game, world) {
           for (let i=0;i<5 && spray<mostSpray;i++,spray++) quad(cell,6,i,0)
         }
       }
-      if (top < 1) quad(cell, 4, 0, top, shore)
+      if (top < 1) quad(cell, 4, 0, top, shore+land(x,y,z))
       if (!flow.get(x, y - 1, z)) quad(cell, 5, 0, top)
       for (let i = 0; i < sides.length; i++) {
         const [dx, dz] = sides[i]
@@ -242,7 +290,7 @@ export function makeLiquidView (gl, game, world) {
         if (c.kinds[slot] || flow.missing(x,y,z)) continue
         let shore = 0
         for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
-        quad({x,y,z,type:'water'},4,0,.9,shore)
+        quad({x,y,z,type:'water'},4,0,.9,shore+land(x,y,z))
       }
     }
     waterVersion = world.waterVersion

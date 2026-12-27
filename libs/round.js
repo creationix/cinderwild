@@ -82,7 +82,7 @@ function corner (cell) {
   const o = cell*11
   if (cornerDone[cell]) return o
   cornerDone[cell] = 1
-  let count = 0, x = 0, y = 0, z = 0, rho = 0, hard = 0, wobble = 0, melt = 0, free = true, solid = 0
+  let count = 0, x = 0, y = 0, z = 0, rho = 0, hard = 0, wobble = 0, melt = 0, free = true, solid = 0, wet = 0, sandy = 0
   for (let i=0;i<8;i++) {
     const value = voxels[cell-(i&1 ? 0 : 1)-(i&2 ? 0 : area)-(i&4 ? 0 : W)]
     if (!value) continue
@@ -96,6 +96,8 @@ function corner (cell) {
     wobble += k.wobble
     melt += k.melt
     solid |= 1<<i
+    if (value===pondVoxel) wet |= 1<<((i&1)+(i>>2)*2)
+    else if (value>>5===blocks.sand.index+1) sandy |= 1<<((i&1)+(i>>2)*2)
     if (!k.natural) free = false
   }
   corners.fill(0,o,o+11)
@@ -122,11 +124,23 @@ function corner (cell) {
     }
     if (crossings) for (let q=0;q<3;q++) net[q] /= crossings
   }
+  // A shore runs smoothly between the water's corners. The water reaches a
+  // way under it, so no gap opens. Sand gives way to grass as smoothly.
+  const shore = [0,0,0], line = wet || sandy
+  if (free && line && line<15) {
+    let crossings = 0
+    for (const [a,b,axis,off] of [[0,1,2,-.5],[2,3,2,.5],[0,2,0,-.5],[1,3,0,.5]]) {
+      if ((line>>a&1)===(line>>b&1)) continue
+      crossings++
+      shore[axis] += off
+    }
+    for (let q=0;q<3;q++) shore[q] /= crossings
+  }
   const far = Math.hypot(x,y,z) || 1
   for (let i=0;i<3;i++) {
     corners[o+i] = d[i]*all*(1-flow)+net[i]*flow
     corners[o+3+i] = [x,y,z][i]/far
-    if (free) corners[o+8+i] = hash(X,Y,Z,i)*wobble/count
+    if (free) corners[o+8+i] = shore[i]+(line ? 0 : hash(X,Y,Z,i)*wobble/count)
   }
   corners[o+6] = Math.max(.06,rho/count)
   corners[o+7] = hard/count
