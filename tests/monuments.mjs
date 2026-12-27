@@ -4,6 +4,7 @@ import { monuments } from '../libs/monuments.js'
 import { blocks, blockNames } from '../libs/blocks.js'
 import { lands } from '../libs/lands.js'
 import { makePlayer } from '../libs/player.js'
+import { stairRotation } from '../libs/orientation.js'
 import terrain from '../libs/chunk-data.js'
 
 const tile = Object.fromEntries(blockNames.map(n => [n,(blocks[n].index+1)<<5|24]))
@@ -14,9 +15,9 @@ const built = {}
 for (const { id } of lands) {
   assert.ok(monuments[id],id+' has a great building')
   const cells = new Map()
-  for (let u=-18;u<=18;u++) for (let v=-18;v<=18;v++) monuments[id](u,v,(y,b) => {
+  for (let u=-18;u<=18;u++) for (let v=-18;v<=18;v++) monuments[id](u,v,(y,b,du=0,dv=-1) => {
     assert.ok(Number.isInteger(y) && y>=0 && y<=50 && Number.isInteger(b),id+' at '+[u,y,v])
-    if (b) cells.set([u,y,v].join(),b)
+    if (b) cells.set([u,y,v].join(),b===tile.stair ? b&~31|stairRotation(du,dv) : b)
     else cells.delete([u,y,v].join())
   },tile)
   built[id] = cells

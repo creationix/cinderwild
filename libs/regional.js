@@ -12,7 +12,7 @@ export function mill (u,v,put,t) {
     put(y,band ? t.spruce : window ? t.glass : y<=2 ? t.cobblestone : a===b ? t.oakLog : t.quartz)
   }
   if (r<=4) {
-    put(12+4-r,r===0 ? t.lantern : t.redBrick)
+    put(12+4-r,r===0 ? t.lantern : t.roof ?? t.clayTile)
     if (r<4) put(15-r,t.spruce)
   }
   if (v===-2 && a<=2) put(1,!u ? t.loom : a===1 ? t.barrel : t.hay)
@@ -55,8 +55,9 @@ export function lodge (u,v,put,t) {
     }
   }
   if (a<=4 && b<=3) {
-    put(12-a,t.spruce)
-    put(11-a,a===4 ? t.oakLog : t.spruce)
+    const roof = t.roof ?? t.slateTile
+    put(12-a,roof)
+    put(11-a,a===4 ? t.oakLog : roof)
     if (!a && v===3) put(10,t.lantern)
   }
   if (v===-1 && a<=2) put(5,[t.craftingTable,t.bookshelf,t.barrel][a])

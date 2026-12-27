@@ -101,8 +101,10 @@ function treehouse (u,v,put,t) {
     const rim = d>4.7
     if (rim && r>6.2) put(Y+1,(u+v)%2 ? t.spruce : t.oakLog)
     if (rim && (u===x || v===z)) put(Y-1,t.lantern)
-    const w = round(d), door = r<6.6 && abs((u-x)*z-(v-z)*x)<8
-    if (w===3) fill(put,Y+1,Y+4,y => door && y<=Y+2 ? 0 : (u===x || v===z) && y===Y+2 ? t.glass : y===Y+4 ? t.oakLog : t.oakPlanks)
+    const w = round(d)
+    // Open toward the trunk, so the stair can pass.
+    if (w>2 && r<=6.2) continue
+    if (w===3) fill(put,Y+1,Y+4,y => (u===x || v===z) && y===Y+2 ? t.glass : y===Y+4 ? t.oakLog : t.oakPlanks)
     if (w<=4) pitch(put,Y+8-w,roof)
     if (u===x && v===z) put(Y+1,Y===29 ? t.treasure : t.craftingTable)
   }

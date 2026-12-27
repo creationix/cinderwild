@@ -35,6 +35,11 @@ export function tower (u,v,put,t,top=11) {
     if ((u+v)%2===0) put(top+2,a===b ? t.lantern : t.stoneBrick)
   }
   if (u===-1 && !v) put(top+1,t.treasure)
+  // The tallest carry a pointed roof on four posts.
+  if (top<19) return
+  if (a===4 && b===4) for (let y=top+3;y<top+6;y++) put(y,t.oakLog)
+  for (const y of [0,1]) put(top+5+(4-r)*2+y,r ? t.slateTile : t.gold)
+  if (r<4) put(top+4+(4-r)*2,t.slateTile)
 }
 
 // Four accessible corner turrets, gatehouse, open courtyard and royal dais.

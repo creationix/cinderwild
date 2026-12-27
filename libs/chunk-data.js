@@ -400,7 +400,7 @@ function cottage (u, v, stack, t, variant = 0) {
       for (let y = 1; y <= (flat ? a === 4 && b === 3 ? 7 : 6 : b === 3 ? 8 - a : 4); y++) {
         if (v === 3 && !u && y <= 2) continue
         const window = (y === 2 || y === 3) && (a === 4 ? b <= 1 : a === 2)
-        stack(y, a === 4 && b === 3 ? oakLog : window ? glass : wall)
+        stack(y, a === 4 && b === 3 ? oakLog : window ? glass : y === 1 ? cobblestone : y === 4 ? oakLog : wall)
       }
     }
     if (v === -2 && a <= 3) stack(1, [tile.craftingTable, tile.furnaceOn, tile.bookshelf, tile.barrel][a])
@@ -419,6 +419,7 @@ function cottage (u, v, stack, t, variant = 0) {
     stack(4, roof)
     if (a === 2 && v === 5) for (let y = 1; y <= 3; y++) stack(y, oakLog)
   }
+  if (u === 1 && v === 4) stack(3, tile.lantern)
   if (u === 3 && v === -2) for (let y = 2; y <= 9; y++) stack(y, cobblestone)
   if (u === -4 && v === 5 || u === -3 && v === 5) stack(1, pumpkin)
 }
