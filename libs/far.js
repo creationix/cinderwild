@@ -1,5 +1,6 @@
 import { visible } from './gl.js'
 import { tileSize, inset } from './far-mesh.js'
+import { soft } from './style.js'
 import { inRealm } from './realm-place.js'
 
 // Keeps a ring of distant tiles around the player, finest nearby. Only one
@@ -14,7 +15,7 @@ export function stepFor (distance,now) {
 export function makeFar (gl,{ seed,open },reach) {
   const worker = new Worker(new URL('./far-worker.js', import.meta.url), { type: 'module' })
   const tiles = new Map(), offset = new Float32Array(3)
-  let busy = false, world = { seed,open }, edits = [], extent = 0, version = 0, stale = false
+  let busy = false, world = { seed,open,soft }, edits = [], extent = 0, version = 0, stale = false
   worker.onmessage = ({ data }) => {
     busy = false
     if (stale) return
@@ -40,7 +41,7 @@ export function makeFar (gl,{ seed,open },reach) {
   function reset (next) {
     for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
     tiles.clear()
-    world = next
+    world = { ...next,soft }
     edits = []
     extent = 0
     stale = true

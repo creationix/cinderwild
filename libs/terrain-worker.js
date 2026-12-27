@@ -10,11 +10,13 @@ self.onmessage = async ({ data }) => {
   // queued geometry so a slow client can catch up before we produce more.
   let bytes = 0
   for (let i=0; ; i++) {
-    const result = world(data.eye, i ? null : data.edits, data.radius, i ? null : salvage, i ? undefined : data.prediction)
+    const result = world(data.eye, i ? null : data.edits, data.radius, i ? null : salvage, i ? undefined : data.prediction, data.near)
     const buffers = []
     if (result) {
-      buffers.push(result.occupancy.buffer, result.kinds.buffer, result.fuel.buffer)
-      for (const mesh of result.meshes) if (mesh) buffers.push(mesh.buffer)
+      if (!result.refine) buffers.push(result.occupancy.buffer, result.kinds.buffer, result.fuel.buffer)
+      if (result.round) buffers.push(result.round.buffer)
+      if (result.flat) buffers.push(result.flat.buffer)
+      for (const mesh of result.meshes || []) if (mesh) buffers.push(mesh.buffer)
       for (const buffer of buffers) bytes += buffer.byteLength
     }
     const streaming = !!result?.remesh && i<15 && bytes<4*1024*1024

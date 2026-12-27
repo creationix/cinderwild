@@ -1,4 +1,5 @@
 import { graphics } from './graphics.js'
+import { styled } from './style.js'
 import { createCubeMap, createProgram, cubeCorner, loadImage, mist } from './gl.js'
 
 const vert = `#version 300 es
@@ -38,7 +39,11 @@ const frag = `#version 300 es
   }
   // Smooth noise read once per block of cloud, so banks have square edges.
   float bank (vec2 p) {
+#ifdef SOFT
+    p = (p+vec2(drift,drift*.4))*.115;
+#else
     p = floor(p+vec2(drift,drift*.4))*.115;
+#endif
     vec2 i = floor(p), f = p-i;
     f *= f*(3.-2.*f);
     float a = mix(mix(spot(i),spot(i+vec2(1,0)),f.x),mix(spot(i+vec2(0,1)),spot(i+vec2(1,1)),f.x),f.y);
@@ -134,7 +139,11 @@ const frag = `#version 300 es
     if (d.y>.035) {
       vec2 at = d.xz/d.y*19.;
       float veil = smoothstep(.035,.16,d.y)*(1.-smoothstep(.0,.9,gloom));
+#ifdef SOFT
+      float under = smoothstep(.55,.72,bank(at)), side = smoothstep(.55,.72,bank(at*1.05));
+#else
       float under = step(.635,bank(at)), side = step(.635,bank(at*1.07));
+#endif
       float body = max(under,side)*veil;
       if (body > 0.) {
         float ahead = .5+.5*dot(normalize(d.xz),normalize(sun.xz+.0001));
@@ -169,7 +178,7 @@ export default async function makeSky (gl, url) {
   // Built when first needed, since most players only ever see one of them.
   const kinds = {}
   const sky = clouds => kinds[clouds] ??= createProgram(gl, vert,
-    clouds ? frag.replace('#version 300 es','#version 300 es\n#define CLOUDS') : frag)
+    styled(clouds ? frag.replace('#version 300 es','#version 300 es\n#define CLOUDS') : frag))
   const cubemap = createCubeMap(gl, await loadImage(url))
   // One shooting star every nine seconds, somewhere new each time.
   function shoot (uniforms, time) {

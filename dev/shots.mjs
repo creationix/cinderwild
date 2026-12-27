@@ -1,13 +1,13 @@
 // Take the saved scenes as screenshots, always from the same spot, or time
 // their frames. Run on ryze against a live preview:
-//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--time] [--query=view=8&graphics=classic]
+//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--time] [--paced] [--query=view=8&graphics=classic]
 import { readFileSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 const flags = process.argv.slice(2).filter(a => a.startsWith('--'))
 const [url,folder,only] = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const origin = new URL(url).origin
-const timing = flags.includes('--time')
+const paced = flags.includes('--paced'), timing = paced || flags.includes('--time')
 const query = flags.find(f => f.startsWith('--query='))?.slice(8) || ''
 const size = flags.find(f => f.startsWith('--size='))?.slice(7).split('x').map(Number) || [1280,720]
 const scenes = JSON.parse(readFileSync(new URL('./scenes.json',import.meta.url),'utf8'))
@@ -15,7 +15,7 @@ const names = only ? only.split(',') : Object.keys(scenes)
 mkdirSync(folder,{recursive:true})
 
 const browser = await chromium.launch({ channel:'chrome', args:['--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist',
-  ...(timing ? ['--disable-gpu-vsync','--disable-frame-rate-limit'] : [])] })
+  ...(timing && !paced ? ['--disable-gpu-vsync','--disable-frame-rate-limit'] : [])] })
 // Only this test's page gets these hooks. The game has none.
 const hooks = [
   ['makeScene(gl).then(scene => {',m => m+'window.scene=scene;'],
@@ -97,7 +97,8 @@ async function take (name) {
     // A tornado held at one place, fully grown unless `age` says otherwise.
     if (s.twister) {
       const { weather } = scene.blast
-      for (let i=0;i<80 && !weather.twister;i++) await wait(250)
+      // One may have come and gone while the view loaded. Ask for another.
+      for (let i=0;i<80 && !weather.twister;i++) { if (i%8===0) weather.reset(); await wait(250) }
       if (!weather.twister) throw Error('No tornado came')
       const hold = () => {
         const t = weather.twister
@@ -118,6 +119,24 @@ async function take (name) {
       blast.charges.push({ p:spots.pop(),due:Infinity })
       setInterval(() => spots.forEach((p,i) => blast.flames.set('shot'+i,{ p,start:blast.now-2000,spread:true,surface:null })),10)
       await wait(300)
+    }
+    // An explosion, stopped `after` ms in. It does its real damage.
+    if (s.boom) {
+      const { blast } = scene, [x,z,r,style] = s.boom
+      let y = 60
+      while (!scene.solid(x,y-1,z)) y--
+      await wait(300)
+      blast.explode([x,y,z],blast.now,r,true,undefined,style)
+      const born = blast.now
+      while (blast.now-born<s.after) await wait(4)
+      window.frozen = true
+      return
+    }
+    // Big blasts one after another, for their looks alone, to time the worst.
+    if (s.barrage) {
+      let i = 0
+      setInterval(() => scene.blast.booms.add([290-i%4*3,15,298-i++%3*4],5,scene.blast.now),430)
+      await wait(3500)
     }
     // Loose water on a small wall, to see a fall run away downhill.
     if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
@@ -156,10 +175,10 @@ async function take (name) {
         times.push(now-last)
         last = now
         if (times.length<900) requestAnimationFrame(tick)
-        else { times.sort((a,b) => a-b); done([times[450],times[855],times[891]].map(t => t.toFixed(2))) }
+        else { const late = times.filter(t => t>25).length; times.sort((a,b) => a-b); done([...[times[450],times[855],times[891],times[899]].map(t => t.toFixed(2)),late]) }
       })
     }))
-    console.log(name.padEnd(16),'median',ms[0],'ms  p95',ms[1],' p99',ms[2])
+    console.log(name.padEnd(16),'median',ms[0],'ms  p95',ms[1],' p99',ms[2],' longest',ms[3],paced ? ' late '+ms[4]+' of 900' : '')
   } else await page.screenshot({ path:folder+'/'+name+'.jpg', type:'jpeg', quality:88 })
   await page.close()
 }

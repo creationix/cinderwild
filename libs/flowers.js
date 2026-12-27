@@ -1,6 +1,7 @@
 import { slotY } from './height.js'
 import { createProgram, instances, air, setAir } from './gl.js'
 import { graphics } from './graphics.js'
+import { styled } from './style.js'
 
 // Nearby flowers, grass, moss and leafy tips share one instance buffer and one draw per eye. They
 // don't add faces to the terrain mesh or obstruct movement and mining.
@@ -45,6 +46,30 @@ void main () {
   vec3 petals[5] = vec3[5](vec3(1.,.22,.2),vec3(1.,.76,.05),vec3(.99,.97,.91),
     vec3(.64,.39,1.),vec3(1.,.39,.68));
   vec3 c;
+#ifdef SOFT
+  vec2 q = uv-vec2(.5,.70);
+  float r = length(q), turn = atan(q.y,q.x)+seed*6.;
+  if (kind>=7) {
+    // A low cushion of leaves.
+    float hump = (kind==7 ? .20 : .42)*(1.-pow(abs(uv.x-.5)*2.05,2.))+.035*sin(uv.x*31.+seed*9.);
+    if (uv.y>hump) discard;
+    c = (kind==7 ? vec3(.34,.50,.18) : kind==8 ? vec3(.24,.48,.20) : vec3(.10,.34,.30))*(.7+uv.y*1.3);
+  } else if (kind>=5) {
+    // A few blades, each bending its own way to a point.
+    float best = 0.;
+    for (int i=0;i<6;i++) {
+      float s = fract(sin(float(i)*12.99+seed*78.2)*43758.5), tall = .45+.55*fract(s*7.);
+      float up = uv.y/tall, x = .12+.76*(float(i)+.5)/6.+(s-.5)*.55*up*up;
+      if (up<1. && abs(uv.x-x)<.055*(1.-up*up)) best = max(best,.55+.45*s);
+    }
+    if (best==0.) discard;
+    c = mix(vec3(.13,.36,.22),vec3(.58,.72,.25),uv.y*.9)*best*1.15;
+  } else if (r<.075) c = vec3(1.,.66,.14);
+  else if (r<.27*(.70+.30*abs(cos(turn*2.5)))) c = petals[kind]*(.78+r*1.1);
+  else if (uv.y<.66 && abs(uv.x-.5-.05*sin(uv.y*4.+seed*6.))<.022) c = vec3(.20,.46,.18);
+  else if (length((uv-vec2(.5+(uv.x>.5 ? .13 : -.13),.24+abs(uv.x-.5)*.5))*vec2(1.,2.4))<.13) c = vec3(.28,.58,.22);
+  else discard;
+#else
   if (kind>=5) {
     // Blades of uneven height, or a low clump for moss and leaves.
     float blade = fract(sin(pixel.x*12.99+seed*78.2)*43758.5);
@@ -59,6 +84,7 @@ void main () {
   else if (pixel.y<=5. && x==0.) c = vec3(.15,.48,.08);
   else if (pixel.y<5. && x<=3. && abs(pixel.y-x-1.)<=.5) c = vec3(.42,.76,.12);
   else discard;
+#endif
   // Petals let a low sun through.
   vec3 petal = c;
   c *= tint+ember*.55*(.4+.6*uv.y);
@@ -67,7 +93,7 @@ void main () {
 }`
 
 export function makeFlowers (gl, columns) {
-  const { program, attributes, uniforms } = createProgram(gl,vertex,fragment)
+  const { program, attributes, uniforms } = createProgram(gl,vertex,styled(fragment))
   const batch = instances(gl,attributes,[['flower',4]],14336)
   const { data } = batch
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches

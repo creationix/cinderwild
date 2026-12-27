@@ -3,6 +3,7 @@ import { crater, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks } from './blocks.js'
 import terrain, { index } from './chunk-data.js'
 import { seededRandom } from './noise.js'
+import { roundMesh, flatParts, pondVoxel } from './round.js'
 
 const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
@@ -213,6 +214,41 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const c=column(x,z)
     return preview.get(c) || c.data
   }
+  // Worn shapes for the columns around the player, made after the plain ones.
+  let near = 0
+  function worn (c, meshes) {
+    c.round = wanted(c)
+    const around = []
+    for (let j=-1;j<2;j++) for (let i=-1;i<2;i++) {
+      const o = column(c.x+i,c.z+j)
+      around.push(meshData(c.x+i,c.z+j),o.wet ??= new Set(o.pond))
+    }
+    const round = roundMesh((x,y,z) => {
+      const i = ((x>>4)+1+((z>>4)+1)*3)*2, slot = index(x&15,y,z&15)
+      return around[i][slot] || (around[i+1].has(slot) ? pondVoxel : 0)
+    },c.x,c.z,c.round===1)
+    return { round, flat:flatParts(meshes) }
+  }
+  // 2 is fully worn, 1 is the lighter shape for farther off.
+  function wanted (c) {
+    const far = Math.hypot(c.x-cx,c.z-cz)
+    return far<=near ? 2 : far>near+1 ? 1 : c.round || 1
+  }
+  function plain () {
+    let best, d = Infinity
+    if (near) for (const c of columns.values()) {
+      const far = Math.hypot(c.x-cx,c.z-cz)
+      if (c.drawn && far<d && c.round!==wanted(c)) { d = far; best = c }
+    }
+    return best
+  }
+  function slabs (c) {
+    let slices = 0
+    const data = preview.get(c) || c.data, meshes = []
+    for (let i=0;i<data.length;i++) if (data[i]) slices |= 1<<(i>>12)
+    for (let y=floorY; y<ceiling; y+=16) meshes.push(slices&(1<<(index(0,y,0)>>12)) ? build(c,y) : null)
+    return meshes
+  }
   function build (c, base) {
     return mesh(input => {
       for (let z = -1; z <= 16; z++) {
@@ -235,7 +271,8 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     })
   }
 
-  return function next (eye, edits, range = 5, salvage, prediction) {
+  return function next (eye, edits, range = 5, salvage, prediction, close = 0) {
+    near = close
     const x = Math.floor(eye[0] / 16), z = Math.floor(eye[2] / 16)
     if (x !== cx || z !== cz || range !== radius) {
       radius = range
@@ -264,9 +301,16 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     }
     if (c && (!job || job.d>4 || nearest<=job.d)) dirty.delete(c)
     else if (job) {
+      // Shape the ground underfoot before going on to the horizon.
+      const rough = job.d>16 && plain()
+      if (rough) return { x:rough.x, z:rough.z, refine:true, ...worn(rough,slabs(rough)), more:true }
       queue.pop()
       c = column(job.x, job.z)
-    } else return null
+    } else {
+      const rough = plain()
+      if (!rough) return null
+      return { x:rough.x, z:rough.z, refine:true, ...worn(rough,slabs(rough)), more:true }
+    }
     // Let the worker stream consecutive remeshes without accelerating
     // ordinary terrain generation or delaying nearby unloaded columns.
     const remesh = c.drawn && dirty.size>0 && (!job || job.d>4)
@@ -321,8 +365,9 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       const present = slices & (1 << (index(0,y,0) >> 12))
       meshes.push(present ? build(c,y) : null)
     }
+    const shape = near ? worn(c,meshes) : null
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length) }
+    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length || near) }
   }
 }

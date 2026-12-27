@@ -1,5 +1,6 @@
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import { createProgram } from './gl.js'
+import { pushScale } from './round.js'
 
 const vertex = `#version 300 es
 in vec4 data;
@@ -13,6 +14,13 @@ void main() {
 const fragment = `#version 300 es
 precision mediump float;
 void main() {}`
+
+const roundVertex = `#version 300 es
+in vec3 spot;
+in vec4 push;
+uniform mat4 vp;
+uniform vec3 offset;
+void main() { gl_Position = vp*vec4(spot/256.+push.xyz*${pushScale}+offset,1.); }`
 
 export function makeShadows (gl) {
   if (document.body.classList.contains('tv')) return
@@ -50,8 +58,8 @@ export function makeShadows (gl) {
   const projection = mat4.ortho(mat4.create(),-span,span,-span,span,1,145)
   const view = mat4.create(), vp = mat4.create()
   const origin = [0,13,0]
-  let next = 0, strength = 0
-  function update (now,day,body,framebuffer,terrain,mobs) {
+  let next = 0, strength = 0, worn
+  function update (now,day,body,framebuffer,terrain,mobs,rounded) {
     const sun = day.sun
     strength = Math.min(1,Math.max(0,(sun[1]-.01)*11))*(1-(day.gloom || 0))
     if (!strength || now<next) return
@@ -68,7 +76,13 @@ export function makeShadows (gl) {
     gl.polygonOffset(1.4,2)
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
-    terrain(vp,origin,attributes.data,uniforms.offset,span+24)
+    terrain(vp,origin,attributes.data,uniforms.offset,span+24,!!rounded)
+    if (rounded) {
+      worn ??= createProgram(gl,roundVertex,fragment)
+      gl.useProgram(worn.program)
+      gl.uniformMatrix4fv(worn.uniforms.vp,false,vp)
+      rounded(vp,origin,worn.attributes,worn.uniforms.offset,span+24)
+    }
     gl.disable(gl.POLYGON_OFFSET_FILL)
     mobs.draw(vp,{eyePos:origin,avatar:body.observer ? null : body,casting:true},day)
     gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer)
@@ -87,6 +101,7 @@ export function makeShadows (gl) {
   }
   function dispose () {
     gl.deleteProgram(program)
+    if (worn) gl.deleteProgram(worn.program)
     gl.deleteFramebuffer(target)
     gl.deleteTexture(depth)
   }

@@ -1,0 +1,212 @@
+import { air, createProgram, setAir } from './gl.js'
+import { lasts, puffs, sparks } from './booms.js'
+import { graphics } from './graphics.js'
+
+// An explosion: a white-hot heart that swells into rolling fire, cools into
+// smoke and climbs, with a ring of dust along the ground, a shock wave and
+// sparks that arc away. Every piece is one square turned to the eye, placed
+// by its number, so an explosion costs no work outside the shaders.
+const vertex = `#version 300 es
+precision highp float;
+uniform mat4 vp;
+uniform vec3 middle;
+uniform float size;
+uniform float age;
+uniform float seed;
+uniform int look;
+// 0 smoke and fire, 1 dust along the ground, 2 sparks, 3 the shock wave, 4 the flash.
+uniform int part;
+out vec2 at;
+out vec3 position;
+out vec3 across;
+out vec3 above;
+flat out float heat;
+flat out float life;
+flat out float number;
+float rand (float k) { return fract(sin(float(gl_InstanceID)*12.9898+k*78.233+seed)*43758.5453); }
+void main () {
+  int corner = int[6](0,1,2,2,1,3)[gl_VertexID];
+  at = vec2(corner&1,corner>>1)*2.-1.;
+  number = rand(9.)*50.;
+  float a = rand(1.)*6.2832, wide = 0.;
+  vec3 p = middle;
+  heat = 0.;
+  life = 1.;
+  vec3 fall = vec3(0.);
+  if (part==0) {
+    // Out fast and then slowing, while the hot middle climbs into a cap.
+    float up = rand(2.)*1.7-.55, late = rand(3.)*.10;
+    float t = max(0.,age-late), out1 = 1.-exp(-t*6.);
+    vec3 way = normalize(vec3(sin(a)*(1.1-abs(up)*.5),up+.25,cos(a)*(1.1-abs(up)*.5)));
+    float shell = .35+.65*rand(4.);
+    p += way*size*out1*shell*.95;
+    float rise = (1.-exp(-t*.9))*size*(.5+1.1*rand(5.))*(1.15-shell*.55);
+    p.y += rise;
+    p.xz += way.xz*rise*.32;
+    p.x += t*t*.12;
+    float gone = (1.5+1.9*rand(6.));
+    life = clamp(1.-t/gone,0.,1.);
+    heat = clamp(1.25-t*(1.25+1.5*rand(7.))-shell*.18,0.,1.1);
+    wide = size*(.30+.24*rand(8.))*(.25+out1)*(1.+t*.30);
+    if (t<=0.) wide = 0.;
+  } else if (part==1) {
+    float out1 = 1.-exp(-age*3.2);
+    p += vec3(sin(a),0.,cos(a))*size*(.5+2.0*out1*(.75+.35*rand(2.)));
+    p.y += -size*.35+.5+size*.16*rand(3.)+age*.5;
+    life = clamp(1.-age/(1.1+.9*rand(4.)),0.,1.);
+    wide = size*(.24+.20*rand(5.))*(.4+out1);
+  } else if (part==2) {
+    float up = rand(2.), speed = size*(2.2+3.6*rand(3.)), drag = 1.4;
+    vec3 way = normalize(vec3(sin(a),.25+1.5*up,cos(a)));
+    float t = age, slow = (1.-exp(-t*drag))/drag;
+    p += way*speed*slow;
+    p.y -= 7.*t*t*.5;
+    vec3 v = way*speed*exp(-t*drag);
+    v.y -= 7.*t;
+    fall = v;
+    life = clamp(1.-t/(.6+1.3*rand(5.)),0.,1.);
+    heat = life;
+    wide = (.045+.05*rand(6.))*(.5+.5*life)*(1.+size*.05);
+  } else if (part==3) {
+    p.y += .25-size*.3;
+    wide = size*(.5+3.4*(1.-exp(-age*4.5)));
+    life = clamp(1.-age/.62,0.,1.);
+  } else {
+    wide = size*2.6*(.7+age*3.);
+    life = clamp(1.-age/.16,0.,1.);
+  }
+  vec3 look1 = normalize(p);
+  across = normalize(vec3(-look1.z,0.,look1.x)+vec3(.0001,0.,0.));
+  above = cross(across,look1);
+  if (above.y<0.) above = -above;
+  if (part==2) {
+    // Stretched along its own flight.
+    vec3 run = fall*.035;
+    above = run+normalize(run+vec3(0.,.0001,0.))*wide;
+    across = normalize(cross(run+vec3(0.,.0001,0.),look1))*wide;
+    p += across*at.x+above*at.y;
+  } else if (part==3) p += vec3(at.x,0.,at.y)*wide;
+  else p += (across*at.x+above*at.y)*wide;
+  position = p;
+  gl_Position = life>0. ? vp*vec4(p,1.) : vec4(2.,2.,2.,1.);
+}`
+const fragment = `#version 300 es
+precision highp float;
+in vec2 at;
+in vec3 position;
+in vec3 across;
+in vec3 above;
+flat in float heat;
+flat in float life;
+flat in float number;
+uniform highp int look;
+uniform highp int part;
+uniform highp float age;
+uniform vec3 tint;
+uniform float eyeY;
+uniform bool mark;
+uniform float calm;
+${air}
+out vec4 color;
+float dab (vec3 p) {
+  vec3 i = floor(p), f = p-i;
+  f = f*f*(3.-2.*f);
+  vec4 n = fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
+  vec4 m = fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
+  vec4 x = mix(n,m,f.x);
+  vec2 y = mix(x.xz,x.yw,f.y);
+  return mix(y.x,y.y,f.z);
+}
+void main () {
+  float r = length(at), a = 0., shine = 0.;
+  vec3 c = vec3(1.);
+  if (part==0 || part==1) {
+    if (r>1.) discard;
+    // A lumpy ball: the noise rolls outward, so it boils.
+    float z = sqrt(1.-r*r);
+    vec3 ball = vec3(at,z), n = normalize(across*at.x+above*at.y-normalize(position)*z);
+    float broad = dab(ball*1.6+number-vec3(0.,age*.9,age*.5)), fine = dab(ball*4.1+number*2.-age*.7);
+    float lump = broad*.65+fine*.35;
+    float edge = z*.95+(lump-.5)*1.15;
+    // Smoke tears open as it thins, from the edges in.
+    a = smoothstep(.12,.46,edge-(1.-life)*.75)*smoothstep(0.,.25,life);
+    float side = .5+.5*dot(n,normalize(sun+vec3(0.,.4,0.)));
+    vec3 dark = look==2 ? vec3(.46,.62,.80) : part==1 || look==1 ? vec3(.42,.31,.27) : vec3(.14,.12,.17);
+    vec3 pale = look==2 ? vec3(.93,.98,1.) : part==1 || look==1 ? vec3(.84,.68,.53) : vec3(.55,.49,.52);
+    float tone = smoothstep(.25,.85,side*.65+lump*.5);
+    c = mix(dark,pale,tone)*mix(tint,vec3(1.),.2)+ember.r*vec3(.9,.45,.2)*side*side*tone;
+    if (part==1) a *= .62;
+    float hot = part==1 || look==1 ? 0. : clamp(heat*1.25+(lump-.55)*1.1-(1.-z)*.35,0.,1.);
+    if (hot>0.) {
+      vec3 fire = look==2 ? mix(vec3(.20,.50,1.),vec3(.92,1.,1.),hot) :
+        hot>.72 ? mix(vec3(1.,.80,.22),vec3(1.,.98,.82),(hot-.72)/.28) :
+        hot>.38 ? mix(vec3(1.,.40,.05),vec3(1.,.80,.22),(hot-.38)/.34) : mix(vec3(.45,.07,.03),vec3(1.,.40,.05),hot/.38);
+      shine = smoothstep(.05,.40,hot);
+      c = mix(c,fire,shine);
+    }
+    c = air(c,position,position.y+eyeY);
+    a *= smoothstep(.3,1.8,length(position));
+  } else if (part==2) {
+    a = smoothstep(1.,.2,abs(at.x))*smoothstep(1.,.5,abs(at.y));
+    c = look==2 ? mix(vec3(.35,.65,1.),vec3(1.),heat) : look==1 ? vec3(.62,.48,.38) : mix(vec3(1.,.28,.03),vec3(1.,.93,.60),heat);
+    shine = look==1 ? 0. : 1.;
+    a *= smoothstep(0.,.2,life);
+  } else if (part==3) {
+    if (r>1.) discard;
+    a = smoothstep(.80,.97,r)*smoothstep(1.,.97,r)*life*life*.75;
+    c = mix(tint,vec3(1.,.95,.85),.6);
+  } else {
+    if (r>1.) discard;
+    a = pow(1.-r,2.2)*life*(1.-.65*calm);
+    c = look==2 ? vec3(.80,.94,1.) : vec3(1.,.93,.72);
+    shine = 1.;
+  }
+  if (a<.004) discard;
+  // One pass paints. Another only marks what glows, for the light to spread.
+  color = mark ? vec4(0.,0.,0.,a*shine*(part==4 ? .5 : .8)) : vec4(c*a,a);
+}`
+
+export function makeBoomView (gl,game) {
+  let made
+  function draw (vp,{ eyePos },sky,calm) {
+    const list = game.booms?.list
+    if (!list?.length) return
+    made ??= createProgram(gl,vertex,fragment)
+    const { program,uniforms } = made, now = game.now
+    const share = Math.min(1,.45+graphics().plants*.6)
+    gl.useProgram(program)
+    gl.uniformMatrix4fv(uniforms.vp,false,vp)
+    gl.uniform3fv(uniforms.tint,sky.tint)
+    gl.uniform1f(uniforms.eyeY,eyePos[1])
+    gl.uniform1f(uniforms.calm,calm ? 1 : 0)
+    setAir(gl,uniforms,{ ...sky,damp:0 },game.horizon ?? 46)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA)
+    gl.depthMask(false)
+    gl.disable(gl.CULL_FACE)
+    const far = b => Math.hypot(...b.p.map((v,i) => v-eyePos[i]))
+    for (const b of [...list].sort((a,b) => far(b)-far(a))) {
+      const age = (now-b.born)/1000
+      if (age<0 || age*1000>lasts) continue
+      gl.uniform3f(uniforms.middle,b.p[0]-eyePos[0],b.p[1]-eyePos[1],b.p[2]-eyePos[2])
+      gl.uniform1f(uniforms.size,b.r*1.05+.6)
+      gl.uniform1f(uniforms.age,age)
+      gl.uniform1f(uniforms.seed,b.seed)
+      gl.uniform1i(uniforms.look,b.look)
+      for (const [part,count,until] of [[3,1,.62],[1,Math.round(26*share),2],[0,Math.round(puffs*share),9],[2,Math.round(sparks*share),2],[4,1,.16]]) {
+        if (age>until) continue
+        gl.uniform1i(uniforms.part,part)
+        for (const mark of sky.gleam && (part===2 || part===4 || (!part && age<1.4)) ? [0,1] : [0]) {
+          gl.uniform1i(uniforms.mark,mark)
+          gl.colorMask(!mark,!mark,!mark,!!mark)
+          gl.drawArraysInstanced(gl.TRIANGLES,0,6,count)
+        }
+      }
+    }
+    gl.colorMask(true,true,true,true)
+    gl.enable(gl.CULL_FACE)
+    gl.depthMask(true)
+    gl.disable(gl.BLEND)
+  }
+  return { draw,dispose () { if (made) gl.deleteProgram(made.program) } }
+}

@@ -29,6 +29,7 @@ import { kinds as forecasts } from './forecast.js'
 import { graphics, makePace, stepDown } from './graphics.js'
 import { makeGlow } from './glow.js'
 import { makeTwisterView } from './twister-view.js'
+import { makeBoomView } from './boom-view.js'
 import { gatherFires, most } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
@@ -182,7 +183,7 @@ export default async function makeScene (gl, observer) {
   const combat = !observer ? makeCombatView(gl, blast, seed) : null
   const mobs = makeMobView(gl, blast)
   const liquids = makeLiquidView(gl, blast, world)
-  const twister = makeTwisterView(gl, blast)
+  const twister = makeTwisterView(gl, blast), booms = makeBoomView(gl, blast)
   const feedback = !observer && makeFeedback(gl, blast)
   const log = !observer && playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
     page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop }})
@@ -200,6 +201,7 @@ export default async function makeScene (gl, observer) {
         weather.update(now)
         while (blast.fragments.length && now-blast.fragments[0].born>1400) blast.fragments.shift()
         while (blast.debris.length && now-blast.debris[0].born>1100) blast.debris.shift()
+        blast.booms.update(now)
         world.update(eye,blast.scatter,blast.columnReady,blast.liquids.columnGone)
         world.cast?.(now,day,{feet,observer:true},framebuffer,mobs)
         return
@@ -281,6 +283,7 @@ export default async function makeScene (gl, observer) {
       view.draw(viewProjection, positions, day)
       liquids.draw(viewProjection, positions, day)
       twister.draw(viewProjection, positions, day, still.matches)
+      booms.draw(viewProjection, positions, day, still.matches)
       if (glowing) glow.draw(day.shafts && viewProjection,day)
       if (positions.dialogue) return
       if (feedback) feedback.draw(positions.projection)
@@ -295,6 +298,7 @@ export default async function makeScene (gl, observer) {
       combat?.dispose()
       liquids.dispose()
       twister.dispose()
+      booms.dispose()
       glow?.dispose()
       view.dispose()
       audio?.dispose()
