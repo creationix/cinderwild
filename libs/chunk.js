@@ -107,8 +107,10 @@ const roundVert = `#version 300 es
   }
 `
 
+// Distances here reach hundreds of blocks. Squared, they overflow the 16-bit
+// floats that phones and headsets use for less than highp, and turn black.
 const frag = `#version 300 es
-  precision mediump float;
+  precision highp float;
 
   uniform highp sampler2DArray blocks;
   uniform vec3 tint;
@@ -147,6 +149,13 @@ const frag = `#version 300 es
 
   out vec4 outColor;
 
+  // Which way a face lies, or the given way where it is too small to tell.
+  vec3 lying (vec3 other) {
+    vec3 n = cross(dFdx(position),dFdy(position));
+    float size = dot(n,n);
+    return size>0. ? n*inversesqrt(size) : other;
+  }
+
   void main(void) {
     if (glassEdges >= 0) {
       float edge = 1.0 / 16.0;
@@ -164,7 +173,7 @@ const frag = `#version 300 es
 #ifdef ROUND
     vec3 normal = normalize(normal);
     // Stone breaks in facets. Turf, snow and leaves stay smooth.
-    vec3 facet = normalize(cross(dFdx(position),dFdy(position)));
+    vec3 facet = lying(normal);
     vec3 lie = normal;
     normal = normalize(mix(normal,facet,hard*.8));
     if (tuft.z>.5) {
@@ -177,7 +186,7 @@ const frag = `#version 300 es
 #endif
 #if defined(SOFT) && !defined(ROUND)
     vec3 normal = normal;
-    if (facets) normal = normalize(cross(dFdx(position),dFdy(position)));
+    if (facets) normal = lying(normal);
     vec3 lie = normal;
 #endif
 #ifdef SOFT

@@ -50,7 +50,7 @@ void main () {
   gl_Position = vp*vec4(position,1.);
 }`
 const fragment = `#version 300 es
-precision mediump float;
+precision highp float;
 in highp vec3 position;
 in vec3 normal;
 in highp vec2 at;

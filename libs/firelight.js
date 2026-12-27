@@ -14,7 +14,7 @@ vec3 warmth (highp vec3 at, vec3 normal) {
   for (int i=0;i<${most};i++) {
     if (fires[i].w <= 0.) break;
     highp vec3 way = fires[i].xyz-at;
-    float far = length(way);
+    highp float far = length(way);
     float near = max(0.,1.-far/fires[i].w);
     near *= near*(.35+.65*max(0.,dot(normal,way)/(far+.001)));
     // Close in, the light is hotter than its color.

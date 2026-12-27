@@ -15,9 +15,10 @@ export function stepFor (distance,now) {
 export function makeFar (gl,{ seed,open },reach) {
   const worker = new Worker(new URL('./far-worker.js', import.meta.url), { type: 'module' })
   const tiles = new Map(), offset = new Float32Array(3)
-  let busy = false, world = { seed,open,soft }, edits = [], extent = 0, version = 0, stale = false
+  let busy = false, world = { seed,open,soft }, edits = [], extent = 0, version = 0, stale = false, looked
   worker.onmessage = ({ data }) => {
     busy = false
+    looked = null
     if (stale) return
     const id = data.x+','+data.z, old = tiles.get(id)
     if (old) gl.deleteBuffer(old.buffer)
@@ -37,6 +38,7 @@ export function makeFar (gl,{ seed,open },reach) {
     edits.push({ id:column.x+','+column.z,tops,kinds })
     const tile = tiles.get((column.x>>2)+','+(column.z>>2))
     if (tile) tile.dirty = true
+    looked = null
   }
   function reset (next) {
     for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
@@ -45,8 +47,12 @@ export function makeFar (gl,{ seed,open },reach) {
     edits = []
     extent = 0
     stale = true
+    looked = null
   }
   function update (eye) {
+    // The same place with the same tiles wants the same as before.
+    if (looked && Math.abs(looked[0]-eye[0])+Math.abs(looked[1]-eye[2])<2) return
+    looked = [eye[0],eye[2]]
     const cx = Math.floor(eye[0]/tileSize), cz = Math.floor(eye[2]/tileSize), r = Math.ceil(reach/tileSize)
     let best, nearest = Infinity
     extent = reach
@@ -102,5 +108,5 @@ export function makeFar (gl,{ seed,open },reach) {
     worker.terminate()
     for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
   }
-  return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent }, set reach (n) { reach = n } }
+  return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent }, set reach (n) { reach = n; looked = null } }
 }

@@ -32,7 +32,7 @@ export const mist = `
 uniform vec3 haze;
 uniform vec3 ember;
 uniform vec3 sun;
-vec3 mist (vec3 way) {
+vec3 mist (highp vec3 way) {
   float a = max(0., dot(way.xz,sun.xz)/(length(way)+.001));
   a *= a*a;
   return haze + ember*a*a;
@@ -47,8 +47,8 @@ vec3 gold () { return ember.r*vec3(1.,.66,.30); }
 uniform float horizon;
 uniform float damp;
 uniform float thick;
-vec3 air (vec3 color, vec3 way, float height) {
-  float far = length(way.xz);
+vec3 air (vec3 color, highp vec3 way, highp float height) {
+  highp float far = length(way.xz);
   vec3 end = mist(way);
   float layer = 1.-exp(-far*.0036);
   color = mix(color, end*mix(vec3(.70,.72,.98),vec3(1.),smoothstep(.35,1.,far/horizon)), layer);
