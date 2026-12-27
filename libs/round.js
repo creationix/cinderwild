@@ -23,7 +23,10 @@ const kinds = blockNames.map(name => {
 kinds.push({ ...kinds[blocks.sand.index],through:true })
 export const pondVoxel = kinds.length<<5
 // Crowns carry loose tufts of leaves, which break up their outline.
-const leafy = new Set([blocks.leaves[0],blocks.fir[0],blocks.glowLeaves?.[0]])
+const crowns = ['leaves','fir','glowLeaves']
+const leafy = new Set(crowns.map(n => blocks[n][0]))
+// What makes a roof over a cave. A tall tree doesn't: the ground under it shows.
+const roof = new Set(blockNames.filter(n => natural[n] && !crowns.includes(n)).map(n => blocks[n].index+1))
 const W = 18, H = layers+2, area = W*W
 const cellAt = (x,y,z) => x+1+(z+1)*W+(y+1)*area
 const strides = [1,area,W]
@@ -177,7 +180,7 @@ export function roundMesh (read,cx,cz,far = false) {
   }
   if (far) for (let z=0;z<W;z++) for (let x=0;x<W;x++) {
     let y = layers-1
-    while (y>0 && !voxels[x+z*W+(y+1)*area]) y--
+    while (y>0 && !roof.has(voxels[x+z*W+(y+1)*area]>>5)) y--
     tops[x+z*W] = y
   }
   const spot = [0,0,0], grid = Array.from({length:16},() => ({ p:[0,0,0],d:[0,0,0],n:[0,0,0],hard:0,ao:0 })), ao = [0,0,0,0]
