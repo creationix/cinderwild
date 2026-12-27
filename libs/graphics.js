@@ -42,6 +42,15 @@ export function graphics () {
   return current = { level, automatic:!levels[requested] && !levels[saved], ...levels[level] }
 }
 
+// Phones pack two or three real pixels into each one a page counts. Above
+// Classic a small screen draws more of them, up to `most` in all, until that
+// proves too slow. On a large screen it would hardly show.
+const most = 1.5e6
+export function density (width, height, ratio = 1) {
+  const { level,plain } = graphics(), scale = Math.min(ratio,Math.sqrt(most/(width*height)))
+  return current.dense = level==='classic' || plain || scale<1.25 ? 1 : scale
+}
+
 // The menu goes round Automatic and each level. Everything that draws reads
 // the same object, so a change shows on the next frame.
 export function nextGraphics () {
@@ -49,16 +58,17 @@ export function nextGraphics () {
   const next = automatic ? order[0] : order[order.indexOf(level)+1]
   before = undefined
   current.sharp = 1
-  globalThis.dispatchEvent?.(new Event('resize'))
+  current.plain = false
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
-  if (next) return Object.assign(current,{ level:next,automatic:false },levels[next])
   const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
     cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
-  return Object.assign(current,{ level:start,automatic:true },levels[start])
+  Object.assign(current,{ level:next || start,automatic:!next },levels[next || start])
+  globalThis.dispatchEvent?.(new Event('resize'))
+  return current
 }
 
 // Two slow stretches in a row, about five seconds each, call for less. A
-// pause, a hidden tab or a single hitch doesn't count.
+// pause, a hidden tab or a single hitch doesn't count. Extra pixels go sooner.
 export function makePace (slow = 24) {
   let last, elapsed = 0, frames = 0, strikes = 0
   return now => {
@@ -69,7 +79,7 @@ export function makePace (slow = 24) {
     frames++
     if (elapsed<5000) return false
     const mean = elapsed/frames
-    strikes = mean>slow ? strikes+1 : 0
+    strikes = mean>(current?.dense>1 ? 19 : slow) ? strikes+1 : 0
     elapsed = frames = 0
     if (strikes<2) return false
     strikes = 0
@@ -79,7 +89,12 @@ export function makePace (slow = 24) {
 // Below Classic there are only fewer pixels to draw, whoever chose it. If that
 // doesn't make frames any quicker, pixels weren't the trouble: put them back.
 export function stepDown (ms) {
-  const { level,automatic } = graphics(), next = order[order.indexOf(level)-1]
+  const { level,automatic,dense } = graphics(), next = order[order.indexOf(level)-1]
+  if (dense>1) {
+    current.plain = true
+    globalThis.dispatchEvent?.(new Event('resize'))
+    return
+  }
   if (next) {
     if (automatic) Object.assign(current,{ level:next },levels[next])
     return
