@@ -63,6 +63,7 @@ export default async function makeScene (gl, observer) {
   const gen=terrain(seed,open)
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
   const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
+  blast.realm=gen.realm
   blast.dream=dreams(blast,gen)
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{sound:audio?.play,ambience:audio?.ambience,
@@ -190,7 +191,7 @@ export default async function makeScene (gl, observer) {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
       weather.sense(coop?.hostHour ?? day.time ?? 0,now)
-      day.update(now, coop?.hostHour, inRealm(eye[0]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green)
+      day.update(now, coop?.hostHour, inRealm(eye[0]) && gen.realm.biome(eye[0],eye[2]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green)
       if (observer) {
         quest.observe(now)
         day.restored=quest.chapter()===5
@@ -208,6 +209,7 @@ export default async function makeScene (gl, observer) {
       coop?.update(eye, feet, yaw, hands, !!(action?.mine || action?.build), day.time, viewYaw, viewPitch)
       blast.night = day.night
       blast.sun = day.sun
+      blast.viewYaw = viewYaw ?? yaw-Math.PI
       if (coop && action?.reset) {
         if (params.has('coop') || coop.players.size) action = null
         else coop.clearLog()

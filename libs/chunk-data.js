@@ -79,10 +79,11 @@ export default function terrain (seed, open = false) {
   })
   generate.cave = (x,z) => inRealm(x) ? undefined : cavesNear(x,z)
   generate.site = (x,z) => inRealm(x) ? undefined : landmark(x,z)
-  const realm = realmTerrain(random,tile,strata,dx,dz)
+  const realm = realmTerrain(random,tile,dx,dz)
+  generate.realm = realm
   generate.arrive = realm.arrive
   // The glowing pools around a point, in this world or the realm.
-  generate.lakes = (x,z) => inRealm(x) ? realm.pools(x-8,z-8) : pondsNear(x-8,z-8).filter(p=>p.glow)
+  generate.lakes = (x,z) => inRealm(x) ? realm.pools(x-8,z-8).filter(p=>p.glow) : pondsNear(x-8,z-8).filter(p=>p.glow)
   // Crates are entities. The host can stream them for a distant guest
   // without generating or meshing the guest's terrain.
   generate.powder = (i,j,add) => {
@@ -178,7 +179,7 @@ export default function terrain (seed, open = false) {
 
   // `running` repeats the slots of `water` that belong to a river.
   function generate (cx, cz, water, flowers, lava, running) {
-    if (inRealm(cx*16)) return realm.build(cx,cz,water)
+    if (inRealm(cx*16)) return realm.build(cx,cz,water,lava)
     const data = new Uint16Array(layers*256)
     const left = cx * 16
     const back = cz * 16

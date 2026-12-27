@@ -1,12 +1,12 @@
 import { inRealm, across } from './realm-place.js'
 
 // Some lakes glow at night. Whoever runs out of air in one wakes in the
-// glowing forest, and only drowning or dying there leads home again.
+// lands beyond, and only drowning or dying there leads home again.
 export function dreams (game,gen) {
   const { gear } = game
   const { stats } = game.mobs
   const pools = new Map()
-  let dry, hinted = 0
+  let dry, hinted = 0, land, entered = 0
   function lakes (x,z) {
     const id = (x>>4)+','+(z>>4)
     if (!pools.has(id)) {
@@ -20,7 +20,19 @@ export function dreams (game,gen) {
   const lit = (x,z) => inRealm(x) || (game.night && glows(Math.floor(x),Math.floor(z)))
   function tick (now,feet,solid) {
     const [x,y,z] = feet.map(Math.floor)
-    if (inRealm(x)) return
+    if (inRealm(x)) {
+      if (!gen.realm) return
+      // An older save can wake up inside ground that has changed since.
+      if (game.loaded?.(x,z) && solid(x,y,z) && solid(x,y+1,z) && gear.quest) gear.quest.warp ??= gen.arrive(x,z)
+      const here = gen.realm.biome(x,z)
+      if (here.id===land) entered = now
+      else if (now-entered>1500) {
+        if (land) gear.notice(here.icon+' '+here.name,now)
+        land = here.id
+      }
+      return
+    }
+    land = undefined
     // Come back to the last dry step before the water.
     if (!stats.swimming && solid(x,y-1,z) && !game.liquids.get(x,y,z)) dry = [x,y,z]
     if (game.night && now-hinted>120000 && lakes(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<p.r+7 && Math.abs(p.y-y)<8)) {
@@ -40,9 +52,9 @@ export function dreams (game,gen) {
       gear.reward = {icon:'🌅',name:'You wake up',effect:'Back beside the glowing lake',quest:true}
     } else {
       gear.record.shore = dry || [Math.floor(feet[0]),Math.floor(feet[1])+5,Math.floor(feet[2])]
-      gear.quest.warp = gen.arrive(across(Math.floor(feet[0])),Math.floor(feet[2]))
+      const to = gear.quest.warp = gen.arrive(across(Math.floor(feet[0])),Math.floor(feet[2])), place = gen.realm?.biome(to[0],to[2])
       gear.quest.event('dream')
-      gear.reward = {icon:'🌌',name:'The glowing forest',effect:'Drown or die here to wake up',quest:true}
+      gear.reward = {icon:place?.icon ?? '🌌',name:place?.name ?? 'The glowing forest',effect:'Drown or die here to wake up',quest:true}
     }
     gear.rewardUntil = now+4200
     gear.save()

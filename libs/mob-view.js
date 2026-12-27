@@ -10,6 +10,7 @@ import { attacks } from './combat.js'
 import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
 import { fox } from './fox.js'
+import { kins, nativeBody } from './realm-mobs.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
@@ -295,7 +296,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     const trim = hit ? 0xffbec4 : ram ? 0x472277 : 0x228d59
     const mouth = strike ? .26 : .095
     const front = strike ? .16 : 0
-    if (m.grounded) box(0,.008,0,.78,.012,.78,0x4b5039)
+    if (m.grounded) box(0,.008,0,.78,.012,.78,m.kin ? 0x1d1a2c : 0x4b5039)
     if (m.dead) {
       for (let i = 0; i < 7; i++) {
         const r = (1-squash)*.95, size = .17*squash
@@ -303,7 +304,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       }
       return
     }
-    if (attacks[m.type]?.fuse) beetle(m,wave,hit)
+    if (kins[m.kin]) nativeBody(box,m,now,wave,hit,warning)
+    else if (attacks[m.type]?.fuse) beetle(m,wave,hit)
     else if (m.ghost) wraith(m,warning,hit)
     else if (m.type === 'bandit' || ranged(m.type)) person(m,wave)
     else if (m.aquatic) snapper(m,wave)
@@ -325,8 +327,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     } else if (warning) {
       box(0,top,0,.11,.31,.11,0xff4020)
       box(0,top-.26,0,.11,.11,.11,0xffe96a)
-    } else if (m.hp < enemyHealth[m.type]) {
-      const remaining = m.hp / enemyHealth[m.type]
+    } else if (m.hp < (m.small ? 2 : kins[m.kin]?.hp ?? enemyHealth[m.type])) {
+      const remaining = m.hp / (m.small ? 2 : kins[m.kin]?.hp ?? enemyHealth[m.type])
       box(0,top,0,.84,.1,.04,0x431d31)
       box(.4*(remaining-1),top,0,.8*remaining,.075,.06,0xff475d)
     }
@@ -535,7 +537,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       s = 0
       volleyView(box,game.volley,game.now)
       if (game.weather && !sky?.realm) weatherView(box,game.weather,eyePos,game.now)
-      if (game.dream && sky?.night && !sky.gloom) fireflies(box,eyePos,now,!!sky.realm,game.dream.lakes(Math.floor(eyePos[0]),Math.floor(eyePos[2])))
+      if (game.dream && sky?.night && !sky.gloom) fireflies(box,eyePos,now,sky.realm,game.dream.lakes(Math.floor(eyePos[0]),Math.floor(eyePos[2])))
     }
     const talking=game.town?.chat.current?.actor
     if (!casting) heads.clear()
@@ -575,9 +577,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       const face = bird ? .68 : sheep ? .94 : .72
       const front = bird ? .35 : sheep ? .71 : .66
       const fur = sheep ? 0x714b43 : pink
-      if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,0x596044)
+      if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,m.kin ? 0x1d1a2c : 0x596044)
       y += bob
-      if (m.type === 'villager') person(m,wave)
+      if (kins[m.kin]) nativeBody(box,m,game.now,wave,m.hurt>game.now,false)
+      else if (m.type === 'villager') person(m,wave)
       else if (m.type==='fox') fox(box,m,wave,blink,game.now,gaze(m,now,avatar),within)
       else if (bird) {
         box(0,.4,0,.48,.42,.55,wool)
@@ -596,7 +599,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         }
         box(.09*Math.sin(game.now*.01+m.x),sheep ? .79 : .62,-.55,.15,.15,.16,sheep ? wool : 0xe97887)
       }
-      if (m.type !== 'villager' && m.type !== 'fox') for (const side of [-1,1]) {
+      if (!kins[m.kin] && m.type !== 'villager' && m.type !== 'fox') for (const side of [-1,1]) {
         const a = side * (bird ? .125 : .2)
         box(a,face+.055,front,.092,blink ? .026 : .12,.032,dark)
         if (!blink) box(a-.018,face+.083,front+.019,.032,.035,.012,0xffffff)

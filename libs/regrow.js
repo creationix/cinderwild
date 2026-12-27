@@ -90,6 +90,8 @@ export function makeRegrow (game,world,random=Math.random) {
       if (world.save?.placed(x,y,z)===kind) continue
       waiting = true
       const realm = inRealm(x)
+      // Only the forest's moss spreads. The other lands keep their scars.
+      if (realm && game.realm && game.realm.biome(x,z).id!=='forest') continue
       if (!realm && y>=snowLine) game.volley.set(x,y,z,blocks.snow)
       else {
         if (!beside(x,y,z) && random()>.03) continue
