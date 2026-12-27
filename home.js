@@ -74,7 +74,7 @@ async function preview () {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     const avatar = {feet:[0,0,0],eye:[0,1.62,0],seat:0,look,yaw,stride:{phase:0,amount:0},...pose}
     portrait.style.setProperty('--foot', (50+avatar.feet[0]*100/2.36)+'%')
-    model.draw(vp,{eyePos:[0,0,0],avatar},{tint:[1,1,1],fog:[0,0,0]})
+    model.draw(vp,{eyePos:[0,0,0],avatar},{tint:[1,1,1],fog:[0,0,0],ember:[0,0,0],sun:[0,1,0]})
   }
   paint()
   animatePortrait(portrait,pose=>render(draft,turn,pose))
