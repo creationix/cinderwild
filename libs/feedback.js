@@ -60,7 +60,7 @@ export function makeFeedback (gl, blast) {
   const eye = [0,0,0]
   blast.impact = (p, boom) => {
     const d = Math.hypot(p[0]+.5-eye[0], p[1]+.5-eye[1], p[2]+.5-eye[2])
-    pending = Math.max(pending, boom ? 1-d/16 : .15-d/80)
+    pending = Math.max(pending, boom ? 1-d/28 : .15-d/80)
   }
   function update (time, position, pad, sources) {
     now = time

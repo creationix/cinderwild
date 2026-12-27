@@ -119,6 +119,18 @@ async function take (name) {
       setInterval(() => spots.forEach((p,i) => blast.flames.set('shot'+i,{ p,start:blast.now-2000,spread:true,surface:null })),10)
       await wait(300)
     }
+    // An explosion, stopped `after` ms in. It does its real damage.
+    if (s.boom) {
+      const { blast } = scene, [x,z,r,style] = s.boom
+      let y = 60
+      while (!scene.solid(x,y-1,z)) y--
+      await wait(300)
+      blast.explode([x,y,z],blast.now,r,true,undefined,style)
+      const born = blast.now
+      while (blast.now-born<s.after) await wait(4)
+      window.frozen = true
+      return
+    }
     // Loose water on a small wall, to see a fall run away downhill.
     if (s.pour) for (const [x,y,z] of s.pour) scene.blast.liquids.pour(x,y,z,'water')
     if (s.pour) await wait(3500)

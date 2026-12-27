@@ -1,3 +1,4 @@
+import { makeBooms } from './booms.js'
 import { aim } from './ray.js'
 import { blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
@@ -103,10 +104,11 @@ export function makeBlast (world, sound = () => {}) {
     liquids.columnReady(x,z,pond,lava,river)
     fire.columnReady(x,z,game.now ?? now)
   }
-  const detonations = []
+  const detonations = [], booms = makeBooms()
   // Only the host changes terrain and fuses. Peers replay the local
   // effects, skipping blast damage for the player who already took the fall.
-  function detonate (p, now, radius = blastRadius, hurt = true) {
+  function detonate (p, now, radius = blastRadius, hurt = true, style) {
+    booms.add(p,radius,now,style)
     if (hurt) detonations.push({p,radius})
     if (!game.guest) mobs.frighten(p, now, radius)
     burst(p, now, true)
@@ -125,7 +127,7 @@ export function makeBlast (world, sound = () => {}) {
     game.town?.disaster(center,radius)
     game.regrow?.blast(center,radius,now)
     fire.blast(center,radius,now,style==='rock' || style==='ice')
-    detonate(p,now,radius,!impact || guest!==undefined || !!style)
+    detonate(p,now,radius,!impact || guest!==undefined || !!style,style)
     for (const other of charges) {
       const gap = distance(p,other.p)
       if (other.due<=now || gap>radius+1) continue
@@ -135,7 +137,7 @@ export function makeBlast (world, sound = () => {}) {
     }
   }
   const pendingMines = new Map()
-  const game = { stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
+  const game = { booms, stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
     // A guest asks the host to change the world. Everyone else changes it here.
     get guest () { return !!this.coop && !this.coop.hosting },
     // One figure for the fire of a comet fall or of fast flight.
@@ -150,6 +152,7 @@ export function makeBlast (world, sound = () => {}) {
     stores?.reset()
     pendingMines.clear()
     detonations.length = 0
+    booms.reset()
     interacting = false
     mobs.reset()
     fire.reset()
@@ -188,7 +191,8 @@ export function makeBlast (world, sound = () => {}) {
 
   function burst (p, now, boom, material) {
     game.impact?.(p, boom)
-    const count = boom ? 24 : 10
+    // The fire, smoke and sparks of an explosion are in boom-view.js.
+    const count = boom ? 14 : 10
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * 2 * Math.PI
       const speed = (0.25 + Math.random()) * (boom ? 6 * throwScale : 2)
@@ -196,7 +200,7 @@ export function makeBlast (world, sound = () => {}) {
         vy: (Math.random() * (boom ? 9 : 3) + 1) * (boom ? heightScale : 1),
         gravity: boom ? blastGravity : 18, vz: Math.sin(angle) * speed,
         size: (0.1 + Math.random() * 0.25) * (boom ? 1 : 0.55),
-        color: boom ? 1 + i % 6 : 5 + i % 2 })
+        color: boom ? 4 + i % 3 : 5 + i % 2 })
     }
     if (debris.length > 300) debris.splice(0, debris.length - 300)
     sound(boom ? 'boom' : 'break', material)
@@ -305,6 +309,7 @@ export function makeBlast (world, sound = () => {}) {
     }
     while (fragments.length && now - fragments[0].born > 1400) fragments.shift()
     while (debris.length && now - debris[0].born > 1100) debris.shift()
+    booms.update(now)
     if (!game.guest) {
       // Advance all crates before testing blast distances, regardless of list order.
       for (const charge of charges) advance(charge, now)

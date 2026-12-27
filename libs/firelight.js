@@ -31,6 +31,11 @@ export function gatherFires (game,avatar,eye,now,list) {
   }
   person(avatar,game.heat,game.gear?.torch)
   if (game.coop) for (const p of game.coop.players.values()) person(p,p.comet,p.torch)
+  // An explosion lights up everything around it for a second.
+  for (const b of game.booms?.list ?? []) {
+    const glow = game.booms.light(b,now)
+    if (glow>.02) add(b.p[0],b.p[1]+1.5,b.p[2],(10+b.r*5)*glow)
+  }
   for (const { p } of game.flames.values()) add(p[0]+.5,p[1]+.6,p[2]+.5,6)
   for (const { p,due } of game.charges) if (due!==Infinity) add(p[0]+.5,p[1]+1.1,p[2]+.5,5)
   found.sort((a,b) => a[0]-b[0])

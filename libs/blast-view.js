@@ -5,6 +5,7 @@ import { blastGravity, maxCharges } from './blast.js'
 import { maxFragments } from './crater.js'
 import { blocks, blockNames } from './blocks.js'
 import { createProgram, cubeCorner, instances } from './gl.js'
+import { styled } from './style.js'
 
 // One instanced draw for charges, the targeting outline and flying chips.
 const vertex = `#version 300 es
@@ -103,6 +104,13 @@ void main() {
       }
     } else {
       if (texel.a < 0.5) discard;
+#ifdef SOFT
+      // Chunks in the air are painted like the ground they came from.
+      vec3 mean = textureLod(terrain, vec3(uv, float(layer)), 4.).rgb;
+      float brush = sin(uv.x*5.+paint.x+sin(uv.y*7.))*sin(uv.y*6.+paint.x*2.);
+      vec2 lip = min(uv, 1.-uv);
+      texel.rgb = mix(mean*(1.+.16*brush), texel.rgb, layer>70 ? 1. : .12)*(1.+.30*smoothstep(.10,.0,min(lip.x,lip.y)));
+#endif
       color = vec4(texel.rgb * light, 1.0);
     }
   } else if (kind == 0) {
@@ -157,7 +165,7 @@ function makeLabel () {
 }
 
 export function makeBlastView (gl, game, terrain) {
-  const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
+  const { program, attributes, uniforms } = createProgram(gl, vertex, styled(fragment))
   gl.useProgram(program)
   gl.uniform1i(uniforms.terrain, 1)
   gl.uniform3iv(uniforms['tiles[0]'], new Int32Array(blockNames.flatMap(name => blocks[name])))

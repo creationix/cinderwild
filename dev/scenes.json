@@ -24,5 +24,13 @@
   "tornado-forming": {"seed": "valley", "hour": 15, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 14}, "twister": [262, 9, 272], "age": 1100},
   "fire": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [303.5, 16, 308.5], "yaw": 45, "pitch": -14}, "burn": [[298, 303], [299, 301], [301, 303]]},
   "fire-turned": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [295.5, 16.5, 307.5], "yaw": -45, "pitch": -14}, "burn": [[298, 303], [299, 301], [301, 303]]},
-  "tornado-dying": {"seed": "valley", "hour": 15, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 14}, "twister": [262, 9, 272], "dying": 1400}
+  "tornado-dying": {"seed": "valley", "hour": 15, "weather": "tornado", "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 14}, "twister": [262, 9, 272], "dying": 1400},
+  "boom-flash": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [288, 296, 5, "fire"], "after": 60},
+  "boom-fire": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [288, 296, 5, "fire"], "after": 260},
+  "boom-cloud": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [288, 296, 5, "fire"], "after": 800},
+  "boom-smoke": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [288, 296, 5, "fire"], "after": 1900},
+  "boom-night": {"seed": "valley", "hour": 22, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [288, 296, 5, "fire"], "after": 300},
+  "boom-ice": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "ice"], "after": 300},
+  "boom-rock": {"seed": "valley", "hour": 16.5, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [291, 298, 3, "rock"], "after": 350},
+  "boom-tnt": {"seed": "valley", "hour": 12, "feet": [300, 14, 306], "camera": {"at": [304.5, 17.5, 309.5], "yaw": 53, "pitch": 0}, "boom": [290, 297, 4, "fire"], "after": 420}
 }
