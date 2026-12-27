@@ -22,6 +22,8 @@ const kinds = blockNames.map(name => {
 // Ponds hold up their banks as if they were ground.
 kinds.push({ ...kinds[blocks.sand.index],through:true })
 export const pondVoxel = kinds.length<<5
+// Crowns carry loose tufts of leaves, which break up their outline.
+const leafy = new Set([blocks.leaves[0],blocks.fir[0],blocks.glowLeaves?.[0]])
 const W = 18, H = layers+2, area = W*W
 const cellAt = (x,y,z) => x+1+(z+1)*W+(y+1)*area
 const strides = [1,area,W]
@@ -234,6 +236,34 @@ export function roundMesh (read,cx,cz,far = false) {
         // Split each corner patch across the bend, so it comes out round.
         if ((i<1)===(j<1) ? steps===4 : p.ao+q.ao<r.ao+t.ao) { put(p); put(r2); put(t2); put(t2); put(r2); put(q) }
         else { put(p); put(r2); put(q); put(p); put(q); put(t2) }
+      }
+      if (!far && leafy.has(layer)) for (let i=0;i<2;i++) {
+        const h = k => hash(left+x,y,back+z,side*16+i*8+k), size = .52+.14*h(0), lean = [h(1)*.55,h(2)*.55]
+        // Two directions across the tuft, tipped out of the face.
+        const p = [0,0,0], q = [0,0,0], turn = h(3)*3.14, C = Math.cos(turn)*size, S = Math.sin(turn)*size
+        p[A] = C; p[B] = S; p[N] = (C*lean[0]+S*lean[1])
+        q[A] = -S; q[B] = C; q[N] = (C*lean[1]-S*lean[0])
+        const m = [x,y+floorY,z]
+        m[N] += (out>0 ? 1 : 0)+out*(.02+.10*h(4))
+        m[A] += .5+.34*h(5)
+        m[B] += .5+.34*h(6)
+        // Lit by the crown's own roundness, not each leaf's angle.
+        const near = [0,0,0]
+        for (const o of c) for (let k=0;k<3;k++) near[k] += corners[o+3+k]
+        near[N] += out*1.5
+        const long = Math.hypot(...near) || 1
+        room(6*stride)
+        for (const k of side&1 ? [0,2,1,1,2,3] : [0,1,2,2,1,3]) {
+          const u = k&1 ? 1 : -1, v = k>>1 ? 1 : -1
+          for (let d=0;d<3;d++) view.setInt16(n+d*2,Math.round((m[d]+p[d]*u+q[d]*v)*256),true)
+          view.setUint8(n+6,layer)
+          view.setUint8(n+7,Math.round((ao[0]+ao[1]+ao[2]+ao[3])/4*85))
+          for (let d=0;d<3;d++) view.setInt8(n+8+d,0)
+          view.setInt8(n+11,side|16|k<<5)
+          for (let d=0;d<3;d++) view.setInt8(n+12+d,small(near[d]/long*127))
+          view.setInt8(n+15,small(h(7)*127))
+          n += stride
+        }
       }
     }
   }

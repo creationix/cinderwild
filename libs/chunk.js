@@ -79,6 +79,7 @@ const roundVert = `#version 300 es
   out float ao;
   out float bend;
   out float hard;
+  out vec3 tuft;
   void main () {
     vec3 at = spot/256.;
     int marks = int(push.w), side = marks&7;
@@ -90,6 +91,9 @@ const roundVert = `#version 300 es
     normal = face.xyz/127.;
     bend = distance(plain,normal);
     hard = face.w/127.*(1.-.6*smoothstep(reach*.6,reach*2.,length(position.xz)));
+    // A tuft's own corner, and a number from 1 to 3 that varies it.
+    tuft = vec3(vec2((marks>>5)&1,(marks>>6)&1)*2.-1.,0.);
+    if ((marks&16)!=0) { tuft.z = 2.+face.w/127.; hard = 0.; }
     uv = vec3(skinAt,skin.x);
     world = at+offset+whole;
     elevation = position.y+cameraY;
@@ -126,6 +130,7 @@ const frag = `#version 300 es
 #ifdef ROUND
   in float bend;
   in float hard;
+  in vec3 tuft;
   const vec4 rim = vec4(99.);
   const int glassEdges = -1;
 #else
@@ -156,6 +161,13 @@ const frag = `#version 300 es
     vec3 facet = normalize(cross(dFdx(position),dFdy(position)));
     normal = normalize(mix(normal,facet,hard*.8));
     vec3 lie = facet;
+    if (tuft.z>.5) {
+      // A spray of pointed leaves.
+      float r = length(tuft.xy), turn = atan(tuft.y,tuft.x)+tuft.z*9.;
+      float leaf = abs(fract(turn*1.1141+.13*sin(turn*2.+tuft.z*5.))*2.-1.);
+      if (r>mix(.98,.42,leaf*leaf)) discard;
+      lie = normal;
+    }
 #endif
 #if defined(SOFT) && !defined(ROUND)
     vec3 normal = normal;
@@ -164,6 +176,9 @@ const frag = `#version 300 es
 #endif
 #ifdef SOFT
     if (glassEdges<0) textureColor.rgb = painted(textureColor.rgb,uv,world,lie);
+#ifdef ROUND
+    if (tuft.z>.5) textureColor.rgb *= .80+.16*tuft.z*smoothstep(.1,.9,length(tuft.xy));
+#endif
 #endif
     // Turn the light around outside edges, as if they were worn round. It fades
     // before the edge gets thinner than a pixel.
