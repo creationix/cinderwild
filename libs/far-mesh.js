@@ -5,6 +5,9 @@ import { waterLayer } from './tiles.js'
 // steps and drawn by the same shader. A tile covers four by four columns, and
 // each column's triangles sit together so it can give way to the real one.
 export const tileSize = 64
+// Crowns overhang a tile's sides. X starts this far in, so it is never
+// negative and stays below 128, where the chunk mesher keeps other marks.
+export const inset = 16
 const grass = blocks.grass[2], dirt = blocks.dirt[0], stone = blocks.stone[0], snow = blocks.snow[0]
 const log = blocks.oakLog[0], leaf = blocks.leaves[0], fir = blocks.fir[0]
 const surface = h => h>=24 ? snow : h>=18 ? stone : grass
@@ -42,7 +45,7 @@ export function farTile (generate,tx,tz,step,edits) {
       corner[u] = a ? q[u] : p[u]
       corner[v] = b ? q[v] : p[v]
       const ao = side!==2 && corner[1]===p[1] ? low : 3
-      out.push(corner[0],corner[1],corner[2],
+      out.push(corner[0]+inset,corner[1],corner[2],
         (layer&63) | (layer&64)<<15 | b*tall<<6 | a*wide<<11 | side<<16 | ao<<19)
     }
   }

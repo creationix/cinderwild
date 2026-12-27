@@ -1,5 +1,5 @@
 import { visible } from './gl.js'
-import { tileSize } from './far-mesh.js'
+import { tileSize, inset } from './far-mesh.js'
 import { inRealm } from './realm-place.js'
 
 // Keeps a ring of distant tiles around the player, finest nearby. Only one
@@ -77,6 +77,7 @@ export function makeFar (gl,{ seed,open },reach) {
       offset[1] = -eyePos[1]
       offset[2] = tile.z*tileSize-eyePos[2]
       if (!visible(viewProjection,offset[0],offset[1],offset[2],tileSize)) continue
+      offset[0] -= inset
       if (tile.version!==version) {
         // Join the columns that nothing nearer covers into as few draws as can be.
         tile.version = version
