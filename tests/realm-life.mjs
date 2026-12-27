@@ -1,3 +1,4 @@
+import { makeTread } from '../libs/tread.js'
 import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
 import { biomes } from '../libs/realm-biomes.js'
@@ -106,6 +107,7 @@ function arena (kin,at) {
   const spec = kins[kin], m = { kin,type:spec.base,home:'x',p:[...at],x:at[0],z:at[2],r:spec.r,height:spec.height,hp:spec.hp,maxHP:spec.hp,hostile:true,tactical:true,
     yaw:Math.PI,goal:Math.PI,speed:0,moving:false,sweep:()=>0,warning:0,charge:0,ready:0,recover:0,exposed:0,hurt:0,dead:0,recoil:0,hop:0,stride:0,vy:0,grounded:true,petUntil:0,scared:0,think:0,staggerReady:0,stunned:0,loot:0 }
   m.sweep = (axis,d) => axis===1 && m.p[1]+d<10 ? 10-m.p[1] : d
+  m.tread = makeTread(world.solid,m.p,m.sweep)
   game.mobs.animals.push(m)
   const feet = [.5,10,.5]
   let now = 1000
