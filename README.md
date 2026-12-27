@@ -819,7 +819,7 @@ still talks to people and pets animals.
 | Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 75 | Throws monsters. Aim at your feet to leap |
 | Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 96 | Paints the world in stripes of color |
 | Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 80 | Grows a tree where it lands, or a branch from a wall, trunk or ceiling |
-| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 112 | Calls a meteor down on what it touches |
+| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 112 | Calls a meteor down from the sky on what it touches, or on whatever is above that |
 
 Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Wands and
 staffs reach much further than cannons. Shots fade at the end of their range, in blocks. They count against guardian

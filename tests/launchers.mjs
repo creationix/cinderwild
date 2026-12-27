@@ -126,6 +126,15 @@ for (let x=8;x<17;x++) assert.equal(s.at(x,10,0),-1,'tunnel at '+x)
 assert.equal(s.at(24,10,0),stone.index,'and it ends')
 s = after('meteor')
 assert.ok(s.world.edits.some(e=>e[4]==='impact' && e[3]===8))
+// Called under a roof, low or high above, it still comes from the sky and hits
+// the roof, not what is below.
+for (const top of [13,60]) {
+  s = arena(set=>{ for (let x=-20;x<60;x++) for (let z=-20;z<20;z++) set(x,top,z,stone) })
+  s.world.roof = () => top+1
+  shoot(s,'meteor')
+  const hits = s.world.edits.filter(e=>e[4]==='impact')
+  assert.ok(hits.length===1 && hits[0][1]===top && hits[0][3]===8,top+' '+JSON.stringify(hits))
+}
 
 // Frost stops on the surface of water and lava.
 s = arena(set=>{ for (let x=5;x<22;x++) for (let z=-4;z<5;z++) set(x,8,z,null) })

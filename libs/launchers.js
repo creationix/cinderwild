@@ -40,7 +40,7 @@ export const launchers = [
 ]
 // Nobody holds these. Another shot sets them off.
 const called = [
-  { id:'star', does:'fire', r:8, hit:8, speed:30, drop:0, range:60, form:'ball', size:1.5, color:0xff5a14, core:0xfff1a0, sound:'roar' },
+  { id:'star', does:'fire', r:8, hit:8, speed:30, drop:0, range:130, form:'ball', size:1.5, color:0xff5a14, core:0xfff1a0, sound:'roar' },
   // What a volcano throws out, and what a blast throws out of lava.
   { id:'bomb', does:'bomb', r:1, hit:6, speed:27, drop:14, range:150, form:'ball', size:.8, color:0xff4a12, core:0x3a2220, sound:'cannon' },
   { id:'spatter', does:'bomb', hit:3, speed:12, drop:16, range:60, form:'ball', size:.4, color:0xff5a14, core:0xffc02e, sound:'fire' }
