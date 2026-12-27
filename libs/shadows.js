@@ -6,8 +6,9 @@ in vec4 data;
 uniform mat4 vp;
 uniform vec3 offset;
 void main() {
-  // Skip transparent window panes, which have bit 23 set on every vertex.
-  gl_Position = data.w >= 8388608. ? vec4(2.,2.,2.,1.) : vp*vec4(data.xyz+offset,1.);
+  // Skip transparent window panes, which have bit 23 set on every
+  // vertex, and drop the edges that x carries above 128.
+  gl_Position = data.w >= 8388608. ? vec4(2.,2.,2.,1.) : vp*vec4(vec3(mod(data.x,128.),data.yz)+offset,1.);
 }`
 const fragment = `#version 300 es
 precision mediump float;

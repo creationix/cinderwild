@@ -24,7 +24,13 @@ tick(3000)
 assert.equal(stats.hearts, maxHearts-1)
 game.rebuild()
 assert.equal(stats.burning, 0)
-for (const type of ['water', 'lava']) {
+// A puddle at rest pulls nobody. tests/pools.mjs has water on the move.
+game.rebuild()
+flow.pour(0,9,0,'water')
+for (let i = 0; i < 20; i++) game.update(i*400,null)
+flow.contact(stats,[1.2,9,.5],.28,1.8,8000)
+assert.deepEqual(stats.current,[0,0,0])
+for (const type of ['lava']) {
   game.rebuild()
   flow.pour(0,9,0,type)
   for (let i = 0; i < 10; i++) game.update(i*400,null)
@@ -40,7 +46,7 @@ for (const type of ['water', 'lava']) {
   assert.deepEqual(stats.current,[0,0,0])
 }
 game.rebuild()
-flow.pour(0,14,0,'water')
+for (let i = 0; i < 12; i++) flow.pour(0,14,0,'water')
 for (let i = 0; i < 12; i++) game.update(i*100,null)
 flow.contact(stats,[.5,10,.5],.28,1.8,1300)
 assert.ok(stats.current[1] < 0)

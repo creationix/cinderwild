@@ -1,4 +1,4 @@
-import { floorY, ceiling, editable, word, bit, maskSize } from './height.js'
+import { floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
 import { crater, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks } from './blocks.js'
 import terrain, { index } from './chunk-data.js'
@@ -17,6 +17,7 @@ for (const [name,kind,chance] of [['grass',5,.62],['leaves',8,.5],['fir',9,.5],[
   growing[blocks[name].index+1] = [kind,chance]
 }
 
+const regrown = ((blocks.grass.index+1)<<5)|24
 const key = (x, z) => x + ',' + z
 
 export function createWorld (seed, mesh, changes = new Map(), open = false) {
@@ -280,12 +281,23 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
         flowers.push(slot,c.flowers[i+1])
       }
     }
+    // Only regrowth leaves unturned grass in a patch: a player's is turned to
+    // face them. So every device picks the same new flowers, with nothing sent.
+    const known = new Set(c.flowers.filter((_,i)=>i%2===0))
+    for (const op of history.get(c.id) || []) if (op instanceof Map) for (const [slot,value] of op) {
+      if (value!==regrown || visibleData[slot]!==value || known.has(slot)) continue
+      const roll = (Math.imul(slot+c.x*7919+c.z*104729,2654435761)>>>8)%35
+      const y = slotY(slot)+1
+      if (roll>4 || y>=ceiling || visibleData[index(slot&15,y,slot>>4&15)]) continue
+      known.add(slot)
+      flowers.push(slot,roll)
+    }
     // Grass, moss and leafy tips, always in the same places. Each is there
     // only while the block it grows on is, with air above.
-    const growth = [], bloom = new Set(c.flowers.filter((_,i)=>i%2===0)), under = new Set(c.pond)
+    const growth = [], under = new Set(c.pond)
     for (let slot=0; slot<ceiling*256; slot++) {
       const kind = growing[visibleData[slot]>>5]
-      if (!kind || visibleData[slot+256] && slot<(ceiling-1)*256 || bloom.has(slot) || under.has(slot+256)) continue
+      if (!kind || visibleData[slot+256] && slot<(ceiling-1)*256 || known.has(slot) || under.has(slot+256)) continue
       const roll = random(c.x*16+(slot&15),c.z*16+((slot>>4)&15),760)
       if (roll<kind[1]) growth.push(slot,kind[0]===5 && roll<.09 ? 6 : kind[0])
     }

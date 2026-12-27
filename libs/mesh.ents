@@ -2,6 +2,9 @@
 // greedy merging keeps a rectangle only while every face has the same AO.
 // Each vertex is x, y, z, and a float holding texture, UV, normal, and AO.
 // bits: texture 0-5 and 21, v 6-10, u 11-15, normal 16-18, ao 19-20, half-grid UV 22
+// x also carries 128 times the edges the shader rounds: far a 0, far b 1, the
+// quad's size less one in 2-5 and 6-9, and in 10-13 which of its near a, far a,
+// near b and far b sides end in the open.
 
 export memory 61
 
@@ -11,6 +14,11 @@ def stair = 49
 // At most 10 quads per voxel, even in a slice filled with stairs.
 def max_verts = 245760
 def half_grid = 0x400000
+// Open sides of a face, along a and along b.
+def near_a = 0x1000000
+def far_a_side = 0x2000000
+def near_b = 0x4000000
+def far_b_side = 0x8000000
 
 type Vertex = (x: f32, y: f32, z: f32, meta: f32)
 
@@ -19,7 +27,7 @@ data chunk = mut [[[0:u16; 18]; 18]; 18]
 // Host fills the 24 cube orientations. Each byte holds local face and UV flags.
 data faces = mut [[0:u8; 6]; 24]
 export func faces_ptr() -> u32 => faces as u32
-data cells = mut [[0:u32; size]; size]    // UV flags << 16 | ao << 8 | texture + 1
+data cells = mut [[0:u32; size]; size]    // open sides << 24 | UV flags << 16 | ao << 8 | texture + 1
 data mesh = mut [(x: 0.0, y: 0.0, z: 0.0, meta: 0.0):Vertex; max_verts]
 global mesh_len: u32 = 0
 
@@ -147,6 +155,16 @@ func face_ao(side: u32#6, front: u32, a: u32, b: u32) -> u32 {
     | corner_ao(side, front, a, b, 1, 1) << 6
 }
 
+// Where nothing stands beside a block, its face ends in an edge that catches light.
+func open_sides(side: u32#6, slice: u32, a: u32, b: u32) -> u32 {
+  let open = 0:u32
+  if voxel_at(side, slice, a + back, b) == 0 { open |= near_a }
+  if voxel_at(side, slice, a + 1, b) == 0 { open |= far_a_side }
+  if voxel_at(side, slice, a, b + back) == 0 { open |= near_b }
+  if voxel_at(side, slice, a, b + 1) == 0 { open |= far_b_side }
+  return open
+}
+
 // Frame bits: u near 0, u near 1, v near 0, v near 1. A set bit means more glass.
 func glass_edges(side: u32#6, slice: u32, a: u32, b: u32) -> u32 {
   let (_, flip_u, flip_v) = sides[side]
@@ -183,9 +201,13 @@ func vertex(q: Quad, far_a: bool, far_b: bool, ao: u32) -> Vertex {
     low |= half_grid
   }
   let meta = (low | v << 6 | u << 11 | q.side << 16 | ao << 19) to f32
-  return (s, a, b, meta) when q.side < 2
-  return (b, s, a, meta) when q.side < 4
-  return (a, b, s, meta)
+  let edges = 0.0:f32
+  if q.cell >> 24 != 0 {
+    edges = ((far_a as u32 | far_b as u32 << 1 | (q.h - 1) << 2 | (q.d - 1) << 6 | (q.cell >> 24) << 10) * 128) to f32
+  }
+  return (s + edges, a, b, meta) when q.side < 2
+  return (b + edges, s, a, meta) when q.side < 4
+  return (a + edges, b, s, meta)
 }
 
 func push(v: Vertex) {
@@ -212,9 +234,17 @@ func push_quad(q: Quad) {
   }
 }
 
-func row_same(b: u32, a: u32, end: u32, cell: u32) -> bool {
-  return false when b >= size
-  for c in cells[b][a..end] ?? [] { return false when c != cell }
+// Sides between two merged faces are never open, so only the outer ones have to
+// agree: both ends of every row, and the far side all along the last one.
+func row_same(b: u32, a: u32, end: u32, cell: u32, last: u32, above: u32) -> bool {
+  return false when b >= size || above & far_b_side != 0
+  assert a < size && end - 1 < size
+  let far = cells[b][a] & far_b_side
+  return false when (cells[b][a] ^ cell) & near_a != 0
+  return false when (cells[b][end - 1] ^ last) & far_a_side != 0
+  for c in cells[b][a..end] ?? [] {
+    return false when (c ^ cell) & 0xffffff != 0 || c & far_b_side != far
+  }
   return true
 }
 
@@ -293,7 +323,9 @@ func draw_slice(side: u32#6, slice: u32) {
       }
       assert face < 6
       let texture = textures[kind_of(self)][face] as u32
-      cells[b][a] = flags << 16 | face_ao(side, front, a, b) << 8 | texture + 1
+      let edges = 0:u32
+      if !is_glass(self) { edges = open_sides(side, slice, a, b) }
+      cells[b][a] = edges | flags << 16 | face_ao(side, front, a, b) << 8 | texture + 1
     }
   }
 
@@ -306,10 +338,18 @@ func draw_slice(side: u32#6, slice: u32) {
       if cell & 255 != 17 {
         while a1 < size {
           assert a1 < size
-          break when cells[b][a1] != cell
+          break when (cells[b][a1] ^ cell) & (0xffffff | near_b | far_b_side) != 0
           a1 += 1
         }
-        while b1 < size && row_same(b1, a, a1, cell) { b1 += 1 }
+        assert a1 - 1 < size
+        let last = cells[b][a1 - 1]
+        let row = cell
+        while b1 < size && row_same(b1, a, a1, cell, last, row) {
+          assert b1 < size
+          row = cells[b1][a]
+          b1 += 1
+        }
+        cell = (cell & (0xffffff | near_a | near_b)) | (last & far_a_side) | (row & far_b_side)
       }
       let row = b
       while row < b1 {
@@ -354,6 +394,14 @@ test "a solid stone chunk still merges to six quads" {
   }
   assert generate_mesh() == 144
 }
+test "the open sides of a face are marked on every corner" {
+  clear()
+  chunk[1][1][1] = 17 << 5 | 24
+  generate_mesh()
+  // The +X face: its near corner has every side open and is one block square.
+  assert mesh[0].x == 1.0 + 128.0 * 15360.0
+}
+
 test "solid neighbors hide every boundary face" {
   for z in 18 {
     for y in 18 { chunk[z][y][..] = 17 << 5 | 24 }

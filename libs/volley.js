@@ -247,7 +247,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         break
       case 'frost': chill(p,spell.r,0); break
       case 'lava': case 'water':
-        if (editable(near[1]) && world.loaded(near[0],near[2])) apply('pour',near,spell.does)
+        if (editable(near[1]) && world.loaded(near[0],near[2])) for (let i=spell.does==='water' ? 3 : 1;i--;) apply('pour',near,spell.does)
         break
       case 'mud':
         ball(near,spell.r,(x,y,z)=>{ if (!occupied(x,y,z)) set(x,y,z,blocks.dirt) })
@@ -279,5 +279,5 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       else if (now-shot.done>fade) shots.splice(i,1)
     }
   }
-  return { shots,shoot,launch,strike,update,fade,set,clear, reset () { shots.length = 0; ready = 0 } }
+  return { shots,shoot,launch,strike,update,fade,set,clear,tree, reset () { shots.length = 0; ready = 0 } }
 }
