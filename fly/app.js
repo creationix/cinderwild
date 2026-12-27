@@ -188,9 +188,7 @@ makeScene(gl).then(scene => {
    * @param {number} my
    */
   function onDrag(mx, my) {
-    move.rotateY -= mx * 0.4
-    while (move.rotateY < 0) move.rotateY += 360
-    while (move.rotateY >= 360) move.rotateY -= 360
+    move.rotateY = ((move.rotateY - mx * 0.4) % 360 + 360) % 360
     move.rotateX = Math.max(-90, Math.min(90, move.rotateX - my * 0.5))
   }
 
@@ -352,7 +350,7 @@ makeScene(gl).then(scene => {
       scene.feedback.update(playTime, player.eye, pad.pad)
       scene.feedback.shake(V)
     }
-    scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position, screen: true, hideHud: photo })
+    scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position, screen: true, hideHud: photo, wake: playground.wakes() })
     updateWhenIdle()
 
     window.requestAnimationFrame(render)

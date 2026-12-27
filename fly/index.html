@@ -477,6 +477,11 @@
     #rate[hidden] { display:none }
     #pause.confirming #update-now,#pause.confirming #auto-jump,#pause.confirming #monsters,#pause.confirming #graphics,#pause.confirming #rounded,#pause.confirming #photo,#pause.confirming #share-play,#pause.confirming #share-words,#pause.noting #share-words { display:none }
     /* Nothing but the picture. The pause button stays, faintly, on a touch screen. */
+    #tools,#tool-hint,#camera,#craft,#pack,#mouse-mode,#players,#gamepad,#touch-pause { transition:opacity .15s }
+    .calm-bar #tools,.calm-top :is(#camera,#craft,#pack,#mouse-mode,#players,#gamepad) { opacity:0; transition-duration:.6s }
+    /* A finger still needs to see where they are. */
+    .touch.calm-bar #tools,.touch.calm-top :is(#camera,#craft,#pack,#players,#touch-pause) { opacity:.3; transition-duration:.6s }
+    .touch.calm-bar #tool-hint { opacity:0 }
     body.photo > :not(canvas):not(dialog) { visibility:hidden }
     body.photo #touch-controls #touch-pause { visibility:visible; opacity:.35 }
     #share-words { display:block; margin:6px 4px 2px; color:#b4c6d6; font-size:12px; line-height:1.35 }

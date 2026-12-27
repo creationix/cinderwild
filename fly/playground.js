@@ -4,6 +4,7 @@ import { held as launcher } from '../libs/launchers.js'
 import { toolArt } from './tool-art.js'
 import { mouseLook } from './mouse.js'
 import { tileIcon } from '../libs/tiles.js'
+import { calm } from '../libs/hud.js'
 import { dialogue } from './dialogue.js'
 import { workbench } from './workbench.js'
 import { feedbackForm } from '../libs/player-notes.js'
@@ -501,6 +502,23 @@ export function controls (canvas, scene, drag) {
 
   const direction = vec3.create()
   let lastLook
+  // The hotbar and the corner buttons fade away when nothing about them changes.
+  // Leaving a menu brings everything back, and so does a free mouse.
+  let wakes = 0, barAt, topAt, barState
+  const wake = () => { wakes++; barAt = topAt = undefined }
+  read.wakes = () => wakes
+  window.addEventListener('pointermove',e => { if (e.pointerType==='mouse' && !locked()) barAt = topAt = undefined })
+  window.addEventListener('keydown',e => { if (e.code==='Tab') wake() })
+  function settle (now) {
+    const state = [gear.version,active,tool,padMode,palette.hidden,...slots.map(s=>s.material)].join()
+    if (now-lastLook>500 || !palette.hidden) wake()
+    if (state!==barState) barAt = undefined
+    barState = state
+    barAt ??= now
+    topAt ??= now
+    document.body.classList.toggle('calm-bar',now-barAt>calm)
+    document.body.classList.toggle('calm-top',now-topAt>calm)
+  }
   read.pause = () => openPause()
   read.menu = pad => {
     if (scene.coop?.ended) {
@@ -555,6 +573,7 @@ export function controls (canvas, scene, drag) {
   read.blocked = blocked
   return read
   function read (pad, origin, rotation, aspect, now) {
+    settle(now)
     updateReset()
     const party = !!gear.quest?.celebrating
     if (celebrated && !party) {

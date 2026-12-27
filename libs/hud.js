@@ -16,10 +16,12 @@ void main() {
 const fragment = `#version 300 es
 precision mediump float;
 uniform sampler2D art;
+uniform float fade;
 in vec2 uv;
 out vec4 color;
 void main() {
   color = texture(art, uv);
+  color.a *= 1.0 - fade;
 }`
 
 // A canvas drawn flat over the scene.
@@ -34,13 +36,19 @@ function makePanel (gl) {
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
   }
-  function draw (projection, x, y, width, height) {
+  function draw (projection, x, y, width, height, fade = 0) {
     gl.useProgram(program)
+    gl.uniform1f(uniforms.fade, fade)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.uniformMatrix4fv(uniforms.panelProjection, false, projection)
     gl.uniform4f(uniforms.panel, x, y, width, height)
     gl.disable(gl.DEPTH_TEST)
+    if (fade) {
+      gl.enable(gl.BLEND)
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    if (fade) gl.disable(gl.BLEND)
     gl.enable(gl.DEPTH_TEST)
   }
   function dispose () {
@@ -156,14 +164,17 @@ function paintGear (ctx, gear) {
   gear.workshop.draw(ctx)
 }
 
+// How long the HUD stays after its last change.
+export const calm = 10000
+
 export function makeCombatView (gl, game, seed) {
   const panel = makePanel(gl)
   const ctx = canvas(420, 74)
   const tv = document.body.classList.contains('tv')
   const stats = game.mobs.stats
   const gear = game.gear
-  let menu, last
-  function draw ({ hud, avatar }) {
+  let menu, last, shown = 0, state
+  function draw ({ hud, avatar, wake }) {
     const dead = !!stats.respawn
     const hurt = stats.hit > game.now
     const healed = stats.pickup > game.now
@@ -173,6 +184,17 @@ export function makeCombatView (gl, game, seed) {
     const notice = digging ? (game.mining.harvest ? 'Mining · '+digging : 'Pickaxe needed for drops') : gear.until > game.now && !dead && !hurt && !reward ? gear.message : !dead && !reward && gear.survival ? game.quest?.title || '' : ''
     const alert = !dead && game.weather?.alert
     const air = stats.airUntil != null && !dead ? Math.ceil(stats.air*10) : -1
+    // On a screen it fades away once nothing in it has changed for a while. The
+    // coordinates and the way to the next goal don't count. Danger keeps it up.
+    let fade = 0
+    if (!hud) {
+      const { tasks,towers,wins } = game.quest?.state ?? {}
+      const latest = [wake,reward?.id,gems,gear.equipped.size,stats.hearts,stats.gems,gear.until>game.now && gear.message,digging && !game.mining.harvest,tasks,towers,wins].join()
+      if (dead || alert || air>=0 || stats.hearts<=2 || game.quest?.fight.active || latest!==state) shown = game.now
+      state = latest
+      fade = Math.max(0,Math.min(1,(game.now-shown-calm)/600))
+      if (fade===1) return
+    }
     const [x,y,z] = avatar.feet
     const bx = Math.floor(x)-(inRealm(x) ? realmX : 0), by = Math.floor(y), bz = Math.floor(z)
     const key = [bx,by,bz,alert?.text,gear.version, reward?.id, gems, gear.healed, gear.equipped.size, air, dead, hurt, healed, stats.hearts, stats.gems, notice, gear.open, gear.cursor, gear.reading,gear.line,gear.earlier,gear.page,gear.result, stats.wood, stats.stone, gear.selected].join()
@@ -303,7 +325,7 @@ export function makeCombatView (gl, game, seed) {
       const h = w*ctx.canvas.height/420
       const sx = w/gl.drawingBufferWidth, sy = h/gl.drawingBufferHeight
       panel.draw(screen, dead ? 0 : -1+sx+20*scale/gl.drawingBufferWidth,
-        dead ? 0 : 1-sy-20*scale/gl.drawingBufferHeight, sx*2, sy*2)
+        dead ? 0 : 1-sy-20*scale/gl.drawingBufferHeight, sx*2, sy*2, fade)
     }
   }
   return { draw, dispose: panel.dispose }

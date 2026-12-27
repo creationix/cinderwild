@@ -183,13 +183,19 @@ export function makeTopple (game, world, random=Math.random) {
         return
       }
       // What hung on it by a corner comes along: a stair, or a bent trunk.
+      // Anything too big to join it is measured once, not from every corner.
+      const apart = new Set()
       for (const [a,b,c] of cells) for (const [i,j,k] of corners) {
         const p = [a+i,b+j,c+k], n = id(...p)
-        if (p[1]>=ceiling || p[1]<=floorY || mine.has(n) || held.has(n) || gone.has(n)) continue
+        if (p[1]>=ceiling || p[1]<=floorY || mine.has(n) || held.has(n) || gone.has(n) || apart.has(n)) continue
         const m = kind(...p)
         if (m===-1 || foliage.has(m)) continue
         const more = cut(p,held)
-        if (!more || cells.length+more.cells.length>most) continue
+        if (!more) continue
+        if (cells.length+more.cells.length>most) {
+          for (const q of more.mine) apart.add(q)
+          continue
+        }
         for (const q of more.cells) { cells.push(q); mine.add(id(...q)) }
       }
       const crown = leaves(cells,limb), others = grip(crown,mine,Infinity)
