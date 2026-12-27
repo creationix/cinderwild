@@ -461,6 +461,13 @@ deep dry up. Rain slowly refills drained ponds to their old level and leaves
 small lakes in the bottom of craters, both below Y 24. TNT and landing craters
 destroy the water inside the blast, and the rest pours in.
 
+Rivers are fed by springs in their beds, and carry off whatever rises above
+their own level. Break a bank and the river floods the hole, runs low, then
+recovers. Dig out the ground under every spring that feeds a stretch, or build
+over them, and it runs dry until one is put back. A generator lists a column's
+river slots separately for this. An untouched river costs nothing, and its falls
+are only for show. Run `node tests/springs.mjs`.
+
 `libs/liquids.js` counts eight units to a block. A pool at rest costs nothing.
 A disturbed one moves units from its highest water to the lowest place it
 reaches, a limited number each tick. Saves and guests get the amount in each
