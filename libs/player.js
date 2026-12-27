@@ -133,6 +133,33 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
   let buffered = 0
   let jumpHeld = false
   let spawning = true
+  // The land is drawn as smooth slopes but stands in steps. `lift` is how far
+  // above or below the feet the slope is, for the eyes and the body to follow.
+  let lift = 0, drift = 0
+  const stance = [x, y, z]
+
+  // How high the ground is in a column, from the feet, where it slopes there.
+  function top (cx, cz, base, reach) {
+    let d = 0
+    while (d<=reach && solid(cx,base+d,cz)) d++
+    if (!d) while (d>=-reach && !solid(cx,base+d-1,cz)) d--
+    return Math.abs(d)<=reach && solid.slope(cx,base+d-1,cz) ? d : undefined
+  }
+  // The mean height of the ground within a block on each side. Along a run of
+  // steps that is a straight line.
+  function slope () {
+    const base = Math.round(feet[1]), i = Math.floor(feet[0]), j = Math.floor(feet[2])
+    // The feet stand on the highest step they touch. Measure from the ground
+    // under the middle instead, which is lower on the way up.
+    const own = solid.slope && Math.abs(feet[1]-base)<.01 ? top(i,j,base,2) : undefined
+    if (own===undefined) return 0
+    let sum = own
+    for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) {
+      const wide = Math.min(feet[0]+1,i+a+1)-Math.max(feet[0]-1,i+a), deep = Math.min(feet[2]+1,j+b+1)-Math.max(feet[2]-1,j+b)
+      sum += (top(i+a,j+b,base+own,a && b ? 2 : 1) ?? 0)*wide*deep/4
+    }
+    return sum
+  }
 
   function queueJump () {
     buffered = 0.1
@@ -141,13 +168,16 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
   function walk (axis, delta, canStep, autoJump) {
     const travel = sweep(axis, delta)
     if (travel === delta || !canStep) return travel
-    const stair = solid.step?.(...sweep.hit)
-    if (!stair && !autoJump) return travel
+    const stair = solid.step?.(...sweep.hit), slope = solid.slope?.(...sweep.hit)
+    if (!stair && !slope && !autoJump) return travel
     const rise = sweep.top-feet[1]
     if (rise <= 0 || rise > 1 || sweep(1,-.001) !== 0 || sweep(1,rise) !== rise) return travel
     feet[1] += rise
     const clear = sweep(axis,delta) === delta
-    if (clear && stair && rise<=.5+epsilon) return delta
+    if (clear && (slope || stair && rise<=.5+epsilon)) {
+      lift -= rise
+      return delta
+    }
     feet[1] -= rise
     // A clear one-block rise gets a normal jump, never a teleport up a wall.
     if (clear && autoJump) queueJump()
@@ -162,9 +192,10 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       feet[0]=dest[0]+.5
       feet[1]=dest[1]
       feet[2]=dest[2]+.5
-      velocity=0
+      velocity=lift=drift=0
       gear.pull=gear.toss=null
       for (let j=0;j<3;j++) eye[j]=feet[j]+(j===1 ? height : 0)
+      stance.splice(0,3,...feet)
       return
     }
     if (gear?.pull) {
@@ -247,6 +278,7 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       const guard = sneak && velocity <= 0 && sweep(1, -0.0001) === 0
       const oldX = feet[0], oldZ = feet[2]
       const canStep = flight === null && !sneak && velocity === 0
+      const steady = canStep && !swimming && !mired && !gear?.toss && sweep(1,-.0001)===0
       const goX = walk(0, dx / steps, canStep, hop)
       if (Math.abs(goX-dx/steps)>epsilon) meet(0,Math.abs(dx)/seconds)
       feet[0] += goX
@@ -255,6 +287,14 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       if (Math.abs(goZ-dz/steps)>epsilon) meet(2,Math.abs(dz)/seconds)
       feet[2] += goZ
       if (guard && sweep(1, -0.0001) !== 0) feet[2] = oldZ
+      // Walk down onto the next step of a slope instead of falling off this one.
+      if (steady && sweep(1,-.0001)!==0) {
+        const drop = sweep(1,-1.01)
+        if (drop>-1.01 && (solid.slope?.(...sweep.hit) || solid.step?.(...sweep.hit))) {
+          feet[1] += drop
+          lift -= drop
+        }
+      }
       const previous = velocity
       if (flight === null) {
         if (swimming && jump) velocity = Math.max(velocity - gravity*dt, 4.8)
@@ -284,10 +324,20 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
         velocity = 0
       }
     }
+    // In the air the difference fades, so a landing never jolts.
+    const standing = flight===null && !swimming && !velocity
+    // A spring that never overshoots, so the pace of a climb has no corners.
+    const goal = standing ? slope() : 0, stiff = standing ? 25 : 17
+    const pull = (drift+stiff*(lift-goal))*seconds, fade = Math.exp(-stiff*seconds)
+    drift = (drift-stiff*pull)*fade
+    lift = Math.max(-2.6,goal+(lift-goal+pull)*fade)
+    if (lift>0) lift = sweep(1,lift)
+    for (let i=0;i<3;i++) stance[i] = feet[i]+(i===1 ? lift : 0)
     eye[0] = feet[0]
-    eye[1] = feet[1] + high[1] - headroom
+    eye[1] = stance[1] + high[1] - headroom
     eye[2] = feet[2]
     return landing
   }
-  return { eye, feet, move, queueJump, hit, get hitAt () { return at }, get velocity () { return velocity }, get comet () { return cometHeat(velocity) } }
+  // `stance` is where the body is drawn. The feet are where it collides.
+  return { eye, feet, stance, move, queueJump, hit, get hitAt () { return at }, get velocity () { return velocity }, get comet () { return cometHeat(velocity) } }
 }

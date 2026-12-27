@@ -26,6 +26,7 @@ export function makeMovement (solid, blast, resume) {
   }
   movement.ray = m => [-cos * m[8] - sin * m[10], -m[9], sin * m[8] - cos * m[10]]
   movement.feet = player.feet
+  movement.stance = player.stance
   return movement
 
   function movement (time, pose, sources) {

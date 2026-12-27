@@ -1,6 +1,6 @@
 import { floorY, ceiling, editable, index, bit, word, surface } from './height.js'
 import { cracks, openFloor } from './crater.js'
-import { blocks as kindsByName } from './blocks.js'
+import { blocks as kindsByName, ofKind, slopes } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows } from './shadows.js'
 import { viewDistance } from './view-distance.js'
@@ -10,6 +10,8 @@ import { waterLayer } from './tiles.js'
 import { soft, styled, paint } from './style.js'
 import { stride, pushScale } from './round.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
+
+const sloping = ofKind(slopes)
 
 const vert = `#version 300 es
   precision highp float;
@@ -606,6 +608,7 @@ export default async function makeWorld (gl, seed, open = false) {
     const slot = index(x,y,z)
     if (column.kinds[slot]===kindsByName.stair.index+1) return column.stairs.get(slot)
   }
+  solid.slope = (x,y,z) => sloping.has(kindAt(x,y,z))
   // How a block is turned, or 24 for the way the land grew it.
   const turnAt = (x,y,z) => solid.step(x,y,z) ?? at(x,z)?.turns?.get(index(x,y,z)) ?? 24
   function melt (x,y,z) {

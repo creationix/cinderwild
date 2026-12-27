@@ -103,7 +103,8 @@ for (const hop of [false,true]) {
     run.mobs.stats.hearts=5
     run.update(i*1000/60,null,q.feet,q.eye,landing)
   }
-  assert.ok(deepest>6,'the stair drops far enough to have set off the old blast')
+  if (hop) assert.ok(deepest>6,'the stair drops far enough to have set off the old blast')
+  else assert.equal(deepest,0,'running down is a walk, not a fall')
   assert.deepEqual([stairs.edits,run.flames.size],[[],0])
 }
 console.log('Running and jumping down a stair leaves it alone')

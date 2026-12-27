@@ -337,7 +337,7 @@ makeScene(gl).then(scene => {
     }
     const avatar = {
       armOnly: position === player.eye,
-      feet: player.feet, eye: player.eye, seat, yaw,
+      feet: player.stance, eye: player.eye, seat, yaw,
       using: action?.mine || action?.build, burning: scene.blast.mobs.stats.burning > playTime
     }
     if (scene.feedback) {
