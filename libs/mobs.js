@@ -10,7 +10,8 @@ import { blocks, turf, ofKind } from './blocks.js'
 import { makeSweep } from './player.js'
 import { households } from './council.js'
 import { inRealm } from './realm-place.js'
-import { kins, native, watched, gust } from './realm-mobs.js'
+import { native, watched, gust } from './realm-mobs.js'
+import { kins, wildlife } from './land-mobs.js'
 
 export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, snapper:6, bandit:8, ram:10 }
 // Allow both groups during the change of light.
@@ -19,6 +20,7 @@ export const hostileLimit = 5
 const tau = Math.PI * 2
 const ground = ofKind(turf+' moonGrass dirt redSand ash')
 const meadow = [[6, 17, 'sheep'], [11, 16, 'pig'], [8, 18, 'chicken'], [13, 15, 'villager'], [16, 27, 'villager'], [21, 10, 'villager']]
+const wilds = ofKind('sand snow stone redRock basalt limestone sandstone')
 const species = ['pig', 'sheep', 'chicken']
 const predators = ['hopper','ram','bandit','archer','shaman','bandit','ember','streak']
 const enemies = [[14, 13, 'hopper'], [3, 18, 'ram'], [7, 27, 'bandit'], [23,16,'archer'], [0,24,'shaman']]
@@ -148,7 +150,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
-      if (!kin && type!=='villager' && surface===undefined && !ground.has(kind) &&
+      if ((!kin || kins[kin].land) && type!=='villager' && surface===undefined && !ground.has(kind) && !(kin && wilds.has(kind)) &&
           !(type==='fox' && (kind===blocks.snow.index || kind===blocks.stone.index))) return
     }
     x += 0.5
@@ -323,8 +325,11 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263)
           h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
           const a = x * 16 + 3 + h % 10, b = z * 16 + 3 + (h >>> 8) % 10
-          const group = night ? predators : species
-          spawn(a, b, group[(h >>> 16) % group.length], (night ? 'night' : 'day') + x + ',' + z, eye, now)
+          // Each land has animals of its own, and some have hunters too.
+          const own = wildlife[api.game?.land?.(a,b)?.id]?.[night ? 1 : 0]
+          const group = own && !(night && (h >>> 4) % 5 > 2) ? own : night ? predators : species
+          const name = group[(h >>> 16) % group.length], kin = kins[name] && name
+          spawn(a, b, kin ? kins[kin].base : name, (night ? 'night' : 'day') + x + ',' + z, eye, now, undefined, false, kin)
         }
       }
     }

@@ -117,9 +117,5 @@ export const turf = 'grass goldGrass heather'
 export const foliage = 'leaves fir amberLeaves scarletLeaves blossom'
 export const ofKind = names => new Set(names.split(' ').map(n => blocks[n].index))
 
-export const transLevel = {
-  glass: 1
-}
-
 export const blockNames = Object.keys(blocks)
 blockNames.forEach((n, i) => { blocks[n].index = i })

@@ -96,6 +96,23 @@ async function take (name) {
         m.z = z
       }
     }
+    // One of each named creature, standing in a row across the view.
+    if (s.kins) {
+      const { kins } = await import('/libs/land-mobs.js'), { mobs } = scene.blast, { animals } = mobs
+      const [x,z,a,b] = s.row
+      setInterval(() => {
+        if (window.lined) return
+        animals.length = 0
+        s.kins.forEach((kin,i) => {
+          const px = x+i*a, pz = z+i*b, own = kins[kin]
+          let y = 60
+          while (y>0 && !scene.solid(Math.floor(px),y-1,Math.floor(pz))) y--
+          animals.push({ kin,type:own.base,hostile:false,p:[px,y+(own.hover || 0),pz],home:kin,x:px,z:pz,r:own.r,height:own.height,yaw:s.face,goal:s.face,speed:1,stride:i*.9+.6,
+            moving:false,grounded:!own.hover,hp:own.hp,think:Infinity,vy:0,current:[0,0,0],sweep:() => 0 })
+        })
+      },30)
+      await wait(400)
+    }
     // A tornado held at one place, fully grown unless `age` says otherwise.
     if (s.twister) {
       const { weather } = scene.blast

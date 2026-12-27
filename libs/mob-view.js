@@ -11,7 +11,7 @@ import { attacks } from './combat.js'
 import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
 import { fox } from './fox.js'
-import { kins, nativeBody } from './realm-mobs.js'
+import { kins, drawKin } from './land-mobs.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
@@ -297,7 +297,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     const trim = hit ? 0xffbec4 : ram ? 0x472277 : 0x228d59
     const mouth = strike ? .26 : .095
     const front = strike ? .16 : 0
-    if (m.grounded) box(0,.008,0,.78,.012,.78,m.kin ? 0x1d1a2c : 0x4b5039)
+    if (m.grounded) box(0,.008,0,.78,.012,.78,m.kin && !kins[m.kin]?.land ? 0x1d1a2c : 0x4b5039)
     if (m.dead) {
       for (let i = 0; i < 7; i++) {
         const r = (1-squash)*.95, size = .17*squash
@@ -305,7 +305,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       }
       return
     }
-    if (kins[m.kin]) nativeBody(box,m,now,wave,hit,warning)
+    if (kins[m.kin]) drawKin(box,m,now,wave,hit,warning)
     else if (attacks[m.type]?.fuse) beetle(m,wave,hit)
     else if (m.ghost) wraith(m,warning,hit)
     else if (m.type === 'bandit' || ranged(m.type)) person(m,wave)
@@ -575,7 +575,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         monster(m, wave, casting)
         continue
       }
-      const blink = (game.now + m.x*414) % 3700 < 130
+      const blink = Math.abs(game.now + m.x*414) % 3700 < 130
       const flap = m.grounded ? .035 * wave : .15 * Math.sin(game.now * .028)
       const bob = Math.abs(wave) * .045 + .015 * Math.sin(game.now * .003 + m.x)
       const sheep = m.type === 'sheep', bird = m.type === 'chicken'
@@ -583,9 +583,9 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       const face = bird ? .68 : sheep ? .94 : .72
       const front = bird ? .35 : sheep ? .71 : .66
       const fur = sheep ? 0x714b43 : pink
-      if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,m.kin ? 0x1d1a2c : 0x596044)
+      if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,m.kin && !kins[m.kin]?.land ? 0x1d1a2c : 0x596044)
       y += bob
-      if (kins[m.kin]) nativeBody(box,m,game.now,wave,m.hurt>game.now,false)
+      if (kins[m.kin]) drawKin(box,m,game.now,wave,m.hurt>game.now,false)
       else if (m.type === 'villager') person(m,wave)
       else if (m.type==='fox') fox(box,m,wave,blink,game.now,gaze(m,now,avatar),within)
       else if (bird) {
