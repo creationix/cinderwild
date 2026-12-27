@@ -244,7 +244,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     while (room<20 && editable(y+room) && !occupied(x,y+room,z)) room++
     if (room<2) return
     const under = kindAt(x,y-1,z), ground = young ? 'young' : under===blocks.sand.index ? 'sand' : under===blocks.snow.index ? 'snow' : ''
-    const { sort,cells } = growTree([x,y,z],random,room,ground,sprouted)
+    const { sort,cells } = growTree([x,y,z],random,room,ground,sprouted,game.land?.(x,z)?.id)
     if (!young) sprouted = sort
     // Under a low roof the trunk stops there, and so does all that hung on it.
     plant(cells.filter(c=>c[1]<y+room))
@@ -255,7 +255,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     const way = near.map((n,i)=>n-p[i])
     const wall = way.filter(Boolean).length===1 && way[1]<=0 && world.solid(...p)
     if (!wall || !way[1] && soil.has(kindAt(...p)) && world.solid(near[0],near[1]-1,near[2])) return tree(near)
-    plant(growBranch(near,way,Math.random,kindAt(...p)))
+    plant(growBranch(near,way,Math.random,kindAt(...p),game.land?.(near[0],near[2])?.id))
   }
 
   // Only the host gets here. `owner` is the guest who fired, if any.
