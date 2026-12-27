@@ -111,6 +111,16 @@ function arena (kin,at) {
   let now = 1000
   return { game,m,feet,run (seconds,yaw) { for (let i=0;i<seconds*30;i++) { now += 1000/30; game.viewYaw = yaw; game.night = true; game.update(now,null,feet,[.5,11.62,.5]) } },get now () { return now } }
 }
+// Dream magic floats a creature for a few seconds. It harms nothing.
+{
+  const f = arena('stalker',[.5,10,-9.5]), hp = f.m.hp
+  f.game.mobs.charm([0,10,-10],3,f.now)
+  let top = 0
+  for (let i=0;i<10;i++) { f.run(.3,0); top = Math.max(top,f.m.p[1]) }
+  assert.ok(top>11.5 && top<13.5 && f.m.hp===hp,'floats to '+top)
+  f.run(1.5,0)
+  assert.ok(f.m.p[1]<10.2,'and lands '+f.m.p[1])
+}
 // A stalker stands still while watched, and closes in when nobody looks.
 let a = arena('stalker',[.5,10,-9.5])
 a.run(1,0)

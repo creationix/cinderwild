@@ -1,4 +1,6 @@
 import { makeBooms } from './booms.js'
+import { makeWonders } from './wonders.js'
+import { inRealm } from './realm-place.js'
 import { aim } from './ray.js'
 import { blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
@@ -104,7 +106,7 @@ export function makeBlast (world, sound = () => {}) {
     liquids.columnReady(x,z,pond,lava,river)
     fire.columnReady(x,z,game.now ?? now)
   }
-  const detonations = [], booms = makeBooms()
+  const detonations = [], booms = makeBooms(), wonders = makeWonders()
   // Only the host changes terrain and fuses. Peers replay the local
   // effects, skipping blast damage for the player who already took the fall.
   function detonate (p, now, radius = blastRadius, hurt = true, style) {
@@ -114,9 +116,27 @@ export function makeBlast (world, sound = () => {}) {
     burst(p, now, true)
     if (game.mining && distance(p, game.mining.p) <= radius) game.mining = null
   }
+  // Beyond the lakes a blast is a wonder: no crater, no fire and nobody hurt.
+  // Creatures close by float off in a daze, and TNT there sets off its neighbors.
+  function wonder (p,now,radius,kind = 'grand') {
+    show(p,radius,now,kind)
+    game.coop?.wonder?.([...p,radius],kind)
+    if (!game.guest) mobs.charm(p,radius+1,now)
+  }
+  function show (p,radius,now,kind) {
+    const came = wonders.add([p[0]+.5,p[1],p[2]+.5],radius,now,kind)
+    sound(came==='fizzle' ? 'fizzle' : 'wonder')
+  }
   // `style` is what a shot blew up with: fire, rock or ice. A fall and TNT burn.
   function explode (p, now, radius, impact = false, guest, style) {
     const center = p.map(Math.round)
+    if (inRealm(p[0])) {
+      for (const other of charges) if (other.due>now && distance(p,other.p)<=radius+1) {
+        stores?.consume(other)
+        other.due = Math.min(other.due,now+500+Math.random()*700)
+      }
+      return wonder(center,now,radius)
+    }
     const edit = [...center,radius]
     if (impact) edit.push('impact')
     if (guest!==undefined) edit.push(guest)
@@ -137,7 +157,7 @@ export function makeBlast (world, sound = () => {}) {
     }
   }
   const pendingMines = new Map()
-  const game = { booms, stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
+  const game = { booms, wonders, wonder, show, stairAt:world.solid.step, piles:[], confirmMine, apply, burst, explode, detonate, columnReady, gear, mobs, liquids, flames: fire.flames, drops, charges, debris, fragments, scatter, loaded: world.loaded, target: null, mining: null, update, rebuild,
     // A guest asks the host to change the world. Everyone else changes it here.
     get guest () { return !!this.coop && !this.coop.hosting },
     // One figure for the fire of a comet fall or of fast flight.
@@ -153,6 +173,7 @@ export function makeBlast (world, sound = () => {}) {
     pendingMines.clear()
     detonations.length = 0
     booms.reset()
+    wonders.reset()
     interacting = false
     mobs.reset()
     fire.reset()
@@ -281,7 +302,13 @@ export function makeBlast (world, sound = () => {}) {
       const blocks = Math.round(landing.fall), radius = Math.max(landing.crash ? 2 : 0,craterRadius(blocks))
       if (world.loaded(p[0],p[2])) {
         if (radius) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius})
-        if (!gear.has('comet')) mobs.hurtPlayer(now, Math.min(landing.thrown ? 1 : Infinity,fallDamage(blocks)), 'fall')
+        // The ground beyond the lakes catches whoever falls, and throws them back up.
+        const caught = inRealm(p[0])
+        if (caught && radius && !landing.crash && feet) {
+          gear.pull = [feet[0],feet[1]+5,feet[2],.5]
+          game.soft = now+1500
+        }
+        if (!caught && !gear.has('comet')) mobs.hurtPlayer(now, Math.min(landing.thrown ? 1 : Infinity,fallDamage(blocks)), 'fall')
         // Flying into anything at comet speed does the same as falling on it.
         // Shockwaves start above the protected bottom layer. Even if a
         // shield absorbs the damage, a hard landing still blasts the ground.
@@ -310,6 +337,7 @@ export function makeBlast (world, sound = () => {}) {
     while (fragments.length && now - fragments[0].born > 1400) fragments.shift()
     while (debris.length && now - debris[0].born > 1100) debris.shift()
     booms.update(now)
+    wonders.update(now)
     if (!game.guest) {
       // Advance all crates before testing blast distances, regardless of list order.
       for (const charge of charges) advance(charge, now)

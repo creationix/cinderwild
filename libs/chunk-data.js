@@ -199,7 +199,7 @@ export default function terrain (seed, open = false) {
     if (caves && entranceDistance(caves,x,z)<10) return
     const site = landmark(x,z)
     const gap = site.type>=3 ? 21 : site.build ? 11 : 9
-    if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant?4:0)) return
+    if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant || lands && every[n].spread ? 4 : 0)) return
     if (Math.hypot(x-15,z-22)<10 || lane(x,z)) return
     if (ponds.some(p => shaped ? pondAt(p,x,z)<p.size+2.5 : Math.hypot(x-p.x,z-p.z)<10)) return
     if (r && r.s<(r.soft ? 2 : 3)) return

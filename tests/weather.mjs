@@ -134,17 +134,14 @@ function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
 }
 const slope = (x,z) => Math.max(3,Math.min(23,12-Math.floor(x/3)))
 
-// Streams run down a hillside, each cell level with or below the last.
+// Rain makes no real water on a hillside. See tests/puddles.mjs.
 let t = stage(slope,'rain')
 t.run(20)
-const rain = () => [...t.game.liquids.cells.values()].filter(c=>c.rain)
-assert.ok(rain().length>60,'streams '+t.weather.streams.length+' '+rain().length)
-assert.ok(rain().length<=800 && rain().every(c=>!c.source && Number.isFinite(c.level)))
-assert.equal([...t.game.liquids.cells.values()].filter(c=>!c.rain).length,0,'streams never flood')
+assert.equal(t.game.liquids.cells.size,0)
 // Nothing spawned and the ground is untouched.
 assert.equal(t.game.mobs.animals.length,0)
 
-// Rain puts out a burning tree but not lava. Its stream turns lava to stone.
+// Rain puts out a burning tree but not lava. Running water turns lava to stone.
 t = stage(slope,'rain')
 for (let y=13;y<17;y++) t.set(-3,y,6,blocks.oakLog)
 t.set(-3,17,6,blocks.leaves)
@@ -175,8 +172,6 @@ t.run(1)
 t.game.apply('fire',[4,8,4],[4,9,4])
 t.run(1.2)
 assert.equal(t.game.flames.size,1)
-// Flat ground makes no streams.
-assert.equal(t.weather.streams.length,0)
 
 // On a mountain the ground turns to snow and ponds to ice.
 t = stage(()=>snowLine+4,'rain',{top:blocks.stone})
@@ -283,7 +278,8 @@ for (const [forced,animals,monsters] of [[undefined,true,false],['rain',false,fa
 t = stage(()=>8,'tornado',{live:true,survival:false})
 for (let x=-40;x<=40;x+=3) for (let z=-40;z<=40;z+=3) if (Math.hypot(x,z)>6) for (let y=8;y<12;y++) t.set(x,y,z,blocks.oakLog)
 const blasts = [], explode = t.game.explode
-t.game.explode = (p,at,r,...more) => { blasts.push({p,r,near:Math.hypot(p[0]-t.feet[0],p[2]-t.feet[2]),off:Math.hypot(p[0]-t.weather.twister.p[0],p[2]-t.weather.twister.p[2])}); explode(p,at,r,...more) }
+// The tornado's wreckage explodes as well, in its own style.
+t.game.explode = (p,at,r,...more) => { if (more.at(-1)==='fire') blasts.push({p,r,near:Math.hypot(p[0]-t.feet[0],p[2]-t.feet[2]),off:Math.hypot(p[0]-t.weather.twister.p[0],p[2]-t.weather.twister.p[2])}); explode(p,at,r,...more) }
 let fires = 0
 t.run(25,()=>{ if (blasts.length) fires = Math.max(fires,t.game.flames.size) })
 assert.ok(blasts.length>=4 && blasts.length<=13,blasts.length+' blasts')
@@ -355,7 +351,7 @@ assert.ok(t.heard[1]===0 && t.weather.green<.01)
 t = stage(()=>8,'storm',{live:true})
 t.feet[0] = t.eye[0] = realmX+.5
 t.run(30)
-assert.equal(t.weather.bolts.length+t.weather.streams.length,0)
+assert.equal(t.weather.bolts.length+t.game.puddles.columns.size,0)
 
 // A guest changes nothing and follows the host's tornado.
 t = stage(slope,undefined)
@@ -403,6 +399,73 @@ assert.equal(makeForecast('a','storm').alert(8),undefined)
   assert.equal(t.game.liquids.get(5,y,5)?.type,'water')
   t.run(36)
   assert.equal(t.at(5,y,5),blocks.ice.index,'it comes back')
+}
+
+// Weather is local. A front fades out smoothly at its edge, neighbors have
+// weather of their own, and everybody works out the same.
+{
+  const f = makeForecast('craft'), g = makeForecast('craft')
+  let wet = 0, apart = 0, step = 0, asked = 0
+  for (let h=0;h<28*24;h+=1.3) for (const x of [0,900,-2400]) {
+    const a = f.at(h,x,300), b = f.at(h,x+3000,300)
+    assert.deepEqual(a,g.at(h,x,300))
+    asked++
+    if (a.power>.5) { wet++; if (b.power<.1) apart++ }
+    step = Math.max(step,Math.abs(a.power-f.at(h,x+2,300).power))
+  }
+  assert.ok(wet>asked*.03 && wet<asked*.3,'wet '+wet+' of '+asked)
+  assert.ok(apart>wet*.6 && step<.05,'soft edges '+step)
+  // From outside, a storm shows on its side of the sky.
+  const s = makeForecast('craft','storm',[0,0]), far = s.distant(8,350,0)
+  assert.ok(far && far[0]<-.9 && far[3]>.5,String(far))
+  assert.equal(s.at(8,100,0).power,1)
+  assert.equal(s.at(8,350,0).power,f.at(8,350,0).power)
+}
+// Fly far from a tornado and the sky clears. Come back and it is still there.
+{
+  t = stage(()=>8,undefined,{live:true,survival:false})
+  t.run(.1)
+  t.weather.set('tornado',0)
+  t.run(12)
+  const w = t.weather
+  assert.ok(w.twister && w.green>.8 && w.gloom>.9 && w.shared().over.join()==='1,1',[w.green,w.gloom,w.shared().over].join())
+  // Every sign goes with a funnel in sight, over loaded ground or not.
+  w.twister.p[0] = 150
+  t.run(3)
+  assert.ok(w.twister && w.green>.5 && t.heard[1]>0 && /1[4-7]0 blocks/.test(w.alert.text),w.alert?.text)
+  t.game.viewYaw = -Math.PI/2
+  assert.match(w.alert.text,/↑/,'facing it')
+  t.game.viewYaw = 0
+  assert.match(w.alert.text,/→/)
+  const f = makeForecast('test')
+  let dry = 420
+  while ([.4,.8,1.2].some(h=>f.at(h,dry,0).power)) dry += 20
+  t.feet[0] = t.eye[0] = dry
+  t.run(20)
+  assert.ok(w.power===0 && w.gloom===0 && w.green<.05 && !w.alert && w.kind==='clear',[w.power,w.gloom,w.green,w.kind].join())
+  assert.ok(t.heard[0]===0 && t.heard[1]===0,'quiet')
+  assert.equal(w.choice,'natural')
+  assert.equal(w.calmAt([dry,8,0]),false)
+  t.feet[0] = t.eye[0] = .5
+  t.run(6)
+  assert.ok(w.gloom>.9 && w.choice==='tornado',w.gloom+w.choice)
+}
+// One player can stand in rain while another has sun. Fire tells them apart.
+{
+  t = stage(()=>8,undefined,{survival:false})
+  t.run(.1)
+  const w = t.weather
+  w.receive({weather:'rain',over:[-280,0]})
+  t.run(.1)
+  assert.ok(w.wetAt(-60,0) && !w.wetAt(60,0))
+  for (const x of [-60,60]) { t.set(x,8,0,blocks.oakLog); t.game.apply('fire',[x,8,0],[x,9,0]) }
+  t.game.coop = {hosting:true,players:new Map([['g',{survival:false,feet:[-60,8,4],eye:[-60,9,4]}]])}
+  t.run(1.2)
+  assert.equal([...t.game.flames.values()].map(f=>f.p[0]).join(),'60')
+  assert.equal(w.power,0,'dry for the host')
+  w.receive({weather:'rain',over:['x',0]})
+  t.run(.1)
+  assert.ok(w.wetAt(60,0),'an older host names no place')
 }
 
 // Creative sets the weather. A choice waits a moment, so passing one by is

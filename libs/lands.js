@@ -24,14 +24,14 @@ export const lands = [
       const n = clamp((simplex2(X/120,Z/120)+.38*simplex2(X/41,Z/41)+.55)/1.3)*4, k = Math.floor(n)
       return 8+9*(k+smooth((n-k-.76)/.24))+simplex2(X/17,Z/17)
     } },
-  { id:'steppe', name:'The golden steppe', icon:'🌾', wet:.45, bog:0, bank:30, woods:[-.19,.05], bloom:.03, top:t.goldGrass, under:t.dirt, deep:t.stone, dry:true,
+  { id:'steppe', name:'The golden steppe', icon:'🌾', wet:.45, bog:0, bank:30, woods:[-.19,.05], bloom:.03, top:t.goldGrass, under:t.dirt, deep:t.stone, dry:true, spread:true,
     height:(X,Z) => 10+3*simplex2(X/150,Z/150)+1.2*simplex2(X/33,Z/33)+15*smooth((simplex2(X/48,Z/48+7)-.8)/.1) },
   { id:'pillars', name:'The standing stones', icon:'🗿', wet:1, bog:.5, bank:8, woods:[.12,.3], bloom:.1, top:t.grass, under:t.limestone, deep:t.limestone, tall:62,
     height (X,Z) {
       const p = simplex2(X/29,Z/29)+.2*simplex2(X/9,Z/9)
       return 8+2*simplex2(X/50,Z/50)+(27+13*simplex2(X/90,Z/90))*smooth((p-.42)/.17)
     } },
-  { id:'blossom', name:'The blossom hills', icon:'🌸', wet:1, bog:0, bank:26, woods:[.07,.25], bloom:.3, top:t.grass, under:t.dirt, deep:t.stone, tall:30,
+  { id:'blossom', name:'The blossom hills', icon:'🌸', wet:1, bog:0, bank:26, woods:[.07,.25], bloom:.3, top:t.grass, under:t.dirt, deep:t.stone, tall:30, spread:true,
     height:(X,Z) => 12+6*simplex2(X/75,Z/75)+1.5*simplex2(X/25,Z/25) },
   { id:'snows', name:'The white reach', icon:'❄️', wet:.8, bog:0, bank:20, woods:[.12,.35], bloom:0, top:t.snow, under:t.stone, deep:t.stone, tall:32, cold:true,
     height (X,Z) {

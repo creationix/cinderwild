@@ -6,6 +6,7 @@ import { volleyView, boxesPerShot } from './volley-view.js'
 import { shotLimit } from './volley.js'
 import { fireflies, motes } from './volley-view.js'
 import { weatherView, weatherBoxes } from './weather-view.js'
+import { wonderView, wonderBoxes } from './wonders.js'
 import { attacks } from './combat.js'
 import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
@@ -91,7 +92,7 @@ void main() { color = rgb; }`
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['turn',4]],
-    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
+    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + Math.max(weatherBoxes,wonderBoxes) + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s
@@ -537,6 +538,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       s = 0
       volleyView(box,game.volley,game.now)
       if (game.weather && !sky?.realm) weatherView(box,game.weather,eyePos,game.now)
+      if (game.wonders && sky?.realm) wonderView(box,game.wonders,eyePos,game.now)
       if (game.dream && sky?.night && !sky.gloom) fireflies(box,eyePos,now,sky.realm,game.dream.lakes(Math.floor(eyePos[0]),Math.floor(eyePos[2])))
     }
     const talking=game.town?.chat.current?.actor
@@ -563,6 +565,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       if (!m.dead && m.frozen > game.now) for (let i=0;i<4;i++) {
         const a = i*Math.PI/2+.7, h = m.height*(.45+.13*(i%3))
         box(Math.cos(a)*m.r*1.15,h*.5,Math.sin(a)*m.r*1.15,.3,-h,.3,i%2 ? 0xa8ecff : 0xe6fbff,a,.12)
+      }
+      if (!m.dead && m.floating > game.now) for (let i=0;i<4;i++) {
+        const a = i*Math.PI/2+game.now*.004, h = m.height*.5+Math.sin(game.now*.003+i*2)*m.height*.35
+        box(Math.cos(a)*(m.r+.35),h,Math.sin(a)*(m.r+.35),.1,-.1,.1,[0x7dffe0,0xc79bff,0xffe98a,0xff8fc8][i],a,a)
       }
       const wave = Math.sin(m.stride) * Math.min(1, m.speed * 1.5)
       if (m.hostile) {

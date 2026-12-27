@@ -62,5 +62,6 @@
   "in-snows": {"seed": "valley", "layout": "4", "hour": 15.5, "feet": [-108, 13, -978], "camera": {"at": [-103.5, 17, -972.5], "yaw": 39, "pitch": -7}},
   "over-blossom": {"seed": "valley", "layout": "4", "hour": 15.5, "feet": [0, 58, 1050], "flying": true, "camera": {"at": [7, 64, 1059], "yaw": 38, "pitch": -24}},
   "in-blossom": {"seed": "valley", "layout": "4", "hour": 15.5, "feet": [-24, 10, 1048], "camera": {"at": [-19.5, 14, 1053.5], "yaw": 39, "pitch": -7}},
-  "volcano": {"seed": "valley", "layout": "4", "hour": 18.3, "feet": [836, 24, 144], "flying": true, "camera": {"at": [842, 28, 151], "yaw": 42, "pitch": 6}}
+  "volcano": {"seed": "valley", "layout": "4", "hour": 18.3, "feet": [836, 24, 144], "flying": true, "camera": {"at": [842, 28, 151], "yaw": 42, "pitch": 6}},
+  "forest-aloft": {"seed": "valley", "layout": "2", "hour": 15.5, "feet": [0, 58, 0], "flying": true, "camera": {"at": [7, 64, 9], "yaw": 38, "pitch": -45}}
 }

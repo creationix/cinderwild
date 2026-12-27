@@ -16,7 +16,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks) {
       const x=a+Math.floor(random(i,k,821)*60)-30
       const z=b+Math.floor(random(i,k,822)*60)-30
       const s=landmark(x,z), ground=height(x,z)
-      const pond = pondsNear(x-8,z-8).some(p=>Math.hypot(p.x-x,p.z-z)<18) || banks(x,z,14)
+      const pond = pondsNear(x-8,z-8).some(p=>Math.hypot(p.x-x,p.z-z)<18) || banks(x,z,9)
       const slope = Math.max(...[[10,0],[-10,0],[0,10],[0,-10]].map(([a,b])=>Math.abs(height(x+a,z+b)-ground)))
       const score = (pond ? -200 : 0) - slope*.6 + (i===3 ? ground : i===0 ? woodland(x,z)*20-ground*.3 : -ground) -
         (Math.hypot(s.x-x,s.z-z)<24 ? 100 : 0)

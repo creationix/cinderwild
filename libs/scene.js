@@ -190,8 +190,9 @@ export default async function makeScene (gl, observer) {
   return {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
-      weather.sense(coop?.hostHour ?? day.time ?? 0,now)
+      weather.sense(coop?.hostHour ?? day.time ?? 0,now,eye)
       day.update(now, coop?.hostHour, inRealm(eye[0]) && gen.realm.biome(eye[0],eye[2]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green)
+      day.ahead = weather.ahead
       if (observer) {
         quest.observe(now)
         day.restored=quest.chapter()===5

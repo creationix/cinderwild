@@ -3,6 +3,7 @@ import { blocks, foliage } from './blocks.js'
 import { editable, floorY, ceiling } from './height.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
+import { inRealm } from './realm-place.js'
 
 // Shots in flight. The device that fired one decides where it lands and asks
 // the host to change the world there, so a slow connection never moves a hit.
@@ -26,7 +27,7 @@ function ball ([x,y,z],r,visit) {
 
 export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt,apply,sound }) {
   const shots = []
-  let ready = 0, feet, eye
+  let ready = 0, told = 0, feet, eye
   const solid = (x,y,z) => occupied(x,y,z)
   solid.step = world.solid.step
   // Ice shots stop on the surface of water and lava instead of the bottom.
@@ -38,9 +39,11 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     if (!spell) return
     if (shots.length>=shotLimit) shots.shift()
     const shot = { spell,mine,p:[...origin],v:direction.map(n=>n*spell.speed),gone:0,trail:[],time:game.now ?? 0,seed:Math.random()*9 }
+    // Beyond the lakes only the bow does its job. The rest cast harmless magic.
+    shot.dream = spell.does!=='pierce' && inRealm(origin[0])
     shots.push(shot)
     if (mine) game.coop?.shot?.(id,shot.p,[...direction])
-    sound(spell.sound)
+    sound(shot.dream ? 'cast' : spell.sound)
     return shot
   }
 
@@ -63,8 +66,11 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         way = line.map(n=>n/length)
       }
     }
-    launch(spell.id,origin,way,true)
-    gear.wear(now)
+    if (launch(spell.id,origin,way,true)?.dream) {
+      // Nothing is used up by what doesn't work.
+      if (!(now<told)) gear.notice('Magic has its own way here · Nothing explodes',now)
+      told = now+60000
+    } else gear.wear(now)
   }
 
   function seek (shot) {
@@ -85,18 +91,28 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     for (let i=0;i<3;i++) shot.v[i] *= size
   }
 
+  // It swims along in slow curves, the same ones on every device.
+  function wander ({ v,gone }) {
+    const turn = Math.cos(gone*.42)*.028, [x,,z] = v
+    v[0] = x*Math.cos(turn)+z*Math.sin(turn)
+    v[2] = z*Math.cos(turn)-x*Math.sin(turn)
+    v[1] += Math.cos(gone*.6)*.09
+  }
   function advance (shot,now) {
     const { spell,p,v } = shot
     // A hidden tab resumes the flight instead of finishing it in one frame.
     shot.time = Math.max(shot.time,now-250)
     while (!shot.done && shot.time+tick*1000<=now) {
       shot.time += tick*1000
-      if (spell.seek) seek(shot)
-      v[1] -= spell.drop*tick
+      if (shot.dream) wander(shot)
+      else {
+        if (spell.seek) seek(shot)
+        v[1] -= spell.drop*tick
+      }
       const speed = Math.hypot(...v), length = speed*tick
       const way = v.map(n=>n/speed)
       if (!world.loaded(Math.floor(p[0]),Math.floor(p[2]))) { shot.done = now; return }
-      const hit = aim(p,way,spell.wet ? surface : solid,length)
+      const hit = aim(p,way,spell.wet || shot.dream ? surface : solid,length)
       const body = mobs.target(p,way,hit,length,.2,m=>m.hostile)
       const boss = shot.mine && guardian(shot,now)
       shot.trail.unshift([...p])
@@ -105,7 +121,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         for (let i=0;i<3;i++) p[i] += way[i]*body.limit
         land(shot,p.map(Math.floor),p.map(Math.floor),body.nearest,now)
       } else if (boss) land(shot,p.map(Math.floor),p.map(Math.floor),null,now)
-      else if (hit && spell.does==='drill') {
+      else if (hit && spell.does==='drill' && !shot.dream) {
         // It keeps going, cutting the tunnel as it passes.
         shot.bored ??= shot.gone
         if (shot.mine) cast({id:spell.id,p:hit.p,near:hit.near})
@@ -114,10 +130,13 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       if (shot.done) return
       for (let i=0;i<3;i++) p[i] += way[i]*length
       shot.gone += length
-      if (spell.hot && liquids.get(...p.map(Math.floor))?.type==='water') {
+      if (spell.hot && !shot.dream && liquids.get(...p.map(Math.floor))?.type==='water') {
         sound('fire')
         shot.done = now
-      } else if (shot.gone>=spell.range) shot.done = now
+      } else if (shot.gone>=(shot.dream ? 30 : spell.range)) {
+        if (shot.dream) land(shot,p.map(Math.floor),p.map(Math.floor),null,now)
+        shot.done = now
+      }
     }
   }
 
@@ -135,6 +154,12 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   function land (shot,p,near,m,now) {
     const { spell } = shot
     shot.done = now
+    if (shot.dream) {
+      game.show?.(near,1.6+(spell.r || 1)*.45,now)
+      if (spell.does==='gust') leap(shot.p,spell.r)
+      if (shot.mine) cast({id:spell.id,p,near,home:m?.home})
+      return
+    }
     sound(spell.does==='frost' || spell.does==='ice' ? 'frost' : spell.does==='water' || spell.does==='lava' ? 'pour' : 'smack')
     if (spell.does==='gust') leap(shot.p,spell.r)
     if (!shot.mine) return
@@ -218,6 +243,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   function strike ({id,p,near,home},owner) {
     const spell = launcher(id), now = game.now
     if (!spell) return
+    if (spell.does!=='pierce' && inRealm(p[0])) return void mobs.charm(near,2.5+(spell.r || 1)*.4,now)
     const m = home!==undefined && mobs.animals.find(a=>a.home===home && a.hostile && !a.dead)
     if (m) {
       mobs.wound(m,spell.hit,now,owner)
