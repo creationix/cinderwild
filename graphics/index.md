@@ -9,8 +9,6 @@ Imagine diving into this valley. The fox looks up as you pass. Your scarf whips 
 
 ![Title art of Pip flying over a river valley, trailing fire beneath an aurora](../landing/title-comet.webp)
 
-![Title art of Pip holding a flame beside the fox, with a waterfall and a distant comet](../landing/title-flame.webp)
-
 **The goal is to take both title pictures as screenshots inside Cinderwild.** Leave off the lettering, hide the controls and capture a frame. Then turn the controls back on and keep playing.
 
 ## What the game already gets right
@@ -22,7 +20,9 @@ Imagine diving into this valley. The fox looks up as you pass. Your scarf whips 
 
 Pip's teal hood, the fox's white muzzle and those little square flowers already look at home in the artwork. Look past the tower, though, and the landscape quickly disappears into peach mist. In the title picture you can trace the river through several layers of hills. That view is the hardest part of the plan.
 
-The flame picture asks a different question. Can a tiny flame make the fox feel close, even with a thunderstorm rolling in across the valley?
+The second picture asks a different question. Can a tiny flame make the fox feel close, even with a thunderstorm rolling in across the valley?
+
+![Title art of Pip holding a flame beside the fox, with a waterfall and a distant comet](../landing/title-flame.webp)
 
 ## 1. Get one evening right
 
