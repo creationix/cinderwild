@@ -15,6 +15,8 @@ export function wakeHeat (speed) {
   const excess = speed-26
   return excess>0 ? .08+.92*excess/(excess+60) : 0
 }
+// Meeting anything faster than a plain boost is a crash, however it happens.
+export const crashSpeed = 26
 const jumpSpeed = 9.2 // About 1.28 blocks high and 0.56 seconds airborne.
 
 // Blocks per second at full stick deflection. XR physical travel stays 1:1.
@@ -24,23 +26,52 @@ export function moveSpeed (flying, fast, sneak, xr = false) {
   return xr ? (fast ? 7 : 3) : (fast ? 10.5 : 5.5)
 }
 
-// Creative flight gathers speed while it holds a course, so the high sky
-// isn't a long wait. Nothing for the first second, then 6 blocks a second
-// more each second, up to 48 more. Steering keeps it. Letting go or
-// doubling back sheds it within a second.
+// Flight has momentum. Creative flight also gathers speed while it holds a
+// course, so the high sky isn't a long wait. Nothing for the first second,
+// then 6 blocks a second more each second, up to 48 more. A turn bends the
+// way the player is going and keeps most of the speed. Letting go coasts.
 export const cruiseLimit = 48
+// Blocks a second gained or lost each second: coasting while fast, stopping
+// from a plain pace, turning, and pushing back against the motion.
+const coasting = 18, stopping = 70, turning = 110, braking = 45
 export function cruise () {
   let held = 0, extra = 0
-  const last = [0,0,0]
-  // heading: the way the player is flying, or nothing when they aren't.
-  return (seconds, heading) => {
-    const l = heading ? Math.hypot(heading[0],heading[1],heading[2]) : 0
-    const steady = l>.5 && (heading[0]*last[0]+heading[1]*last[1]+heading[2]*last[2])/l>.9
-    held = steady ? held+seconds : 0
-    for (let i=0;i<3;i++) last[i] = l>.5 ? heading[i]/l : 0
-    extra = held>1 ? Math.min(cruiseLimit,extra+6*seconds) : Math.max(0,extra-60*seconds)
-    return extra
+  const v = [0,0,0]
+  const length = () => Math.hypot(...v)
+  // `heading` is the way the stick points, no longer than one, or nothing.
+  // `base` is the plain pace, and `gathers` says whether more may build up.
+  function step (seconds, heading, base, gathers) {
+    const speed = length(), push = heading ? Math.min(1,Math.hypot(...heading)) : 0
+    // How far the motion agrees with the stick, from -1 to 1.
+    const along = push && speed>.5 ? (v[0]*heading[0]+v[1]*heading[1]+v[2]*heading[2])/(push*speed) : 1
+    held = gathers && push>.5 && along>.5 ? held+seconds : 0
+    extra = gathers ? Math.min(extra,Math.max(0,speed-base)) : 0
+    if (held>1) extra = Math.min(cruiseLimit,extra+6*seconds)
+    const goal = push>.05 ? base*push+(push>.5 && along>-.2 ? extra : 0) : 0
+    const change = v.map((n,k) => (goal ? heading[k]/push*goal : 0)-n)
+    const gap = Math.hypot(...change)
+    if (!gap) return v
+    // Up to a plain pace the stick answers at once, for careful building.
+    const fast = speed>base+.5
+    const rate = !fast ? goal ? Infinity : stopping : !goal || (along>.98 && goal<speed) ? coasting : along<-.2 ? braking : turning
+    const part = Math.min(1,rate*seconds/gap)
+    for (let k=0;k<3;k++) v[k] += change[k]*part
+    // Turning bends the motion. It costs some speed, but not the whole cut
+    // across the corner.
+    const now = length()
+    if (fast && goal && along>-.2 && now>0 && now<speed) {
+      const keep = now+(Math.min(speed,Math.max(goal,now))-now)*.8
+      for (let k=0;k<3;k++) v[k] *= keep/now
+    }
+    return v
   }
+  step.velocity = v
+  // Something stood in the way on these axes. A crash takes most of the rest.
+  step.stop = (hit, crash) => {
+    for (let k=0;k<3;k++) v[k] *= hit[k] ? 0 : crash ? .3 : 1
+    if (crash) held = extra = 0
+  }
+  return step
 }
 
 export function overlapsPlayer (x, y, z, feet, eye) {
@@ -94,6 +125,9 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
   const low = [-radius, 0, -radius]
   const high = [radius, 1.62 + headroom, radius]
   const sweep = makeSweep(solid, feet, low, high)
+  // The axes that something blocked in the last move, and the block it was.
+  const hit = [0,0,0]
+  let at, flung = false
   let velocity = initialVelocity
   let grace = 0
   let buffered = 0
@@ -153,6 +187,7 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       else {
         if (t[1]) velocity=t[1]
         t[1]=0
+        flung=true
         dx+=t[0]*seconds
         dz+=t[2]*seconds
       }
@@ -188,6 +223,15 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
     const steps = Math.max(1, Math.ceil(seconds * 90), Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 4))
     let landing
     const dt = seconds / steps
+    hit.fill(0)
+    // Speed straight into the surface is what counts, so a graze is harmless.
+    const meet = (axis, speed) => {
+      hit[axis] = 1
+      at = sweep.hit.slice()
+      const fall = speed*speed/(2*gravity)
+      if (speed>crashSpeed && !(landing?.fall>=fall)) landing = { fall, crash:true, thrown:flung, p:at, wetCheck:feet.slice() }
+      if (speed>crashSpeed && gear?.toss) gear.toss = null
+    }
     for (let i = 0; i < steps; i++) {
       // Accept a tap just before landing or within 70 ms of leaving a ledge.
       if (buffered > 0 && (grace > 0 || (velocity <= 0 && sweep(1, -0.0001) === 0))) {
@@ -200,9 +244,13 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       const guard = sneak && velocity <= 0 && sweep(1, -0.0001) === 0
       const oldX = feet[0], oldZ = feet[2]
       const canStep = flight === null && !sneak && velocity === 0
-      feet[0] += walk(0, dx / steps, canStep, hop)
+      const goX = walk(0, dx / steps, canStep, hop)
+      if (Math.abs(goX-dx/steps)>epsilon) meet(0,Math.abs(dx)/seconds)
+      feet[0] += goX
       if (guard && sweep(1, -0.0001) !== 0) feet[0] = oldX
-      feet[2] += walk(2, dz / steps, canStep, hop)
+      const goZ = walk(2, dz / steps, canStep, hop)
+      if (Math.abs(goZ-dz/steps)>epsilon) meet(2,Math.abs(dz)/seconds)
+      feet[2] += goZ
       if (guard && sweep(1, -0.0001) !== 0) feet[2] = oldZ
       const previous = velocity
       if (flight === null) {
@@ -223,15 +271,19 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
         const speed2 = Math.min(velocity*velocity, previous*previous - 2*gravity*dy)
         const fall = speed2 / (2*gravity)
         if (!swimming && fall >= 3.5) {
-          landing = { fall, p: sweep.hit.slice(), wetCheck: feet.slice() }
+          landing = { fall, thrown:flung, p: sweep.hit.slice(), wetCheck: feet.slice() }
         }
+        flung = false
       }
-      if (dy !== requested) velocity = 0
+      if (dy !== requested) {
+        if (flight !== null || requested>0) meet(1,Math.abs(requested)/dt)
+        velocity = 0
+      }
     }
     eye[0] = feet[0]
     eye[1] = feet[1] + high[1] - headroom
     eye[2] = feet[2]
     return landing
   }
-  return { eye, feet, move, queueJump, get velocity () { return velocity }, get comet () { return cometHeat(velocity) } }
+  return { eye, feet, move, queueJump, hit, get hitAt () { return at }, get velocity () { return velocity }, get comet () { return cometHeat(velocity) } }
 }

@@ -274,13 +274,14 @@ export function makeBlast (world, sound = () => {}) {
     volley.update(now,feet,eye)
     if (landing && !(now<game.soft) && !mobs.stats.respawn && !liquids.underwater(landing.wetCheck)) {
       const { p } = landing
-      const blocks = Math.round(landing.fall)
+      const blocks = Math.round(landing.fall), radius = Math.max(landing.crash ? 2 : 0,craterRadius(blocks))
       if (world.loaded(p[0],p[2])) {
-        if (blocks>=craterFall) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius:craterRadius(blocks)})
-        if (!gear.has('comet')) mobs.hurtPlayer(now, fallDamage(blocks), 'fall')
+        if (radius) game.quest?.event('impact',{x:p[0],y:p[1],z:p[2],radius})
+        if (!gear.has('comet')) mobs.hurtPlayer(now, Math.min(landing.thrown ? 1 : Infinity,fallDamage(blocks)), 'fall')
+        // Flying into anything at comet speed does the same as falling on it.
         // Shockwaves start above the protected bottom layer. Even if a
         // shield absorbs the damage, a hard landing still blasts the ground.
-        if (blocks >= craterFall) command('impact',[p[0],Math.max(floorY+1,p[1]),p[2]],craterRadius(blocks))
+        if (radius) command('impact',[p[0],Math.max(floorY+1,p[1]),p[2]],radius)
       }
     }
     if (input?.drop) {

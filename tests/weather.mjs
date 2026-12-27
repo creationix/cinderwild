@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { makeForecast } from '../libs/forecast.js'
-import { makeWeather, snowLine } from '../libs/weather.js'
+import { makeWeather, snowLine, throwOut, throwUp } from '../libs/weather.js'
 import { weatherView, weatherBoxes } from '../libs/weather-view.js'
-import { makeBlast } from '../libs/blast.js'
+import { makeBlast, craterFall } from '../libs/blast.js'
 import { makePlayer } from '../libs/player.js'
 import { makeDay } from '../libs/day.js'
 import { blocks } from '../libs/blocks.js'
@@ -274,12 +274,23 @@ assert.ok(fires>0,'fires')
 
 // A thrown body: up from ten blocks or so, over in an arc, then a normal fall.
 {
-  const gear = { toss:[20,20,0] }, body = makePlayer((x,y)=>y<8,0,17,0)
+  const gear = { toss:[throwOut,throwUp,0] }, body = makePlayer((x,y)=>y<8,0,17,0)
   let top = 0, landing
   for (let i=0;i<300 && !landing;i++) { landing = body.move(1/60,0,0,false,null,1.62,false,undefined,false,false,gear); top = Math.max(top,body.feet[1]) }
-  assert.ok(top>22 && body.feet[0]>25 && body.feet[0]<45,[top,body.feet[0]].join())
-  assert.ok(landing.fall>13 && landing.fall<18,'hurts, no crater '+landing.fall)
+  assert.ok(top>30 && body.feet[0]>90 && body.feet[0]<130,[top,body.feet[0]].join())
+  assert.ok(landing.thrown && landing.fall>craterFall && landing.fall<32,'a small crater '+landing.fall)
   assert.equal(gear.toss,null)
+  // The next fall is an ordinary one.
+  body.feet[1] = 20
+  landing = undefined
+  for (let i=0;i<300 && !landing;i++) landing = body.move(1/60,0,0,false,null,1.62,false,undefined,false,false,gear)
+  assert.equal(landing.thrown,false)
+  // A wall in the way is a crash, and ends it.
+  const wall = makePlayer((x,y)=>y<8 || x>30,0,17,0)
+  gear.toss = [throwOut,throwUp,0]
+  landing = undefined
+  for (let i=0;i<300 && !landing;i++) landing = wall.move(1/60,0,0,false,null,1.62,false,undefined,false,false,gear)
+  assert.ok(landing.crash && landing.thrown && !gear.toss)
   // Flying off ends the throw.
   gear.toss = [20,20,0]
   body.move(1/60,0,0,false,0,1.62,false,undefined,false,false,gear)

@@ -90,7 +90,7 @@ makeScene(gl).then(scene => {
     camera.blur()
   }
   const survival = () => !!scene.blast.gear.survival
-  const gather = cruise()
+  const course = cruise()
   const canFly = () => scene.blast.gear.flight
   function toggleFlight () {
     flying = scene.blast.gear.toggleFlight(flying,scene.blast.now)
@@ -288,12 +288,19 @@ makeScene(gl).then(scene => {
     } else if (!sprinting && !sprintLabel.hidden) sprintLabel.hidden = true
     if (l > 1) vec3.scale(T, T, 1 / l)
     vec3.rotateY(T, T, [0, 0, 0], ry)
-    const dist = -delta / 1000 * (moveSpeed(flying,fast,sneak) + gather(delta / 1000, flying && !survival() ? T : null))
+    const seconds = delta / 1000
+    // Flight carries its momentum, and stepping out of it falls onward. T points backward.
+    const v = flying ? course(seconds, [-T[0],-T[1],-T[2]], moveSpeed(true,fast,sneak), !survival()) : course(seconds, null, 0)
+    const walk = flying ? 0 : -moveSpeed(false,fast,sneak)
     const stats = scene.blast.mobs.stats
     const swimUp = !!stats?.swimming && !!(move.Space || pad.lift > 0)
     const [fromX,fromY,fromZ] = player.feet
-    const landing = player.move(delta / 1000, T[0] * dist, T[2] * dist, swimUp, flying ? T[1] * dist : null,
+    const landing = player.move(seconds, (T[0] * walk + v[0]) * seconds, (T[2] * walk + v[2]) * seconds, swimUp, flying ? v[1] * seconds : null,
       sneak ? 1.32 : 1.62, sneak, stats?.current, stats?.swimming, autoJump, scene.blast.gear, !!(move.Space || pad.lift>0))
+
+    if (!flying && (player.velocity === 0 || stats?.swimming)) v.fill(0)
+    // Ground that hasn't loaded yet blocks the way without a crash.
+    if (player.hit.includes(1) && scene.blast.loaded(player.hitAt[0],player.hitAt[2])) course.stop(player.hit, landing?.crash)
 
     quat.identity(Q)
     quat.rotateY(Q, Q, ry)
@@ -317,6 +324,7 @@ makeScene(gl).then(scene => {
     if (scene.update(player.eye, player.feet, action, playTime, yaw, undefined, landing, null, ry, rx)) {
       face = facing()
       player = spawn()
+      v.fill(0)
       position = player.eye
       flying = !survival()
       move.rotateY = 37
