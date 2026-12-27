@@ -28,6 +28,7 @@ const frag = `#version 300 es
   uniform vec3 wake;
   uniform float gleam;
   uniform float drift;
+  uniform float shafts;
   ${mist}
 
   float spot (vec2 p) {
@@ -104,7 +105,8 @@ const frag = `#version 300 es
       sky += vec3(1.,.72,.25)*.33*pow(alignment,55.);
       float disc = smoothstep(.9977,.9981,alignment)*rim;
       sky = mix(sky, vec3(1.,.99,.78), disc);
-      shine = disc*.42*(1.-gloom);
+      // Light shafts start from a wider patch of bright sky.
+      shine = max(disc*.42,shafts*.16*pow(alignment,260.))*(1.-gloom);
     }
     // Now and then a shooting star, bright at the head.
     if (meteor.w > 0.) {
@@ -164,11 +166,13 @@ const frag = `#version 300 es
  * @param {WebGL2RenderingContext} gl
  */
 export default async function makeSky (gl, url) {
-  const { program, uniforms } = createProgram(gl, vert,
-    graphics().clouds ? frag.replace('#version 300 es','#version 300 es\n#define CLOUDS') : frag)
+  // Built when first needed, since most players only ever see one of them.
+  const kinds = {}
+  const sky = clouds => kinds[clouds] ??= createProgram(gl, vert,
+    clouds ? frag.replace('#version 300 es','#version 300 es\n#define CLOUDS') : frag)
   const cubemap = createCubeMap(gl, await loadImage(url))
   // One shooting star every nine seconds, somewhere new each time.
-  function shoot (time) {
+  function shoot (uniforms, time) {
     const n = Math.floor(time/9), age = time%9/.8
     if (age>=1) return gl.uniform4f(uniforms.meteor,0,0,0,0)
     const around = n*2.4, high = .45+.3*Math.sin(n*5.1), way = n%2 ? 1 : -1
@@ -179,7 +183,8 @@ export default async function makeSky (gl, url) {
     gl.uniform4f(uniforms.meteor,...at(age),Math.sin(Math.PI*age))
     gl.uniform3f(uniforms.wake,...at(age-.32))
   }
-  function draw (viewProjection, { sun, fog, ember, restored, moonAt, gloom = 0, gleam = 0 }, still) {
+  function draw (viewProjection, { sun, fog, ember, restored, moonAt, gloom = 0, gleam = 0, shafts = 0 }, still) {
+    const { program, uniforms } = sky(graphics().clouds)
     gl.useProgram(program)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubemap)
@@ -196,11 +201,12 @@ export default async function makeSky (gl, url) {
     const light = Math.min(1,Math.max(0,(sun[1]+.26)/.52))
     gl.uniform1f(uniforms.blaze, restored ? 1-.54*light : .62*Math.max(0,1-1.6*light))
     gl.uniform1f(uniforms.aurora, performance.now()*.0004)
-    shoot(still ? 8 : performance.now()*.001)
+    gl.uniform1f(uniforms.shafts,shafts)
+    shoot(uniforms,still ? 8 : performance.now()*.001)
     gl.drawArrays(gl.TRIANGLES, 0, 36)
   }
   function dispose () {
-    gl.deleteProgram(program)
+    for (const { program } of Object.values(kinds)) gl.deleteProgram(program)
     gl.deleteTexture(cubemap)
   }
   return { draw, dispose }

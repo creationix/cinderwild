@@ -16,6 +16,7 @@ import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept
 import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
 
+import { graphics } from './graphics.js'
 const noFires = new Float32Array(16)
 const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, glass:0xbceffe, cloth:0xecc376 }
 
@@ -59,7 +60,7 @@ void main() { color = rgb; }`
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['turn',4]],
-    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*2 + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
+    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + weatherBoxes + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s
@@ -341,8 +342,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       // Never across the pilot's own view.
       if (x*x+y*y+z*z<20) continue
       const spread = .5+2.1*age*(.5+heat), t = age*emberLife/1000
-      for (let i=0;i<2;i++) {
-        const a = seed*2.4+i*3.3, size = (i ? .13 : .3)*(1-age)*(.6+.7*heat)*(seed%5 ? 1 : 1.5)
+      for (let i=0;i<graphics().embers;i++) {
+        const a = seed*2.4+i*3.3, size = (i ? i>1 ? .09 : .13 : .3)*(1-age)*(.6+.7*heat)*(seed%5 ? 1 : 1.5)
         box(Math.cos(a)*spread,Math.sin(a*1.7)*spread*.6-1.1*t*t,Math.sin(a)*spread,size,-size,size,
           age<.3 ? 0xffd75a : age<.6 ? 0xff8a1e : 0xe8401a,a+t*3,a+t*4)
       }

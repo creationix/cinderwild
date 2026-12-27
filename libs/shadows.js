@@ -74,13 +74,14 @@ export function makeShadows (gl) {
     // XR sets the viewport for each eye directly after this shared pass.
     if (!framebuffer) gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)
   }
-  function bind (u,eye) {
+  function bind (u,eye,level) {
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D,depth)
     gl.uniform1i(u.sunDepth,2)
     gl.uniformMatrix4fv(u.sunVP,false,vp)
     gl.uniform3f(u.relativeEye,eye[0]-origin[0],eye[1]-origin[1],eye[2]-origin[2])
-    gl.uniform1f(u.shadowStrength,strength)
+    gl.uniform1f(u.shadowStrength,level || xr ? strength : 0)
+    gl.uniform1f(u.softness,level ? (level>1 ? 1.25 : .8)/size : 0)
     gl.activeTexture(gl.TEXTURE0)
   }
   function dispose () {

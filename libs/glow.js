@@ -35,6 +35,20 @@ void main () {
     color += texture(image,uv+texel*way*.5)/6. + texture(image,uv+texel*vec2(i<2 ? way.x : 0.,i<2 ? 0. : way.x))/12.;
   }
 }`
+// Light spreads from the sun past whatever stands in front of it.
+const shaft = head+`
+uniform vec3 source;
+void main () {
+  vec2 step = (source.xy-uv)/28.*.9, at = uv+step*fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5);
+  vec3 sum = vec3(0.);
+  float weight = 1.;
+  for (int i=0;i<28;i++) {
+    sum += texture(image,at).rgb*weight;
+    weight *= .965;
+    at += step;
+  }
+  color = vec4(sum*vec3(1.,.80,.58)*source.z*.085,1.);
+}`
 const finish = head+`
 uniform sampler2D soft;
 void main () {
@@ -51,11 +65,11 @@ void main () {
 const steps = 4
 
 export function makeGlow (gl) {
-  const programs = [pick,shrink,grow,finish].map(f => createProgram(gl,vertex,f))
-  const [first,down,up,last] = programs
+  const programs = [pick,shrink,grow,finish,shaft].map(f => createProgram(gl,vertex,f))
+  const [first,down,up,last,rays] = programs
   gl.useProgram(last.program)
   gl.uniform1i(last.uniforms.soft,1)
-  let width = 0, height = 0, scene, chain = []
+  let width = 0, height = 0, scene, chain = [], beam
   function target (w,h) {
     const texture = gl.createTexture(), framebuffer = gl.createFramebuffer()
     gl.bindTexture(gl.TEXTURE_2D,texture)
@@ -67,7 +81,7 @@ export function makeGlow (gl) {
     return { texture,framebuffer,w,h }
   }
   function clear () {
-    for (const t of scene ? [scene,...chain] : []) {
+    for (const t of scene ? [scene,beam,...chain] : []) {
       gl.deleteTexture(t.texture)
       gl.deleteFramebuffer(t.framebuffer)
     }
@@ -77,6 +91,7 @@ export function makeGlow (gl) {
     width = gl.drawingBufferWidth
     height = gl.drawingBufferHeight
     scene = target(width,height)
+    beam = target(Math.max(1,width>>2),Math.max(1,height>>2))
     chain = Array.from({length:steps},(_,i) => target(Math.max(1,width>>(i+2)),Math.max(1,height>>(i+2))))
   }
   function pass ({ program,uniforms },from,to,size = from) {
@@ -87,7 +102,15 @@ export function makeGlow (gl) {
     if (uniforms.texel) gl.uniform2f(uniforms.texel,1/size.w,1/size.h)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  function draw () {
+  // Where the sun is on the screen, and how strongly it streams from there.
+  function source (vp,{ sun,ember,gloom = 0 }) {
+    const at = i => vp[i]*sun[0]+vp[i+4]*sun[1]+vp[i+8]*sun[2], w = at(3)
+    if (w<=.05 || sun[1]<-.02) return
+    const x = at(0)/w, y = at(1)/w, edge = Math.max(Math.abs(x),Math.abs(y))
+    const power = Math.min(1,Math.max(0,(1.5-edge)*2))*(1-gloom)*(.35+.65*Math.min(1,ember[0]*1.8))
+    return power>.01 && [x*.5+.5,y*.5+.5,power]
+  }
+  function draw (vp,day) {
     if (width!==gl.drawingBufferWidth || height!==gl.drawingBufferHeight) resize()
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null)
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,scene.framebuffer)
@@ -96,10 +119,17 @@ export function makeGlow (gl) {
     gl.activeTexture(gl.TEXTURE0)
     pass(first,scene,chain[0])
     for (let i=1;i<steps;i++) pass(down,chain[i-1],chain[i])
+    const from = vp && source(vp,day)
+    if (from) {
+      gl.useProgram(rays.program)
+      gl.uniform3fv(rays.uniforms.source,from)
+      pass(rays,chain[0],beam)
+    }
     // Add each wider blur to the one before it on the way back up.
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE,gl.ONE)
     for (let i=steps-1;i;i--) pass(up,chain[i],chain[i-1])
+    if (from) pass(up,beam,chain[0])
     gl.disable(gl.BLEND)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D,chain[0].texture)

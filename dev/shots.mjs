@@ -28,7 +28,7 @@ const hooks = [
       mat4.fromQuat(V,Q)
       position = cam.at
     }\n`],
-  [/eyePos: position(, screen: true)? }\)/,(m,screen='') => `eyePos: position${screen}, hideHud: true })`]
+  [/eyePos: position(, screen: true)?(, hideHud: photo)? }\)/,(m,screen='') => `eyePos: position${screen}, hideHud: true })`]
 ]
 let failed = false
 async function take (name) {

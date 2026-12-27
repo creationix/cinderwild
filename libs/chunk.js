@@ -58,6 +58,7 @@ const frag = `#version 300 es
   uniform highp mat4 sunVP;
   uniform highp vec3 relativeEye;
   uniform float shadowStrength;
+  uniform float softness;
 #endif
   uniform vec3 light1Pos;
   uniform vec3 light2Pos;
@@ -97,6 +98,10 @@ const frag = `#version 300 es
       float edge = max(abs(sc.x-.5),abs(sc.y-.5));
       if (edge<.5 && sc.z>0. && sc.z<1.) {
         float visibility = texture(sunDepth,vec3(sc.xy,sc.z-.00018));
+        if (softness>0.) {
+          for (int i=0;i<4;i++) visibility += texture(sunDepth,vec3(sc.xy+vec2(i&1,i>>1)*softness*2.-softness,sc.z-.00022));
+          visibility *= .2;
+        }
         shade = (1.-visibility)*shadowStrength*(1.-smoothstep(.39,.50,edge));
       }
     }
@@ -141,7 +146,7 @@ const frag = `#version 300 es
 const img = loadImage('../imgs/minecraft-block-textures.webp')
 
 export default async function makeWorld (gl, seed, open = false) {
-  const shadows = makeShadows(gl)
+  const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
   const source = shadows ? frag.replace('#version 300 es','#version 300 es\n#define SHADOWS') : frag
   const { program, attributes, uniforms } = createProgram(gl, vert, source)
   const blocks = createArrayTexture(gl, 16, 16, 32, await img)
@@ -173,11 +178,22 @@ export default async function makeWorld (gl, seed, open = false) {
     column.occupancy[word(slot)] |= bit(slot)
   }
   const fields = makeFlowers(gl,columns)
-  const reach = graphics().far, far = reach ? makeFar(gl,{ seed,open },reach) : null
+  let far, reach = 0
+  // The setting can change at any time. Columns changed while there was no
+  // horizon are remembered as they unload after it returns.
+  function setReach () {
+    if (reach===graphics().far) return
+    reach = graphics().far
+    fields.refresh()
+    if (!reach) { far?.dispose(); far = null }
+    else if (far) far.reach = reach
+    else far = makeFar(gl,{ seed,open },reach)
+  }
   // The haze draws back as distant ground arrives, never all at once.
   // A jump to another place closes it at once, before any gap can show.
   let horizon = 68, seen = [0,0], looked = 0
   function lookOut (eye) {
+    setReach()
     far?.update(eye)
     const now = performance.now(), dt = Math.min(.1,(now-looked)/1000)
     const goal = Math.max(radius*16-12,(far?.extent ?? 0)-24)
@@ -343,7 +359,7 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.uniform3fv(uniforms.light1Pos, light1Pos)
     gl.uniform3fv(uniforms.light2Pos, light2Pos)
     gl.uniform3fv(uniforms.tint, tint)
-    shadows?.bind(uniforms,eyePos)
+    shadows?.bind(uniforms,eyePos,graphics().shadows)
     terrain(viewProjection,eyePos,attributes.data,uniforms.offset)
     far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
@@ -370,6 +386,8 @@ export default async function makeWorld (gl, seed, open = false) {
   }
 
   function cast (now,day,body,framebuffer,mobs) {
+    // Headsets keep the small shadows they have always had.
+    if (!graphics().shadows && !xr) return
     shadows.update(now,day,body,framebuffer,terrain,mobs)
   }
 

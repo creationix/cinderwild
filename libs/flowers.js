@@ -69,12 +69,13 @@ void main () {
 export function makeFlowers (gl, columns) {
   const { program, attributes, uniforms } = createProgram(gl,vertex,fragment)
   const batch = instances(gl,attributes,[['flower',4]],14336)
-  const { data } = batch, { plants } = graphics()
+  const { data } = batch
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   let dirty = true, count = 0
   function draw (vp, eye, sky, horizon, cx, cz) {
     if (dirty) {
       dirty = false
+      const { plants } = graphics()
       count = 0
       const left = cx*16, back = cz*16
       for (const column of columns.values()) {

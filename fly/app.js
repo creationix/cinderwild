@@ -5,6 +5,7 @@ import { touchControls } from './touch.js'
 import { makeGamepad } from './gamepad.js'
 import { makePlayer, moveSpeed, cruise, wakeHeat } from '../libs/player.js'
 import makeScene from '../libs/scene.js'
+import { graphics, nextGraphics } from '../libs/graphics.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import * as vec3 from '../vendor/gl-matrix-3.3.0/vec3.js'
 import * as quat from '../vendor/gl-matrix-3.3.0/quat.js'
@@ -152,6 +153,11 @@ makeScene(gl).then(scene => {
       fullscreen.click()
       return
     }
+    if (evt.code === 'F1') {
+      evt.preventDefault()
+      if (!evt.repeat) setPhoto(!photo)
+      return
+    }
     if (evt.code === 'F5' || evt.code === 'KeyV') {
       evt.preventDefault()
       if (!evt.repeat) switchView()
@@ -207,6 +213,22 @@ makeScene(gl).then(scene => {
     showJumpSetting()
   }
   showJumpSetting()
+  const look = document.getElementById('graphics'), pause = document.getElementById('pause')
+  function showGraphics () {
+    const { level,automatic } = graphics(), name = level[0].toUpperCase()+level.slice(1)
+    look.textContent = 'Graphics · '+(automatic ? 'Automatic ('+name+')' : name)
+  }
+  look.onclick = () => { nextGraphics(); showGraphics() }
+  pause.addEventListener('toggle',showGraphics)
+  showGraphics()
+  // Clear the screen for a picture. F1 or Pause brings the controls back.
+  let photo = false
+  function setPhoto (on) {
+    photo = on
+    document.body.classList.toggle('photo',on)
+  }
+  document.getElementById('photo').onclick = () => { setPhoto(true); document.getElementById('resume').click() }
+  pause.addEventListener('toggle',e => { if (e.newState==='open') setPhoto(false) })
 
   window.addEventListener('blur', releaseKeys)
 
@@ -309,7 +331,7 @@ makeScene(gl).then(scene => {
       scene.feedback.update(playTime, player.eye, pad.pad)
       scene.feedback.shake(V)
     }
-    scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position, screen: true })
+    scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position, screen: true, hideHud: photo })
     updateWhenIdle()
 
     window.requestAnimationFrame(render)

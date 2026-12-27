@@ -100,5 +100,5 @@ export function makeFar (gl,{ seed,open },reach) {
     worker.terminate()
     for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
   }
-  return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent } }
+  return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent }, set reach (n) { reach = n } }
 }

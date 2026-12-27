@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chosen, levels } from '../libs/graphics.js'
+import { chosen, levels, graphics, nextGraphics, makePace, stepDown } from '../libs/graphics.js'
 import { makeDay, dayLength } from '../libs/day.js'
 
 const desktop = { tv:false, xr:false, cores:12, memory:16 }
@@ -14,6 +14,30 @@ assert.equal(chosen(null,'cinematic',{ ...desktop, tv:true }),'cinematic')
 assert.equal(chosen('classic','cinematic',desktop),'classic')
 assert.equal(chosen('nonsense','nonsense',desktop),'beautiful')
 assert.equal(levels.classic.glow,false)
+
+// The menu goes round, saves the choice, and forgets it on Automatic.
+const store = {}
+globalThis.localStorage = { getItem:k => store[k] ?? null,setItem:(k,v) => { store[k] = v },removeItem:k => { delete store[k] } }
+globalThis.location = { search:'',pathname:'/fly/' }
+globalThis.document = { body:{ classList:{ contains:() => false } } }
+Object.defineProperty(globalThis,'navigator',{ value:{ hardwareConcurrency:12 },configurable:true })
+assert.equal(graphics().automatic,true)
+stepDown()
+assert.equal(graphics().level,'classic')
+assert.deepEqual(store,{})
+assert.deepEqual([1,2,3].map(() => nextGraphics().level),['classic','beautiful','cinematic'])
+assert.equal(store['craft.graphics'],'cinematic')
+// A player's own choice stays, however slow it is.
+stepDown()
+assert.equal(graphics().level,'cinematic')
+assert.equal(nextGraphics().automatic,true)
+assert.equal(graphics().level,'beautiful')
+assert.deepEqual(store,{})
+const run = (ms,seconds) => { const pace = makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
+assert.equal(run(16,60),0)
+assert.equal(run(40,8),0)
+assert.ok(run(40,12)>=1)
+assert.equal(run(400,60),0)
 
 // The air stays in range all day, and mist gathers around sunset.
 const day = makeDay(0), damp = []

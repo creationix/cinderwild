@@ -25,9 +25,12 @@ the view instead, and pushing against a screen edge keeps turning.
 
 ## Graphics
 
-`libs/graphics.js` has three levels: Classic, Beautiful and Cinematic. A TV or a
-device with four cores or less starts on Classic, the rest on Beautiful.
-`?graphics=classic` picks one for a visit. Every outdoor shader fades color
+`libs/graphics.js` has three levels: Classic, Beautiful and Cinematic. A TV, a
+headset or a device with four cores or less starts on Classic, the rest on
+Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one
+for a visit. On Automatic, two slow stretches in a row step down a level until
+the next visit. Hide controls (F1) clears the screen for a picture.
+Every outdoor shader fades color
 through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam.
 Shaders mark what shines in alpha while `gleam` is on. `libs/glow.js` blurs only
 that, before the controls are drawn, so snow and pale fur never bloom.
@@ -46,7 +49,8 @@ their shape after they unload. Grass, moss and leafy tips come from the seed in
 New and rebuilt worlds use layout 3, with rivers, falls and higher peaks. The
 layout is saved per seed (`libs/world-seed.js`), so every older world keeps its
 ground exactly. `node dev/flight.mjs <preview> <folder>` flies out and back,
-and reports frame times, memory and any ground left uncovered.
+and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`
+draws the VR page through a stand-in headset, one eye on each half.
 
 `dev/scenes.json` keeps each comparison view's seed, spot, camera, hour and
 weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
