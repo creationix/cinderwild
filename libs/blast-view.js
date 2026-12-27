@@ -26,6 +26,9 @@ void main() {
   face = gl_VertexID / 6;
   float side = (face & 1) == 0 ? 1.0 : -1.0;
   vec3 v = cubeCorner(face, gl_VertexID % 6, uv);
+  // East and west faces come lying on their side. Stand their picture up,
+  // so flames rise and labels read.
+  if (face == 2 || face == 3) uv = vec2(.5-side*v.z, v.y+.5);
   light = face >= 4 ? (side > 0.0 ? 1.15 : 0.54) : face >= 2 ? 0.75 : 1.0;
   if (style.x == -1.0) v.y = v.y * 1.55 + 0.275;
   // Two boxes in local stair space share the terrain's uphill rotation.

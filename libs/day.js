@@ -53,7 +53,7 @@ export function makeDay (start = 8) {
     const warm = realm ? 0 : dusk*(1-gloom)
     ember.set([.54*warm,.25*warm,-.29*light*warm])
     if (!realm) {
-      const grey = [.29-.09*green,.24+.22*green,.45-.23*green], bolt = [.80,.66,.94], cast = [.8,1.06,.76]
+      const grey = [.29-.07*green,.24+.16*green,.45-.21*green], bolt = [.80,.66,.94], cast = [.86,1.03,.81]
       for (let i=0;i<3;i++) {
         tint[i] = tint[i]*(1-.5*gloom)*(1+(cast[i]-1)*green)+.56*bolt[i]*flash
         fog[i] += ((.03+(i===1 ? .05*green : 0)+grey[i]*light)-fog[i])*gloom*.9
