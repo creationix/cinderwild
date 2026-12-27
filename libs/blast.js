@@ -145,7 +145,9 @@ export function makeBlast (world, sound = () => {}) {
     if (!impact) game.quest?.event('boom')
     world.edits.push(edit)
     if (guest!==undefined) world.publish?.()
-    splash.blast(center,radius,liquids.blast(center,radius),now)
+    const hit = liquids.blast(center,radius)
+    splash.blast(center,radius,hit,now)
+    if (radius>2 && hit.molten>2) spit(center,Math.min(5,hit.molten),now)
     game.town?.disaster(center,radius)
     game.town?.homes.blast(center,radius)
     game.regrow?.blast(center,radius,now)
@@ -158,6 +160,26 @@ export function makeBlast (world, sound = () => {}) {
       other.due = Math.min(other.due,now+1200)
       if (!other.anchored && gap<=radius) launch(other,p,gap,radius,now,world.solid)
     }
+  }
+  // A blast in lava throws it about, and one in a volcano wakes it.
+  function spit ([x,y,z],count,now) {
+    while (count--) game.volley.toss([x+.5,y+1.5,z+.5],.35)
+    game.volcano?.struck(x,z,now)
+  }
+  // Steam rises where water meets lava, and lifts whoever stands in it.
+  let nextPuff = 0
+  function billow (now,feet) {
+    const { steam } = liquids.lava
+    for (const s of steam) {
+      if (s.at) continue
+      s.at = now
+      if (now<nextPuff) continue
+      nextPuff = now+350
+      booms.add(s.p,1.3,now,'steam')
+      sound('steam')
+    }
+    while (steam.length && now-steam[0].at>1200) steam.shift()
+    if (feet && mobs.stats.current && steam.some(({p:[x,y,z]})=>Math.hypot(feet[0]-x-.5,feet[2]-z-.5)<1.6 && feet[1]>y-1 && feet[1]<y+6)) mobs.stats.current[1] += 13
   }
   // TNT that touches nothing solid, not even through its neighbors, falls.
   function loosen (now) {
@@ -404,6 +426,8 @@ export function makeBlast (world, sound = () => {}) {
     detonations.length = 0
     if (feet && eye && !mobs.stats.respawn &&
         liquids.contact(mobs.stats, feet, .28, eye[1]-feet[1]+.16, now, fire) && !gear.has('fire')) mobs.hurtPlayer(now, 1, 'burn')
+    billow(now,feet)
+    gear.mired = !!feet && !mobs.stats.respawn && mobs.stats.mired
     if (gear.has('fire')) mobs.stats.burning=0
     if (feet && eye) {
       const stats = mobs.stats

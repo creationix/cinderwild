@@ -30,7 +30,16 @@ export function makeFire (world, charges, sound, liquids) {
   }
   let nextTick = 0
 
+  function fuse (charge,now) {
+    charge.due = now + 1200
+    sound('fuse')
+  }
   function ignite (x, y, z, now, face) {
+    // Lava on its way past lights a crate, even if it doesn't stay.
+    if (charges.length && liquids?.hot(x,y,z)) {
+      const charge = charges.find(q => q.due===Infinity && !q.sweep && q.p[0]===x && q.p[1]===y && q.p[2]===z)
+      if (charge) fuse(charge,now)
+    }
     if (liquids && world.melt && editable(y) && world.loaded(x,z)) {
       const kind = world.kindAt(x,y,z)
       if (kind === blocks.snow.index || kind === blocks.ice.index) {
@@ -151,10 +160,7 @@ export function makeFire (world, charges, sound, liquids) {
       if (charge.due !== Infinity) continue
       const [x, y, z] = charge.p
       if (!world.loaded(x,z)) continue
-      if (liquids?.hot(x,y,z) || steps.some(([a,b,c]) => flames.get(key(x+a,y+b,z+c))?.surface === null)) {
-        charge.due = now + 1200
-        sound('fuse')
-      }
+      if (liquids?.hot(x,y,z) || steps.some(([a,b,c]) => flames.get(key(x+a,y+b,z+c))?.surface === null)) fuse(charge,now)
     }
   }
   return { flames, touches, ignite, update, blast, douse, remove, columnReady, reset }

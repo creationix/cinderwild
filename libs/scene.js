@@ -23,6 +23,7 @@ import { makeCombatView } from './hud.js'
 import { dreams } from './dream.js'
 import { inRealm } from './realm-place.js'
 import { makeWeather } from './weather.js'
+import { makeVolcano } from './volcano.js'
 import { makeRegrow } from './regrow.js'
 import { makeTopple } from './topple.js'
 import { kinds as forecasts } from './forecast.js'
@@ -69,6 +70,7 @@ export default async function makeScene (gl, observer) {
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{land:gen.land,sound:audio?.play,ambience:audio?.ambience,
     forced:forecasts.find(k=>k===params.get('weather') && (!coop || coop.hosting))})
+  const volcano=blast.volcano=makeVolcano(blast,world,gen.volcano,audio?.play)
   const regrow=blast.regrow=makeRegrow(blast,world), topple=makeTopple(blast,world)
   const still=matchMedia('(prefers-reduced-motion: reduce)')
   let state, warned = false
@@ -224,6 +226,7 @@ export default async function makeScene (gl, observer) {
         town.reset()
         town.save()
         weather.reset()
+        volcano.reset()
         regrow.reset()
         topple.reset()
         blast.rebuild()
@@ -246,6 +249,7 @@ export default async function makeScene (gl, observer) {
       blast.update(now, action, feet, eye, landing)
       if (landed && !blast.coop?.waiting) {
         weather.update(now,feet)
+        volcano.update(now,coop?.hostHour ?? day.time ?? 0,feet)
         regrow.update(now)
         topple.update(now,feet)
       }

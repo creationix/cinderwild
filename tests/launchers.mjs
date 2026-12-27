@@ -110,7 +110,7 @@ assert.equal(count(s,glass),1)
 s = after('bow')
 assert.equal(s.world.edits.length,0,'an arrow does nothing to rock')
 s = after('lavastaff')
-assert.ok([...s.game.liquids.cells.values()].some(c=>c.type==='lava' && c.source))
+assert.ok([...s.game.liquids.cells.values()].reduce((n,c)=>n+(c.type==='lava' ? c.level : 0),0)>16,'three blocks of lava')
 s = after('waterstaff')
 const wet = [...s.game.liquids.cells.values()].reduce((n,c)=>n+(c.type==='water' ? c.level : 0),0)
 assert.ok(wet>12 && wet<=24,'three blocks of water, a little of it dried')
@@ -131,7 +131,7 @@ assert.ok(s.world.edits.some(e=>e[4]==='impact' && e[3]===8))
 s = arena(set=>{ for (let x=5;x<22;x++) for (let z=-4;z<5;z++) set(x,8,z,null) })
 for (let x=5;x<22;x++) for (let z=-4;z<5;z++) s.game.liquids.pour(x,8,z,z<0 ? 'lava' : 'water')
 shoot(s,'frost',[1,-.18,0])
-assert.ok(count(s,ice)>4 && [...s.world.edits].some(e=>e[4]===stone.index))
+assert.ok(count(s,ice)>4 && [...s.world.edits].some(e=>e[4]===blocks.basalt.index))
 
 // Monsters: a missile follows one, frost holds one still and disarms it.
 const monster = (p,extra) => ({hostile:true,type:'hopper',home:'m',hp:10,maxHP:10,p,x:p[0],z:p[2],r:.43,height:1.05,staggerReady:0,stunned:0,ready:0,

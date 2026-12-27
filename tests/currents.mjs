@@ -33,7 +33,7 @@ assert.deepEqual(stats.current,[0,0,0])
 for (const type of ['lava']) {
   game.rebuild()
   flow.pour(0,9,0,type)
-  for (let i = 0; i < 10; i++) game.update(i*400,null)
+  flow.lava.set(1,9,0,3)
   flow.contact(stats,[.5,9,.5],.28,1.8,4000)
   assert.deepEqual(stats.current,[0,0,0])
   flow.contact(stats,[1.5,9,.5],.28,1.8,4000)

@@ -80,6 +80,8 @@ void main() {
     swell = lift(cell.xyz+p);
     p.y = max(.03,lip+swell);
   }
+  // Lava heaves slowly.
+  if (upper && shape.z < 0. && lip < .97) p.y += .045*sin((cell.x+origin.x+p.x)*.9+time*.7)*sin((cell.z+origin.y+p.z)*.8-time*.5);
   vec3 rel = cell.xyz - eye + p;
   way = rel;
   gl_Position = (shape.z<0.)==molten ? vp * vec4(rel, 1.0) : vec4(2.,2.,2.,1.);
@@ -110,6 +112,29 @@ float grain (vec2 p) {
   f = f*f*(3.-2.*f);
   vec4 n = fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec2(1.,57.)))*43758.5453);
   return mix(mix(n.x,n.y,f.x),mix(n.z,n.w,f.x),f.y);
+}
+// Plates of dark crust drift apart over what still glows, like the skin on a
+// lake of lava. Hot lava is nearly all glow. Fresh rock is nearly all crust.
+vec4 melt (vec2 p, float heat, bool side) {
+  float t = time*.10;
+  p = side ? vec2(p.x*1.5,p.y*.55+time*.22) : p*.85+vec2(t*.5,t*.32);
+  p += .35*vec2(grain(p*1.7+t),grain(p*1.7+9.-t));
+  vec2 i = floor(p), f = p-i;
+  float one = 9., two = 9., tone = 0.;
+  for (int a=-1;a<=1;a++) for (int b=-1;b<=1;b++) {
+    vec2 n = vec2(a,b), h = fract(sin(vec2(dot(i+n,vec2(127.1,311.7)),dot(i+n,vec2(269.5,183.3))))*43758.5453);
+    vec2 at = n+.5+.38*sin(t*3.+6.28*h)-f;
+    float d = dot(at,at);
+    if (d < one) { two = one; one = d; tone = h.x; } else two = min(two,d);
+  }
+  float gap = sqrt(two)-sqrt(one), rough = grain(p*9.)*.6+grain(p*23.)*.4;
+  float wide = mix(.04,.42,heat*heat);
+  float crust = smoothstep(wide,wide+.16,gap+.10*(rough-.5))*(1.-smoothstep(.62,1.,heat)*.8);
+  float pulse = .5+.5*sin(time*.8+tone*6.28+p.x);
+  vec3 hot = mix(vec3(.93,.17,.02),vec3(1.,.66,.14),clamp(.30+.55*rough+.25*pulse+.3*heat-gap*1.2,0.,1.));
+  hot += vec3(.0,.22,.16)*smoothstep(.72,1.,rough+heat*.25);
+  vec3 cold = mix(vec3(.085,.055,.065),vec3(.23,.13,.12),rough*.7+tone*.3)+vec3(.34,.05,.0)*(1.-smoothstep(wide,wide+.45,gap));
+  return vec4(mix(hot,cold,crust),1.-crust);
 }
 void main() {
   if (kind > 8.) {
@@ -148,13 +173,17 @@ void main() {
     }
   }
 #endif
-  vec3 c = lava ? mix(vec3(.89, .13, .01), vec3(1., .54, .02), wave*.25+.5)
-                : mix(vec3(.015, .33, .81), vec3(.06, .79, 1.), wave*.2+.5);
-  if (wave > 1.55) c = lava ? vec3(1., .86, .19) : vec3(.55, .96, 1.);
+  vec3 c = mix(vec3(.015, .33, .81), vec3(.06, .79, 1.), wave*.2+.5);
+  float shine = 1.;
+  if (lava) {
+    vec4 m = melt(pixel,clamp((-kind-1.)/.75,0.,1.),shade < .9);
+    c = m.rgb;
+    shine = m.a;
+  } else if (wave > 1.55) c = vec3(.55, .96, 1.);
   vec2 d = abs(fract(pixel) - .5);
   bool lit = kind > 2.5 && !stream;
   bool rain = kind > 1.2 && kind < 1.8;
-  if (abs(kind) > 1. && !rain && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
+  if (kind > 1. && !rain && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
   float depth = length(way.xz);
   vec3 far = mist(way);
   if (!lava) c *= tint;
@@ -189,8 +218,8 @@ void main() {
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.
     float band = .5+.5*sin(pixel.x*.7 + pixel.y*.5 + time*.7 + wave*.4);
-    vec3 shine = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
-    c = mix(c, shine, glow);
+    vec3 lamp = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
+    c = mix(c, lamp, glow);
   }
   if (rain) {
     // Standing rain is thin: the ground shows through it, and its edge fades.
@@ -201,7 +230,7 @@ void main() {
     clear = kind < 1.5 ? .45*smoothstep(-.1,.1,edge) : (.30+clear*.45)*smoothstep(.02,.13,edge);
     if (clear < .01) discard;
   }
-  color = vec4(air(c*shade,way,way.y+eye.y), lava ? 1.-.5*gleam : lit ? mix(.68,.86,glow) : clear);
+  color = vec4(air(c*(lava ? mix(shade,1.,shine) : shade),way,way.y+eye.y), lava ? 1.-.5*gleam*shine : lit ? mix(.68,.86,glow) : clear);
 }`
 
 export function makeLiquidView (gl, game, world) {
@@ -266,7 +295,7 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = face+shore*8
       data[n++] = bottom
       data[n++] = top
-      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.type==='lava' && cell.source && !cell.natural ? 2 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
+      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.type==='lava' ? 1+(cell.heat ?? 2)*.125 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
       for (const h of rim) data[n++] = h
     }
     for (const cell of flow.cells.values()) {

@@ -192,6 +192,9 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
         dz+=t[2]*seconds
       }
     }
+    // Wading through lava is slow, and so is sinking into it or climbing out.
+    const mired = !!gear?.mired && flight===null && !swimming
+    if (mired) { dx *= .45; dz *= .45 }
     const hop = autoJump && !swimming && (dx || dz)
     if (current) {
       dx += current[0] * seconds
@@ -256,6 +259,7 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
       if (flight === null) {
         if (swimming && jump) velocity = Math.max(velocity - gravity*dt, 4.8)
         else if (swimming) velocity = Math.max(-2.4, velocity - gravity * dt)
+        else if (mired) velocity = jump ? Math.max(velocity - gravity*dt, 3.6) : Math.max(-1.3, velocity - gravity * dt)
         else velocity -= gravity * dt
         if (glide && gear?.has?.('glider')) velocity=Math.max(-4,velocity)
       }
@@ -270,7 +274,7 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
         // it as equivalent free-fall distance so thresholds are in blocks.
         const speed2 = Math.min(velocity*velocity, previous*previous - 2*gravity*dy)
         const fall = speed2 / (2*gravity)
-        if (!swimming && fall >= 3.5) {
+        if (!swimming && !mired && fall >= 3.5) {
           landing = { fall, thrown:flung, p: sweep.hit.slice(), wetCheck: feet.slice() }
         }
         flung = false

@@ -188,6 +188,12 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     game.soft = game.now+3000
   }
 
+  // Lava thrown up in some direction, all the way out of a volcano or, with
+  // less power, just out of a pool.
+  function toss (p,power) {
+    const a = Math.random()*Math.PI*2, up = 1.05+Math.random()*.35
+    launch(power<1 ? 'spatter' : 'bomb',p,[Math.sin(a)*Math.cos(up),Math.sin(up),Math.cos(a)*Math.cos(up)],true)
+  }
   function cast (order) {
     if (game.guest) game.coop.cast?.(order)
     else strike(order)
@@ -223,7 +229,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     ball(p,r,(x,y,z,d)=>{
       if (d<shell) return
       const wet = liquids.get(x,y,z)
-      if (wet) set(x,y,z,wet.type==='water' ? blocks.ice : blocks.stone)
+      if (wet) set(x,y,z,wet.type==='water' ? blocks.ice : blocks.basalt)
       else if (world.solid(x,y,z) && (shell || !surface(x,y+1,z)) && kindAt(x,y,z)!==blocks.ice.index) {
         set(x,y,z,shell && (x*7+y*3+z*5)%3 ? blocks.ice : blocks.snow)
       }
@@ -258,7 +264,8 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   function strike ({id,p,near,home},owner) {
     const spell = launcher(id), now = game.now
     if (!spell) return
-    game.town?.homes.deed(p,owner)
+    // Nobody is to blame for what a volcano throws.
+    game.town?.homes.deed(p,owner,spell.does==='bomb')
     if (spell.does!=='pierce' && inRealm(p[0])) return void mobs.charm(near,2.5+(spell.r || 1)*.4,now)
     const m = home!==undefined && mobs.animals.find(a=>a.home===home && a.hostile && !a.dead)
     if (m) {
@@ -289,8 +296,16 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         break
       case 'frost': chill(p,spell.r,0); break
       case 'lava': case 'water':
-        if (editable(near[1]) && world.loaded(near[0],near[2])) for (let i=spell.does==='water' ? 3 : 1;i--;) apply('pour',near,spell.does)
+        if (editable(near[1]) && world.loaded(near[0],near[2])) for (let i=3;i--;) apply('pour',near,spell.does)
         break
+      case 'bomb': {
+        // It digs itself in and leaves lava there. Into lava it only falls.
+        const wet = liquids.get(...near), lava = wet?.type==='lava' || liquids.get(...p)?.type==='lava'
+        if (spell.r && !lava) explode(center,now,spell.r,true,undefined,'fire')
+        if (!world.loaded(near[0],near[2]) || wet?.type==='water') { if (wet) liquids.lava.hiss(...near); break }
+        liquids.lava.add(...(spell.r && !lava ? center : near),spell.r ? 6 : 3)
+        break
+      }
       case 'mud':
         ball(near,spell.r,(x,y,z)=>{ if (!occupied(x,y,z)) set(x,y,z,blocks.dirt) })
         break
@@ -321,5 +336,5 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       else if (now-shot.done>fade) shots.splice(i,1)
     }
   }
-  return { shots,shoot,launch,strike,update,fade,set,clear,safe,tree, reset () { shots.length = 0; ready = 0 } }
+  return { toss, shots,shoot,launch,strike,update,fade,set,clear,safe,tree, reset () { shots.length = 0; ready = 0 } }
 }
