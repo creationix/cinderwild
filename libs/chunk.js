@@ -9,6 +9,7 @@ import { makeFar } from './far.js'
 import { waterLayer } from './tiles.js'
 import { soft, styled, paint } from './style.js'
 import { stride, pushScale } from './round.js'
+import { panes } from './mesh.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
 
 const sloping = ofKind(slopes)
@@ -158,6 +159,9 @@ const frag = `#version 300 es
   }
 
   void main(void) {
+    // A shader that may leave pixels out makes phones and tablets paint what's
+    // hidden behind other ground too, so only glass uses this one.
+#ifdef PANES
     if (glassEdges >= 0) {
       float edge = 1.0 / 16.0;
       bool left = uv.x < edge;
@@ -167,10 +171,11 @@ const frag = `#version 300 es
       bool keep = (left && (glassEdges & 1) == 0) || (right && (glassEdges & 2) == 0) || (low && (glassEdges & 4) == 0) || (high && (glassEdges & 8) == 0);
       if ((left || right || low || high) && !keep) discard;
     }
+#endif
     vec4 textureColor = texture(blocks, uv);
-    if (textureColor.a < 0.5) {
-      discard;
-    }
+#ifdef PANES
+    if (textureColor.a < 0.5) discard;
+#endif
 #ifdef ROUND
     vec3 normal = normalize(normal);
     // Stone breaks in facets. Turf, snow and leaves stay smooth.
@@ -279,8 +284,10 @@ const img = loadImage('../imgs/minecraft-block-textures.webp')
 export default async function makeWorld (gl, seed, open = false) {
   const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
   const source = shadows ? frag.replace('#version 300 es','#version 300 es\n#define SHADOWS') : frag
+  const define = word => styled(source).replace('#version 300 es','#version 300 es\n#define '+word)
   const { program, attributes, uniforms } = createProgram(gl, vert, styled(source))
-  const worn = soft && createProgram(gl,roundVert,styled(source).replace('#version 300 es','#version 300 es\n#define ROUND'))
+  const glass = createProgram(gl, vert, define('PANES'))
+  const worn = soft && createProgram(gl,roundVert,define('ROUND'))
   const blocks = createArrayTexture(gl, 16, 16, 32, await img)
   const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' })
   const range = viewDistance(document.body.classList.contains('tv') ? '5' : new URLSearchParams(location.search).get('view'),
@@ -430,7 +437,8 @@ export default async function makeWorld (gl, seed, open = false) {
         const buffer = gl.createBuffer()
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
         gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
-        return { buffer, count: vertices.length / 4 }
+        const count = vertices.length/4
+        return { buffer, count, solid:count-panes(vertices) }
       })
       // A worker reply may predate placements queued during its mesh job.
       for (const edit of edits) {
@@ -525,10 +533,12 @@ export default async function makeWorld (gl, seed, open = false) {
       rounded(viewProjection,eyePos,worn.attributes,worn.uniforms.offset)
     }
     ready({ program,uniforms })
-    terrain(viewProjection,eyePos,attributes.data,uniforms.offset,Infinity,true)
+    terrain(viewProjection,eyePos,attributes.data,uniforms.offset,Infinity,'solid')
     if (soft) gl.uniform1i(uniforms.facets,1)
     far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
     if (soft) gl.uniform1i(uniforms.facets,0)
+    ready(glass)
+    terrain(viewProjection,eyePos,glass.attributes.data,glass.uniforms.offset,Infinity,'glass')
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
@@ -561,30 +571,40 @@ export default async function makeWorld (gl, seed, open = false) {
     }
     for (const a of all) gl.disableVertexAttribArray(a)
   }
-  // `worn` leaves out what the rounded pass draws. Shadows still need it.
-  function terrain (viewProjection,eyePos,location,offsetLocation,reach=Infinity,worn=false) {
+  // `only` picks solid ground or glass, and leaves out what the rounded pass
+  // draws. Shadows need it all.
+  function terrain (viewProjection,eyePos,location,offsetLocation,reach=Infinity,only) {
     gl.enableVertexAttribArray(location)
-    for (const { x, z, parts, round, flat } of columns.values()) {
+    ordered.length = 0
+    for (const c of columns.values()) {
+      c.away = Math.hypot(c.x*16+8-eyePos[0],c.z*16+8-eyePos[2])
+      ordered.push(c)
+    }
+    ordered.sort((a,b) => a.away-b.away)
+    const level = Math.floor((eyePos[1]-floorY)/16)
+    for (const { x, z, parts, round, flat } of ordered) {
       offset[0] = x * 16 - eyePos[0]
       offset[2] = z * 16 - eyePos[2]
       if (Math.abs(offset[0]+8)>reach+8 || Math.abs(offset[2]+8)>reach+8) continue
-      if (worn && round && !shapes.cubes) {
+      if (only && round && !shapes.cubes) {
         offset[1] = floorY-eyePos[1]
-        if (!flat) continue
+        if (!flat || only==='solid') continue
         gl.uniform3fv(offsetLocation,offset)
         gl.bindBuffer(gl.ARRAY_BUFFER,flat.buffer)
         gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
         gl.drawArrays(gl.TRIANGLES,0,flat.count)
         continue
       }
-      for (let i = 0; i < parts.length; i++) {
-        const part = parts[i]
+      // The part level with the eye, then those above and below it in turn.
+      for (let k = 0; k <= 2*parts.length+2*Math.abs(level); k++) {
+        const i = level+(k&1 ? -(k+1)/2 : k/2), part = parts[i]
         offset[1] = floorY + i * 16 - eyePos[1]
-        if (!part || !visible(viewProjection, offset[0], offset[1], offset[2])) continue
+        if (!part || only==='glass' && part.solid===part.count || !visible(viewProjection, offset[0], offset[1], offset[2])) continue
         gl.uniform3fv(offsetLocation, offset)
         gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer)
         gl.vertexAttribPointer(location, 4, gl.FLOAT, false, 0, 0)
-        gl.drawArrays(gl.TRIANGLES, 0, part.count)
+        const from = only==='glass' ? part.solid : 0, count = (only==='solid' ? part.solid : part.count)-from
+        if (count) gl.drawArrays(gl.TRIANGLES, from, count)
       }
     }
     // Later draws without buffers share this vertex state.
@@ -604,6 +624,7 @@ export default async function makeWorld (gl, seed, open = false) {
     worker.terminate()
     for (const column of columns.values()) release(column)
     gl.deleteProgram(program)
+    gl.deleteProgram(glass.program)
     if (worn) gl.deleteProgram(worn.program)
     gl.deleteTexture(blocks)
   }

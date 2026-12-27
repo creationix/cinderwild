@@ -30,6 +30,7 @@ uniform mat4 vp;
 uniform vec3 tint;
 uniform float gleam;
 uniform float eyeY;
+uniform bool plain;
 ${air}
 in vec3 center;
 in vec3 size;
@@ -41,7 +42,7 @@ ${cubeCorner}
 vec3 turned (vec3 v) { return v+2.*cross(turn.xyz,cross(turn.xyz,v)+turn.w*v); }
 void main() {
 #ifdef SOFT
-  int face = gl_VertexID / 54;
+  int face = gl_VertexID / (plain ? 6 : 54);
 #else
   int face = gl_VertexID / 6;
 #endif
@@ -50,8 +51,7 @@ void main() {
 #ifdef SOFT
   // Three by three patches a side. The outer ones bend round the corners.
   int patchAt = (gl_VertexID%54)/6;
-  vec3 middle = cubeCorner(face,0,uv);
-  vec3 v = cubeCorner(face,gl_VertexID%6,uv);
+  vec3 v = cubeCorner(face,gl_VertexID%6,uv), middle = v;
   vec3 big = abs(size)*.5;
   float r = min(.085,min(big.x,min(big.y,big.z))*.62);
   vec2 step2 = uv+vec2(patchAt%3,patchAt/3);
@@ -62,6 +62,7 @@ void main() {
   vec3 grip = vec3(greaterThan(abs(t),vec3(.75)))*sign(t);
   vec3 soft = normalize(grip);
   v = sign(t)*(big-r)+soft*r;
+  if (plain) v = middle*2.*big;
   v = turned(v);
 #else
   vec3 v = cubeCorner(face, gl_VertexID % 6, uv);
@@ -70,7 +71,7 @@ void main() {
   // The box's own normal, turned like its corners, catches a low sun.
   vec3 normal = face >= 4 ? vec3(0.,side,0.) : face >= 2 ? vec3(side,0.,0.) : vec3(0.,0.,side);
 #ifdef SOFT
-  normal = soft;
+  if (!plain) normal = soft;
 #endif
   normal = turned(normal);
 #ifdef SOFT
@@ -740,7 +741,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     setAir(gl,uniforms,{ damp:0,fires:noFires,...sky },game.horizon ?? 46)
     gl.uniform1f(uniforms.eyeY,eyePos[1])
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
-    batch.draw(n,soft ? 324 : 36)
+    // Rounded edges take nine times the corners.
+    const plain = !soft || graphics().level==='classic'
+    gl.uniform1i(uniforms.plain,plain)
+    batch.draw(n,plain ? 36 : 324)
   }
   function dispose () {
     names?.dispose()
