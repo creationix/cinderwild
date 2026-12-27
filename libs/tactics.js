@@ -1,4 +1,4 @@
-import { attacks, pursue, open } from './combat.js'
+import { attacks, pursue, open, stray } from './combat.js'
 import { blocks } from './blocks.js'
 
 const fragile=new Set([blocks.glass,blocks.oakPlanks,blocks.leaves,blocks.hay,blocks.dirt].map(b=>b.index))
@@ -108,5 +108,7 @@ export function tactics (m,game,now,feet,d,angle,aggressive,clear,hurt,damage,ca
     }
   }
   if (ranged(m.type)) return cast(m,now,feet,d,angle,all,clear,hurt,damage,call,sound)
-  return pursue(m,now,feet,d,angle,aggressive,clear,hurt,sound)
+  const moving=pursue(m,now,feet,d,angle,aggressive,clear,hurt,sound)
+  if (m.swung===now) stray(m,now,all,clear,damage)
+  return moving
 }

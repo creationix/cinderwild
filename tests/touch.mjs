@@ -86,7 +86,7 @@ console.log('Touch mining holds, cancellation and retries passed')
   assert.equal(enemy.hp,4,'right click and RB keep using the item')
   enemy.warning = 3200
   tap(2800,3.5)
-  assert.equal(enemy.hp,4,'a windup still guards')
+  assert.equal(enemy.hp,3,'a windup is no shield')
   assert.equal(world.edits.length,0)
 }
 console.log('Touch taps attack enemies with fingertip slack')

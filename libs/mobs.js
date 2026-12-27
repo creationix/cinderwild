@@ -2,7 +2,7 @@ import { tactics, sense, crash, ranged } from './tactics.js'
 import { blastHarm, blastRadius } from './crater.js'
 import { aim } from './ray.js'
 import { dying } from './defeat.js'
-import { defuse, pursue, strike } from './combat.js'
+import { defuse, pursue, strike, provoke, foeOf, knock } from './combat.js'
 import { seededRandom } from './noise.js'
 import { findTrail } from './fox.js'
 import { ceiling, surface as groundHeight, slotY } from './height.js'
@@ -103,6 +103,14 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         Math.floor(p[2] + (feet[2]-p[2])*t))) return false
     }
     return true
+  }
+
+  // Harm from one monster to another, and the grudge that follows.
+  const infight = (m,now,feet) => (victim,n) => {
+    if (!victim.hostile) return
+    damage(victim,n,now)
+    if (!provoke(victim,m,now)) return
+    if (feet && Math.hypot(feet[0]-m.p[0],feet[2]-m.p[2])<16) gear.notice('They turned on each other!',now)
   }
 
   function reset () {
@@ -478,7 +486,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       }
       const game=api.game
       const tactical=game?.town && m.hostile
-      const prey=tactical && !fleeing ? sense(m,game,feet,now,clear) : feet
+      const foe=tactical && !fleeing && foeOf(m,now)
+      const prey=foe ? foe.p : tactical && !fleeing ? sense(m,game,feet,now,clear) : feet
       const aggressive = m.angry && (m.prey!=null ? game.coop.players.get(m.prey)?.survival : gear.survival)
       // Warnings and openings last as long as the player it is after has chosen.
       m.slack = slack[(m.prey!=null ? game.coop.players.get(m.prey)?.level : gear.level) ?? 1] ?? 1
@@ -516,7 +525,9 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       } else if (chasing) {
         if (tactical) {
           const ax=prey[0]-p[0],az=prey[2]-p[2]
+          const harm=infight(m,now,feet)
           const hit=(time,n)=>{
+            if (foe) return harm(foe,2*n)
             const pull=m.aquatic ? [p[0],p[1]-1,p[2],.26] : m.kin==='howler' ? gust(m,prey) : null
             if (m.prey!=null) game.coop.hurt(m.prey,n,pull)
             else {
@@ -524,7 +535,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
               if (pull) gear.pull=pull
             }
           }
-          m.moving=tactics(m,game,now,prey,Math.hypot(ax,az),Math.atan2(ax,az),aggressive,clear,hit,damage,a=>m.kin ? true : summon(a,eye,now),sound)
+          m.moving=tactics(m,game,now,prey,Math.hypot(ax,az),Math.atan2(ax,az),aggressive,clear,hit,harm,a=>m.kin ? true : summon(a,eye,now),sound)
           if (m.kin==='stalker') {
             const all = [[feet,game.gear.survival && game.viewYaw],...(game.coop ? Array.from(game.coop.players.values(),p=>[p.feet,p.survival && p.viewYaw]) : [])]
             m.still = !m.warning && !m.charge && !(m.exposed>now) && all.some(([f,way])=>watched(m,f,way,clear))
@@ -580,7 +591,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (!m.charge) m.goal = m.yaw + Math.PI * 0.75
           walk = false
         } else if (step && !solid.slope?.(a,y,b)) m.vy = 7.7
-        for (const other of animals) {
+        // A charging one runs its friends down.
+        if (!m.charge) for (const other of animals) {
           if (other === m || other.dead || Math.abs(other.p[1] - p[1]) > 1.4) continue
           const ox = other.p[0] - p[0], oz = other.p[2] - p[2]
           if (ox*sx + oz*sz > 0 && Math.hypot(ox, oz) < m.r + other.r + 0.25) walk = false
@@ -630,6 +642,15 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       p[1] += travel
       m.grounded = dy < 0 && travel !== dy
       if (m.grounded) m.push = null
+      // A thrown one bowls over the next, and they fall out over it.
+      if (m.push && m.hostile && Math.hypot(...m.push)>6) for (const other of animals) {
+        if (other===m || !other.hostile || other.dead || other.grazed>now || Math.abs(other.p[1]-p[1])>1.3 ||
+          Math.hypot(other.p[0]-p[0],other.p[2]-p[2])>m.r+other.r+.35) continue
+        other.grazed = now+700
+        infight(m,now,feet)(other,1)
+        knock(other,p,Math.hypot(...m.push)*.6)
+        m.push = m.push.map(n=>n*.5)
+      }
       if (travel !== dy) m.vy = 0
       // Only a creature the wind threw has a peak to fall from.
       if (m.peak!==undefined) {
@@ -694,7 +715,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           stats.swing=now+340
           net.attack(nearest.home,gear.held)
         }
-      } else strike(nearest,now,gear,stats,damage,sound,origin)
+      } else strike(nearest,now,gear,stats,damage,sound,origin,animals,clear)
       return true
     }
     if (!held && (nearest.type==='villager' || nearest.petUntil <= now)) {
@@ -740,7 +761,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const visitor=visitors.get(id)||{swing:0}
     visitors.set(id,visitor)
     caller={id,look:player.look}
-    try { strike(m,now,remote,visitor,damage,sound,player.eye) }
+    try { strike(m,now,remote,visitor,damage,sound,player.eye,animals,clear) }
     finally { caller=null }
   }
   // A shot counts for whoever fired it, near or far.

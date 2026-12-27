@@ -331,6 +331,9 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     } else if (warning) {
       box(0,top,0,.11,.31,.11,0xff4020)
       box(0,top-.26,0,.11,.11,.11,0xffe96a)
+    } else if (m.fumed>now) {
+      // Cross with another monster: four red dashes round an empty middle.
+      for (const a of [-1,1]) for (const b of [-1,1]) box(a*.13,top+b*.13,0,a*b>0 ? .16 : .06,a*b>0 ? .06 : .16,.07,0xff3347)
     } else if (m.hp < (m.small ? 2 : kins[m.kin]?.hp ?? enemyHealth[m.type])) {
       const remaining = m.hp / (m.small ? 2 : kins[m.kin]?.hp ?? enemyHealth[m.type])
       box(0,top,0,.84,.1,.04,0x431d31)

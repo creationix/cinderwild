@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
-import { maxHearts } from '../libs/mobs.js'
+import { maxHearts, enemyHealth } from '../libs/mobs.js'
+import { makeSweep } from '../libs/player.js'
+import { makeTread } from '../libs/tread.js'
+import { knock } from '../libs/combat.js'
 
 const kinds = new Uint8Array(8192)
 kinds.fill(blocks.grass.index + 1, 8*256, 9*256)
@@ -38,22 +41,17 @@ assert.equal(hopper.hp, 5)
 now += 100
 strike()
 assert.equal(hopper.hp, 5, 'cooldown')
-// The next windup guards against spam. Move out of the marked circle
-// and wait to counter instead of taking a second hit.
-while (!hopper.warning && now<12000) { now+=50; strike() }
-assert.ok(hopper.warning)
-const guarded = hopper.hp
-feet[0] = eye[0] = 17
-for (let k=0;k<8;k++) { now+=50; strike() }
-assert.equal(hopper.hp,guarded)
-while (!hopper.exposed && now<14500) { now+=50; tick(now) }
-assert.ok(hopper.exposed)
-assert.equal(stats.hearts,maxHearts-1)
-now+=50
-strike()
-assert.equal(hopper.hp,guarded-3)
-while (!hopper.dead && now<16000) { now+=50; strike() }
-assert.ok(hopper.dead)
+// Swings land whether it is walking, winding up or in the air, and the third
+// in a row throws it.
+let thrown = false
+const began = now
+while (!hopper.dead && now<began+4000) {
+  now += 50
+  strike()
+  if (hopper.push && Math.hypot(...hopper.push)>6) thrown = true
+}
+assert.ok(hopper.dead,'held swings win')
+assert.ok(thrown,'a heavy swing throws it')
 assert.equal(game.drops.length, 1)
 assert.equal(game.drops[0].item, 'gem')
 assert.equal(game.mining, null)
@@ -127,43 +125,47 @@ assert.equal(enemy.charge,0)
 console.log('Anger survives mode changes and extends pursuit in Survival')
 
 // Run full movement, attack and weapon loops at several frame rates.
-// A player holding a sword on target must still face the first attack.
-function duel (type,dodge,dt,hold=false) {
-  const arena = makeBlast({...world,edits:[]})
-  arena.night = true
+function arena () {
+  const game = makeBlast({...world,edits:[]})
+  game.night = true
   const pos = [14.5,9,23.5], view = [14.5,10.62,23.5]
-  const {animals,stats,gear} = arena.mobs
-  arena.update(0,null,pos,view)
-  const m = animals[0]
-  m.type=type
-  m.hp=type==='ram' ? 10 : type==='bandit' ? 8 : 6
-  m.ready=0
-  m.grounded=true
-  m.p.splice(0,3,14.5,9,20.5)
-  m.yaw=0
-  gear.durability.sword=64
+  game.update(0,null,pos,view)
+  const { animals,stats,gear } = game.mobs, m = animals[0]
+  animals.length = 1
+  for (const home of ['a','b']) {
+    const p = [...m.p], sweep = makeSweep(world.solid,p,[-.3,0,-.3],[.3,.9,.3])
+    animals.push({...m,home,p,sweep,tread:makeTread(world.solid,p,sweep),current:[0,0,0]})
+  }
+  gear.durability.sword = 64
   gear.hold('sword')
-  const hp=m.hp
-  let warning=false
+  const place = (m,type,x,z) => {
+    Object.assign(m,{type,hp:enemyHealth[type],ready:0,recover:0,stunned:0,grounded:true,yaw:0,goal:0,loot:0})
+    m.p.splice(0,3,x,9,z)
+  }
+  return { game,pos,view,animals,stats,m,place,toward:m => {
+    const v = m.p.map((n,i)=>n-view[i]+(i===1 ? .5 : 0)), d = Math.hypot(...v)
+    return v.map(n=>n/d)
+  } }
+}
+function duel (type,dodge,dt) {
+  const { game,pos,view,animals,stats,m,place,toward } = arena()
+  animals.length = 1
+  place(m,type,14.5,20.5)
+  let warning = false
   for (let t=dt;t<=2300;t+=dt) {
     if (dodge && warning && t>=200 && t<700) {
-      const axis=type==='bandit' ? 2 : 0
-      view[axis]=pos[axis]+=5*dt/1000
+      const axis = type==='bandit' ? 2 : 0
+      view[axis] = pos[axis] += 5*dt/1000
     }
-    const v=m.p.map((x,i)=>x-view[i]+(i===1 ? .5 : 0))
-    const attack={origin:view,mine:true,direction:v.map(n=>n/Math.hypot(...v))}
-    arena.update(t,hold ? attack : null,pos,view)
-    if (m.warning) warning=true
-    if (m.warning || m.charge) assert.equal(m.hp,hp)
+    game.update(t,null,pos,view)
+    if (m.warning) warning = true
     if (stats.hearts<maxHearts || m.exposed>t) {
       assert.ok(warning)
       assert.equal(stats.hearts===maxHearts,dodge,type+' dodge at '+dt+'ms')
-      if (dodge && !hold) {
-        const delta=m.p.map((x,i)=>x-view[i]+(i===1 ? .5 : 0))
-        const length=Math.hypot(...delta)
-        if (length>4) for (const axis of [0,2]) view[axis]=pos[axis]+=delta[axis]*.5
-        assert.ok(arena.mobs.interact(view,delta.map(n=>n/length),null,t+50,false,4))
-        assert.equal(m.hp,hp-6)
+      if (dodge) {
+        const way = toward(m), hp = m.hp
+        assert.ok(game.mobs.interact(view,way,null,t+50,false,9))
+        assert.equal(m.hp,hp-4,'a counter does double')
         assert.equal(m.exposed,0)
       }
       return
@@ -172,7 +174,62 @@ function duel (type,dodge,dt,hold=false) {
   assert.fail(type+' never resolved its attack')
 }
 for (const type of ['hopper','ram','bandit']) for (const dt of [16,50,100]) {
-  duel(type,false,dt,true)
+  duel(type,false,dt)
   duel(type,true,dt)
+  // Holding the sword on it wins, sooner or later.
+  const { game,pos,view,animals,m,place,toward } = arena()
+  animals.length = 1
+  place(m,type,14.5,21)
+  let t = dt
+  for (;t<6000 && !m.dead;t+=dt) game.update(t,{origin:view,mine:true,direction:toward(m)},pos,view)
+  assert.ok(m.dead,type+' falls to a held sword at '+dt+'ms')
 }
-console.log('Held sword, dodges and timing counters passed at 16, 50 and 100 ms')
+console.log('Dodges, counters and a held sword passed at 16, 50 and 100 ms')
+
+// A sword catches everything in front, and nothing behind.
+{
+  const { game,view,animals,m,place,toward } = arena()
+  const [,a,b] = animals
+  place(m,'ram',14.5,21.5)
+  place(a,'ram',15.7,21.6)
+  place(b,'ram',14.5,25)
+  game.mobs.interact(view,toward(m),null,1000,false,9)
+  assert.deepEqual([m,a,b].map(m=>m.hp),[8,9,10])
+}
+// A slash that lands on a friend starts a fight between them, until the
+// player hits one of them.
+{
+  const { game,pos,view,animals,m,place,toward } = arena()
+  const [,a] = animals
+  animals.length = 2
+  game.town = { victory () {}, fallen () {}, tick () {}, near () {}, folk:()=>[] }
+  place(m,'bandit',14.5,21.4)
+  place(a,'ram',15.3,22.4)
+  a.ready = Infinity
+  let t = 0
+  for (;t<2500 && a.foe!==m;t+=50) game.update(t,null,pos,view)
+  assert.equal(a.foe,m,'the ram turns on the bandit')
+  assert.ok(a.hp<10)
+  a.ready = 0
+  const hearts = m.hp
+  pos[0] = view[0] = 24
+  for (;t<9000 && !m.dead && m.hp===hearts;t+=50) game.update(t,null,pos,view)
+  assert.ok(m.hp<hearts,'and hits back')
+  assert.equal(m.foe,a)
+  strikeAt(a)
+  assert.ok(!a.foe,'a blow from the player takes its mind off it')
+  function strikeAt (m) { game.mobs.interact(view,toward(m),null,t+400,false,20) }
+}
+// A heavy swing throws one into another.
+{
+  const { game,pos,view,animals,m,place } = arena()
+  const [,a] = animals
+  animals.length = 2
+  place(m,'hopper',14.5,21.5)
+  place(a,'bandit',14.5,19.6)
+  m.ready = a.ready = Infinity
+  knock(m,view,9)
+  for (let t=0;t<600;t+=16) game.update(t,null,pos,view)
+  assert.ok(a.hp<8 && a.foe===m,'bowled over, and cross about it')
+}
+console.log('Wide swings, monsters turning on each other and bowling them over passed')

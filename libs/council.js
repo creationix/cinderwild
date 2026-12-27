@@ -58,11 +58,11 @@ const witnesses=[
   ['The flock stood stock-still when the bell rang, all facing the same way.', 'Which way?', 'Toward the square. Even the lambs.']
 ]
 const hints=[
-  ['A ram lowers its horns before a charge.','Step aside in front of stone. A crash leaves its flank open.','Wait for the green mark before swinging.'],
-  ['Archers draw a bright line across the ground.','Move across that line after the bow is drawn.','A wall between you and the archer stops a shot.'],
+  ['A ram lowers its horns before a charge.','Step aside in front of stone. A crash leaves its flank open.','Keep the others behind it. A ram runs its friends down too.'],
+  ['Archers draw a bright line across the ground.','Stand so another monster is on that line. They hold grudges.','A wall between you and the archer stops a shot.'],
   ['A bandit with friends will circle you.','Stay out of the orange arc. Hit from behind during the windup.','A bandit that is hurt will run. Catch it before it recovers.'],
-  ['Shamans mend the wounds of their pack.','Look for a violet staff. Strike while it glows.','A broken spell gives you time to counter.'],
-  ['An ember beetle hides its latch on its back.','Circle around the fuse and hit the green latch.','Water puts out the fuse too.'],
+  ['Shamans mend the wounds of their pack.','Look for a violet staff. Strike while it glows.','Any hit breaks the spell.'],
+  ['An ember beetle hides its latch on its back.','Hit the green latch, or knock the thing into its friends.','Water puts out the fuse too.'],
   ['A snapper can drag you away from shore.','Move sideways when the water churns.','Stay on land until you have a clear way out.']
 ]
 const solitude={tower:'Not many climb all the way up here.',mill:'Visitors! The sails don’t talk back.',

@@ -44,7 +44,7 @@ m.warning=21000
 m.goal=0
 strike(m,20800,sword,{},(_,n)=>damage+=n,noop,feet)
 assert.equal(m.warning,0)
-assert.equal(damage,6)
+assert.equal(damage,7)
 assert.ok(m.exposed>21000)
 m.type='ram'
 m.charge=24000

@@ -24,7 +24,7 @@ const bug = animals.find(m=>m.type==='hopper')
 function setup (type,distance) {
   animals.splice(0,animals.length,bug)
   Object.assign(bug,{type,yaw:0,goal:0,ready:0,grounded:true,speed:0,hp:6,dead:0,warning:0,
-    charge:0,fuse:0,recover:0,stunned:0,exposed:0,angry:false})
+    charge:0,fuse:0,recover:0,stunned:0,exposed:0,angry:false,push:null,vy:0})
   bug.p.splice(0,3,14.5,9,23.5-distance)
   feet[0] = eye[0] = 14.5
 }
@@ -34,6 +34,7 @@ assert.equal(bug.fuse,2200)
 const hit = (side,now)=>game.mobs.interact([14.5,9.5,21.5+side],[0,0,-side],null,now)
 hit(1,200)
 assert.equal(bug.fuse,2200)
+assert.equal(bug.hp,5,'a hit from the front hurts but leaves the fuse')
 hit(-1,900)
 assert.equal(bug.fuse,0)
 assert.ok(bug.exposed>900)
