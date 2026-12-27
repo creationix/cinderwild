@@ -164,7 +164,7 @@ function onXRFrame (time, frame) {
 
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     const paused = scene.blast.gear.open
-    if (!paused) playTime += time - (previousFrame ?? time)
+    if (!paused) playTime += Math.min(1000,time - (previousFrame ?? time))
     previousFrame = time
     const position = movement(time, pose, paused ? [] : session.inputSources)
     vec3.add(eyePos, mat4.getTranslation(eyePos, pose.transform.matrix), position)

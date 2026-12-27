@@ -287,7 +287,8 @@ makeScene(gl).then(scene => {
       window.requestAnimationFrame(render)
       return
     }
-    playTime += elapsed
+    // The world waits while the player is in another app or tab.
+    playTime += Math.min(1000,elapsed)
     // Out of hearts, the player lies still while the view drifts round them.
     const dead = !!scene.blast.mobs.stats.respawn
     defeat(dead)
