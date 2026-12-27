@@ -1,6 +1,6 @@
 // Everything that throws something into the world. `speed` is in blocks a
 // second, `drop` the pull of gravity (magic ignores it), `range` the blocks
-// a shot flies before it fades and `wait` the milliseconds between shots.
+// a shot flies before it fades (the world is only live for about a hundred) and `wait` the milliseconds between shots.
 // `does` names what happens where it lands, `r` how far that reaches and
 // `hit` the damage to a monster it strikes. In Survival each one holds
 // `uses` shots, then has to be crafted again.
@@ -18,25 +18,25 @@ export const launchers = [
   { id:'drill', name:'Drill gun', icon:'🔩', uses:24, effect:'Bores a tunnel ten blocks deep', cost:{handle:1, coil:1, copper:4},
     does:'drill', r:1.5, hit:3, speed:26, drop:0, range:36, wait:900, form:'rocket', color:0xffbc4b, core:0xbfe9f5, sound:'cannon' },
   { id:'fireball', name:'Fireball wand', icon:'🔥', uses:24, effect:'Bursts into flames and burns what is near', cost:{handle:1, crystal:2, gems:1},
-    does:'fire', r:2, hit:3, hot:true, speed:22, drop:4, range:40, wait:650, form:'ball', size:.5, color:0xff6a14, core:0xffe364, sound:'cast' },
+    does:'fire', r:2, hit:3, hot:true, speed:36, drop:4, range:96, wait:650, form:'ball', size:.5, color:0xff6a14, core:0xffe364, sound:'cast' },
   { id:'missile', name:'Magic missile', icon:'✨', uses:32, effect:'Flies straight and chases monsters', cost:{handle:1, crystal:2, gems:2},
-    does:'rock', r:1, hit:4, seek:true, speed:19, drop:0, range:44, wait:480, form:'ball', size:.3, color:0xb45cff, core:0xf6dcff, sound:'cast' },
+    does:'rock', r:1, hit:4, seek:true, speed:34, drop:0, range:96, wait:480, form:'ball', size:.3, color:0xb45cff, core:0xf6dcff, sound:'cast' },
   { id:'frost', name:'Frost wand', icon:'❄', uses:32, effect:'Freezes water, lava, fire and monsters', cost:{handle:1, crystal:3},
-    does:'frost', r:2.7, hit:2, wet:true, speed:28, drop:0, range:40, wait:480, form:'shard', color:0x8fe8ff, core:0xffffff, sound:'frost' },
+    does:'frost', r:2.7, hit:2, wet:true, speed:46, drop:0, range:96, wait:480, form:'shard', color:0x8fe8ff, core:0xffffff, sound:'frost' },
   { id:'blizzard', name:'Blizzard staff', icon:'🌨', uses:14, effect:'A big ice blast that leaves a frozen crater', cost:{handle:1, coil:1, crystal:3, gems:1},
-    does:'ice', r:4, hit:4, wet:true, speed:23, drop:3, range:44, wait:1100, form:'ball', size:.6, color:0x5cc6ff, core:0xeafcff, sound:'frost' },
+    does:'ice', r:4, hit:4, wet:true, speed:38, drop:3, range:96, wait:1100, form:'ball', size:.6, color:0x5cc6ff, core:0xeafcff, sound:'frost' },
   { id:'lavastaff', name:'Lava staff', icon:'🌋', uses:12, effect:'Leaves a spring of lava where it lands', cost:{handle:1, coil:1, copper:2, stone:4},
-    does:'lava', hit:3, speed:18, drop:9, range:32, wait:900, form:'ball', size:.46, color:0xff4a12, core:0xffc02e, sound:'cast' },
+    does:'lava', hit:3, speed:31, drop:9, range:80, wait:900, form:'ball', size:.46, color:0xff4a12, core:0xffc02e, sound:'cast' },
   { id:'waterstaff', name:'Water staff', icon:'💧', uses:16, effect:'Drops three blocks of water where it lands', cost:{handle:1, crystal:2, fiber:3},
-    does:'water', hit:1, speed:20, drop:9, range:32, wait:700, form:'ball', size:.46, color:0x2f8cff, core:0xa6dcff, sound:'pour' },
+    does:'water', hit:1, speed:33, drop:9, range:80, wait:700, form:'ball', size:.46, color:0x2f8cff, core:0xa6dcff, sound:'pour' },
   { id:'gust', name:'Gust wand', icon:'🌪', uses:32, effect:'Throws monsters · Aim at your feet to leap', cost:{handle:1, fiber:6, gems:1},
-    does:'gust', r:5, hit:1, speed:30, drop:0, range:30, wait:600, form:'ball', size:.4, color:0xd4fff0, core:0x8ff0d2, sound:'gust' },
+    does:'gust', r:5, hit:1, speed:48, drop:0, range:75, wait:600, form:'ball', size:.4, color:0xd4fff0, core:0x8ff0d2, sound:'gust' },
   { id:'rainbow', name:'Rainbow wand', icon:'🌈', uses:40, effect:'Paints the world in stripes of color', cost:{handle:1, crystal:1, gems:2},
-    does:'paint', r:2.7, hit:1, speed:24, drop:0, range:40, wait:400, form:'rainbow', size:.34, color:0xff5a9d, core:0xffe364, sound:'cast' },
+    does:'paint', r:2.7, hit:1, speed:42, drop:0, range:96, wait:400, form:'rainbow', size:.34, color:0xff5a9d, core:0xffe364, sound:'cast' },
   { id:'treewand', name:'Tree wand', icon:'🌳', uses:16, effect:'Grows a tree, or a branch from a wall', cost:{handle:1, fiber:4, wood:4},
-    does:'tree', hit:1, speed:18, drop:9, range:32, wait:700, form:'ball', size:.3, color:0x54b84c, core:0xd8ff8a, sound:'cast' },
+    does:'tree', hit:1, speed:31, drop:9, range:80, wait:700, form:'ball', size:.3, color:0x54b84c, core:0xd8ff8a, sound:'cast' },
   { id:'meteor', name:'Meteor staff', icon:'☄', uses:6, effect:'Calls a meteor down on what it touches', cost:{handle:1, coil:2, crystal:3, gems:4},
-    does:'call', next:'star', hit:1, speed:34, drop:0, range:56, wait:2200, form:'ball', size:.24, color:0xffcb68, core:0xffffff, sound:'cast' }
+    does:'call', next:'star', hit:1, speed:50, drop:0, range:112, wait:2200, form:'ball', size:.24, color:0xffcb68, core:0xffffff, sound:'cast' }
 ]
 // Nobody holds these. Another shot sets them off.
 const called = [

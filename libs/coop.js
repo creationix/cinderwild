@@ -277,7 +277,7 @@ export async function connect (code, seed, observer, shared = true, open = false
     if (!spell || peer.respawning || !impactCell(data.p) || !impactCell(data.near) ||
         Math.max(...data.near.map((n,i)=>Math.abs(n-data.p[i])))>1) return
     // A shot can land its range away, and a meteor beside that.
-    if (Math.hypot(...data.p.map((n,i)=>n-peer.eye[i]))>(spell.id==='star' ? 110 : spell.range+20)) return
+    if (Math.hypot(...data.p.map((n,i)=>n-peer.eye[i]))>(spell.id==='star' ? launcher('meteor').range+50 : spell.range+20)) return
     // A drill reports every block it bores. Nothing honest reports faster.
     const seen = casts.get(id) || {at:0,left:0}
     seen.left = Math.min(24,seen.left+(game.now-seen.at)*.03)

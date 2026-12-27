@@ -54,13 +54,23 @@ export function makeRegrow (game,world,random=Math.random) {
     }
     return true
   }
+  // The kind of grass next to a cell, if any.
   function beside (x,y,z) {
     for (let a=-1;a<=1;a++) for (let c=-1;c<=1;c++) {
       if (!a && !c || !world.loaded(x+a,z+c)) continue
       const n = top(x+a,z+c)
-      if (Math.abs(n-y)<=2 && green.has(world.kindAt(x+a,n,z+c))) return true
+      if (Math.abs(n-y)<=2 && green.has(world.kindAt(x+a,n,z+c))) return world.kindAt(x+a,n,z+c)
     }
-    return false
+  }
+  // What grows around a crater, for the seeds that blow into the middle of it.
+  // Nothing in a desert.
+  function around (balls) {
+    for (const [x,,z,r] of balls) for (let i=0;i<16;i++) {
+      const a = Math.round(x+Math.sin(i*2.4)*(r+2)), c = Math.round(z+Math.cos(i*2.4)*(r+2))
+      if (!world.loaded(a,c)) continue
+      const kind = world.kindAt(a,top(a,c),c)
+      if (green.has(kind)) return kind
+    }
   }
 
   // Grass creeps in from the rim, and now and then a seed blows further.
@@ -75,7 +85,7 @@ export function makeRegrow (game,world,random=Math.random) {
       if (!area.balls.some(([a,b,c,r])=>Math.hypot(x-a,y-b,z-c)<=r)) continue
       const kind = world.kindAt(x,y,z)
       // A lone block of leaves on the grass is a sapling, whoever put it there.
-      if (kind===blocks.grass.index && world.kindAt(x,y+1,z)===blocks.leaves.index && room(x,y+1,z,2)) {
+      if (green.has(kind) && world.kindAt(x,y+1,z)===blocks.leaves.index && room(x,y+1,z,2)) {
         const id = x+','+y+','+z
         if (!bushes.has(id)) bushes.set(id,now+15000+random()*20000)
         waiting = true
@@ -94,8 +104,10 @@ export function makeRegrow (game,world,random=Math.random) {
       if (realm && game.realm && game.realm.biome(x,z).id!=='forest') continue
       if (!realm && y>=snowLine) game.volley.set(x,y,z,blocks.snow)
       else {
-        if (!beside(x,y,z) && random()>.03) continue
-        game.volley.set(x,y,z,realm ? blocks.moonGrass : blocks.grass)
+        let turf = beside(x,y,z)
+        if (!turf && random()<.03) turf = area.turf ??= around(area.balls)
+        if (!turf) continue
+        game.volley.set(x,y,z,{index:realm ? blocks.moonGrass.index : turf})
         if (!realm && random()<.1 && room(x,y+1,z,2)) game.volley.set(x,y+1,z,blocks.leaves)
       }
       left--

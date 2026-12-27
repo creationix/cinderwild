@@ -49,7 +49,7 @@ const names = new Set(choices.map(r=>r.name))
 for (const spell of launchers) {
   assert.ok(names.has(spell.name) && held(spell.id)===spell)
   assert.ok(Object.keys(spell.cost).every(k=>k in sources),spell.id+' costs something that can be gathered')
-  assert.ok(spell.range>0 && spell.range<=60)
+  assert.ok(spell.range>0 && spell.range<=112)
   const pack = makeGear({},()=>{})
   for (const [k,n] of Object.entries(spell.cost)) pack.stats[k]=n
   assert.ok(pack.craft(choices.findIndex(r=>r.id===spell.id),0),spell.id)
@@ -62,6 +62,12 @@ for (const spell of launchers) {
   assert.match(toolArt(spell.id),/<path/)
 }
 assert.equal(held('star'),undefined)
+
+// Wands and staffs outreach the rest, and an arc still gets there.
+for (const id of ['lavastaff','waterstaff','treewand','fireball','blizzard']) {
+  const { range,speed,drop } = held(id)
+  assert.ok(range>=80 && speed*speed/drop>range,id)
+}
 
 // Shots take time, and stop at their range instead of crossing the world.
 for (const spell of launchers) {

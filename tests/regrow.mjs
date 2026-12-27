@@ -10,9 +10,9 @@ import { materials } from '../libs/materials.js'
 import { realmX } from '../libs/realm-place.js'
 
 // Flat ground, grass on dirt on stone, with each edit applied at once.
-function stage (height=10,middle=0) {
+function stage (height=10,middle=0,turf=blocks.grass) {
   const cells = new Map(), key = (...p)=>p.join()
-  const at = (x,y,z) => cells.get(key(x,y,z)) ?? (y<height ? (y===height-1 ? blocks.grass : y>height-4 ? blocks.dirt : blocks.stone).index : -1)
+  const at = (x,y,z) => cells.get(key(x,y,z)) ?? (y<height ? (y===height-1 ? turf : y>height-4 ? blocks.dirt : blocks.stone).index : -1)
   const put = (x,y,z,kind) => { cells.set(key(x,y,z),kind); changed.push([x,y,z,kind]) }
   const changed = []
   const built = new Map()
@@ -85,6 +85,17 @@ t.run(400)
 assert.equal(t.at(realmX,floor(t,realmX,0),0),blocks.moonGrass.index)
 // A guest refuses edits with a block that isn't a material.
 for (const b of [blocks.grass,blocks.moonGrass,blocks.snow,blocks.leaves,blocks.oakLog]) assert.ok(materials.some(m=>m.kind===b.index),blockNames[b.index])
+
+// Each land grows its own grass back. A desert grows none.
+t = stage(10,0,blocks.goldGrass)
+t.explode([0,10,0],12,true)
+t.run(300)
+assert.equal(t.at(0,floor(t,0,0),0),blocks.goldGrass.index)
+assert.ok(!t.changed.some(c=>c[3]===blocks.grass.index))
+t = stage(10,0,blocks.redSand)
+t.explode([0,9,0],5,false)
+t.run(100)
+assert.equal(t.changed.length,0)
 
 // Leave guests to the host.
 t = stage()

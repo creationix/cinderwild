@@ -388,7 +388,7 @@ Landing blasts hurt monsters and nearby players, ignite wood and set off
 TNT. The jumper takes fall damage only. Water cushions falls. A ready shield or
 temporary immunity can save your hearts while the ground still explodes.
 Craters turn green again but never fill in. After 12 seconds without another
-blast nearby, grass creeps over the bare dirt and rock from the rim, flowers
+blast nearby, the land's own grass creeps over the bare dirt and rock from the rim, flowers
 open and a few saplings grow into trees within half a minute of sprouting. From Y 24 up
 snow covers the ground instead, and moon grass grows in the glowing forest beyond the lakes.
 A TNT crater takes under two minutes, a 14-block one about six. A block
@@ -773,19 +773,19 @@ still talks to people and pets animals.
 | Rocket launcher | 1 coil + 5 copper + 4 sand + 1 gem | 10 | 60 | A huge fiery blast. Stand well back |
 | Mud mortar | 2 copper + 3 wood + 2 sand | 24 | 32 | Lobs a mound of dirt for walls and bridges |
 | Drill gun | 1 handle + 1 coil + 4 copper | 24 | 36 | Bores a tunnel ten blocks deep |
-| Fireball wand | 1 handle + 2 crystals + 1 gem | 24 | 40 | Bursts into flames and burns what is near |
-| Magic missile | 1 handle + 2 crystals + 2 gems | 32 | 44 | Flies straight and chases monsters |
-| Frost wand | 1 handle + 3 crystals | 32 | 40 | Freezes water, lava, fire and monsters |
-| Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 44 | A big ice blast that leaves a frozen crater |
-| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 32 | Leaves a spring of lava where it lands |
-| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 32 | Drops three blocks of water where it lands |
-| Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 30 | Throws monsters. Aim at your feet to leap |
-| Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 40 | Paints the world in stripes of color |
-| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 32 | Grows a tree where it lands, or a branch from a wall, trunk or ceiling |
-| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 56 | Calls a meteor down on what it touches |
+| Fireball wand | 1 handle + 2 crystals + 1 gem | 24 | 96 | Bursts into flames and burns what is near |
+| Magic missile | 1 handle + 2 crystals + 2 gems | 32 | 96 | Flies straight and chases monsters |
+| Frost wand | 1 handle + 3 crystals | 32 | 96 | Freezes water, lava, fire and monsters |
+| Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 96 | A big ice blast that leaves a frozen crater |
+| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 80 | Leaves a spring of lava where it lands |
+| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 80 | Drops three blocks of water where it lands |
+| Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 75 | Throws monsters. Aim at your feet to leap |
+| Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 96 | Paints the world in stripes of color |
+| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 80 | Grows a tree where it lands, or a branch from a wall, trunk or ceiling |
+| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 112 | Calls a meteor down on what it touches |
 
-Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Shots
-fade at the end of their range, in blocks. They count against guardian
+Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Wands and
+staffs reach much further than cannons. Shots fade at the end of their range, in blocks. They count against guardian
 shells: fire as Fire, water and ice as Water, drills and rock as Pickaxe.
 
 In a shared world the shooter's device decides what a shot hits and the
