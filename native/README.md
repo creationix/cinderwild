@@ -14,6 +14,8 @@ password from `~/.android/cinderwild-key.properties`. The iPad build
 uses the Mac's Apple Development identity and matching wildcard profile.
 The app ID is `com.creationix.cinderwild` on both. Builds before 27 December 2026
 were called Craft, with other IDs, so they stay installed beside this one.
+The Android step also makes Cinderwild.aab, the bundle Google Play takes, with the
+bundletool in the Gradle cache or the one `BUNDLETOOL` names.
 Keep signed packages and provisioning files out of git and the public site.
 Use adb to install Cinderwild.apk and launch com.creationix.cinderwild/.Main on TV.
 Use xcrun devicectl to install Cinderwild.app on provisioned iPads.
