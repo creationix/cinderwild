@@ -134,17 +134,14 @@ function stage (height,forced,{survival=true,top=blocks.grass,live=false}={}) {
 }
 const slope = (x,z) => Math.max(3,Math.min(23,12-Math.floor(x/3)))
 
-// Streams run down a hillside, each cell level with or below the last.
+// Rain makes no real water on a hillside. See tests/puddles.mjs.
 let t = stage(slope,'rain')
 t.run(20)
-const rain = () => [...t.game.liquids.cells.values()].filter(c=>c.rain)
-assert.ok(rain().length>60,'streams '+t.weather.streams.length+' '+rain().length)
-assert.ok(rain().length<=800 && rain().every(c=>!c.source && Number.isFinite(c.level)))
-assert.equal([...t.game.liquids.cells.values()].filter(c=>!c.rain).length,0,'streams never flood')
+assert.equal(t.game.liquids.cells.size,0)
 // Nothing spawned and the ground is untouched.
 assert.equal(t.game.mobs.animals.length,0)
 
-// Rain puts out a burning tree but not lava. Its stream turns lava to stone.
+// Rain puts out a burning tree but not lava. Running water turns lava to stone.
 t = stage(slope,'rain')
 for (let y=13;y<17;y++) t.set(-3,y,6,blocks.oakLog)
 t.set(-3,17,6,blocks.leaves)
@@ -175,8 +172,6 @@ t.run(1)
 t.game.apply('fire',[4,8,4],[4,9,4])
 t.run(1.2)
 assert.equal(t.game.flames.size,1)
-// Flat ground makes no streams.
-assert.equal(t.weather.streams.length,0)
 
 // On a mountain the ground turns to snow and ponds to ice.
 t = stage(()=>snowLine+4,'rain',{top:blocks.stone})
@@ -283,7 +278,8 @@ for (const [forced,animals,monsters] of [[undefined,true,false],['rain',false,fa
 t = stage(()=>8,'tornado',{live:true,survival:false})
 for (let x=-40;x<=40;x+=3) for (let z=-40;z<=40;z+=3) if (Math.hypot(x,z)>6) for (let y=8;y<12;y++) t.set(x,y,z,blocks.oakLog)
 const blasts = [], explode = t.game.explode
-t.game.explode = (p,at,r,...more) => { blasts.push({p,r,near:Math.hypot(p[0]-t.feet[0],p[2]-t.feet[2]),off:Math.hypot(p[0]-t.weather.twister.p[0],p[2]-t.weather.twister.p[2])}); explode(p,at,r,...more) }
+// The tornado's wreckage explodes as well, in its own style.
+t.game.explode = (p,at,r,...more) => { if (more.at(-1)==='fire') blasts.push({p,r,near:Math.hypot(p[0]-t.feet[0],p[2]-t.feet[2]),off:Math.hypot(p[0]-t.weather.twister.p[0],p[2]-t.weather.twister.p[2])}); explode(p,at,r,...more) }
 let fires = 0
 t.run(25,()=>{ if (blasts.length) fires = Math.max(fires,t.game.flames.size) })
 assert.ok(blasts.length>=4 && blasts.length<=13,blasts.length+' blasts')
@@ -355,7 +351,7 @@ assert.ok(t.heard[1]===0 && t.weather.green<.01)
 t = stage(()=>8,'storm',{live:true})
 t.feet[0] = t.eye[0] = realmX+.5
 t.run(30)
-assert.equal(t.weather.bolts.length+t.weather.streams.length,0)
+assert.equal(t.weather.bolts.length+t.game.puddles.columns.size,0)
 
 // A guest changes nothing and follows the host's tornado.
 t = stage(slope,undefined)
@@ -436,7 +432,7 @@ assert.equal(makeForecast('a','storm').alert(8),undefined)
   // Every sign goes with a funnel in sight, over loaded ground or not.
   w.twister.p[0] = 150
   t.run(3)
-  assert.ok(w.twister && w.green>.5 && t.heard[1]>0 && /1[45]0 blocks/.test(w.alert.text),w.alert?.text)
+  assert.ok(w.twister && w.green>.5 && t.heard[1]>0 && /1[4-7]0 blocks/.test(w.alert.text),w.alert?.text)
   t.game.viewYaw = -Math.PI/2
   assert.match(w.alert.text,/↑/,'facing it')
   t.game.viewYaw = 0

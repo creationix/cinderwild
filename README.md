@@ -580,12 +580,13 @@ players far apart have different weather. From outside, a front is a dark bank
 low on that side of the sky. The times below are for the land around the
 start. Every other region has a calendar of its own.
 
-- **Rain** comes every 3 to 5 days for about four minutes. The sky darkens
-  and water gathers in the valleys. Small streams join larger ones and run on
-  to a pond or a hollow, then drain when it clears. From Y 24 up the
+- **Rain** comes every 3 to 5 days for about four minutes. The sky darkens,
+  puddles spread in dips and over level ground, and ponds and rivers rise a
+  little over their banks. It takes 45 seconds to soak the ground and a bit
+  over a minute to drain. This water is only for show, so it never floods a
+  build or carries anybody off. From Y 24 up the
   ground turns to snow and ponds to ice, and stays that way. Rain puts out
-  fire under open sky or trees, but not lava. A stream that reaches flowing
-  lava hardens it, as any water does. No animal or monster appears until it
+  fire under open sky or trees, but not lava. No animal or monster appears until it
   clears.
 - **Thunderstorms** come every 4 to 6 days. They do what rain does under a
   darker sky, but monsters come out, even by day. A strike on bare stone
@@ -629,7 +630,8 @@ so melted ice comes back. Glowing lakes stay open. With reduced motion set,
 lightning doesn't light up the sky. The lands beyond the lakes have no weather.
 `libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
 `libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
-the howl. `libs/streams.js` finds where the water runs. Run `node tests/weather.mjs`.
+the howl. `libs/puddles.js` is the water it leaves standing. Run
+`node tests/weather.mjs` and `node tests/puddles.mjs`.
 
 ### Animals
 

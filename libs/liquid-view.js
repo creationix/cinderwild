@@ -3,6 +3,7 @@ import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
 import { soft, styled } from './style.js'
 import { mostRings } from './splash.js'
+import { mostPuddles } from './puddles.js'
 
 const mostSpray = 600
 
@@ -25,6 +26,7 @@ out vec3 way;
 flat out float kind;
 flat out float shade;
 out float swell;
+out float deep;
 // Rings from splashes: middle, how far the crest has come, and its height.
 uniform int ripples;
 uniform vec4 rings[${mostRings}];
@@ -42,6 +44,7 @@ float lift(vec3 at) {
 void main() {
   int face = int(cell.w) & 7;
   swell = 0.;
+  deep = 1.;
   dry = 0.;
   shore = int(cell.w) >> 3;
   if (face == 6) {
@@ -63,6 +66,7 @@ void main() {
   float lip = p.z < .5 ? (p.x < .5 ? rim.x : rim.y) : (p.x < .5 ? rim.z : rim.w);
   bool upper = p.y > .5;
   p.y = upper ? lip : shape.x;
+  deep = p.y;
   // How much land meets at this corner. Water runs on under a worn shore.
   dry = float((shore>>(5+3*((p.x<.5 ? 0 : 1)+(p.z<.5 ? 0 : 2))))&7)*.25;
 #ifdef SOFT
@@ -93,6 +97,7 @@ flat in float shade;
 flat in int shore;
 in float dry;
 in float swell;
+in float deep;
 uniform float time;
 uniform vec3 tint;
 uniform vec3 eye;
@@ -148,7 +153,8 @@ void main() {
   if (wave > 1.55) c = lava ? vec3(1., .86, .19) : vec3(.55, .96, 1.);
   vec2 d = abs(fract(pixel) - .5);
   bool lit = kind > 2.5 && !stream;
-  if (abs(kind) > 1. && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
+  bool rain = kind > 1.2 && kind < 1.8;
+  if (abs(kind) > 1. && !rain && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
   float depth = length(way.xz);
   vec3 far = mist(way);
   if (!lava) c *= tint;
@@ -186,6 +192,15 @@ void main() {
     vec3 shine = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
     c = mix(c, shine, glow);
   }
+  if (rain) {
+    // Standing rain is thin: the ground shows through it, and its edge fades.
+    float edge = deep;
+#ifdef SOFT
+    edge += .09*(grain(pixel*2.3)-.5);
+#endif
+    clear = kind < 1.5 ? .45*smoothstep(-.1,.1,edge) : (.30+clear*.45)*smoothstep(.02,.13,edge);
+    if (clear < .01) discard;
+  }
   color = vec4(air(c*shade,way,way.y+eye.y), lava ? 1.-.5*gleam : lit ? mix(.68,.86,glow) : clear);
 }`
 
@@ -193,6 +208,9 @@ export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), styled(fragment))
   const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray)
   const { data } = batch
+  // What the rain leaves standing, apart from the real water. See puddles.js.
+  const rainy = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],mostPuddles)
+  let rained = -1, rainFloats = 0
   const flow = game.liquids
   // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
   const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
@@ -297,9 +315,28 @@ export function makeLiquidView (gl, game, world) {
     batch.upload(n)
     version = flow.version
   }
+  function puddles () {
+    if (rained===game.puddles.version) return
+    rained = game.puddles.version
+    rainFloats = 0
+    const d = rainy.data
+    game.puddles.each(({x,y,z,pond},rim)=>{
+      if (!game.loaded(x,z)) return
+      let shore = 0
+      for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
+      d.set([x-origin[0],y,z-origin[2],4+(shore+land(x,y,z))*8,0,1,pond ? game.dream?.glows(x,z) ? 3 : 1.4 : 1.6,...rim],rainFloats)
+      rainFloats += 11
+    })
+    rainy.upload(rainFloats)
+  }
   function draw (vp, { eyePos }, sky) {
-    if (waterVersion !== world.waterVersion || version !== flow.version) rebuild(eyePos)
-    if (!n) return
+    if (waterVersion !== world.waterVersion || version !== flow.version) {
+      const [x,,z] = origin
+      rebuild(eyePos)
+      if (x!==origin[0] || z!==origin[2]) rained = -1
+    }
+    if (game.puddles) puddles()
+    if (!n && !rainFloats) return
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     gl.uniform3f(uniforms.eye, eyePos[0]-origin[0], eyePos[1], eyePos[2]-origin[2])
@@ -318,7 +355,8 @@ export function makeLiquidView (gl, game, world) {
     gl.uniform1i(uniforms.molten,0)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
-    batch.draw(n, 6)
+    if (n) batch.draw(n, 6)
+    if (rainFloats) rainy.draw(rainFloats,6)
     gl.disable(gl.BLEND)
   }
   const crests = new Float32Array(mostRings*4), levels = new Float32Array(mostRings)
@@ -336,6 +374,7 @@ export function makeLiquidView (gl, game, world) {
   }
   function dispose () {
     batch.dispose()
+    rainy.dispose()
     gl.deleteProgram(program)
   }
   return { draw, dispose }

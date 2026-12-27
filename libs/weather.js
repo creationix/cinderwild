@@ -2,7 +2,7 @@ import { blocks } from './blocks.js'
 import { tall } from './twister.js'
 import { makeWreck } from './wreck.js'
 import { makeForecast, kinds } from './forecast.js'
-import { findStreams } from './streams.js'
+import { makePuddles } from './puddles.js'
 import { inRealm } from './realm-place.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
@@ -24,8 +24,6 @@ const grabTime = 1700
 const stormReach = 230
 // Blocks a second outward and up. It carries a player about a hundred blocks.
 export const throwOut = 46, throwUp = 34
-// Cells of rain water at once, over every stream.
-const mostWater = 700
 const beat = 500
 export const choices = {natural:'Natural',clear:'Clear',rain:'Rain',storm:'Thunderstorm',tornado:'Tornado'}
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n))
@@ -34,12 +32,12 @@ const calmSky = {kind:'clear',power:0,gloom:0,twister:0}
 export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
   const { liquids,mobs,gear } = game
   let middle, forecast = makeForecast(seed,forced)
-  let now = 0, next = 0, nextStream = 0, nextBolt = 0, nextTear = 0, nextBlaze = 0, caught = 0, thrown = 0, frozen = 0
+  let now = 0, next = 0, nextBolt = 0, nextTear = 0, nextBlaze = 0, caught = 0, thrown = 0, frozen = 0
   let alert, chimed = '', green = 0, sensed
   let kind = 'clear', power = 0, gloom = 0, hour = 0, ahead, eyes, due = 0, passed = 0, said = '', twister = null, feet
   // Weather from the address settles over the first place the viewer stands.
   let planted = !!forced && forced!=='clear'
-  const streams = [], bolts = [], embers = []
+  const bolts = [], embers = []
   // Creative sets the weather. `pending` is a choice about to take effect and
   // `by` the player who made it, or 0 for this device.
   let pending, by, cold = new Map(), nextFreeze = 0
@@ -82,38 +80,14 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     return [Math.floor(p[0]+Math.sin(angle)*r),Math.floor(p[2]+Math.cos(angle)*r)]
   }
 
-  // Streams stay where they first ran. New ones join them, and one that left
-  // the area goes on when somebody follows it.
   const isWater = (x,y,z) => liquids.get(x,y,z)?.type==='water'
-  function flow () {
-    if (now>=nextStream && afloat()<mostWater) {
-      const list = players().filter(p=>wetAt(p[0],p[2])), p = list[Math.floor(random()*list.length)]
-      nextStream = now+5000
-      if (p) for (const s of findStreams({ground:(x,z)=>{ const y = ground(x,z); return y<snowLine ? y : undefined },water:isWater},
-        Math.floor(p[0]),Math.floor(p[2]),streams.filter(s=>s.open && s.wet>=s.cells.length).map(s=>s.open))) {
-        if (afloat()+s.cells.length>mostWater && streams.length) continue
-        const old = s.after && streams.find(o=>o.open===s.after || o.open?.join()===s.after.join())
-        if (old) old.open = undefined
-        streams.push({cells:s.cells,open:s.open,wet:0,dry:0})
-      }
-    }
-    for (let i=streams.length;i--;) {
-      const s = streams[i], c = s.cells
-      if (!s.over && !c.some((v,k)=>k%6===0 && world.loaded(v.x,v.z) && players().some(p=>Math.hypot(p[0]-v.x,p[2]-v.z)<72))) s.over = true
-      if (!s.over && wetAt(c[0].x,c[0].z)) for (let k=0;k<8 && s.wet<c.length;k++) {
-        const {x,y,z,level,way} = c[s.wet++]
-        liquids.trickle(x,y,z,level,way)
-      } else {
-        // It drains from the top once the rain stops.
-        for (let k=0;k<5 && s.dry<s.wet;k++) {
-          const {x,y,z} = c[s.dry++]
-          if (liquids.get(x,y,z)?.rain) liquids.remove(x,y,z)
-        }
-        if (s.dry>=s.wet) streams.splice(i,1)
-      }
-    }
-  }
-  const afloat = () => streams.reduce((n,s)=>n+s.cells.length,0)
+  // What the rain leaves standing. See puddles.js.
+  const puddles = game.puddles = makePuddles(world,{ ground,wetAt,snowLine,
+    level (x,y,z) {
+      const c = liquids.get(x,y,z)
+      return c?.type==='water' && !c.rain ? Math.min(1,c.level/8) || .01 : 0
+    },
+    wasWet:(x,z)=>!inRealm(x) && forecast.at(hour-1.2,x,z).power>.25 })
   function snow () {
     for (let i=0;i<3 && frozen<500;i++) {
       const at = spot(34)
@@ -362,7 +336,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   }
   function announce () {
     chime()
-    const text = felt(feet,twister?.p) ? 'Tornado · Get under cover!' : power<.05 || kind==='clear' ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and streams run'
+    const text = felt(feet,twister?.p) ? 'Tornado · Get under cover!' : power<.05 || kind==='clear' ? '' : kind==='storm' ? 'Thunderstorm · Watch where lightning strikes' : 'Rain · Fires go out and puddles fill'
     if (text===said) return
     said = text
     if (text && home(feet)) gear.notice(text,now)
@@ -378,6 +352,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       middle = [eye[0],eye[2]]
       forecast = makeForecast(seed,forced,middle)
     }
+    if (eye) puddles.update(at,eye)
     const f = home(eye) || !eye ? over(eye?.[0] ?? 0,eye?.[2] ?? 0) : calmSky
     const most = sensed===undefined ? 1 : Math.max(0,at-sensed)/3000
     if (f.kind!=='clear') kind = f.kind
@@ -433,13 +408,12 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
       if (!rains) frozen = 0
       if (now>=next) {
         next = now+beat
-        flow()
         liquids.raining = wetAt
         if (rains) {
           liquids.rain((x,y,z)=>wetAt(x,z) && exposed(x,y,z))
           for (let i=0;i<4;i++) {
             const at = game.regrow?.puddle()
-            if (at && wetAt(at[0],at[2]) && at[1]<snowLine && liquids.cells.size<mostWater*2 && exposed(...at)) liquids.add(...at,1)
+            if (at && wetAt(at[0],at[2]) && at[1]<snowLine && liquids.cells.size<1400 && exposed(...at)) liquids.add(...at,1)
           }
           snow()
           for (const [id,{p}] of game.flames) if (wetAt(p[0],p[2]) && !fierce(p) && exposed(...p)) game.flames.delete(id)
@@ -508,7 +482,8 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
     twister.heard = now
   }
   function reset () {
-    streams.length = bolts.length = embers.length = 0
+    puddles.reset()
+    bolts.length = embers.length = 0
     caught = 0
     gear.toss = null
     twister = null
@@ -520,7 +495,7 @@ export function makeWeather (game,world,seed,{forced,sound=()=>{},ambience=()=>{
   }
   const api = gear.weather = { sense,update,set,cycle,
     get choice () { return choice() }, get label () { return choices[choice()] },
-    strike,bolt,exposed,shared,receive,reset,streams,bolts,
+    strike,bolt,exposed,shared,receive,reset,bolts,
     get kind () { return kind }, get power () { return power }, get twister () { return twister },
     // Rain keeps every creature from appearing. A storm lets monsters out.
     calmAt (p) { const f = home(p) ? over(p[0],p[2]) : calmSky; return f.kind==='rain' && f.power>.25 },
