@@ -27,7 +27,7 @@ import { makeVolcano } from './volcano.js'
 import { makeRegrow } from './regrow.js'
 import { makeTopple } from './topple.js'
 import { kinds as forecasts } from './forecast.js'
-import { graphics, makePace, stepDown } from './graphics.js'
+import { graphics, makePace, stepDown, rate } from './graphics.js'
 import { makeGlow } from './glow.js'
 import { makeTwisterView } from './twister-view.js'
 import { makeBoomView } from './boom-view.js'
@@ -40,6 +40,7 @@ window.addEventListener('wheel', event => {
 
 export default async function makeScene (gl, observer) {
   const account = observer ? null : identity()
+  rate(gl)
   const sky = await makeSky(gl, '../imgs/blue-sky.webp')
   const params = new URLSearchParams(location.search)
   const hour = Number(params.get('hour') ?? 8)
@@ -189,7 +190,7 @@ export default async function makeScene (gl, observer) {
   const twister = makeTwisterView(gl, blast), booms = makeBoomView(gl, blast)
   const feedback = !observer && makeFeedback(gl, blast)
   const log = !observer && playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
-    page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop }})
+    page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop },picture:graphics()})
   return {
     blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
@@ -279,7 +280,8 @@ export default async function makeScene (gl, observer) {
       blast.horizon=world.horizon
       // Only a view that fills the canvas gets the glow, never one eye of two.
       const level = graphics(), glowing = level.glow && positions.screen
-      if (positions.screen && slow(performance.now())) stepDown()
+      const ms = positions.screen && slow(performance.now())
+      if (ms) stepDown(ms)
       if (glowing) glow ??= makeGlow(gl)
       day.gleam = glowing ? 1 : 0
       day.shafts = glowing && level.shafts ? 1 : 0

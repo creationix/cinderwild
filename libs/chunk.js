@@ -107,10 +107,11 @@ const roundVert = `#version 300 es
   }
 `
 
-// Distances here reach hundreds of blocks. Squared, they overflow the 16-bit
-// floats that phones and headsets use for less than highp, and turn black.
+// Phones, headsets and some desktops use 16-bit floats for mediump, which are
+// quicker but overflow once a distance is squared, and that comes out black.
+// So places and what's worked out from them are highp, and colors aren't.
 const frag = `#version 300 es
-  precision highp float;
+  precision mediump float;
 
   uniform highp sampler2DArray blocks;
   uniform vec3 tint;
@@ -125,13 +126,13 @@ const frag = `#version 300 es
   uniform float shadowStrength;
   uniform float softness;
 #endif
-  uniform vec3 light1Pos;
-  uniform vec3 light2Pos;
+  uniform highp vec3 light1Pos;
+  uniform highp vec3 light2Pos;
 
-  in vec3 uv;
+  in highp vec3 uv;
   in vec3 normal;
-  in vec3 position;
-  in float elevation;
+  in highp vec3 position;
+  in highp float elevation;
   in float ao;
   in highp vec3 world;
 #ifdef ROUND
@@ -151,8 +152,8 @@ const frag = `#version 300 es
 
   // Which way a face lies, or the given way where it is too small to tell.
   vec3 lying (vec3 other) {
-    vec3 n = cross(dFdx(position),dFdy(position));
-    float size = dot(n,n);
+    highp vec3 n = cross(dFdx(position),dFdy(position));
+    highp float size = dot(n,n);
     return size>0. ? n*inversesqrt(size) : other;
   }
 
@@ -193,7 +194,7 @@ const frag = `#version 300 es
 #ifdef ROUND
     // Where two kinds of ground meet, the line between them wanders.
     float over = meet.y<=0. ? 0. : meet.y>=1. ? 1. : smoothstep(.45,.55,meet.y+.55*(dab(world*1.1+3.)-.5)+.25*(dab(world*4.3)-.5));
-    vec3 second = vec3(uv.xy,meet.x);
+    highp vec3 second = vec3(uv.xy,meet.x);
     vec3 ground = over<1. ? painted(textureColor.rgb,uv,world,lie) : vec3(0.);
     textureColor.rgb = over>0. ? mix(ground,painted(texture(blocks,second).rgb,second,world,lie),over) : ground;
 #else
@@ -244,7 +245,7 @@ const frag = `#version 300 es
 #ifdef ROUND
     color *= 1.+.28*min(1.,bend)*smoothstep(-.1,.6,normal.y);
 #endif
-    float away = length(position);
+    highp float away = length(position);
     float nearby = 1. - smoothstep(1., 7.+lamp*9., away);
     color *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
     if (elevation < 8.) {

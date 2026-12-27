@@ -7,14 +7,12 @@ export const styled = source => soft ? source.replace('#version 300 es','#versio
 // brushwork runs on across blocks. `tile` is the block's own texture, and
 // anything with a picture on it keeps that.
 export const paint = `
+uniform mediump sampler3D specks;
+// Smooth noise. One read of a small texture: working it out here instead takes
+// eight sines, several times a pixel, and small tablets can't keep up.
 float dab (highp vec3 p) {
   highp vec3 i = floor(p), f = p-i;
-  f = f*f*(3.-2.*f);
-  highp vec4 n = fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-  highp vec4 m = fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-  vec4 x = mix(n,m,f.x);
-  vec2 y = mix(x.xz,x.yw,f.y);
-  return mix(y.x,y.y,f.z);
+  return textureLod(specks,(i+f*f*(3.-2.*f)+.5)/32.,0.).r;
 }
 // Broad washes with short strokes over them.
 float wash (highp vec3 w) { return dab(w*.23)*.45+dab(w*.9+7.)*.33+smoothstep(.35,.65,dab(w*3.7+19.))*.22; }
@@ -117,3 +115,23 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   }
   return tile;
 }`
+
+// The noise `dab` reads stays on a texture unit of its own.
+const speckUnit = 3
+const ready = new WeakSet()
+export function useSpecks (gl, program, uniform) {
+  if (!uniform) return
+  gl.useProgram(program)
+  gl.uniform1i(uniform,speckUnit)
+  if (ready.has(gl)) return
+  ready.add(gl)
+  const data = new Uint8Array(32**3)
+  for (let i=0,n=1;i<data.length;i++) data[i] = (n = Math.imul(n,48271)+11 >>> 0)>>>24
+  gl.activeTexture(gl.TEXTURE0+speckUnit)
+  gl.bindTexture(gl.TEXTURE_3D,gl.createTexture())
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,32,32,32,0,gl.RED,gl.UNSIGNED_BYTE,data)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.activeTexture(gl.TEXTURE0)
+}

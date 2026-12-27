@@ -10,6 +10,10 @@ assert.equal(chosen(null,null,{ ...desktop, xr:true }),'classic')
 assert.equal(chosen(null,null,{ ...desktop, memory:2 }),'classic')
 // Safari and Firefox don't report memory. That alone isn't a small device.
 assert.equal(chosen(null,null,{ ...desktop, memory:undefined }),'beautiful')
+// Eight cores can sit beside a small graphics chip.
+for (const [gpu,level] of [['ANGLE (ARM, Mali-G57, OpenGL ES 3.2)','classic'],['Mali-G57 MC2','classic'],['Adreno (TM) 610','classic'],
+  ['Adreno (TM) 740','beautiful'],['Mali-G715','beautiful'],['Mali-G610','beautiful'],['Apple GPU','beautiful'],['','beautiful'],
+  ['ANGLE (AMD, AMD Radeon 890M Graphics (radeonsi strix1 ACO), OpenGL ES 3.2)','beautiful']]) assert.equal(chosen(null,null,{ ...desktop, gpu }),level,gpu)
 assert.equal(chosen(null,'cinematic',{ ...desktop, tv:true }),'cinematic')
 assert.equal(chosen('classic','cinematic',desktop),'classic')
 assert.equal(chosen('nonsense','nonsense',desktop),'beautiful')
@@ -38,6 +42,14 @@ toggleShapes()
 assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[false,'false'])
 toggleShapes()
 assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[true,'true'])
+// Classic can only draw fewer pixels, and only while that helps.
+nextGraphics()
+assert.equal(graphics().level,'classic')
+const cuts = (...times) => times.map(ms => { stepDown(ms); return graphics().sharp })
+assert.deepEqual(cuts(50,40,39),[.8,.6,.6])
+for (let i=0;i<4;i++) nextGraphics()
+assert.deepEqual([graphics().level,graphics().sharp],['classic',1])
+assert.deepEqual(cuts(50,49,50),[.8,1,1])
 const run = (ms,seconds) => { const pace = makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
 assert.equal(run(16,60),0)
 assert.equal(run(40,8),0)

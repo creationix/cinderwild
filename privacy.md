@@ -12,8 +12,8 @@ Cinderwild can send Tim a short summary of each game, to fix and balance it.
   you went, how many blocks you placed, places found and lost, badges, the
   game mode and monster level, which app you used, whether you played
   alone or with others and how many, the world's random seed, the screen size,
-  whether you used touch, keys, a mouse or a gamepad, how fast the game ran,
-  errors, and the game's version. Each summary has its own random number.
+  whether you used touch, keys, a mouse or a gamepad, how fast the game ran
+  and at which graphics setting, errors, and the game's version. Each summary has its own random number.
 - What it leaves out: your name, your account and anything you typed. A seed
   you typed is sent only as the word "custom".
 - When it is sent: every two minutes while you play, and when you leave.

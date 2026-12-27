@@ -1,5 +1,7 @@
 import { extraTiles } from './tiles.js'
 import { firelight } from './firelight.js'
+import { useSpecks } from './style.js'
+import { graphics } from './graphics.js'
 
 // Test a cube against each clip plane using its most positive corner.
 export function visible (m, x, y, z, size = 16) {
@@ -120,6 +122,7 @@ export function createProgram (gl, vertSource, fragSource) {
     const { name } = gl.getActiveAttrib(program, i)
     attributes[name] = gl.getAttribLocation(program, name)
   }
+  useSpecks(gl,program,uniforms.specks)
   return { program, uniforms, attributes }
 }
 
@@ -232,7 +235,7 @@ export function createArrayTexture (gl, w, h, d, img) {
 // TV WebViews expose a logical viewport (often 960×540 on a 1080p surface).
 // Resize only the backing buffer, leaving the CSS layout and controls alone.
 export function resizeView (gl, width, height, tv) {
-  const scale = tv ? Math.min(window.devicePixelRatio || 1,1920/width,1080/height) : 1
+  const scale = (tv ? Math.min(window.devicePixelRatio || 1,1920/width,1080/height) : 1)*(graphics().sharp ?? 1)
   const w = Math.round(width*scale), h = Math.round(height*scale)
   const canvas = gl.canvas
   if (canvas.width===w && canvas.height===h) return false

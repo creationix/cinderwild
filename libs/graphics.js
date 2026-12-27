@@ -7,12 +7,14 @@ export const levels = {
   beautiful: { glow:true, clouds:true, fires:8, shadows:1, round:4, far:448, plants:.75, embers:2, shafts:false },
   cinematic: { glow:true, clouds:true, fires:8, shadows:2, round:5, far:896, plants:1, embers:4, shafts:true }
 }
+// Graphics chips that run hot on anything more, however many cores sit beside them.
+const small = /Mali-(T|G[35]\d\b|G6[18]\b)|Adreno\D*([345]\d\d|6[01]\d)\b|PowerVR/
 const order = ['classic','beautiful','cinematic'], key = 'craft.graphics'
 
-export function chosen (requested, saved, { tv, xr, cores, memory }) {
+export function chosen (requested, saved, { tv, xr, cores, memory, gpu }) {
   if (levels[requested]) return requested
   if (levels[saved]) return saved
-  return tv || xr || cores<=4 || memory<=4 ? 'classic' : 'beautiful'
+  return tv || xr || cores<=4 || memory<=4 || small.test(gpu) ? 'classic' : 'beautiful'
 }
 
 // Plain cubes, or rounded shapes for those who ask for them.
@@ -23,14 +25,20 @@ export function toggleShapes () {
   try { localStorage.setItem('craft.cubes',shapes.cubes) } catch {}
 }
 
-let current
+// `before` is how long a frame took when pixels were last cut.
+let current, gpu, before
+// Call before the first use of `graphics`, so the first level suits the chip.
+export function rate (gl) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''
+}
 export function graphics () {
   if (current) return current
   let saved
   try { saved = localStorage.getItem(key) } catch {}
   const requested = new URLSearchParams(location.search).get('graphics')
   const level = chosen(requested,saved,{
-    tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory })
+    tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
   return current = { level, automatic:!levels[requested] && !levels[saved], ...levels[level] }
 }
 
@@ -39,10 +47,13 @@ export function graphics () {
 export function nextGraphics () {
   const { level,automatic } = graphics()
   const next = automatic ? order[0] : order[order.indexOf(level)+1]
+  before = undefined
+  current.sharp = 1
+  globalThis.dispatchEvent?.(new Event('resize'))
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
   if (next) return Object.assign(current,{ level:next,automatic:false },levels[next])
   const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
-    cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory })
+    cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
   return Object.assign(current,{ level:start,automatic:true },levels[start])
 }
 
@@ -57,14 +68,24 @@ export function makePace (slow = 24) {
     elapsed += dt
     frames++
     if (elapsed<5000) return false
-    strikes = elapsed/frames>slow ? strikes+1 : 0
+    const mean = elapsed/frames
+    strikes = mean>slow ? strikes+1 : 0
     elapsed = frames = 0
     if (strikes<2) return false
     strikes = 0
-    return true
+    return mean
   }
 }
-export function stepDown () {
+// Below Classic there are only fewer pixels to draw, whoever chose it. If that
+// doesn't make frames any quicker, pixels weren't the trouble: put them back.
+export function stepDown (ms) {
   const { level,automatic } = graphics(), next = order[order.indexOf(level)-1]
-  if (automatic && next) Object.assign(current,{ level:next },levels[next])
+  if (next) {
+    if (automatic) Object.assign(current,{ level:next },levels[next])
+    return
+  }
+  if (before===0) return
+  current.sharp = !before ? .8 : ms<before*.93 ? .6 : 1
+  before = before ? 0 : ms
+  globalThis.dispatchEvent?.(new Event('resize'))
 }

@@ -18,7 +18,7 @@ const state = {tasks:0,towers:0,wins:0,hp:12}
 const stats = {hearts:5,respawn:0}
 const quest = {state,title:'Find the smith',fight:{active:false}}
 const gear = {survival:true,record:{placed:3,badges:['pick']}}
-const game = {quest,gear,mobs:{stats},town:{shared:{towns:[{}],lost:['mill']}},seed:'My Secret Base',open:true,page:'fly',coop:null}
+const game = {quest,gear,mobs:{stats},town:{shared:{towns:[{}],lost:['mill']}},seed:'My Secret Base',open:true,page:'fly',coop:null,picture:{level:'classic',sharp:.8}}
 assert.equal(sharing.on,false)
 assert.equal(sharing.choice,null)
 sharing.set(true)
@@ -81,7 +81,7 @@ const play = JSON.parse(post.body.log)
 assert.equal(play.secs,51)
 assert.deepEqual(play.world,{seed:'custom',open:true,role:'solo',players:1,survival:true},'A typed seed is never sent')
 assert.deepEqual(play.device.inputs,{keys:1,touch:2})
-assert.deepEqual(play.speed,{fps:50,slow:0,worst:20})
+assert.deepEqual(play.speed,{fps:50,slow:0,worst:20,level:'classic',sharp:.8})
 assert.deepEqual(play.quest,{from:[0,0,0],to:[3,0,1],title:'Find the smith',steps:[[25,3,0,0],[49,3,0,1]]})
 assert.deepEqual(play.fights,[[0,35,6,2,5,'died'],[0,44,5,10,0,'won']])
 assert.deepEqual(play.deaths,[[41,'guardian',12]])
