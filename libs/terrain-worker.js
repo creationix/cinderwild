@@ -9,6 +9,7 @@ self.onmessage = async ({ data }) => {
   // Send the center as soon as it's ready. Stop at a bounded amount of
   // queued geometry so a slow client can catch up before we produce more.
   let bytes = 0
+  const start = performance.now()
   for (let i=0; ; i++) {
     const result = world(data.eye, i ? null : data.edits, data.radius, i ? null : salvage, i ? undefined : data.prediction, data.near)
     const buffers = []
@@ -19,7 +20,9 @@ self.onmessage = async ({ data }) => {
       for (const mesh of result.meshes || []) if (mesh) buffers.push(mesh.buffer)
       for (const buffer of buffers) bytes += buffer.byteLength
     }
-    const streaming = !!result?.remesh && i<15 && bytes<4*1024*1024
+    // In fast flight, ground comes a few columns at a time instead of one a
+    // frame, but never for so long that an edit has to wait.
+    const streaming = bytes<4*1024*1024 && (!!result?.remesh && i<15 || result?.hurry && performance.now()-start<20)
     self.postMessage({result, streaming, salvage:i ? null : salvage}, buffers)
     if (!streaming) break
   }

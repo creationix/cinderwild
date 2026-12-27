@@ -243,7 +243,7 @@ export function makeLiquidView (gl, game, world) {
   const flow = game.liquids
   // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
   const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
-  let version = -1, waterVersion = -1, n = 0, molten = false
+  let version = -1, waterVersion = -1, n = 0, molten = false, due = 0
   const origin = [0, 0, 0]
   const height = flow.height
   const falling = cell => cell?.type==='water' && (cell.flow===4 || cell.spring)
@@ -359,9 +359,13 @@ export function makeLiquidView (gl, game, world) {
     rainy.upload(rainFloats)
   }
   function draw (vp, { eyePos }, sky) {
-    if (waterVersion !== world.waterVersion || version !== flow.version) {
-      const [x,,z] = origin
+    const now = performance.now(), [x,,z] = origin
+    // New ground brings new water many times a second in fast flight. Where a
+    // rebuild is slow, a few changes share one. A jump elsewhere can't wait.
+    if ((waterVersion !== world.waterVersion || version !== flow.version) &&
+        (now>=due || Math.hypot(eyePos[0]-x,eyePos[2]-z)>48)) {
       rebuild(eyePos)
+      due = performance.now()+Math.min(250,(performance.now()-now)*6)
       if (x!==origin[0] || z!==origin[2]) rained = -1
     }
     if (game.puddles) puddles()

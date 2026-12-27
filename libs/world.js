@@ -57,7 +57,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     for (const [id,slots] of history) if (slots instanceof Map) history.set(id,[slots])
   }
   const dirty = new Set()
-  let cx, cz, queue, radius
+  let cx, cz, queue, radius, hurry = false, lead
 
   function column (x, z) {
     const id = key(x, z)
@@ -99,7 +99,9 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
         }
       }
     }
-    queue.sort((a, b) => b.d - a.d)
+    // In fast flight the nearest is what is nearest to where they'll be.
+    const order = hurry ? new Map(queue.map(j => [j,(j.x-x-lead[0])**2+(j.z-z-lead[1])**2])) : null
+    queue.sort((a, b) => order ? order.get(b)-order.get(a) : b.d - a.d)
   }
 
   function change (owner, x, z, slot, block, impact) {
@@ -273,8 +275,22 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     })
   }
 
+  // Someone flying fast needs ground ahead more than a finer shape below.
+  let was, since = 0
+  function pace (eye) {
+    const now = performance.now(), seconds = (now-since)/1000
+    if (was && seconds<.25) return
+    const go = was ? [(eye[0]-was[0])/seconds,(eye[2]-was[2])/seconds] : [0,0], v = Math.hypot(...go)
+    hurry = v>30 && seconds<1
+    // Half the view ahead at most, in columns.
+    lead = go.map(n => n/16*Math.min(.8,radius*8/v))
+    was = [...eye]
+    since = now
+  }
+
   return function next (eye, edits, range = 5, salvage, prediction, close = 0) {
     near = close
+    pace(eye)
     const x = Math.floor(eye[0] / 16), z = Math.floor(eye[2] / 16)
     if (x !== cx || z !== cz || range !== radius) {
       radius = range
@@ -304,7 +320,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     if (c && (!job || job.d>4 || nearest<=job.d)) dirty.delete(c)
     else if (job) {
       // Shape the ground underfoot before going on to the horizon.
-      const rough = job.d>16 && plain()
+      const rough = job.d>16 && !hurry && plain()
       if (rough) return { x:rough.x, z:rough.z, refine:true, ...worn(rough,slabs(rough)), more:true }
       queue.pop()
       c = column(job.x, job.z)
@@ -371,6 +387,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const shape = near ? worn(c,meshes) : null
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), more: !!(dirty.size || queue.length || near) }
+    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }
   }
 }
