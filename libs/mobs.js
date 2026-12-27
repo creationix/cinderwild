@@ -40,7 +40,9 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   const animals = []
   let caller
   const visitors=new Map()
-  let last, night = false, nextSpawn = 0, fresh = false, restUntil = 0, down = false
+  let last, night = false, nextSpawn = 0, fresh = false, restUntil = 0
+  // Who is out of hearts: guests by id, and this player as null.
+  const down = new Set()
   const healReady = new Map()
   const defeated = new Map()
   const stats = { hearts: maxHearts, gems: 0, immune: 0, respawn: 0, hit: 0, pickup: 0, swing: 0 }
@@ -133,6 +135,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     stats.gems = stats.immune = stats.respawn = stats.hit = stats.pickup = stats.swing = 0
     last = undefined
     nextSpawn = restUntil = 0
+    down.clear()
     healReady.clear()
   }
 
@@ -441,15 +444,17 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   function settleIn (now,eye) {
     const story = api.game?.quest?.state
     fresh = !!story && !(story.tasks&32) && !gear.durability.sword && !launchers.some(r=>gear.durability[r.id])
-    if (down && !stats.respawn) {
-      restUntil = now+rest
-      const others = [...api.game?.coop?.players.values() ?? []]
-      for (let i=animals.length;i--;) {
-        const {hostile,p} = animals[i], near = at => Math.hypot(at[0]-p[0],at[2]-p[2])<24
-        if (hostile && near(eye) && !others.some(o=>near(o.feet))) animals.splice(i,1)
+    const all = [[null,eye,stats.respawn],...Array.from(api.game?.coop?.players ?? [],([id,o])=>[id,o.feet,o.respawning])]
+    for (const [id,at,out] of all) {
+      if (out) down.add(id)
+      else if (down.delete(id)) {
+        if (id===null) restUntil = now+rest
+        for (let i=animals.length;i--;) {
+          const {hostile,p} = animals[i], near = at => Math.hypot(at[0]-p[0],at[2]-p[2])<24
+          if (hostile && near(at) && !all.some(([other,spot,out])=>other!==id && !out && near(spot))) animals.splice(i,1)
+        }
       }
     }
-    down = !!stats.respawn
   }
   function update (now, eye, lure, feet, isNight = false, peaceful = false, sun = [0,1,0]) {
     let trail=track(now,eye)
@@ -561,7 +566,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           const hit=(time,n)=>{
             if (foe) return harm(foe,2*n)
             const pull=m.aquatic ? [p[0],p[1]-1,p[2],.26] : m.kin==='howler' ? gust(m,prey) : null
-            if (m.prey!=null) game.coop.hurt(m.prey,n,pull)
+            if (m.prey!=null) game.coop.hurt(m.prey,n,pull,m.type,m.kin)
             else {
               hurtPlayer(time,n,m.type,m.kin)
               if (pull) gear.pull=pull

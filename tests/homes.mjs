@@ -43,6 +43,18 @@ function scene () {
     key:k => town.towns[0].key+'#'+k,eyes:(s,up = 14) => { game.eye = [s.x+2.5,s.y+up,s.z+.5] } }
 }
 
+// Two players called Kit: nobody can say which one, so neither is accused.
+{
+  const t = scene(), s = t.lots[1]
+  t.stand(1,s)
+  t.eyes(s)
+  t.game.coop = { players:new Map([['b',{ look:{ name:'Kit' },feet:[0,0,0],eye:[0,0,0] }]]) }
+  t.town.homes.deed([s.x,s.y+2,s.z])
+  t.boom(s,6)
+  t.run()
+  assert.equal(t.town.homes.records[t.key(1)].by,'One of the Kits')
+}
+
 // Watched by the owner: they say so, and an apology changes it.
 {
   const t = scene(), s = t.lots[1]

@@ -401,7 +401,8 @@ export async function connect (code, seed, observer, shared = true, open = false
     } else if (id === host) {
       if (!observer && synced) {
         if (data.hit>0 && data.hit<=5 && Number.isFinite(data.hit)) {
-          game.mobs.hurtPlayer(game.now,data.hit)
+          const [cause,by] = [data.cause,data.by].map(w=>typeof w==='string' && /^[a-z]{1,16}$/i.test(w) ? w : undefined)
+          game.mobs.hurtPlayer(game.now,data.hit,cause,by)
           if (Array.isArray(data.pull) && data.pull.length===4 && data.pull.every(Number.isFinite)) game.gear.pull=data.pull
         }
         if (handTools.some(t=>t.id===data.wear)) game.gear.wear(game.now,data.wear)
@@ -514,7 +515,7 @@ export async function connect (code, seed, observer, shared = true, open = false
       cast (cast) { if (!observer && online && synced) room.send(host,{cast}) },
       attack (attack,tool) { if (!observer && online && synced) room.send(host,{attack,tool}) },
       council (council) { if (!observer && online && synced) room.send(host,{council}) },
-      hurt (id,hit,pull) { room.send(id,{hit,pull}) },
+      hurt (id,hit,pull,cause,by) { room.send(id,{hit,pull,cause,by}) },
       reward (id,gems) { room.send(id,{gems}) },
       feedback (id,feedback) { room.send(id,{feedback}) },
       wear (id,wear) { room.send(id,{wear}) },

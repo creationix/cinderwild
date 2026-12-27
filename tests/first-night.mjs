@@ -52,6 +52,21 @@ for (const other of [play(0,true),play(32)]) {
   other.run(50,true)
   assert.ok(other.hunters(),'a friend still has a fight on')
 }
+{
+  // The same goes for a guest, wherever they wake.
+  const night = play(0,true), { mobs } = night
+  const guest = { feet:[50.5,9,23.5],eye:[50.5,10.6,23.5],survival:true,look:{},respawning:true }
+  night.run(100,false)
+  night.players.set('guest',guest)
+  night.run(3000,true)
+  const [a,b] = mobs.animals.filter(m=>m.type==='hopper' || m.type==='ram')
+  a.p.splice(0,3,42.5,9,23.5)
+  b.p.splice(0,3,20.5,9,23.5)
+  mobs.animals.splice(0,mobs.animals.length,a,b)
+  guest.respawning = false
+  night.run(50,true)
+  assert.ok(!mobs.animals.includes(a) && mobs.animals.includes(b))
+}
 console.log('New players get a gentler night, and waking up is safe')
 
 // A monster that lands on the player can be hit there, and doesn't stay.

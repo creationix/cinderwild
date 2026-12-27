@@ -215,7 +215,7 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
       return top>=Math.floor(y) && y>top-12
     }))
     if (body && under(body)) game.mobs?.hurtPlayer(now,2,'crush')
-    if (game.coop?.players) for (const [id,player] of game.coop.players) if (under(player.feet)) game.coop.hurt?.(id,2)
+    if (game.coop?.players) for (const [id,player] of game.coop.players) if (under(player.feet)) game.coop.hurt?.(id,2,null,'crush')
     for (const m of [...game.mobs?.animals ?? []]) if (m.hostile && !m.dead && under(m.p,m.r)) game.mobs.wound(m,12,now)
   }
   function fall (w, now) {

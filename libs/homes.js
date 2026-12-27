@@ -49,7 +49,13 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
     return { whole:list.filter(p => world.solid(...p)).length/list.length, built:now/list.length }
   }
   const eyeOf = id => (id===undefined ? game.eye : game.coop?.players.get(id)?.eye)
-  const nameOf = id => (id===undefined ? game.look : game.coop?.players.get(id)?.look)?.name || 'Explorer'
+  const called = look => look?.name || 'Explorer'
+  // Two players with one name can't be told apart, so neither is accused.
+  const nameOf = id => {
+    const name = called(id===undefined ? game.look : game.coop?.players.get(id)?.look)
+    const same = [game,...game.coop?.players.values() ?? []].filter(p => called(p.look)===name).length
+    return same>1 ? 'One of the '+name+'s' : name
+  }
   // Someone awake, near enough and with nothing in the way.
   function witnesses (eye) {
     if (!eye) return []
