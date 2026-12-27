@@ -95,7 +95,7 @@ void main() { color = rgb; }`
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['turn',4]],
-    (mobLimit + hostileLimit) * 54 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + Math.max(weatherBoxes,wonderBoxes) + (mobLimit + hostileLimit) * 4)
+    (mobLimit + hostileLimit) * 60 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + Math.max(weatherBoxes,wonderBoxes) + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s
@@ -300,6 +300,14 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     const trim = hit ? 0xffbec4 : ram ? 0x472277 : 0x228d59
     const mouth = strike ? .26 : .095
     const front = strike ? .16 : 0
+    if (hit && !casting) {
+      // Bright bits fly off wherever it is struck.
+      const t = 1-(m.hurt-now)/180
+      for (let i=0;i<6;i++) {
+        const a = i*2.4+m.hp, size = .16*(1-t)
+        box(Math.sin(a)*(.3+t),m.height*.6+(i%3-.6)*.5*t,Math.cos(a)*(.3+t),size,size,size,i%2 ? 0xfff3b0 : 0xffa63d,a,t*5)
+      }
+    }
     if (m.grounded) box(0,.008,0,.78,.012,.78,m.kin && !kins[m.kin]?.land ? 0x1d1a2c : 0x4b5039)
     if (m.dead) {
       for (let i = 0; i < 7; i++) {

@@ -1,5 +1,6 @@
 import { blastRadius } from './crater.js'
 
+// `again` is how often a miss is followed at once by a second, quicker go.
 // The warning locks in both direction and range. The renderer draws the
 // same attack the simulation will resolve, even if the player moves.
 export const attacks = {
@@ -7,9 +8,9 @@ export const attacks = {
   shaman:  { range:10, windup:1450 },
   ember:   { range:2.8, fuse:2100, reach:blastRadius },
   streak:  { range:7, windup:800, speed:10, fuse:1650, reach:blastRadius },
-  hopper:  { range:4.5, windup:620, duration:480, reach:1.55 },
-  ram:     { range:6, windup:800, duration:640, reach:1.1, speed:11 },
-  bandit:  { range:3.3, windup:700, duration:0, reach:3.5 },
+  hopper:  { range:4.5, windup:620, duration:480, reach:1.55, again:.45 },
+  ram:     { range:6, windup:800, duration:640, reach:1.1, speed:11, again:.35 },
+  bandit:  { range:3.3, windup:700, duration:0, reach:3.5, again:.5 },
   snapper: { range:3.5, windup:440, duration:420, reach:1.15, speed:9 }
 }
 
@@ -17,6 +18,7 @@ export const attacks = {
 // waits a little longer, so a counter has room and the rhythm isn't fixed.
 // `m.slack` stretches every warning and opening on Easy and trims them on Hard.
 export function open (m,now,base,rest=250) {
+  m.quick = false
   m.exposed = m.recover = now+base*(m.slack || 1)*(1.15+.35*Math.random())
   m.ready = m.recover+rest+250*Math.random()
 }
@@ -61,6 +63,10 @@ export function pursue (m,now,feet,distance,angle,aggressive,clear,hurtPlayer,so
       hurtPlayer(now,m.type==='ram' ? 1.5 : 1,m.type)
       m.recoil = now+280
       m.ready = now+((aggressive ? 900 : 1300)+400*Math.random())*(m.slack || 1)
+      m.quick = false
+    } else if (!m.quick && Math.random()<attack.again) {
+      m.quick = true
+      m.ready = now+120
     } else {
       open(m,now,1400)
       sound('opening')
@@ -70,7 +76,7 @@ export function pursue (m,now,feet,distance,angle,aggressive,clear,hurtPlayer,so
   m.goal = angle
   if (now>=m.ready && distance<=attack.range && (m.grounded || m.aquatic) && clear(m.p,feet)) {
     if (attack.fuse && !attack.speed) return arm(m,now,sound)
-    m.warning = now+attack.windup*(m.slack || 1)
+    m.warning = now+attack.windup*(m.quick ? .62 : 1)*(m.slack || 1)
     m.aim = distance
     m.speed = 0
     m.rush = leap ? distance*1000/attack.duration : attack.speed

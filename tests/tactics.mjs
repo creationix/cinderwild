@@ -66,12 +66,21 @@ const roll=Math.random
 try {
   for (const [r,exposed,ready] of [[0,1610,1860],[1,2100,2600]]) {
     Math.random=()=>r
-    const ram={type:'ram',p:[0,0,0],charge:1,grounded:true}
+    const ram={type:'ram',p:[0,0,0],charge:1,grounded:true,quick:true}
     pursue(ram,1000,[0,0,5],5,0,false,clear,noop,noop)
     assert.equal(Math.round(ram.exposed-1000),exposed)
     assert.equal(Math.round(ram.ready-1000),ready)
     open(ram,0,1150,300)
     assert.equal(ram.exposed,ram.recover)
   }
+  Math.random=()=>0
+  const ram={type:'ram',p:[0,0,0],charge:1,grounded:true}
+  pursue(ram,1000,[0,0,5],5,0,false,clear,noop,noop)
+  assert.ok(!ram.exposed,'a miss may lead straight into another go')
+  pursue(ram,1200,[0,0,5],5,0,false,clear,noop,noop)
+  assert.equal(ram.warning,1200+800*.62)
+  ram.warning=0;ram.charge=1
+  pursue(ram,1700,[0,0,5],5,0,false,clear,noop,noop)
+  assert.ok(ram.exposed>1700,'but only one')
 } finally { Math.random=roll }
 console.log('Openings widen by a random share and delay the next windup')

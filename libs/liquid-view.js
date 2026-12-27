@@ -243,7 +243,7 @@ export function makeLiquidView (gl, game, world) {
   const flow = game.liquids
   // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
   const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
-  let version = -1, waterVersion = -1, n = 0, molten = false, due = 0
+  let version = -1, waterVersion = -1, shown = 0, molten = false, due = 0, building, spent = 0
   const origin = [0, 0, 0], built = [0, 0]
   const height = flow.height
   const falling = cell => cell?.type==='water' && (cell.flow===4 || cell.spring)
@@ -267,10 +267,11 @@ export function makeLiquidView (gl, game, world) {
     }
     return bits
   }
-  function rebuild (eye) {
-    n = 0
-    let spray = 0
-    molten = false
+  // Work it out a few milliseconds at a time. The old surface is drawn until
+  // the new one is whole.
+  function* rebuild (eye) {
+    let n = 0, spray = 0, lava = false, seen = 0
+    const from = [flow.version,world.waterVersion]
     built[0] = eye[0]
     built[1] = eye[2]
     // Everything is placed from here, so it moves only when it must.
@@ -284,6 +285,7 @@ export function makeLiquidView (gl, game, world) {
     const tops = new Map(), around = []
     let falls = false
     for (const cell of flow.cells.values()) {
+      if (++seen%256===0) yield
       tops.set(cell,height(cell))
       falls ||= falling(cell)
     }
@@ -294,7 +296,7 @@ export function makeLiquidView (gl, game, world) {
       for (let i=0;i<4;i++) {
         const n = around[4+(i&1 ? dx : 0)+(i&2 ? dz*3 : 0)]
         if (n?.type !== cell.type || (n.rain && !cell.rain)) continue
-        const h = tops.get(n)
+        const h = tops.get(n) ?? height(n)
         if (h >= 1) return 1
         sum += h
         count++
@@ -312,11 +314,12 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.type==='lava' ? 1+(cell.heat ?? 2)*.125 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
       for (const h of rim) data[n++] = h
     }
-    for (const cell of flow.cells.values()) {
-      if (cell.type!=='water') molten = true
+    // Water that came or went meanwhile waits for the next time.
+    for (const [cell,top] of tops) {
+      if (++seen%128===0) yield
+      if (cell.type!=='water') lava = true
       const { x, y, z } = cell
       if (!game.loaded(x, z)) continue
-      const top = tops.get(cell)
       for (let i=0;i<9;i++) if (i&1 || top<1) around[i] = i===4 ? cell : flow.get(x-1+i%3,y,z-1+Math.floor(i/3))
       if (top >= 1) rim.fill(1)
       else for (let i=0; i<4; i++) rim[i] = corner(cell, i&1 ? 1 : -1, i&2 ? 1 : -1)
@@ -337,8 +340,8 @@ export function makeLiquidView (gl, game, world) {
         const [dx, dz] = sides[i]
         const next = around[4+dx+3*dz]
         // Only the edge shows, or the part of a fall above the next surface.
-        if (next?.type === cell.type && (top < 1 || tops.get(next) >= 1)) continue
-        const bottom = next ? tops.get(next) : 0
+        if (next?.type === cell.type && (top < 1 || !(tops.get(next) < 1))) continue
+        const bottom = next ? tops.get(next) ?? height(next) : 0
         if (bottom < top) quad(cell, i, bottom, top)
       }
     }
@@ -346,6 +349,7 @@ export function makeLiquidView (gl, game, world) {
     // Beyond the active area only the top of each pond is visible.
     for (const c of world.columns.values()) {
       if (c.active || !c.pond?.length) continue
+      yield
       for (const slot of surface(c.pond)) {
         if (n+11>data.length) break
         const x=c.x*16+(slot&15), y=slotY(slot), z=c.z*16+((slot>>4)&15)
@@ -355,9 +359,10 @@ export function makeLiquidView (gl, game, world) {
         quad({x,y,z,type:'water'},4,0,.9,shore+land(x,y,z))
       }
     }
-    waterVersion = world.waterVersion
     batch.upload(n)
-    version = flow.version
+    shown = n
+    molten = lava
+    ;[version,waterVersion] = from
   }
   // Puddles are placed a few hundred each frame, and shown once all are ready.
   let placing, placed = 0
@@ -382,17 +387,25 @@ export function makeLiquidView (gl, game, world) {
     placed += 11
   }
   function draw (vp, { eyePos }, sky) {
-    const now = performance.now(), [x,,z] = origin
+    const now = performance.now(), [x,,z] = origin, far = Math.hypot(eyePos[0]-built[0],eyePos[2]-built[1])>48
     // New ground brings new water many times a second in fast flight. Where a
     // rebuild is slow, a few changes share one. A jump elsewhere can't wait.
     if ((waterVersion !== world.waterVersion || version !== flow.version) &&
-        (now>=due || Math.hypot(eyePos[0]-built[0],eyePos[2]-built[1])>48)) {
-      rebuild(eyePos)
-      due = performance.now()+Math.min(250,(performance.now()-now)*6)
+        (building || now>=due || far)) {
+      if (!building || far) { building = rebuild(eyePos); spent = 0 }
+      let done
+      // Whatever is drawn from a new origin has to be new as well.
+      do { done = building.next().done }
+      while (!done && (far || x!==origin[0] || z!==origin[2] || performance.now()-now<3))
+      spent += performance.now()-now
+      if (done) {
+        building = null
+        due = performance.now()+Math.min(250,spent*3)
+      }
       if (x!==origin[0] || z!==origin[2]) { rained = -1; placing = null }
     }
     if (game.puddles) puddles()
-    if (!n && !rainFloats) return
+    if (!shown && !rainFloats) return
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     gl.uniform3f(uniforms.eye, eyePos[0]-origin[0], eyePos[1], eyePos[2]-origin[2])
@@ -406,12 +419,12 @@ export function makeLiquidView (gl, game, world) {
     // Lava is solid and marks its own glow. Water blends over that mark.
     if (molten) {
       gl.uniform1i(uniforms.molten,1)
-      batch.draw(n, 6)
+      batch.draw(shown, 6)
     }
     gl.uniform1i(uniforms.molten,0)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
-    if (n) batch.draw(n, 6)
+    if (shown) batch.draw(shown, 6)
     if (rainFloats) rainy.draw(rainFloats,6)
     gl.disable(gl.BLEND)
   }

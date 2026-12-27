@@ -148,6 +148,7 @@ function arena () {
   } }
 }
 function duel (type,dodge,dt) {
+  Math.random = () => .9 // no second go
   const { game,pos,view,animals,stats,m,place,toward } = arena()
   animals.length = 1
   place(m,type,14.5,20.5)

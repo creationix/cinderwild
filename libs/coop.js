@@ -350,6 +350,7 @@ export async function connect (code, seed, observer, shared = true, open = false
           m.from=old?.p
           m.arrival=performance.now()
           m.petUntil=old?.petUntil||0
+          m.hurt=old?.hp>m.hp ? game.now+180 : old?.hurt||0
           m.heartUntil=Math.max(old?.heartUntil||0,game.now+(m.healing?300:0))
         }
         animals.splice(0,animals.length,...incoming)
