@@ -25,6 +25,18 @@ vec3 cubeCorner(int face, int vertex, out vec2 uv) {
   return face >= 4 ? v.yzx : face >= 2 ? v.zxy : v;
 }`
 
+// Far things fade into mist. It warms toward a low sun and stays violet
+// behind you, in the ground's shaders and the sky's alike, so they meet.
+export const mist = `
+uniform vec3 haze;
+uniform vec3 ember;
+uniform vec3 sun;
+vec3 mist (vec3 way) {
+  float a = max(0., dot(way.xz,sun.xz)/(length(way)+.001));
+  a *= a*a;
+  return haze + ember*a*a;
+}`
+
 /**
  * Load an image as a promise
  * @param {string} src

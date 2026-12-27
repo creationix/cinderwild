@@ -246,7 +246,7 @@ export default async function makeScene (gl, observer) {
       day.restored=quest.chapter()===5 || day.realm
       day.lamp=blast.gear.tier>=3
       world.draw(viewProjection, positions, day)
-      sky.draw(viewProjection, day)
+      sky.draw(viewProjection, day, still.matches)
       mobs.draw(viewProjection, positions, day)
       view.draw(viewProjection, positions)
       liquids.draw(viewProjection, positions, day)

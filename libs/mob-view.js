@@ -12,7 +12,7 @@ import { strikePose } from './held-tool.js'
 import { fox } from './fox.js'
 import { materialSound } from './mining.js'
 import { explorer } from './avatar.js'
-import { createProgram, cubeCorner, instances, visible } from './gl.js'
+import { createProgram, cubeCorner, instances, mist, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
 
 const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, glass:0xbceffe, cloth:0xecc376 }
@@ -21,7 +21,7 @@ const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, gla
 const vertex = `#version 300 es
 uniform mat4 vp;
 uniform vec3 tint;
-uniform vec3 haze;
+${mist}
 in vec3 center;
 in vec3 size;
 in vec3 paint;
@@ -38,7 +38,7 @@ void main() {
   v.xz = mat2(heading.x,-heading.y,heading.y,heading.x) * v.xz;
   float light = face >= 4 ? (side * heading.z > 0. ? 1. : .53) : face >= 2 ? .74 : .91;
   vec3 lit = size.y < 0. ? paint*(.82+.18*light) : paint * light * mix(tint,vec3(1.),.45);
-  rgb = mix(lit, haze, smoothstep(28.,46.,length(center.xz)));
+  rgb = mix(lit, mist(center), smoothstep(28.,46.,length(center.xz)));
   gl_Position = vp * vec4(center + v,1.);
 }`
 const fragment = `#version 300 es
@@ -587,6 +587,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     batch.upload(n)
     gl.uniform3fv(uniforms.tint, sky.tint)
     gl.uniform3fv(uniforms.haze, sky.fog)
+    gl.uniform3fv(uniforms.ember, sky.ember)
+    gl.uniform3fv(uniforms.sun, sky.sun)
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     batch.draw(n)
   }

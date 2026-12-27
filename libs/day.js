@@ -10,8 +10,10 @@ export function makeDay (start = 8) {
   const sun = new Float32Array(3)
   const tint = new Float32Array(3)
   const fog = new Float32Array(3)
+  // The light a low sun throws along the ground.
+  const ember = new Float32Array(3)
   const moonAt = new Float32Array(3)
-  const sky = { sun, tint, fog, moonAt, update }
+  const sky = { sun, tint, fog, ember, moonAt, update }
   // The realm keeps one long night of its own while the clock runs on.
   // `gloom` is how far clouds cover the sky and `flash` how lightning lights it.
   // `green` is the cast of a sky with a tornado in it.
@@ -36,20 +38,24 @@ export function makeDay (start = 8) {
     moonAt[2] = Math.cos(lag)*.6
     const t = Math.min(1, Math.max(0, (sun[1]+.26)/.52))
     const light = t*t*(3-2*t)
-    const dusk = 4*light*(1-light)
-    tint[0] = .24+.76*light+.29*dusk
-    tint[1] = .32+.68*light-.07*dusk
-    tint[2] = .52+.48*light-.20*dusk
-    fog[0] = .045+.695*light+.56*dusk
-    fog[1] = .074+.766*light+.04*dusk
-    fog[2] = .17+.75*light-.19*dusk
+    // The glow starts well before sunset and lasts until the light has gone.
+    const low = Math.max(0,1-Math.abs(sun[1]-.05)/.55)
+    const dusk = low*low*(3-2*low)
+    tint[0] = .30+.70*light+.22*dusk
+    tint[1] = .32+.68*light+.01*dusk
+    tint[2] = .56+.44*light-.07*dusk
+    fog[0] = .075+.565*light+.17*dusk
+    fog[1] = .06+.69*light-.08*dusk
+    fog[2] = .19+.77*light+.02*dusk
     sky.gloom = realm ? 0 : gloom
+    const warm = realm ? 0 : dusk*(1-gloom)
+    ember.set([.54*warm,.25*warm,-.29*light*warm])
     if (!realm) {
-      const grey = [.33-.13*green,.37+.09*green,.43-.21*green], cast = [.8,1.06,.76]
+      const grey = [.29-.09*green,.24+.22*green,.45-.23*green], bolt = [.80,.66,.94], cast = [.8,1.06,.76]
       for (let i=0;i<3;i++) {
-        tint[i] = tint[i]*(1-.5*gloom)*(1+(cast[i]-1)*green)+.45*flash
+        tint[i] = tint[i]*(1-.5*gloom)*(1+(cast[i]-1)*green)+.56*bolt[i]*flash
         fog[i] += ((.03+(i===1 ? .05*green : 0)+grey[i]*light)-fog[i])*gloom*.9
-        fog[i] += (.8-fog[i])*.5*flash
+        fog[i] += (bolt[i]-fog[i])*.5*flash
       }
       return
     }

@@ -4,7 +4,7 @@ import { blocks as kindsByName } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows } from './shadows.js'
 import { viewDistance } from './view-distance.js'
-import { visible, createArrayTexture, createProgram, loadImage } from './gl.js'
+import { visible, createArrayTexture, createProgram, loadImage, mist } from './gl.js'
 
 const vert = `#version 300 es
   precision highp float;
@@ -47,10 +47,9 @@ const frag = `#version 300 es
 
   uniform highp sampler2DArray blocks;
   uniform vec3 tint;
-  uniform vec3 haze;
   uniform float horizon;
   uniform float lamp;
-  uniform vec3 sun;
+  ${mist}
 #ifdef SHADOWS
   uniform highp sampler2DShadow sunDepth;
   uniform highp mat4 sunVP;
@@ -84,7 +83,7 @@ const frag = `#version 300 es
       discard;
     }
     float hemi = normal.y * 0.5 + 0.5;
-    vec3 ambient = mix(vec3(0.30, 0.27, 0.24), vec3(0.52, 0.58, 0.66), hemi);
+    vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
     float light1 = max(dot(normal, normalize(light1Pos - position)), 0.0) * 0.42;
     float light2 = max(dot(normal, normalize(light2Pos - position)), 0.0) * 0.50;
     float light = max(0.,dot(normal,sun));
@@ -99,8 +98,8 @@ const frag = `#version 300 es
       }
     }
 #endif
-    vec3 illumination = (ambient+light1+light2)*mix(vec3(1.),vec3(.55,.64,.75),shade);
-    illumination += vec3(.19,.15,.10)*light*smoothstep(.0,.4,sun.y)*(1.-shade);
+    vec3 illumination = (ambient+light1+light2)*mix(vec3(1.),vec3(.57,.56,.80),shade);
+    illumination += (vec3(.21,.15,.07)*smoothstep(.0,.4,sun.y)+ember*.9)*light*(1.-shade);
     vec3 color = illumination * ao * textureColor.rgb;
     float fog = smoothstep(horizon*.53, horizon, length(position.xz));
     float nearby = 1. - smoothstep(1., 7.+lamp*9., length(position));
@@ -113,7 +112,7 @@ const frag = `#version 300 es
     if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) color = textureColor.rgb;
     if (uv.z >= 74.) color = max(color,textureColor.rgb*.86);
     if ((uv.z >= 38. && uv.z <= 39.) || uv.z == 52. || uv.z == 53.) color = max(color,textureColor.rgb*.96);
-    outColor = vec4(mix(color, haze, fog), 1.0);
+    outColor = vec4(mix(color, mist(position), fog), 1.0);
   }
 `
 
@@ -285,7 +284,7 @@ export default async function makeWorld (gl, seed, open = false) {
     reset = false
   }
 
-  function draw (viewProjection, positions, { tint, fog, sun, lamp }) {
+  function draw (viewProjection, positions, { tint, fog, ember, sun, lamp }) {
     const { eyePos } = positions
     for (let i = 0; i < 3; i++) {
       light1Pos[i] = positions.light1Pos[i] - eyePos[i]
@@ -303,6 +302,7 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.uniform3fv(uniforms.light2Pos, light2Pos)
     gl.uniform3fv(uniforms.tint, tint)
     gl.uniform3fv(uniforms.haze, fog)
+    gl.uniform3fv(uniforms.ember, ember)
     gl.uniform3fv(uniforms.sun,sun)
     shadows?.bind(uniforms,eyePos)
     terrain(viewProjection,eyePos,attributes.data,uniforms.offset)

@@ -1,5 +1,5 @@
 import { slotY } from './height.js'
-import { createProgram, cubeCorner, instances } from './gl.js'
+import { createProgram, cubeCorner, instances, mist } from './gl.js'
 import { liquidLimit } from './liquids.js'
 
 // Each instance describes one exposed quad. The four sides only cover the
@@ -10,7 +10,7 @@ in vec3 shape;
 uniform mat4 vp;
 uniform vec3 eye;
 out vec2 uv;
-out float depth;
+out vec3 way;
 flat out float kind;
 flat out float shade;
 ${cubeCorner}
@@ -20,7 +20,7 @@ void main() {
   uv = face >= 4 ? p.xz : vec2(face >= 2 ? p.z : p.x, p.y);
   p.y = mix(shape.x, shape.y, p.y);
   vec3 rel = cell.xyz - eye + p;
-  depth = length(rel.xz);
+  way = rel;
   gl_Position = vp * vec4(rel, 1.0);
   kind = shape.z;
   shade = face == 4 ? 1.0 : face >= 2 ? .77 : .86;
@@ -30,12 +30,12 @@ void main() {
 const fragment = `#version 300 es
 precision highp float;
 in vec2 uv;
-in float depth;
+in vec3 way;
 flat in float kind;
 flat in float shade;
 uniform float time;
 uniform vec3 tint;
-uniform vec3 haze;
+${mist}
 uniform float horizon;
 uniform float glow;
 out vec4 color;
@@ -59,15 +59,19 @@ void main() {
   vec2 d = abs(fract(pixel) - .5);
   bool lit = kind > 2.5 && !stream;
   if (abs(kind) > 1. && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
+  float depth = length(way.xz);
   float fog = smoothstep(horizon*.53, horizon, depth);
+  vec3 far = mist(way);
   if (!lava) c *= tint;
+  // Seen from low down, still water mirrors the sky.
+  if (!lava && shade > .9) c = mix(c, far, .42*smoothstep(3., 34., depth));
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.
     float band = .5+.5*sin(pixel.x*.7 + pixel.y*.5 + time*.7 + wave*.4);
     vec3 shine = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
     c = mix(c, shine, glow);
   }
-  color = vec4(mix(c*shade, haze, fog), lava ? 1. : lit ? mix(.68,.86,glow) : .68);
+  color = vec4(mix(c*shade, far, fog), lava ? 1. : lit ? mix(.68,.86,glow) : .68);
 }`
 
 export function makeLiquidView (gl, game, world) {
@@ -135,6 +139,8 @@ export function makeLiquidView (gl, game, world) {
     gl.uniform3f(uniforms.eye, eyePos[0]-origin[0], eyePos[1], eyePos[2]-origin[2])
     gl.uniform3fv(uniforms.tint, sky.tint)
     gl.uniform3fv(uniforms.haze, sky.fog)
+    gl.uniform3fv(uniforms.ember, sky.ember)
+    gl.uniform3fv(uniforms.sun, sky.sun)
     gl.uniform1f(uniforms.horizon,world.horizon)
     gl.uniform1f(uniforms.glow,Math.min(1,Math.max(0,(.12-sky.sun[1])*5)))
     gl.uniform1f(uniforms.time, (game.now % 60000) / 1000)
