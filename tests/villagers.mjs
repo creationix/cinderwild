@@ -68,6 +68,6 @@ assert.match(town.locate(1),/^No scout lives within a day’s walk/)
 globalThis.localStorage = {getItem:k=>localStorage[k],setItem:(k,v)=>{localStorage[k]=v}}
 assert.equal(openLayout('craft',false),false)
 markOpen('craft',false)
-assert.equal(openLayout('craft',false),true)
+assert.equal(openLayout('craft',false),3)
 assert.equal(openLayout('craft',true),false)
 console.log('Named residents, hermits at their doors, empty households, lost doorsteps and layout markers passed')

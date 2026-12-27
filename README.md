@@ -46,8 +46,8 @@ columns give way one by one as the real ones load, and changed columns keep
 their shape after they unload. Grass, moss and leafy tips come from the seed in
 `libs/world.js` and leave with the block they grow on.
 
-Layout 3 has rivers, falls and higher peaks. New worlds get it once river water
-can keep running, by changing `newest` in `libs/world-seed.js`. The layout is saved per seed (`libs/world-seed.js`), so every older world keeps its
+New and rebuilt worlds use layout 3, with rivers, falls and higher peaks. The
+layout is saved per seed (`libs/world-seed.js`), so every older world keeps its
 ground exactly. `node dev/flight.mjs <preview> <folder>` flies out and back,
 and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`
 draws the VR page through a stand-in headset, one eye on each half.
@@ -460,6 +460,13 @@ Building in a pool pushes water aside. Puddles up to a quarter of a block
 deep dry up. Rain slowly refills drained ponds to their old level and leaves
 small lakes in the bottom of craters, both below Y 24. TNT and landing craters
 destroy the water inside the blast, and the rest pours in.
+
+Rivers are fed by springs in their beds, and carry off whatever rises above
+their own level. Break a bank and the river floods the hole, runs low, then
+recovers. Dig out the ground under every spring that feeds a stretch, or build
+over them, and it runs dry until one is put back. A generator lists a column's
+river slots separately for this. An untouched river costs nothing, and its falls
+are only for show. Run `node tests/springs.mjs`.
 
 `libs/liquids.js` counts eight units to a block. A pool at rest costs nothing.
 A disturbed one moves units from its highest water to the lowest place it

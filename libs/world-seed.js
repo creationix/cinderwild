@@ -13,9 +13,8 @@ export function lastSeed () {
 // Worlds made before villages spread out keep their village at spawn, so
 // saved builds still fit the ground. The second layout
 // is `true` everywhere. The third is 3, and adds rivers and higher peaks.
-// No other world ever changes. The water that keeps rivers running isn't
-// built yet, so new and rebuilt worlds still get the second.
-const newest = '2'
+// New and rebuilt worlds get it, and no other world ever changes.
+const newest = '3'
 const layout = (seed,shared) => 'craft.layout.'+JSON.stringify([seed,shared])
 export function openLayout (seed,shared) {
   try { const kept = localStorage.getItem(layout(seed,shared)); return kept==='3' ? 3 : kept==='2' } catch { return false }

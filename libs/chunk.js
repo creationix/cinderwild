@@ -348,7 +348,7 @@ export default async function makeWorld (gl, seed, open = false) {
   function activate (c, active, ready, gone) {
     if (active === c.active) return
     c.active = active
-    if (active) ready?.(c.x,c.z,performance.now(),c.pond,c.lava)
+    if (active) ready?.(c.x,c.z,performance.now(),c.pond,c.lava,c.river)
     else gone?.(c.x,c.z)
     if (c.pond?.length) api.waterVersion++
   }
