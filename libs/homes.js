@@ -12,14 +12,22 @@ const personOf = m => m.place ? m.place.key : m.town && m.town.key+'/'+m.residen
 
 export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
   const shapes = new Map(), watch = new Map()
-  let records = {}, deeds = [], next = 0
+  let records = {}, deeds = [], next = 0, busy = false
   // The blocks a home was built with. What fills them now says how much stands.
+  // Working out the ground is slow, so each call does one column of it, and
+  // there is no answer until all are done.
   function shape (home) {
-    let list = shapes.get(home.key)
-    if (list || typeof gen!=='function') return list || []
-    list = []
+    if (typeof gen!=='function') return
     const { x,y,z,r,tall } = home
-    for (let cx=(x-r)>>4;cx<=(x+r)>>4;cx++) for (let cz=(z-r)>>4;cz<=(z+r)>>4;cz++) {
+    let made = shapes.get(home.key)
+    if (!made) {
+      if (shapes.size>=32) shapes.clear()
+      shapes.set(home.key,made = { list:[],left:[] })
+      for (let cx=(x-r)>>4;cx<=(x+r)>>4;cx++) for (let cz=(z-r)>>4;cz<=(z+r)>>4;cz++) made.left.push([cx,cz])
+    }
+    const { list,left } = made
+    if (left.length) {
+      const [cx,cz] = left.pop()
       const data = gen(cx,cz,[],[],[],[])
       for (let i=index(0,y,0);i<data.length;i++) {
         if (!data[i] || wild.has((data[i]>>5)-1)) continue
@@ -27,14 +35,13 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
         if (b>=y && b<y+tall && Math.max(Math.abs(a-x),Math.abs(c-z))<=r) list.push([a,b,c])
       }
     }
-    if (shapes.size>=32) shapes.clear()
-    shapes.set(home.key,list)
-    return list
+    if (!left.length) return list
+    busy = true
   }
   // How much of the first building stands, and how much building there is now.
   function standing (home) {
     const list = shape(home), { x,y,z,r,tall } = home
-    if (!list.length || ![[-r,-r],[r,-r],[-r,r],[r,r]].every(([a,b]) => world.loaded(x+a,z+b))) return
+    if (!list?.length || ![[-r,-r],[r,-r],[-r,r],[r,r]].every(([a,b]) => world.loaded(x+a,z+b))) return
     let now = 0
     for (let a=x-r;a<=x+r;a++) for (let c=z-r;c<=z+r;c++) for (let b=y;b<y+tall;b++) {
       if (world.solid(a,b,c) && !wild.has(world.kindAt(a,b,c))) now++
@@ -96,10 +103,12 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
   function tick (now,p,night) {
     if (now<next || game.guest) return
     next = now+1500
+    busy = false
     deeds = deeds.filter(d => now-d.at<memory)
     for (const h of around(p)) if (records[h.key] && !records[h.key].mended) watch.set(h.key,{ home:h,until:now+1 })
     for (const [key,w] of watch) {
       assess(w.home,now,night)
+      if (busy) { next = now; return }
       if (now>=w.until) watch.delete(key)
     }
   }

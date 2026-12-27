@@ -244,7 +244,7 @@ export function makeLiquidView (gl, game, world) {
   // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
   const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
   let version = -1, waterVersion = -1, n = 0, molten = false, due = 0
-  const origin = [0, 0, 0]
+  const origin = [0, 0, 0], built = [0, 0]
   const height = flow.height
   const falling = cell => cell?.type==='water' && (cell.flow===4 || cell.spring)
   // A pond's slots never change, so find the ones with no water above once.
@@ -271,8 +271,13 @@ export function makeLiquidView (gl, game, world) {
     n = 0
     let spray = 0
     molten = false
-    origin[0] = Math.floor(eye[0])
-    origin[2] = Math.floor(eye[2])
+    built[0] = eye[0]
+    built[1] = eye[2]
+    // Everything is placed from here, so it moves only when it must.
+    if (Math.max(Math.abs(eye[0]-origin[0]),Math.abs(eye[2]-origin[2]))>64) {
+      origin[0] = Math.floor(eye[0])
+      origin[2] = Math.floor(eye[2])
+    }
     // Looking a cell up is what costs, so each cell's height and neighbors are
     // found once. Neighbors run -X-Z, -Z, +X-Z, -X and on, with the cell itself
     // at 4.
@@ -354,29 +359,37 @@ export function makeLiquidView (gl, game, world) {
     batch.upload(n)
     version = flow.version
   }
+  // Puddles are placed a few hundred each frame, and shown once all are ready.
+  let placing, placed = 0
   function puddles () {
-    if (rained===game.puddles.version) return
-    rained = game.puddles.version
-    rainFloats = 0
-    const d = rainy.data
-    game.puddles.each(({x,y,z,pond},rim)=>{
-      if (!game.loaded(x,z)) return
-      let shore = 0
-      for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
-      d.set([x-origin[0],y,z-origin[2],4+(shore+land(x,y,z))*8,0,1,pond ? game.dream?.glows(x,z) ? 3 : 1.4 : 1.6,...rim],rainFloats)
-      rainFloats += 11
-    })
+    if (!placing) {
+      if (rained===game.puddles.version) return
+      placed = 0
+      placing = game.puddles.walk(place)
+      if (rained<0) for (const _ of placing);
+      rained = game.puddles.version
+    }
+    if (!placing.next().done) return
+    placing = null
+    rainFloats = placed
     rainy.upload(rainFloats)
+  }
+  function place ({x,y,z,pond},rim) {
+    if (!game.loaded(x,z)) return
+    let shore = 0
+    for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
+    rainy.data.set([x-origin[0],y,z-origin[2],4+(shore+land(x,y,z))*8,0,1,pond ? game.dream?.glows(x,z) ? 3 : 1.4 : 1.6,...rim],placed)
+    placed += 11
   }
   function draw (vp, { eyePos }, sky) {
     const now = performance.now(), [x,,z] = origin
     // New ground brings new water many times a second in fast flight. Where a
     // rebuild is slow, a few changes share one. A jump elsewhere can't wait.
     if ((waterVersion !== world.waterVersion || version !== flow.version) &&
-        (now>=due || Math.hypot(eyePos[0]-x,eyePos[2]-z)>48)) {
+        (now>=due || Math.hypot(eyePos[0]-built[0],eyePos[2]-built[1])>48)) {
       rebuild(eyePos)
       due = performance.now()+Math.min(250,(performance.now()-now)*6)
-      if (x!==origin[0] || z!==origin[2]) rained = -1
+      if (x!==origin[0] || z!==origin[2]) { rained = -1; placing = null }
     }
     if (game.puddles) puddles()
     if (!n && !rainFloats) return

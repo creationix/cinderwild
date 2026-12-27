@@ -130,8 +130,9 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
       soak:old?.soak ?? (wet || wasWet(next.x*16+8,next.z*16+8) ? mine : 0)})
   }
   // Calls `visit(cell,heights)` for each wet cell, with the height of its four
-  // corners at -X-Z, +X-Z, -X+Z and +X+Z. Edges thin out to nothing.
-  function each (visit) {
+  // corners at -X-Z, +X-Z, -X+Z and +X+Z. Edges thin out to nothing. It stops
+  // now and then, so whoever draws can spread a wide wet land over frames.
+  function* walk (visit) {
     const at = new Map(), id = (x,z) => (x&0xffffff)*0x1000000+(z&0xffffff)
     // The nearest first, for when there is more than can be drawn.
     const off = c => (c.x*16+8-from[0])**2+(c.z*16+8-from[1])**2
@@ -140,9 +141,11 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
       if (h>(cell.pond ? -.09 : .004)) at.set(id(cell.x,cell.z),{cell,h})
     }
     const rim = [0,0,0,0]
-    let n = 0
+    let n = 0, looked = 0
+    yield
     for (const {cell,h} of at.values()) {
       const {x,y,z} = cell
+      if (++looked%400===0) yield
       // Somebody may have dug or built here since.
       if (world.solid(x,y,z) || !(world.solid(x,y-1,z) || (cell.pond && level(x,y-1,z)))) continue
       for (let i=0;i<4;i++) {
@@ -160,6 +163,7 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
       if (++n>=mostPuddles) return
     }
   }
-  return { update,each,columns,survey,height,get version () { return version },
+  const each = visit => { for (const _ of walk(visit)); }
+  return { update,walk,each,columns,survey,height,get version () { return version },
     reset () { columns.clear(); queue = []; mine = undefined; version++ } }
 }
