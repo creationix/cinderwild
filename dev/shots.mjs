@@ -1,13 +1,13 @@
 // Take the saved scenes as screenshots, always from the same spot, or time
 // their frames. Run on ryze against a live preview:
-//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--time] [--query=view=8&graphics=classic]
+//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--time] [--paced] [--query=view=8&graphics=classic]
 import { readFileSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 const flags = process.argv.slice(2).filter(a => a.startsWith('--'))
 const [url,folder,only] = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const origin = new URL(url).origin
-const timing = flags.includes('--time')
+const paced = flags.includes('--paced'), timing = paced || flags.includes('--time')
 const query = flags.find(f => f.startsWith('--query='))?.slice(8) || ''
 const size = flags.find(f => f.startsWith('--size='))?.slice(7).split('x').map(Number) || [1280,720]
 const scenes = JSON.parse(readFileSync(new URL('./scenes.json',import.meta.url),'utf8'))
@@ -15,7 +15,7 @@ const names = only ? only.split(',') : Object.keys(scenes)
 mkdirSync(folder,{recursive:true})
 
 const browser = await chromium.launch({ channel:'chrome', args:['--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist',
-  ...(timing ? ['--disable-gpu-vsync','--disable-frame-rate-limit'] : [])] })
+  ...(timing && !paced ? ['--disable-gpu-vsync','--disable-frame-rate-limit'] : [])] })
 // Only this test's page gets these hooks. The game has none.
 const hooks = [
   ['makeScene(gl).then(scene => {',m => m+'window.scene=scene;'],
@@ -156,10 +156,10 @@ async function take (name) {
         times.push(now-last)
         last = now
         if (times.length<900) requestAnimationFrame(tick)
-        else { times.sort((a,b) => a-b); done([times[450],times[855],times[891]].map(t => t.toFixed(2))) }
+        else { const late = times.filter(t => t>25).length; times.sort((a,b) => a-b); done([...[times[450],times[855],times[891],times[899]].map(t => t.toFixed(2)),late]) }
       })
     }))
-    console.log(name.padEnd(16),'median',ms[0],'ms  p95',ms[1],' p99',ms[2])
+    console.log(name.padEnd(16),'median',ms[0],'ms  p95',ms[1],' p99',ms[2],' longest',ms[3],paced ? ' late '+ms[4]+' of 900' : '')
   } else await page.screenshot({ path:folder+'/'+name+'.jpg', type:'jpeg', quality:88 })
   await page.close()
 }

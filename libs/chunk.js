@@ -489,24 +489,31 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.uniform3f(uniforms.whole,...eyePos.map(v => ((v%512)+512)%512))
     shadows?.bind(uniforms,eyePos,graphics().shadows)
     }
-    ready({ program,uniforms })
-    terrain(viewProjection,eyePos,attributes.data,uniforms.offset,Infinity,true)
-    if (soft) gl.uniform1i(uniforms.facets,1)
-    far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
-    if (soft) gl.uniform1i(uniforms.facets,0)
+    // The nearest ground first, so what it hides is never painted.
     if (worn) {
       ready(worn)
       gl.uniform1f(worn.uniforms.reach,graphics().round*16-14)
       rounded(viewProjection,eyePos,worn.attributes,worn.uniforms.offset)
     }
+    ready({ program,uniforms })
+    terrain(viewProjection,eyePos,attributes.data,uniforms.offset,Infinity,true)
+    if (soft) gl.uniform1i(uniforms.facets,1)
+    far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
+    if (soft) gl.uniform1i(uniforms.facets,0)
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
+  const ordered = []
   function rounded (viewProjection,eyePos,{ spot,skin,push,face },offsetLocation,reach=Infinity) {
     const all = [spot,skin,push,face].filter(a => a!==undefined)
     for (const a of all) gl.enableVertexAttribArray(a)
-    for (const { x,z,round } of columns.values()) {
-      if (!round?.count) continue
+    ordered.length = 0
+    for (const c of columns.values()) if (c.round?.count) {
+      c.away = Math.hypot(c.x*16+8-eyePos[0],c.z*16+8-eyePos[2])
+      if (c.away<reach*1.5+12) ordered.push(c)
+    }
+    ordered.sort((a,b) => a.away-b.away)
+    for (const { x,z,round } of ordered) {
       offset[0] = x*16-eyePos[0]
       offset[1] = -eyePos[1]
       offset[2] = z*16-eyePos[2]
