@@ -13,6 +13,7 @@ export function makeDay (start = 8) {
   // The light a low sun throws along the ground.
   const ember = new Float32Array(3)
   const moonAt = new Float32Array(3)
+  let mood, moodAt = 0
   const sky = { sun, tint, fog, ember, moonAt, update }
   // The realm keeps one long night of its own while the clock runs on.
   // `gloom` is how far clouds cover the sky and `flash` how lightning lights it.
@@ -53,6 +54,7 @@ export function makeDay (start = 8) {
     const warm = realm ? 0 : dusk*(1-gloom)
     ember.set([.54*warm,.25*warm,-.29*light*warm])
     if (!realm) {
+      mood = undefined
       const grey = [.29-.07*green,.24+.16*green,.45-.21*green], bolt = [.80,.66,.94], cast = [.86,1.03,.81]
       for (let i=0;i<3;i++) {
         tint[i] = tint[i]*(1-.5*gloom)*(1+(cast[i]-1)*green)+.56*bolt[i]*flash
@@ -64,8 +66,14 @@ export function makeDay (start = 8) {
     sky.night = true
     sun.set([.35,-.8,.25])
     moonAt.set([-.42,.8,.43])
-    tint.set([.55,.68,.92])
-    fog.set([.09,.12,.27])
+    // Each land there has a cast of its own. Cross a border and it shifts slowly.
+    const goal = realm.tint ? realm : { tint:[.55,.68,.92],fog:[.09,.12,.27] }
+    const part = mood ? 1-Math.exp(-Math.max(0,now-moodAt)/1400) : 1
+    mood ??= { tint:[0,0,0],fog:[0,0,0] }
+    moodAt = now
+    for (const k of ['tint','fog']) for (let i=0;i<3;i++) mood[k][i] += (goal[k][i]-mood[k][i])*part
+    tint.set(mood.tint)
+    fog.set(mood.fog)
   }
   return sky
 }

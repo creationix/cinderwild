@@ -54,7 +54,7 @@ export function volleyView (box,volley,now) {
   }
 }
 
-// Drifting lights: a cloud of them around the player in the glowing forest,
+// Drifting lights: a cloud of them around the player beyond the lakes,
 // and a few over each glowing lake at home.
 export const motes = 72
 const glimmer = [0x7dffe0,0xc79bff,0xffe98a]
@@ -62,7 +62,7 @@ export function fireflies (box,eye,now,realm,lakes) {
   const wrap = (n,size) => ((n%size)+size)%size-size/2
   function mote (i,x,y,z) {
     const shine = .5+.5*Math.sin(now*.002+i*1.9)
-    if (shine>.15) box(x,y,z,.035+.045*shine,-(.035+.045*shine),.035+.045*shine,glimmer[i%3],i,now*.001)
+    if (shine>.15) box(x,y,z,.035+.045*shine,-(.035+.045*shine),.035+.045*shine,(realm?.glimmer ?? glimmer)[i%3],i,now*.001)
   }
   if (realm) for (let i=0;i<48;i++) {
     const t = now*.0002

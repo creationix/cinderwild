@@ -374,7 +374,7 @@ temporary immunity can save your hearts while the ground still explodes.
 Craters turn green again but never fill in. After 45 seconds without another
 blast nearby, grass creeps over the bare dirt and rock from the rim, flowers
 open and a few saplings grow into trees within a minute or two of sprouting. From Y 24 up
-snow covers the ground instead, and moon grass grows in the glowing forest.
+snow covers the ground instead, and moon grass grows in the glowing forest beyond the lakes.
 A TNT crater takes under two minutes, a 14-block one about six. A block
 of leaves set on grass in a crater grows into a tree too. Blocks people placed
 stay as they are, and nothing grows under a roof. `libs/regrow.js` runs on the
@@ -498,20 +498,37 @@ When your eyes go underwater you have ten seconds of air. After that,
 you lose hearts until you surface. Hold Space, A or the upward touch
 control to swim toward the surface. Breathing air refills the meter.
 
-### The glowing forest
+### Beyond the glowing lakes
 
 About a third of the ponds glow at night, always including the one near
 where you start, at X −9, Z −7. Run out of air in one while it glows and you
-wake in a forest of giant mushrooms, moonwood and crystals instead of
-losing hearts. It is always night there, and animals live among the
-monsters. Look for a chest between four crystals. The only ways back are to
-drown in one of its pools, which returns you to the shore you left, or to
-die, which returns you to the cottage. By day a glowing pond is only a pond.
+wake somewhere else instead of losing hearts. It is always night there. The
+only ways back are to drown in one of its pools, which returns you to the
+shore you left, or to die, which returns you to the cottage. By day a glowing
+pond is only a pond.
 
-The forest is part of the same world, two million blocks east, so saves,
+Five lands blend into each other, each about 140 blocks across, with its own
+ground, plants, sky and creatures:
+
+| Land | What grows there | Friendly | Hostile |
+| --- | --- | --- | --- |
+| The glowing forest | Giant mushrooms, moonwood | Moth | Sporeling: splits in two when beaten |
+| The singing spires | Leaning violet needles on terraces | Stilt, moth | Shardback: small hits glance off until it opens |
+| The cinder waste | Lava lakes, vents, basalt columns | Newt | Cinderling: lava can't hurt it, and it explodes |
+| The hushed peaks | Ice spikes, snowy pines | Puff | Howler: its breath throws you back |
+| The dry reef | Coral in every color | Crab, stilt | Drifter: floats over walls and water |
+
+The caves are as deep as those at home, timbered in moonwood, with growth
+from the land above. A stalker down there stands still while anyone looks at
+it and runs at you when nobody does. Most pools in the cinder waste are lava
+and don't lead home. Look for a chest between four crystals.
+
+This is all part of the same world, two million blocks east, so saves,
 building and shared games work there. The coordinates on screen leave that
-distance out. `libs/realm-place.js` says where it is, `libs/realm.js` grows it
-and `libs/dream.js` moves players. Run `node tests/realm.mjs`.
+distance out. `libs/realm-place.js` says where it is, `libs/realm-biomes.js`
+lays out the lands, `libs/realm.js` grows them, `libs/realm-mobs.js` holds the
+creatures and `libs/dream.js` moves players. Run `node tests/realm.mjs` and
+`node tests/realm-life.mjs`.
 
 ### Liquid limits
 
@@ -589,7 +606,7 @@ way.
 
 Ponds and springs at Y 24 and up freeze within 15 to 30 seconds in any weather,
 so melted ice comes back. Glowing lakes stay open. With reduced motion set,
-lightning doesn't light up the sky. The glowing forest has no weather.
+lightning doesn't light up the sky. The lands beyond the lakes have no weather.
 `libs/forecast.js` is the calendar, `libs/weather.js` runs it on the host and
 `libs/weather-view.js` draws it. `libs/weather-audio.js` makes the rain and
 the howl. `libs/streams.js` finds where the water runs. Run `node tests/weather.mjs`.

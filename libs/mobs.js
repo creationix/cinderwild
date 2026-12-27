@@ -10,6 +10,7 @@ import { blocks } from './blocks.js'
 import { makeSweep } from './player.js'
 import { households } from './council.js'
 import { inRealm } from './realm-place.js'
+import { kins, native, watched, gust } from './realm-mobs.js'
 
 export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, snapper:6, bandit:8, ram:10 }
 // Allow both groups during the change of light.
@@ -45,6 +46,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
 
   function damage (m, amount, now, melee = false) {
     if (m.dead) return
+    // Small hits glance off crystal unless it is folded away.
+    if (m.kin==='shardback' && amount<3 && !(m.exposed>now)) amount *= .5
     m.hp -= amount
     m.hurt = now + 180
     // Hazards can interrupt an attack. Melee hits never pin a monster.
@@ -64,6 +67,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       if (m.type==='villager') game?.town?.fallen(m)
       if (m.loot && caller) game.coop.reward(caller.id,m.loot)
       else if (m.loot) reward(m.p,now,m.loot)
+      if (m.kin==='sporeling' && !m.small) split(m,now)
       sound('pop')
     } else sound('smack')
   }
@@ -113,7 +117,17 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     healReady.clear()
   }
 
-  function spawn (x, z, type, home, eye, now, surface, highGround = false) {
+  // Two little ones hop out of a beaten sporeling.
+  function split (m,now) {
+    for (const side of [-1,1]) {
+      const p = [m.p[0]+side*.3,m.p[1]+.05,m.p[2]]
+      if (solid(...p.map(Math.floor))) continue
+      const small = add(p,'hopper',m.home+(side<0 ? '/a' : '/b'),m.yaw,now,'sporeling')
+      Object.assign(small,{small:true,hp:2,loot:0,r:.25,height:.65,vy:5,grounded:false,push:[side*4,-2],stunned:now+500})
+      small.sweep = makeSweep(solid,p,[-.25,0,-.25],[.25,.65,.25])
+    }
+  }
+  function spawn (x, z, type, home, eye, now, surface, highGround = false, kin) {
     const aquatic = type === 'snapper'
     const hostile = !!enemyHealth[type]
     if (defeated.has(home) || animals.some(m => m.home === home)) return
@@ -133,7 +147,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
-      if (type!=='villager' && surface===undefined && kind !== blocks.grass.index && kind !== blocks.moonGrass.index && kind !== blocks.dirt.index &&
+      if (!kin && type!=='villager' && surface===undefined && kind !== blocks.grass.index && kind !== blocks.moonGrass.index && kind !== blocks.dirt.index &&
           !(type==='fox' && (kind===blocks.snow.index || kind===blocks.stone.index))) return
     }
     x += 0.5
@@ -141,17 +155,24 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const range = Math.hypot(eye[0] - x, eye[2] - z)
     if (range < (hostile ? 6 : 3) || range > 36) return
     const p = [x, aquatic ? y+.55 : y, z]
-    const yaw = Math.atan2(eye[0] - x, eye[2] - z)
-    const r = type === 'chicken' ? 0.26 : 0.43
+    const m = add(p,type,home,Math.atan2(eye[0] - x, eye[2] - z),now,kin)
+    m.surface = surface
+  }
+  function add (p, type, home, yaw, now, kin) {
+    const own = kins[kin], [x,,z] = p, hostile = !!enemyHealth[type], aquatic = type==='snapper'
+    const r = own ? own.r : type === 'chicken' ? 0.26 : 0.43
     const human = type === 'villager' || type === 'bandit' || ranged(type)
-    const height = human ? 1.89 : aquatic ? .78 : type === 'chicken' ? 0.91 : type === 'sheep' || type === 'ram' ? 1.34 : 1.05
+    const height = own ? own.height : human ? 1.89 : aquatic ? .78 : type === 'chicken' ? 0.91 : type === 'sheep' || type === 'ram' ? 1.34 : 1.05
     const roll = hostile ? Math.random() : 1
     const loot = type==='ram' && roll<.12 ? 2 : roll<.35 ? 1 : 0
-    animals.push({ loot, maxHP:enemyHealth[type] || 2,tactical:!!api.game?.town, staggerReady:0, stunned:0, type, aquatic, surface, p, home, x, z, r, height, yaw, goal: yaw, speed: 0, moving: false,
+    const hp = own?.hp ?? enemyHealth[type] ?? 2
+    const m = { kin, loot, maxHP:hp,tactical:!!api.game?.town, staggerReady:0, stunned:0, type, aquatic, p, home, x, z, r, height, yaw, goal: yaw, speed: 0, moving: false,
       sweep: makeSweep(solid, p, [-r, 0, -r], [r, height, r]),
-      hostile, angry: false, hp: enemyHealth[type] || 2, warning: 0, charge: 0, ready: now + 700, recover:0, exposed:0,
+      hostile, angry: false, hp, warning: 0, charge: 0, ready: now + 700, recover:0, exposed:0,
       hurt: 0, dead: 0, recoil: 0, hop: now + 1000, stride: 0, vy: 0, grounded: !aquatic, petUntil: 0, scared: 0,
-      think: now + 1600 + Math.random() * 2000 })
+      think: now + 1600 + Math.random() * 2000 }
+    animals.push(m)
+    return m
   }
 
   function summon (m,eye,now) {
@@ -276,13 +297,12 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const steps=[[0,0],[1,0],[0,1],[-1,0],[0,-1],[4,0],[0,4],[-4,0],[0,-4]]
       house('@'+place.key,steps.map(([a,b])=>[x+a,z+b,y]),{role,name,place})
     }
+    // The weather at home doesn't reach the realm.
+    if (inRealm(eye[0])) return settle(eye,now)
     if (calm) return
     const cx = Math.floor(eye[0] / 16), cz = Math.floor(eye[2] / 16)
     // Leave space for land threats when multiple ponds border the player.
-    // Animals live among the monsters in the glowing forest, and nothing bites in its pools.
-    const realm = inRealm(eye[0])
-    if (realm) limit += 4
-    if (night && !realm && animals.length<limit) {
+    if (night && animals.length<limit) {
       const before=animals.length
       for (let i=-1; i<=1 && before===animals.length; i++) for (let j=-1; j<=1 && before===animals.length; j++) pondSpawn(cx+i,cz+j,eye,now)
     }
@@ -302,10 +322,43 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263)
           h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
           const a = x * 16 + 3 + h % 10, b = z * 16 + 3 + (h >>> 8) % 10
-          const group = night && !(realm && h&4096) ? predators : species
+          const group = night ? predators : species
           spawn(a, b, group[(h >>> 16) % group.length], (night ? 'night' : 'day') + x + ',' + z, eye, now)
         }
       }
+    }
+  }
+
+  // The realm keeps creatures of its own, by the land around them. Below
+  // ground they come out in the tunnels near the player.
+  function settle (eye,now) {
+    const realm = api.game?.realm, deep = eye[1]<3
+    if (!realm) return
+    const cx = Math.floor(eye[0]/16), cz = Math.floor(eye[2]/16)
+    const room = kin => {
+      const wild = !!enemyHealth[kins[kin].base], same = animals.filter(m=>m.hostile===wild).length
+      return same<(wild ? hostileLimit : 6)
+    }
+    if (deep) {
+      for (let n=0;n<10;n++) {
+        const a = Math.random()*tau, r = 8+Math.random()*18, x = Math.floor(eye[0]+Math.sin(a)*r), z = Math.floor(eye[2]+Math.cos(a)*r)
+        if (!world.columns.get((x>>4)+','+(z>>4))?.kinds) continue
+        for (let y=Math.floor(eye[1])+4;y>eye[1]-9;y--) {
+          if (!solid(x,y-1,z) || solid(x,y,z) || solid(x,y+1,z)) continue
+          const kin = native('',true,Math.floor(Math.random()*5)), home = 'deep'+(x>>3)+','+(z>>3)
+          if (y<1 && room(kin)) spawn(x,z,kins[kin].base,home,eye,now,y,false,kin)
+          break
+        }
+      }
+      return
+    }
+    for (let ring=0;ring<=2;ring++) for (let i=-ring;i<=ring;i++) for (let j=-ring;j<=ring;j++) {
+      if (Math.max(Math.abs(i),Math.abs(j))!==ring) continue
+      const x = cx+i, z = cz+j
+      let h = Math.imul(x,374761393)^Math.imul(z,668265263)
+      h = Math.imul(h^(h>>>13),1274126177)>>>0
+      const a = x*16+3+h%10, b = z*16+3+(h>>>8)%10, kin = native(realm.biome(a,b).id,false,h>>>16)
+      if (room(kin)) spawn(a,b,kins[kin].base,'realm'+x+','+z,eye,now,undefined,false,kin)
     }
   }
 
@@ -391,10 +444,12 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         continue
       }
       const sunlight = !night && !(api.game?.weather?.power>.25) && m.hostile && sunlit(m,sun,now)
-      if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight)) {
+      const own = kins[m.kin]
+      if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight) && !own?.fireproof) {
         damage(m, 1, now)
         if (m.dead) continue
       }
+      if (own?.fireproof) m.burning = 0
       const fleeing = now < m.scared || m.burning > now
       if (m.burning > now) {
         m.moving = true
@@ -439,14 +494,19 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         if (tactical) {
           const ax=prey[0]-p[0],az=prey[2]-p[2]
           const hit=(time,n)=>{
-            const pull=m.aquatic ? [p[0],p[1]-1,p[2],.26] : null
+            const pull=m.aquatic ? [p[0],p[1]-1,p[2],.26] : m.kin==='howler' ? gust(m,prey) : null
             if (m.prey!=null) game.coop.hurt(m.prey,n,pull)
             else {
               hurtPlayer(time,n,m.type)
               if (pull) gear.pull=pull
             }
           }
-          m.moving=tactics(m,game,now,prey,Math.hypot(ax,az),Math.atan2(ax,az),aggressive,clear,hit,damage,a=>summon(a,eye,now),sound)
+          m.moving=tactics(m,game,now,prey,Math.hypot(ax,az),Math.atan2(ax,az),aggressive,clear,hit,damage,a=>m.kin ? true : summon(a,eye,now),sound)
+          if (m.kin==='stalker') {
+            const all = [[feet,game.gear.survival && game.viewYaw],...(game.coop ? Array.from(game.coop.players.values(),p=>[p.feet,p.survival && p.viewYaw]) : [])]
+            m.still = !m.warning && !m.charge && !(m.exposed>now) && all.some(([f,way])=>watched(m,f,way,clear))
+            if (m.still) { m.moving = false; m.ready = Math.max(m.ready,now+350) }
+          }
         } else m.moving = pursue(m, now, feet, distance, Math.atan2(dx, dz), aggressive, clear, hurtPlayer, sound)
         m.think = now + 300
       } else if (tactical && m.listen>now && !fleeing && (gear.survival || m.angry)) {
@@ -481,6 +541,10 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         if (!m.charge) m.goal = Math.atan2(m.x-p[0],m.z-p[2])
         walk = false
       }
+      if (own?.bouncy && walk && m.grounded && now>=m.hop) {
+        m.vy = 6.4
+        m.hop = now+500+Math.random()*500
+      }
       if (walk && m.grounded) {
         const a = Math.floor(p[0] + sx * (m.r + 0.38))
         const b = Math.floor(p[2] + sz * (m.r + 0.38))
@@ -499,7 +563,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (ox*sx + oz*sz > 0 && Math.hypot(ox, oz) < m.r + other.r + 0.25) walk = false
         }
       }
-      const speed = !walk ? 0 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : following || guiding ? 2.6 : 0.85
+      const speed = !walk || m.still ? 0 : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : following || guiding ? 2.6 : 0.85
       if (m.charge) m.speed = walk ? m.rush : 0
       else m.speed += (speed - m.speed) * Math.min(1, dt * 9)
       const travelSpeed = now < m.recoil ? -3 : m.speed
@@ -514,6 +578,18 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         const target = Math.min(m.surface+.55, chasing ? prey[1]+.2 : m.surface+.55)
         const dive = m.sweep(1,Math.max(-2,Math.min(2,(target-p[1])*4))*dt)
         if (water(p[0],p[1]+dive,p[2])) p[1] += dive
+        continue
+      }
+      if (own?.hover && !(m.stunned>now)) {
+        // Hold a height over whatever is below, and rise over what's ahead.
+        let floor = Math.floor(p[1])
+        for (let k=0;k<7 && !world.solid(x,floor-1,z);k++) floor--
+        const blocked = walk && Math.hypot(mx,mz)<Math.abs(travelSpeed)*dt*.5
+        const want = blocked ? 2.6 : Math.max(-2,Math.min(2.4,(floor+own.hover+.3*Math.sin(now*.0017+m.x)-p[1])*2.2))
+        m.vy = want
+        p[1] += m.sweep(1,want*dt)
+        m.grounded = false
+        m.push = null
         continue
       }
       const dy = (m.vy - 11 * dt + m.current[1]) * dt

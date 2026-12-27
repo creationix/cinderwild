@@ -289,7 +289,7 @@ export function adventure (game,world,map,sound) {
       }
     }
     if (inRealm(p[0])) {
-      title='The glowing forest'
+      title=game.realm?.biome(p[0],p[2]).name ?? 'The glowing forest'
       target=null
     }
     if (!fight.active && target) {
