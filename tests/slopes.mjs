@@ -40,6 +40,12 @@ assert.ok(Math.max(...wall.path.map(q => q[1]))>1.15 && wall.p.feet[1]===1)
 assert.ok(walk(land(x => x<3 ? 0 : 2),0,4,60,2).p.feet[0]<3)
 const drop = walk(land(x => x<3 ? 2 : 0),2,4,60,2)
 assert.ok(drop.path.some(q => q[2]<-5) && drop.p.feet[1]===0)
+// So does the tall side of a stair, but without auto-jump it just stops you.
+for (const auto of [true,false]) {
+  const stairs = land(x => x<3 ? 0 : 1,false)
+  stairs.step = () => 8
+  assert.equal(walk(stairs,0,4,60,2,{ auto }).p.feet[1],auto ? 1 : 0)
+}
 // The land carries you up without auto-jump, and a low roof stops you.
 assert.equal(walk(land(x => x<3 ? 0 : 1),0,4,60,2,{ auto:false }).p.feet[1],1)
 const low = land(x => x<3 ? 0 : 1)

@@ -47,7 +47,7 @@ export function makeTread (solid, feet, sweep) {
     }
     feet[1] -= rise
     // Anything else gets a normal jump, never a teleport up a wall.
-    if (clear) hop?.()
+    if (clear && hop) hop()
     return travel
   }
   // Onto the next step down, instead of falling off this one.
