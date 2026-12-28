@@ -1,5 +1,5 @@
 import { air, createProgram, setAir } from './gl.js'
-import { noise } from './style.js'
+import { noise, styled } from './style.js'
 import { lasts, puffs, sparks } from './booms.js'
 import { graphics } from './graphics.js'
 import { makeSmoke, rises } from './smoke.js'
@@ -181,7 +181,7 @@ void main () {
 
 export function makeBoomView (gl,game) {
   // Made as the world loads: the first blast is no time to stop for it.
-  const made = createProgram(gl,vertex,fragment)
+  const made = createProgram(gl,vertex,styled(fragment))
   const smoke = makeSmoke()
   function draw (vp,{ eyePos },sky,calm) {
     const list = game.booms?.list ?? []

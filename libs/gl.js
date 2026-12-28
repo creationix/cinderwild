@@ -50,6 +50,11 @@ uniform float horizon;
 uniform float damp;
 uniform float thick;
 vec3 air (vec3 color, highp vec3 way, highp float height) {
+#ifdef LEAN
+  // A television's air: one fade to the mist, thick weather included.
+  highp float far = length(way);
+  return mix(color, mist(way), clamp(smoothstep(horizon*.45,horizon,length(way.xz))+far*thick,0.,1.));
+#else
   highp float far = length(way.xz);
   vec3 end = mist(way);
   float layer = 1.-exp(-far*.0036);
@@ -58,6 +63,7 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
   // Snow, dust or ash in the air hides everything a little way off.
   if (thick>0.) color = mix(color, end, 1.-exp(-length(way)*thick));
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
+#endif
 }`
 export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires }, horizon) {
   if (uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)

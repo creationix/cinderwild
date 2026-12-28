@@ -1,8 +1,11 @@
 // The look: soft, worn shapes and painted surfaces, over the same cubes.
 // `?shape=cubes` shows the blocks and pixels underneath, for comparison.
 import { blocks } from './blocks.js'
+import { graphics } from './graphics.js'
 export const soft = typeof document!=='undefined' && new URLSearchParams(location.search).get('shape')!=='cubes'
-export const styled = source => soft ? source.replace('#version 300 es','#version 300 es\n#define SOFT') : source
+// What a shader is told about the device it runs on: whether surfaces are
+// painted, and whether it is a slow television that must be spared.
+export const styled = source => source.replace('#version 300 es','#version 300 es'+(soft ? '\n#define SOFT' : '')+(graphics().lean ? '\n#define LEAN' : ''))
 
 export const noise = `
 uniform mediump sampler3D specks;
@@ -32,17 +35,10 @@ const named = Object.entries(blocks).flatMap(([name, faces]) => {
 }).map(([name, layer]) => `layer_${name}=${layer}`).join()
 export const paint = `${noise}
 const int ${named};
-// Broad washes with short strokes over them.
-#ifdef LEAN
-// A slow television draws too few pixels to show the strokes, so one read of
-// the noise does for all of them. Wood and straw keep their grain.
-float wash (highp vec3 w) { return .1+.8*dab(w*1.7+7.); }
-float grain (highp vec3 p) { return dab(p); }
-#define dab(p) a
-#else
+// Broad washes with short strokes over them. A slow television shows the
+// block's own pixels instead; see chunk.js.
 float wash (highp vec3 w) { return dab(w*.23)*.45+dab(w*.9+7.)*.33+smoothstep(.35,.65,dab(w*3.7+19.))*.22; }
 #define grain dab
-#endif
 float line (float at, float wide) { return smoothstep(wide,wide*.35,abs(at)); }
 vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   int layer = int(uv.z+.5);
@@ -143,7 +139,7 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   }
   return tile;
 }
-#undef dab`
+`
 
 // The noise `dab` reads stays on a texture unit of its own.
 const speckUnit = 3

@@ -8,6 +8,10 @@ import { layers, slotY } from './height.js'
 export const most = 8, fireFloats = most*8
 
 export const firelight = `
+#ifdef LEAN
+// A television has no time to warm each pixel by its nearest fires.
+vec3 warmth (highp vec3 at, vec3 normal) { return vec3(0.); }
+#else
 uniform highp vec4 fires[${most*2}];
 vec3 warmth (highp vec3 at, vec3 normal) {
   vec3 sum = vec3(0.);
@@ -25,7 +29,8 @@ vec3 warmth (highp vec3 at, vec3 normal) {
   }
   sum *= 1.9;
   return sum/(1.+.32*max(sum.r,max(sum.g,sum.b)));
-}`
+}
+#endif`
 
 const flame = [1,.56,.22], molten = [1,.38,.12]
 // Blocks that glow: their color and how far one alone reaches.

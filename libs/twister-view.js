@@ -1,5 +1,5 @@
 import { air, createProgram, setAir } from './gl.js'
-import { noise } from './style.js'
+import { noise, styled } from './style.js'
 import { funnel, shape } from './twister.js'
 
 // A tornado: thin turning skins of cloud, one inside another, that flare into
@@ -107,7 +107,7 @@ void main () {
 }`
 
 export function makeTwisterView (gl,game) {
-  const made = createProgram(gl,vertex,fragment)
+  const made = createProgram(gl,vertex,styled(fragment))
   function draw (vp,{ eyePos },sky,calm = false) {
     const now = game.now ?? 0, f = game.weather && !sky.realm && funnel(game.weather,now)
     if (!f) return
