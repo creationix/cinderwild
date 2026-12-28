@@ -194,4 +194,15 @@ assert.equal(q.state.hp,24)
 q.accept('hit',3,map.home(0),'guest')
 q.accept('hit',3,map.home(0),'guest')
 assert.equal(q.state.hp,21)
+{
+  // Falling out of the arena ends the fight: nothing can be dodged from the foot of its cliff.
+  const [x,y,z]=map.home(0)
+  if (!gear.survival) gear.toggleMode(now)
+  step([x+.5,y,z+9])
+  assert.ok(q.fight.active)
+  step([x+.5,y-3.5,z+9])
+  assert.ok(q.fight.active,'the pool in an arena is still part of it')
+  step([x+.5,y-5,z+9])
+  assert.ok(!q.fight.active)
+}
 console.log('Campaign, trades, saves, six encounters, observatories, three sky tyrants, rewards and rebuild passed')

@@ -58,7 +58,8 @@ export function encounter (game,sound,send) {
       return d>r ? [pos[0]+dx*r/d,pos[2]+dz*r/d] : [x,z]
     }
     const px=feet[0]-.5, pz=feet[2]-.5
-    if (!gear.survival || Math.hypot(px-pos[0],pz-pos[2])>14 || Math.abs(feet[1]-pos[1])>6) {
+    if (!gear.survival || Math.hypot(px-pos[0],pz-pos[2])>14 || Math.abs(feet[1]-pos[1]-1)>(aloft ? 6 : 5)) {
+      // A fall from the arena is a way out: nothing can be dodged from down there.
       // At rest it paces its lair, or circles its roost.
       if (api.active) reset()
       const a=now*(aloft ? .0007 : .0004), w=aloft ? 4.5 : 1.6
