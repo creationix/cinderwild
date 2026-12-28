@@ -237,7 +237,10 @@ export function conversation (game,view,life) {
     // They bring it up once, and again when something about it has changed.
     const r=life.homeOf(person), other=life.witnessed(person,me)
     const news=r ? [me,r.by,r.sorry,r.mended,r.storm].join() : other && 'saw '+other
-    if (!news || told.get(person)===news) opening()
+    const remark=game.morning?.remark
+    if (remark) say(remark,[['I fell from the sky. A fox found me.',()=>say('Well. You’re here now, and so is the kettle. People may stare a while. Let them.',[['What can I do to help?',opening]])],
+      ['It’s nothing. I just moved here.',opening]],game.morning.keep[1])
+    else if (!news || told.get(person)===news) opening()
     else {
       told.set(person,news)
       if (r) home(r)

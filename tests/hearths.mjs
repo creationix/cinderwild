@@ -36,37 +36,48 @@ for (const id of hearths) for (const seed of seeds) {
 
   // The morning ends when its task is done, and the chest gives its keepsake once.
   const record = { morning:0,keepsake:false }, got = [], fox = { home:'friend',p:home.nest.slice() }
-  const game = { gear:{ record,survival:true,save () {},collect:(n,_,k) => got.push([n,k]) },mobs:{ animals:[fox] },liquids:{ get () {} },booms:{ add () {} } }
+  const game = { apply:(_,p) => edits.add(p.join()),gear:{ record,durability:{},survival:true,save () {},collect:(n,_,k) => got.push([n,k]) },mobs:{ animals:[fox] },liquids:{ get () {} },booms:{ add () {} } }
   const morning = makeMorning(game,{ solid,loaded:() => true,roof:() => 8 },home), feet = home.wake.map((n,i) => i===1 ? n : n+.5)
   let now = 0
-  for (let k=0;k<200;k++) morning.tick(now += 100,feet)
+  for (let k=0;k<120;k++) morning.tick(now += 100,feet)
   assert.equal(record.morning,1,name)
   assert.ok(morning.lead().title && morning.lead().p,name+' shows the way')
-  if (id==='snows') for (const v of [-10,-9]) for (const h of [9,10]) edits.add([home.x,h,home.z+v].join())
-  if (id==='dunes') for (const h of [5,4]) edits.add([home.x+4,h,home.z+3].join())
+  const { story,kind:task } = morning
+  if (task==='clear') for (const v of story.clear) for (const h of [y,y+1]) edits.add([home.x,h,home.z+v].join())
+  if (task==='dig') edits.add([home.x+story.dig[0],story.dig[1],home.z+story.dig[2]].join())
+  if (task==='chest') morning.open(home.chest,now)
   for (let k=0;k<200 && record.morning<2;k++) {
-    if (id==='meadow' && morning.errand) { fox.p = morning.errand.p.slice(); feet.splice(0,3,...fox.p) }
+    if ((task==='run' || task==='reach') && morning.errand) { fox.p = morning.errand.p.slice(); feet.splice(0,3,...fox.p) }
     morning.tick(now += 100,feet)
   }
   assert.equal(record.morning,2,name+' ends')
+  if (story.tool) assert.ok(game.gear.durability[story.tool],name+' gives the tool back')
   if (id==='dunes') assert.ok(at(home.x+4,3,home.z+3)===0 && wet.has([home.x+4,3,home.z+3].join()),name+' has water under the sand')
-  assert.equal(morning.lead().p,home.chest)
+  if (task!=='chest') assert.equal(morning.lead().p,home.chest)
   assert.ok(!morning.open([0,0,0],now) && morning.open(home.chest,now) && record.keepsake && got.length)
+  assert.ok(morning.remark===story.said && !morning.remark,name+' is remarked on once')
 
   // On foot from the bed to open country, one step up at a time.
-  const queue = [[x,y,z]], seen = new Set([x+','+z])
-  let out = 0
-  for (const [a,h,c] of queue) for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-    const u = a+p, w = c+q
-    if (seen.has(u+','+w) || Math.hypot(u-home.x,w-home.z)>44) continue
-    const g = [h+1,h,h-1,h-2,h-3].find(g => solid(u,g-1,w) && !solid(u,g,w) && !solid(u,g+1,w))
-    if (g===undefined || g>h && solid(a,h+2,c)) continue
-    seen.add(u+','+w)
-    queue.push([u,g,w])
-    if (Math.hypot(u-home.x,w-home.z)>40) out++
+  function walk (from) {
+    const queue = [from], seen = new Set([from[0]+','+from[2]])
+    for (const [a,h,c] of queue) for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const u = a+p, w = c+q
+      if (seen.has(u+','+w) || Math.hypot(u-home.x,w-home.z)>44) continue
+      const g = [h+1,h,h-1,h-2,h-3].find(g => solid(u,g-1,w) && !solid(u,g,w) && !solid(u,g+1,w))
+      if (g===undefined || g>h && solid(a,h+2,c)) continue
+      seen.add(u+','+w)
+      queue.push([u,g,w])
+    }
+    return { seen,end:queue.find(p => p[0]===home.x && p[2]===home.z),out:queue.filter(p => Math.hypot(p[0]-home.x,p[2]-home.z)>40) }
   }
-  assert.ok(out>60,name+' can be left on foot: '+out)
-  assert.ok(seen.has(home.x+','+home.z),name+' leads to the gate')
+  const { end,out } = walk([x,y,z])
+  assert.ok(out.length>60,name+' can be left on foot: '+out.length)
+  assert.ok(end,name+' leads to the gate')
+  // Straight out of the door, there's no ledge too tall to step back up.
+  const tops = Array.from({ length:12 },(_,k) => { let h = y+1; while (!solid(home.x,h-1,home.door[2]-2+k)) h--; return h })
+  assert.ok(tops.every((h,k) => !k || tops[k-1]-h<2),name+' has a ledge by the door: '+tops)
+  assert.ok(walk(end).seen.has(x+','+z),name+' lets you back in from the gate')
+  assert.ok(walk(out[0]).seen.has(x+','+z),name+' lets you back in from the wild')
 
   let village = Infinity
   for (let a=-2;a<=1;a++) for (let b=-2;b<=1;b++) for (const s of make.homes(a*192+5,b*192+5)) village = Math.min(village,Math.hypot(s.x-home.x,s.z-home.z))

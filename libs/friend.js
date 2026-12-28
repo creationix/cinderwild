@@ -75,6 +75,12 @@ export function companion (game,world,liquids,add) {
       if (d<3.4 && d>1.1) close = 2.6
       pace = d>9 ? 6.4 : d>4.5 ? 4.6 : 2.6
     }
+    // Between indoors and out, by way of the door.
+    const door = game.home?.door, inside = door && game.home.inside(m.p)
+    if (door && inside!==game.home.inside(to) && (inside || off(m.p,door)<9)) {
+      to = [door[0]+.5,door[1],door[2]-(inside ? 1 : 3)]
+      close = .4
+    }
     const d = off(to,m.p)
     if (d<close) {
       last = null
@@ -100,6 +106,14 @@ export function companion (game,world,liquids,add) {
 // its ears are.
 export const coats = {
   meadow:[0xe96823,0xffedc9,0x342434,1],
+  giants:[0x6b4a3c,0xd8b48c,0x241a22,1],
+  amber:[0xc7622c,0xffd9a0,0x4a2418,1],
+  blossom:[0xf6d9c4,0xfff6ee,0xd98aa0,1],
+  moor:[0x8a8fa3,0xe4e6ee,0x3a3d50,1],
+  pillars:[0xd98146,0xfff0d8,0xffffff,1],
+  steppe:[0xd9a54a,0xfff0c4,0x54381f,1.35],
+  mesas:[0xb8462a,0xf4c49a,0x3d1a18,1.1],
+  cinder:[0x2c2830,0x57505c,0xff7a2a,1.05],
   snows:[0xf3f7fc,0xffffff,0x66718a,.9],
   dunes:[0xe6bd80,0xfff3da,0x7a5636,1.75]
 }

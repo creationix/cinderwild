@@ -8,9 +8,12 @@ function showWorld () {
   $('.start .primary').textContent = seed ? 'Continue · '+seed : 'Play now'
 }
 const words = {
+  giants:'Inside the tallest tree in the forest', amber:'A lean-to where the leaves never fall', blossom:'An orchard hut that somebody left behind',
+  moor:'A stone hut in the middle of a marsh', pillars:'A ledge above a ring of old stones', steppe:'A round tent on burned ground',
+  mesas:'A cliff house, and nobody else home', cinder:'A lava tube below a volcano. The hardest start',
   meadow:'A warm hole in a flowery crater. The easiest start', snows:'A snow burrow around a hot spring', dunes:'A cave by a bowl of glass. There’s little wood around, but some in the chest'
 }
-for (const { id,name,icon } of beginnings) {
+for (const { id,name,icon } of [...beginnings].reverse()) {
   const link = document.createElement('a'), title = document.createElement('b'), about = document.createElement('small')
   link.href = '/fly/?new&land='+id
   title.textContent = icon+' '+name

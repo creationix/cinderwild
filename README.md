@@ -81,12 +81,11 @@ weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 ## The Shattered Sky
 
 In Survival, open Quests from Craft or press J. In XR press Y then X.
-A new world starts at home, in a land you pick or one picked for you: the
-meadows, the white reach or the long dunes so far (`libs/hearths.js`). You are a
-star that fell there. The fox that dug you out follows you, naps at home and
+A new world starts at home, in any of the eleven lands: pick one, or have one
+picked for you (`libs/hearths.js`). You are a star that fell there. The fox that dug you out follows you, naps at home and
 growls when something hunts nearby, and nothing can hurt it (`libs/friend.js`).
 Each home has one thing to do on the first morning and a keepsake in its chest
-(`libs/morning.js`). Monsters keep away from it, and you wake there unless a
+(`libs/morning.js`), which the first villager you talk to asks about. Monsters keep away from it, and you wake there unless a
 village you know is nearer. Older worlds start as they always did.
 
 The story starts where you land. The arrow under your
