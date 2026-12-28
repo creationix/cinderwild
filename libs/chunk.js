@@ -309,13 +309,16 @@ export default async function makeWorld (gl, seed, open = false) {
     location.pathname.startsWith('/xr/'), navigator.hardwareConcurrency, navigator.deviceMemory)
   let radius = 5
   const columns = new Map()
+  // The simulation looks columns up many times a frame. A second map, by the
+  // place as one number, spares each lookup a string.
+  const byPlace = new Map(), keyOf = (i,j) => (i&0xffff)*65536 + (j&0xffff)
   // Most lookups in a row land in the same column. Reset nearX whenever
   // the map changes.
   let near, nearX, nearZ
   function at (x, z) {
     const i = Math.floor(x / 16), j = Math.floor(z / 16)
     if (i !== nearX || j !== nearZ) {
-      near = columns.get(i + ',' + j)
+      near = byPlace.get(keyOf(i,j))
       nearX = i
       nearZ = j
     }
@@ -445,6 +448,7 @@ export default async function makeWorld (gl, seed, open = false) {
       if (busy) return
       for (const column of columns.values()) release(column)
       columns.clear()
+      byPlace.clear()
       far?.reset({ seed,open })
       far?.changed()
       nearX = undefined
@@ -484,6 +488,7 @@ export default async function makeWorld (gl, seed, open = false) {
       const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,turns:pending.turns,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
         pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false }
       columns.set(id,column)
+      byPlace.set(keyOf(x,z),column)
       if (pending.round) smooth(column,pending)
       nearX = undefined
       if (old?.active) {
@@ -509,6 +514,7 @@ export default async function makeWorld (gl, seed, open = false) {
           if (far && column.edited) far.remember(column,surface)
           release(column)
           columns.delete(id)
+          byPlace.delete(keyOf(column.x,column.z))
           far?.changed()
           nearX = undefined
           if (column.pond?.length) api.waterVersion++
