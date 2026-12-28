@@ -85,6 +85,7 @@ function duel (id,start,speed) {
     if (f.active && f.warn) {
       const {pattern,spot,aim}=f
       if (['cage','freeze','gale'].includes(pattern)) {
+        assert.ok(f.call,'the page calls out '+pattern)
         own.add(pattern+Math.floor(3*(guardians[id][4]-q.state.hp)/guardians[id][4]))
         goal=f.patch && pattern==='freeze' ? [f.patch[0]+.5,f.patch[2]+.5] : pattern==='gale' ? away(spot,8) : [pos[0],pos[2]]
         // Half a second to see what it is, then Fire at the way out or at the floor.

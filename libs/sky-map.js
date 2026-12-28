@@ -121,7 +121,8 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
           set(h,0)
           if (h<0) (i===1 ? water : lava)?.push(slot(u,y+h,v))
         }
-        if (r===9 && (!dx || !dz || Math.abs(dx)===Math.abs(dz))) {
+        // A lamp on every side, but none where the trail comes in.
+        if (r===9 && (!dx || !dz || Math.abs(dx)===Math.abs(dz)) && !trail(u+Math.sign(dx),v+Math.sign(dz),2)) {
           for(let h=0;h<=4;h++) set(h,h===3 ? t.aquaLamp : rock)
         }
       }

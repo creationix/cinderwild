@@ -6,7 +6,7 @@ import { lands } from '../libs/lands.js'
 
 const first = 5+lands.length
 // Each of these had a lair nobody could reach on foot.
-for (const [seed,start,id] of [['comet',1,3],['ember',3,3],['maple',10,3],['q7',10,3],['otter',10,0],['maple',10,1]]) {
+for (const [seed,start,id] of [['f91249b4',2,3],['comet',1,3],['ember',3,3],['maple',10,3],['q7',10,3],['otter',10,0],['maple',10,1]]) {
   const make = terrain(seed,first+start), [x,y,z] = make.sky.home(id), columns = new Map()
   const solid = (a,h,c) => {
     const key = (a>>4)+','+(c>>4)
@@ -27,6 +27,13 @@ for (const [seed,start,id] of [['comet',1,3],['ember',3,3],['maple',10,3],['q7',
     }
   }
   assert.ok(out,seed+' has a way up to lair '+id)
+  // Nothing stands where the trail meets the ring.
+  for (let k=0,met=0;k<24;k++) {
+    const u = Math.sin(k*Math.PI/12), v = Math.cos(k*Math.PI/12), place = s => [Math.round(x+u*s),Math.round(z+v*s)]
+    if (![10,30,50].every(s => Math.abs(make.sky.trail(...place(s),2)?.side)<1)) { assert.ok(k<23 || met,'the trail was found'); continue }
+    met++
+    for (let s=6;s<=10;s++) for (const h of [0,1]) assert.ok(!solid(place(s)[0],y+h,place(s)[1]),seed+' lair '+id+' is open at '+s)
+  }
   assert.equal(terrain(seed,5+start).sky.trail(x,z+30,99),undefined)
 }
 console.log('Every open lair has a trail, and older worlds have none')

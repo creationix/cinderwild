@@ -34,14 +34,15 @@ export function encounter (game,sound,send) {
   reset()
   function clear () {
     api.roots.length=0
-    api.patch=api.wind=api.safe=null
+    api.patch=api.wind=api.safe=api.call=null
   }
   // Roots stand in the way of the one player they grew around.
   function blocks (x,y,z) {
     return api.roots.some(r=>r[0]===x && r[2]===z && y>=r[1] && y<r[1]+3)
   }
   function advise (step) {
-    api.tip=advice[api.pattern][step]
+    // The page shows the call large, in the middle of things.
+    api.call=api.tip=advice[api.pattern][step]
     gear.notice(api.tip,now)
   }
   // Mark where a guardian's own move lands, and which way is safe.
@@ -136,6 +137,7 @@ export function encounter (game,sound,send) {
         // It breaks off for a moment, and leaves time to breathe.
         calm=now+2200
         game.mobs.stats.hearts=Math.min(5,game.mobs.stats.hearts+2)
+        api.call='It breaks off · You catch your breath'
         gear.notice('It breaks off · You catch your breath · +2 hearts',now)
       }
     }
