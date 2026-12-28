@@ -206,7 +206,7 @@ export function makeGear (stats, sound) {
   }
   function notice (text, now) {
     gear.message = text
-    gear.until = now + 1600
+    gear.until = now + 6000
   }
   function mine (kind, now, point) {
     if (kind === blocks.treasure.index) {

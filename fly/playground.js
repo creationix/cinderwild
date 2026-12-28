@@ -247,7 +247,14 @@ export function controls (canvas, scene, drag) {
     update.textContent = scene.coop?.hosting && scene.coop.players.size
       ? 'Update now · Ends the shared game' : 'Update now · New version'
   }
-  window.appUpdate?.addEventListener('updatefound',showUpdate)
+  // It's announced with the corner buttons, and the next pause on a gamepad or
+  // remote starts on it.
+  let offered = false
+  window.appUpdate?.addEventListener('updatefound',() => {
+    offered = false
+    showUpdate()
+    wake()
+  })
   update.onclick = () => {
     update.textContent = 'Updating…'
     updateNow()
@@ -316,7 +323,9 @@ export function controls (canvas, scene, drag) {
     showUpdate()
     restart.textContent = confirming ? 'Erase and rebuild' : 'Rebuild world'
     if (!pause.open) pause.showModal()
-    resume.focus()
+    const offer = (padMode || document.body.classList.contains('tv')) && !offered && !update.hidden && !confirming && !noting && !scene.coop?.players.size
+    if (offer) offered = true
+    ;(offer ? update : resume).focus()
   }
   pause.querySelector('#send-feedback').onclick = () => openPause(false,'Send feedback')
   rate.onclick = () => {
