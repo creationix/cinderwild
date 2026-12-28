@@ -39,9 +39,10 @@ export function graphics () {
   const requested = new URLSearchParams(location.search).get('graphics')
   const level = chosen(requested,saved,{
     tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
-  // The chips in most televisions draw far fewer pixels, and simpler ground.
+  // The chips in most televisions draw simpler ground. If 1080p is still too
+  // many pixels for one, it draws 720p for the visit, and no fewer.
   const lean = document.body.classList.contains('tv') && small.test(gpu)
-  return current = { level, automatic:!levels[requested] && !levels[saved], lean, sharp:lean ? .4 : 1, ...levels[level] }
+  return current = { level, automatic:!levels[requested] && !levels[saved], lean, sharp:1, ...levels[level] }
 }
 
 // Phones pack two or three real pixels into each one a page counts. Above
@@ -59,7 +60,7 @@ export function nextGraphics () {
   const { level,automatic } = graphics()
   const next = automatic ? order[0] : order[order.indexOf(level)+1]
   before = undefined
-  current.sharp = current.lean ? .4 : 1
+  current.sharp = 1
   current.plain = false
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
   const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
@@ -102,7 +103,15 @@ export function stepDown (ms) {
     if (automatic) Object.assign(current,{ level:next },levels[next])
     return
   }
-  if (lean) return
+  // A television with a small chip goes no lower than Classic. If 1080p is
+  // too many pixels for it, it draws 720p for the visit, and no fewer.
+  if (lean) {
+    if (current.sharp>2/3) {
+      current.sharp = 2/3
+      globalThis.dispatchEvent?.(new Event('resize'))
+    }
+    return
+  }
   // Far fewer are only for a device that is still very slow.
   if (before===0 || before && ms<before*.93 && ms<=24) return
   current.sharp = !before ? .8 : ms<before*.93 ? .6 : 1

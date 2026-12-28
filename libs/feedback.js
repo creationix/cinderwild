@@ -1,4 +1,5 @@
 import { createProgram } from './gl.js'
+import { graphics } from './graphics.js'
 import { maxHearts } from './mobs.js'
 
 export function rumble (pad, strength) {
@@ -106,7 +107,9 @@ export function makeFeedback (gl, blast) {
     const pulse = Math.max(flash, strength() * .5)
     const burning = stats.burning > now
     const immersed = stats.airUntil != null
-    if (!loss && pulse <= .075 && !burning && !immersed) return
+    // A slow television leaves out the lasting shade of lost hearts, which
+    // covers the whole screen every frame. Flashes, fire and water still show.
+    if (pulse <= .075 && !burning && !immersed && (!loss || graphics().lean)) return
     gl.useProgram(program)
     gl.uniform1i(uniforms.immersed, Number(immersed))
     gl.uniform1f(uniforms.heat, burning ? (reduced.matches ? 1 : 1 + (now*.007) % (2*Math.PI)) : 0)

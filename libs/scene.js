@@ -301,7 +301,8 @@ export default async function makeScene (gl, observer) {
       day.gleam = glowing ? 1 : 0
       day.shafts = glowing && level.shafts ? 1 : 0
       const dark = positions.eyePos[1]<4 ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
-      day.fires = gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
+      // A television's shaders have no firelight, so none is gathered for them.
+      day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
       world.draw(viewProjection, positions, day)
       sky.draw(viewProjection, day, still.matches)
       mobs.draw(viewProjection, positions, day)

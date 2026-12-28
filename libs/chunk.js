@@ -195,7 +195,7 @@ const frag = `#version 300 es
     if (facets) normal = lying(normal);
     vec3 lie = normal;
 #endif
-#ifdef SOFT
+#if defined(SOFT) && !defined(LEAN)
 #ifdef ROUND
     // Where two kinds of ground meet, the line between them wanders.
     float over = meet.y<=0. ? 0. : meet.y>=1. ? 1. : smoothstep(.45,.55,meet.y+.55*(dab(world*1.1+3.)-.5)+.25*(dab(world*4.3)-.5));
@@ -226,8 +226,13 @@ const frag = `#version 300 es
 #endif
     float hemi = bent.y * 0.5 + 0.5;
     vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
+#ifdef LEAN
+    // Two point lights are more than a television can spare a pixel.
+    const float light1 = 0., light2 = 0.;
+#else
     float light1 = max(dot(bent, normalize(light1Pos - position)), 0.0) * 0.32;
     float light2 = max(dot(bent, normalize(light2Pos - position)), 0.0) * 0.34;
+#endif
     float light = max(0.,dot(bent,sun));
     float shade = 0.;
 #ifdef SHADOWS
@@ -293,9 +298,9 @@ const img = loadImage('../imgs/minecraft-block-textures.webp')
 export default async function makeWorld (gl, seed, open = false) {
   const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
   const having = (text,word) => text.replace('#version 300 es','#version 300 es\n#define '+word)
-  const lit = shadows ? having(frag,'SHADOWS') : frag, source = graphics().lean ? having(lit,'LEAN') : lit
-  const define = word => having(styled(source),word)
-  const { program, attributes, uniforms } = createProgram(gl, vert, styled(source))
+  // `styled` says whether this is a slow television (LEAN); the shadow map is known here.
+  const source = styled(shadows ? having(frag,'SHADOWS') : frag), define = word => having(source,word)
+  const { program, attributes, uniforms } = createProgram(gl, vert, source)
   const glass = createProgram(gl, vert, define('PANES'))
   const worn = soft && createProgram(gl,roundVert,define('ROUND'))
   const blocks = createArrayTexture(gl, 16, 16, 32, await img)
