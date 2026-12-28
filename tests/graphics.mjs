@@ -70,6 +70,10 @@ for (const [name,lean] of [['Mali-G31',true],['Mali-G52',true],['NVIDIA Tegra',f
     assert.equal(tv.graphics().sharp,2/3)
     tv.stepDown(60)
     assert.equal(tv.graphics().sharp,2/3)
+    // It keeps 1080p while frames come at about thirty a second, and asks for 720p below that.
+    const run = (ms,seconds) => { const pace = tv.makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
+    assert.equal(run(30,12),0)
+    assert.ok(run(34,12)>=1)
   }
   document.body.classList.contains = contains
 }

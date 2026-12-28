@@ -56,11 +56,12 @@ block's own pixels instead of painting them, the air fades once into the mist,
 nothing is lit by fire or by a point, water is the sky's color with the sun
 laid across it, flowers are pixels, and the sky keeps the sun and the weather
 but has no stars, moon or aurora. On the chips in televisions each of those
-cost several milliseconds a frame at 1080p. Such a television starts at 1080p,
-and if two slow stretches in a row say that is too many pixels it draws 720p
-for the visit, and never fewer. Measure it with the bench app: a WebView with
-debugging on and `CraftTV` in its user agent, so the game takes its television
-path, opened at a live branch. On any device, `?stats` shows the page's frame
+cost several milliseconds a frame at 1080p. Such a television starts at
+1080p and keeps it while frames come at about thirty a second. If two slow
+stretches in a row say that is too many pixels, it draws 720p for the visit,
+and never fewer. Measure it with the bench app: a WebView with debugging on
+and `CraftTV` in its user agent, so the game takes its television path,
+opened at a live branch. On any device, `?stats` shows the page's frame
 rate and intervals, the game's own share of a frame, and the canvas size, and
 `?lean` shows the picture a slow television gets.
 
