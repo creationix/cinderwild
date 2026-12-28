@@ -76,12 +76,12 @@ export function makeShadows (gl) {
     gl.polygonOffset(1.4,2)
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
-    terrain(vp,origin,attributes.data,uniforms.offset,span+24,!!rounded)
+    terrain(vp,origin,uniforms.offset,span+24,!!rounded)
     if (rounded) {
       worn ??= createProgram(gl,roundVertex,fragment)
       gl.useProgram(worn.program)
       gl.uniformMatrix4fv(worn.uniforms.vp,false,vp)
-      rounded(vp,origin,worn.attributes,worn.uniforms.offset,span+24)
+      rounded(vp,origin,worn.uniforms.offset,span+24)
     }
     gl.disable(gl.POLYGON_OFFSET_FILL)
     mobs.draw(vp,{eyePos:origin,avatar:body.observer ? null : body,casting:true},day)

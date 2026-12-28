@@ -12,7 +12,8 @@ export function stepFor (distance,now) {
   return now && now<wanted && distance<steps.find(s => s[1]===now)[0]+48 ? now : wanted
 }
 
-export function makeFar (gl,{ seed,open },reach) {
+// Every program that reads a mesh declares `data` first, so the tiles share its location.
+export function makeFar (gl,{ seed,open },reach,location) {
   const worker = new Worker(new URL('./far-worker.js', import.meta.url), { type: 'module' })
   const tiles = new Map(), offset = new Float32Array(3)
   let busy = false, world = { seed,open,soft }, edits = [], extent = 0, version = 0, stale = false, looked
@@ -21,11 +22,19 @@ export function makeFar (gl,{ seed,open },reach) {
     looked = null
     if (stale) return
     const id = data.x+','+data.z, old = tiles.get(id)
-    if (old) gl.deleteBuffer(old.buffer)
-    const buffer = gl.createBuffer()
+    if (old) drop(old)
+    const buffer = gl.createBuffer(), vao = gl.createVertexArray()
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
     gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW)
-    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,ranges:data.ranges,dirty:false,version:-1 })
+    gl.bindVertexArray(vao)
+    gl.enableVertexAttribArray(location)
+    gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
+    gl.bindVertexArray(null)
+    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,vao,ranges:data.ranges,dirty:false,version:-1 })
+  }
+  function drop (tile) {
+    gl.deleteBuffer(tile.buffer)
+    gl.deleteVertexArray(tile.vao)
   }
   // A changed column keeps its shape in the distance after it unloads.
   function remember (column,surface) {
@@ -41,7 +50,7 @@ export function makeFar (gl,{ seed,open },reach) {
     looked = null
   }
   function reset (next) {
-    for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
+    for (const t of tiles.values()) drop(t)
     tiles.clear()
     world = { ...next,soft }
     edits = []
@@ -67,7 +76,7 @@ export function makeFar (gl,{ seed,open },reach) {
       if (rank<nearest) { nearest = rank; best = { x,z,step } }
     } else extent = 0
     for (const [id,t] of tiles) if (Math.hypot(t.x*tileSize+32-eye[0],t.z*tileSize+32-eye[2])>reach+140) {
-      gl.deleteBuffer(t.buffer)
+      drop(t)
       tiles.delete(id)
     }
     if (busy || !best) return
@@ -77,8 +86,7 @@ export function makeFar (gl,{ seed,open },reach) {
     world = undefined
     edits = []
   }
-  function draw (viewProjection,eyePos,location,offsetLocation,columns) {
-    gl.enableVertexAttribArray(location)
+  function draw (viewProjection,eyePos,offsetLocation,columns) {
     for (const tile of tiles.values()) {
       offset[0] = tile.x*tileSize-eyePos[0]
       offset[1] = -eyePos[1]
@@ -98,15 +106,14 @@ export function makeFar (gl,{ seed,open },reach) {
       }
       if (!tile.runs.length) continue
       gl.uniform3fv(offsetLocation,offset)
-      gl.bindBuffer(gl.ARRAY_BUFFER,tile.buffer)
-      gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
+      gl.bindVertexArray(tile.vao)
       for (const [start,count] of tile.runs) if (count) gl.drawArrays(gl.TRIANGLES,start,count)
     }
-    gl.disableVertexAttribArray(location)
+    gl.bindVertexArray(null)
   }
   function dispose () {
     worker.terminate()
-    for (const t of tiles.values()) gl.deleteBuffer(t.buffer)
+    for (const t of tiles.values()) drop(t)
   }
   return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent }, set reach (n) { reach = n; looked = null } }
 }

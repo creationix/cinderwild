@@ -109,6 +109,11 @@ export function createProgram (gl, vertSource, fragSource) {
   if (!program) throw new Error('Problem creating new shader program')
   gl.attachShader(program, vert)
   gl.attachShader(program, frag)
+  // Attributes take locations in the order the vertex shader declares them,
+  // so programs that read the same buffers agree on where each attribute lies.
+  // That lets one vertex array serve them all.
+  let location = 0
+  for (const [, name] of vertSource.matchAll(/\bin\s+\w+\s+(\w+)\s*;/g)) gl.bindAttribLocation(program, location++, name)
   gl.linkProgram(program)
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     const messages = [gl.getProgramInfoLog(program)]
