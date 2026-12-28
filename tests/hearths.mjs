@@ -35,8 +35,8 @@ for (const id of hearths) for (const seed of seeds) {
   for (const [a,c] of [[0,0],[1,-2],[-1,-4]]) assert.ok([1,2,3,4,5].some(k => solid(x+a,y+k,z+c)),name+' has a roof')
 
   // The morning ends when its task is done, and the chest gives its keepsake once.
-  const record = { morning:0,keepsake:false }, got = [], fox = { home:'friend',p:home.nest.slice() }
-  const game = { apply:(_,p) => edits.add(p.join()),gear:{ record,durability:{},survival:true,save () {},collect:(n,_,k) => got.push([n,k]) },mobs:{ animals:[fox] },liquids:{ get () {} },booms:{ add () {} } }
+  const record = { morning:0,keepsake:false }, got = [], wells = [], fox = { home:'friend',p:home.nest.slice() }
+  const game = { apply:(op,p) => op==='pour' ? wells.push(p) : edits.add(p.join()),gear:{ record,durability:{},survival:true,save () {},collect:(n,_,k) => got.push([n,k]) },mobs:{ animals:[fox] },liquids:{ get () {} },booms:{ add () {} } }
   const morning = makeMorning(game,{ solid,loaded:() => true,roof:() => 8 },home), feet = home.wake.map((n,i) => i===1 ? n : n+.5)
   let now = 0
   for (let k=0;k<120;k++) morning.tick(now += 100,feet)
@@ -52,6 +52,7 @@ for (const id of hearths) for (const seed of seeds) {
   }
   assert.equal(record.morning,2,name+' ends')
   if (story.tool) assert.ok(game.gear.durability[story.tool],name+' gives the tool back')
+  assert.equal(wells.length,id==='dunes' ? 2 : 0,name+' floats whoever dug the well')
   if (id==='dunes') assert.ok(at(home.x+4,3,home.z+3)===0 && wet.has([home.x+4,3,home.z+3].join()),name+' has water under the sand')
   if (task!=='chest') assert.equal(morning.lead().p,home.chest)
   assert.ok(!morning.open([0,0,0],now) && morning.open(home.chest,now) && record.keepsake && got.length)

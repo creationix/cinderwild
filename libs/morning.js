@@ -57,7 +57,7 @@ const stories = {
   },
   dunes:{
     open:['One night a star fell and turned the sand to glass. You were lying in the middle.','A fox with enormous ears heard you breathing and dug you out.','You two drink the dew that gathers in the glass. This morning there isn’t any.'],
-    task:'Dig in the sand where the fox is listening', dig:[4,4,3,4,-1],
+    task:'Dig in the sand where the fox is listening', dig:[4,4,3,4,-1], well:true,
     done:['Water! The fox heard it under the sand all along.','There must be others out there who drink from it too.'],
     keep:['🔮','A bead of star glass','It’s warm, like your hands'], gifts:[['Log',8],['Leaves',6],lanterns],
     said:'Glass like that takes a hotter fire than any of us can make. Where did you say you were from?'
@@ -115,7 +115,10 @@ export function makeMorning (game,world,home) {
     dig ([u,y,v,a,b]) {
       api.goal = at(u,v,y)
       api.errand = { p:at(a-.5,b-.5,y) }
-      return cells([v-1,v,v+1],[y]).some(([x,h,z]) => !solid([x+u,h,z]))
+      const holes = cells([v-1,v,v+1],[y]).map(([x,h,z]) => [x+u,h,z]).filter(p => !solid(p))
+      // The water wells up, so whoever dug straight down floats out again.
+      if (story.well) for (const [x,h,z] of holes) for (const k of [h,h+1]) game.apply('pour',[x,k,z],'water')
+      return holes.length
     },
     reach ([u,v],feet) {
       api.goal = at(u,v,9)
