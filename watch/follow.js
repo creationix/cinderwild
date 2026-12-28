@@ -1,6 +1,6 @@
 import { resizeView } from '../libs/gl.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
-import { followCamera, makeSpring, spectatorRotation } from '../fly/camera.js'
+import { followCamera, makeDirector, makeSpring } from '../fly/camera.js'
 import { connect } from '../libs/coop.js'
 import makeScene from '../libs/scene.js'
 
@@ -16,7 +16,7 @@ export async function followHost (canvas, room, subject, status, end) {
   let scene
   try { scene = await makeScene(gl,observer) }
   catch (err) { observer.close(); throw err }
-  let camera, rotation, target, caption, waitingSince
+  let camera, direct, target, caption, waitingSince
   const switches = document.getElementById('switches')
   const prev = document.getElementById('prev'), next = document.getElementById('next')
   function change (step) {
@@ -35,7 +35,9 @@ export async function followHost (canvas, room, subject, status, end) {
   window.addEventListener('keydown',key)
   const basis = mat4.create(), projection = mat4.create(), vp = mat4.create()
   const eye = [0,0,0]
-  let bob, level
+  let bob, level, shot, touched = -Infinity
+  // Each screen has its own place in the room, and so its own view.
+  const place = Math.max(0,Array.from(room.members.keys()).indexOf(room.id))
   let frame, last, aspect, orbit = 0, tilt = 0, drag
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId)
@@ -66,7 +68,8 @@ export async function followHost (canvas, room, subject, status, end) {
       camera = followCamera(scene.solid,true)
       bob = makeSpring(9)
       level = undefined
-      rotation = spectatorRotation()
+      direct = makeDirector(scene.solid,place)
+      shot = undefined
       orbit = tilt = 0
       drag = null
     }
@@ -76,8 +79,10 @@ export async function followHost (canvas, room, subject, status, end) {
     if (switches.hidden !== (players.size<2)) switches.hidden = players.size<2
     const dt = Math.min(100,now-(last ?? now-16))
     last = now
-    if (Math.abs(canvas.orbitX) > .18) orbit -= canvas.orbitX * dt * .0025
-    if (Math.abs(canvas.orbitY) > .18) tilt = Math.min(Math.PI,Math.max(-Math.PI,tilt-canvas.orbitY*dt*.002))
+    const turning = Math.abs(canvas.orbitX) > .18, tilting = Math.abs(canvas.orbitY) > .18
+    if (turning) orbit -= canvas.orbitX * dt * .0025
+    if (tilting) tilt = Math.min(Math.PI,Math.max(-Math.PI,tilt-canvas.orbitY*dt*.002))
+    if (turning || tilting || drag) touched = now
     const width = canvas.clientWidth, height = canvas.clientHeight
     if (!height || !width) return
     if (resizeView(gl,width,height,tv) || !aspect) {
@@ -85,17 +90,24 @@ export async function followHost (canvas, room, subject, status, end) {
       mat4.perspective(projection,Math.PI/3,aspect,.1,1000)
     }
     observer.frame = now
-    const shown = p.shown(now), view = rotation(shown,dt)
+    const shown = p.shown(now)
     // Steps and hops lift the camera softly, but it never falls far behind.
     const goal = shown.eye[1]
     level = goal+Math.max(-1,Math.min(1,bob((level ?? goal)-goal,dt)))
     eye[0] = shown.eye[0]
     eye[1] = level
     eye[2] = shown.eye[2]
-    tilt = Math.max(-Math.PI/2-view.pitch,Math.min(Math.PI/2-view.pitch,tilt))
-    mat4.fromYRotation(basis,view.yaw+orbit)
-    mat4.rotateX(basis,basis,view.pitch+tilt)
-    const position = camera(eye,basis,dt,aspect)
+    // The camera moves by itself until someone takes hold of it, and again a
+    // while after they let go.
+    if (!shot || now-touched>8000) {
+      shot = direct(eye,shown.viewYaw,dt)
+      orbit = Math.atan2(Math.sin(orbit),Math.cos(orbit))*Math.exp(-dt/2000)
+      tilt *= Math.exp(-dt/2000)
+    }
+    tilt = Math.max(-Math.PI/2-shot.pitch,Math.min(Math.PI/2-shot.pitch,tilt))
+    mat4.fromYRotation(basis,shot.yaw+orbit)
+    mat4.rotateX(basis,basis,shot.pitch+tilt)
+    const position = camera(eye,basis,dt,aspect,shot.reach)
     mat4.invert(vp,basis)
     mat4.multiply(vp,projection,vp)
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)

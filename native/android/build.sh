@@ -8,8 +8,11 @@ platform=$sdk/platforms/android-36/android.jar
 out=${1:?Pass the absolute output directory containing web/}
 export JAVA_TOOL_OPTIONS="-Xmx112m -XX:ActiveProcessorCount=1 -XX:+UseSerialGC"
 cd "$(mktemp -d)"
-mkdir -p res/drawable-nodpi res/drawable-xhdpi classes
-cp "$root/../../icons/192.png" res/drawable-nodpi/icon.png
+mkdir -p res/drawable res/drawable-nodpi res/drawable-xhdpi classes
+# Launchers cut their own shape out of a sky with the comet in the middle.
+# A plain picture would be shrunk onto a white circle.
+cp "$root/comet.png" res/drawable-nodpi/comet.png
+cp "$root/icon.xml" "$root/night.xml" res/drawable/
 sips -s format png -z 360 640 "$root/../../landing/title-comet.webp" --out res/drawable-xhdpi/banner.png >/dev/null
 "$bt/aapt2" compile --dir res -o res.zip
 # The commit count orders builds, here and in the stores.
