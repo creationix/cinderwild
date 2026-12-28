@@ -343,7 +343,7 @@ export default async function makeWorld (gl, seed, open = false) {
     fields.refresh()
     if (!reach) { far?.dispose(); far = null }
     else if (far) far.reach = reach
-    else far = makeFar(gl,{ seed,open },reach)
+    else far = makeFar(gl,{ seed,open },reach,attributes.data)
   }
   // The haze draws back as distant ground arrives, never all at once.
   // A jump to another place closes it at once, before any gap can show.
@@ -393,20 +393,37 @@ export default async function makeWorld (gl, seed, open = false) {
     if (data.salvage?.length) api.salvage(data.salvage)
   }
 
-  function store (data,count) {
-    const buffer = gl.createBuffer()
+  // Each buffer comes with its vertex array, so a draw is a bind and a draw.
+  // Every program that reads a flat mesh declares `data` first, so they agree on where it lies.
+  const flatLayout = [[attributes.data,4,gl.FLOAT,0,0]]
+  const { spot,skin,push,face,blend } = worn?.attributes || {}
+  const roundLayout = [[spot,3,gl.SHORT,stride,0],[skin,2,gl.UNSIGNED_BYTE,stride,6],[push,4,gl.BYTE,stride,8],[face,4,gl.BYTE,stride,12],[blend,2,gl.UNSIGNED_BYTE,stride,16]].filter(([at]) => at!==undefined)
+  function store (data,count,layout = flatLayout) {
+    const buffer = gl.createBuffer(), vao = gl.createVertexArray()
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
-    return { buffer,count }
+    gl.bindVertexArray(vao)
+    for (const [at,size,type,stride,offset] of layout) {
+      gl.enableVertexAttribArray(at)
+      gl.vertexAttribPointer(at,size,type,false,stride,offset)
+    }
+    gl.bindVertexArray(null)
+    return { buffer, vao, count }
+  }
+  function discard (part) {
+    if (!part) return
+    gl.deleteBuffer(part.buffer)
+    gl.deleteVertexArray(part.vao)
   }
   // Take on a column's worn shape, or let go of the one it had.
   function smooth (column,made) {
-    for (const part of [column.round,column.flat]) if (part) gl.deleteBuffer(part.buffer)
-    column.round = made?.round ? store(made.round,made.round.length/stride) : null
+    discard(column.round)
+    discard(column.flat)
+    column.round = made?.round ? store(made.round,made.round.length/stride,roundLayout) : null
     column.flat = made?.flat ? store(made.flat,made.flat.length/4) : null
   }
   function release (column) {
-    for (const part of column.parts) if (part) gl.deleteBuffer(part.buffer)
+    for (const part of column.parts) discard(part)
     smooth(column)
   }
 
@@ -449,11 +466,8 @@ export default async function makeWorld (gl, seed, open = false) {
       if (columns.has(id)) release(columns.get(id))
       const parts = meshes.map(vertices => {
         if (!vertices?.length) return null
-        const buffer = gl.createBuffer()
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-        gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
         const count = vertices.length/4
-        return { buffer, count, solid:count-panes(vertices) }
+        return { ...store(vertices,count), solid:count-panes(vertices) }
       })
       // A worker reply may predate placements queued during its mesh job.
       for (const edit of edits) {
@@ -545,22 +559,20 @@ export default async function makeWorld (gl, seed, open = false) {
     if (worn && !shapes.cubes) {
       ready(worn)
       gl.uniform1f(worn.uniforms.reach,graphics().round*16-14)
-      rounded(viewProjection,eyePos,worn.attributes,worn.uniforms.offset)
+      rounded(viewProjection,eyePos,worn.uniforms.offset)
     }
     ready({ program,uniforms })
-    terrain(viewProjection,eyePos,attributes.data,uniforms.offset,Infinity,'solid')
+    terrain(viewProjection,eyePos,uniforms.offset,Infinity,'solid')
     if (soft) gl.uniform1i(uniforms.facets,1)
-    far?.draw(viewProjection,eyePos,attributes.data,uniforms.offset,columns)
+    far?.draw(viewProjection,eyePos,uniforms.offset,columns)
     if (soft) gl.uniform1i(uniforms.facets,0)
     ready(glass)
-    terrain(viewProjection,eyePos,glass.attributes.data,glass.uniforms.offset,Infinity,'glass')
+    terrain(viewProjection,eyePos,glass.uniforms.offset,Infinity,'glass')
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
   const ordered = []
-  function rounded (viewProjection,eyePos,{ spot,skin,push,face,blend },offsetLocation,reach=Infinity) {
-    const all = [spot,skin,push,face,blend].filter(a => a!==undefined)
-    for (const a of all) gl.enableVertexAttribArray(a)
+  function rounded (viewProjection,eyePos,offsetLocation,reach=Infinity) {
     ordered.length = 0
     for (const c of columns.values()) if (c.round?.count) {
       c.away = Math.hypot(c.x*16+8-eyePos[0],c.z*16+8-eyePos[2])
@@ -576,20 +588,14 @@ export default async function makeWorld (gl, seed, open = false) {
       for (let y=floorY;y<ceiling && !seen;y+=16) seen = visible(viewProjection,offset[0],offset[1]+y,offset[2])
       if (!seen) continue
       gl.uniform3fv(offsetLocation,offset)
-      gl.bindBuffer(gl.ARRAY_BUFFER,round.buffer)
-      gl.vertexAttribPointer(spot,3,gl.SHORT,false,stride,0)
-      if (skin!==undefined) gl.vertexAttribPointer(skin,2,gl.UNSIGNED_BYTE,false,stride,6)
-      gl.vertexAttribPointer(push,4,gl.BYTE,false,stride,8)
-      if (face!==undefined) gl.vertexAttribPointer(face,4,gl.BYTE,false,stride,12)
-      if (blend!==undefined) gl.vertexAttribPointer(blend,2,gl.UNSIGNED_BYTE,false,stride,16)
+      gl.bindVertexArray(round.vao)
       gl.drawArrays(gl.TRIANGLES,0,round.count)
     }
-    for (const a of all) gl.disableVertexAttribArray(a)
+    gl.bindVertexArray(null)
   }
   // `only` picks solid ground or glass, and leaves out what the rounded pass
   // draws. Shadows need it all.
-  function terrain (viewProjection,eyePos,location,offsetLocation,reach=Infinity,only) {
-    gl.enableVertexAttribArray(location)
+  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,only) {
     ordered.length = 0
     for (const c of columns.values()) {
       c.away = Math.hypot(c.x*16+8-eyePos[0],c.z*16+8-eyePos[2])
@@ -605,8 +611,7 @@ export default async function makeWorld (gl, seed, open = false) {
         offset[1] = floorY-eyePos[1]
         if (!flat || only==='solid') continue
         gl.uniform3fv(offsetLocation,offset)
-        gl.bindBuffer(gl.ARRAY_BUFFER,flat.buffer)
-        gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
+        gl.bindVertexArray(flat.vao)
         gl.drawArrays(gl.TRIANGLES,0,flat.count)
         continue
       }
@@ -616,14 +621,13 @@ export default async function makeWorld (gl, seed, open = false) {
         offset[1] = floorY + i * 16 - eyePos[1]
         if (!part || only==='glass' && part.solid===part.count || !visible(viewProjection, offset[0], offset[1], offset[2])) continue
         gl.uniform3fv(offsetLocation, offset)
-        gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer)
-        gl.vertexAttribPointer(location, 4, gl.FLOAT, false, 0, 0)
+        gl.bindVertexArray(part.vao)
         const from = only==='glass' ? part.solid : 0, count = (only==='solid' ? part.solid : part.count)-from
         if (count) gl.drawArrays(gl.TRIANGLES, from, count)
       }
     }
-    // Later draws without buffers share this vertex state.
-    gl.disableVertexAttribArray(location)
+    // Later draws that need no buffers start from no vertex state.
+    gl.bindVertexArray(null)
   }
 
   function cast (now,day,body,framebuffer,mobs) {
