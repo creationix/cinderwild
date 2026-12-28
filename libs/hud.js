@@ -168,13 +168,27 @@ function paintGear (ctx, gear) {
 // How long the HUD stays after its last change.
 export const calm = 10000
 
+// How far the panel has faded, 0 to 1. A change in `state`, danger, or ten
+// blocks of travel brings it back.
+export function makeFade () {
+  let shown, last, from
+  return (now,state,feet,danger) => {
+    const moved = !from || Math.hypot(...feet.map((v,i) => v-from[i]))>10
+    if (moved) from = [...feet]
+    if (moved || danger || state!==last) shown = now
+    last = state
+    return Math.max(0,Math.min(1,(now-shown-calm)/600))
+  }
+}
+
 export function makeCombatView (gl, game, seed) {
   const panel = makePanel(gl)
   const ctx = canvas(420, 74)
   const tv = document.body.classList.contains('tv')
   const stats = game.mobs.stats
   const gear = game.gear
-  let menu, last, shown = 0, state
+  const faded = makeFade()
+  let menu, last
   function draw ({ hud, avatar, wake }) {
     const dead = !!stats.respawn
     const hurt = stats.hit > game.now
@@ -182,20 +196,18 @@ export function makeCombatView (gl, game, seed) {
     const reward = !dead && gear.rewardUntil > game.now && gear.reward
     const gems = !dead && gear.gemUntil > game.now
     const digging = game.mining?.tool
-    const notice = digging ? (game.mining.harvest ? 'Mining · '+digging : 'Pickaxe needed for drops') : gear.until > game.now && !dead && !hurt && !reward ? gear.message : !dead && !reward && gear.survival ? game.quest?.title || '' : ''
+    const notice = digging && !game.mining.harvest ? 'Pickaxe needed for drops' : gear.until > game.now && !dead && !hurt && !reward ? gear.message : digging ? 'Mining · '+digging : !dead && !reward && gear.survival ? game.quest?.title || '' : ''
     const alert = !dead && game.weather?.alert
     const air = stats.airUntil != null && !dead ? Math.ceil(stats.air*10) : -1
-    // On a screen it fades away once nothing in it has changed for a while. The
-    // coordinates and the way to the next goal don't count. Danger keeps it up.
+    // On a screen it fades away once nothing in it has changed for a while. A
+    // step or two and the way to the next goal don't count.
     let fade = 0
     if (!hud) {
       // The page shows its own words over a falling player.
       if (dead) return
       const { tasks,towers,wins } = game.quest?.state ?? {}
-      const latest = [wake,reward?.id,gems,gear.equipped.size,stats.hearts,stats.gems,gear.until>game.now && gear.message,digging && !game.mining.harvest,tasks,towers,wins].join()
-      if (alert || air>=0 || stats.hearts<=2 || game.quest?.fight.active || latest!==state) shown = game.now
-      state = latest
-      fade = Math.max(0,Math.min(1,(game.now-shown-calm)/600))
+      const latest = [wake,reward?.id,gems,gear.equipped.size,stats.hearts,stats.gems,gear.until,digging && !game.mining.harvest,tasks,towers,wins].join()
+      fade = faded(game.now,latest,avatar.feet,alert || air>=0 || stats.hearts<=2 || game.quest?.fight.active)
       if (fade===1) return
     }
     const [x,y,z] = avatar.feet

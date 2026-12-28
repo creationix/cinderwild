@@ -92,6 +92,11 @@ export function skyView (q,now,anchor,box,merchant) {
   }
   // Two posts of light mark the gap in the coils.
   if (own==='coil' && anchor(f.spot,f.aim)) for (const sign of [-1,1]) for (let k=-1;k<3;k++) box(sign*2.2,k*2,6.2,.4,-1.5,.4,k%2 ? teal : gold,time*2)
+  // The crust over the Magma King's pools, until the player is off it.
+  if (f.crust && own!=='lava' && anchor(f.home)) for (let u=-7;u<=7;u++) for (let v=-7;v<=7;v++) {
+    const r=Math.round(Math.hypot(u,v))
+    if (r>3 && r<8 && Math.min(Math.abs(u),Math.abs(v))>1) box(u,-.04,v,1,-.08,1,(u+v)%2 ? 0x3a2f33 : 0x463a3c)
+  }
   // The Colossus lets fly in every direction at once.
   if (own==='hurl' && f.progress>.86 && anchor(f.spot)) for(let i=0;i<24;i++) {
     const r=(f.progress-.86)*75, a=i*Math.PI/12
