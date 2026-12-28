@@ -40,6 +40,9 @@ export function companion (game,world,liquids,add) {
     if (spot && world.loaded(spot[0],spot[2])) add(spot.slice(),'fox',friendId,who.yaw,now).friend = true
   }
   function warn (m,who,now,animals) {
+    // In a guardian's own move, it faces the way that's safe.
+    const safe = who.id===null && game.quest?.fight?.safe
+    if (safe) m.alert = { p:safe,until:now+400 }
     if (now-warned<45000 || home(who.p)) return
     const foe = animals.find(a => a.hostile && !a.dead && off(a.p,who.p)<15 && Math.abs(a.p[1]-who.p[1])<8)
     if (!foe) return

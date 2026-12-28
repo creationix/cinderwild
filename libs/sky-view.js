@@ -48,8 +48,9 @@ export function skyView (q,now,anchor,box,merchant) {
   if (f.active && f.warn && f.spot && anchor(f.spot)) {
     for(let i=0;i<36;i++) {
       const a=i*Math.PI/18
-      const r=f.pattern==='ring' ? f.radius : f.pattern==='wave' ? 11*(1-f.progress) : f.pattern==='slam' ? 3.2 : 2.2
+      const r=f.pattern==='ring' ? f.radius : f.pattern==='wave' ? 11*(1-f.progress) : f.pattern==='roots' ? 2.2 : 3.2
       let u=r*Math.cos(a), v=r*Math.sin(a)
+      if (f.pattern==='freeze') break
       if (f.pattern==='beam') {
         const d=Math.floor(i/2)-9
         const edge=i%2?1.45:-1.45
@@ -63,6 +64,26 @@ export function skyView (q,now,anchor,box,merchant) {
       const a=i*Math.PI/4+time*2, r=3.2*(1-f.progress)
       box(r*Math.cos(a),.2,r*Math.sin(a),.42,-.3,.42,0xff2626,a)
     }
+  }
+  // What each guardian's own move leaves about: roots, ice or a gale.
+  for (const [i,p] of (f.roots || []).entries()) if (anchor(p)) {
+    const h=2.6+.5*Math.sin(i*2.4), grown=Math.min(1,f.progress*8)
+    box(0,h*grown*.5,0,.8,h*grown,.8,i%2 ? 0x5a3018 : 0x784325,i)
+    box(.1*Math.sin(time*3+i),h*grown,0,.4,.8*grown,.4,0x3c9a4a,i)
+  }
+  if (f.active && f.warn && f.pattern==='freeze' && anchor(f.spot)) {
+    const [a,b]=f.patch ? [f.patch[0]-f.spot[0],f.patch[2]-f.spot[2]] : [99,99]
+    for(let u=-8;u<=8;u+=2) for(let v=-8;v<=8;v+=2) {
+      if (Math.hypot(u,v)>9 || Math.hypot(u-a,v-b)<2.4) continue
+      box(u,.06,v,1.9,-.08,1.9,(u+v)%4 ? 0x8beaff : 0xceffff)
+      // Spikes push up through it as the frost comes.
+      box(u+.5,f.progress*.5,v-.4,.24,f.progress,.24,white,u)
+    }
+    if (f.patch) for(let i=0;i<14;i++) box(a+1.9*Math.cos(i*Math.PI/7),.2,b+1.9*Math.sin(i*Math.PI/7),.3,-.3,.3,0xff8a2a,i)
+  }
+  if (f.wind && anchor(f.spot,f.aim)) {
+    for(let i=0;i<5;i++) box(.5*Math.sin(i*5+time*20),i*4,0,.14+.5*f.progress,-4,.14+.5*f.progress,f.progress>.72 ? white : gold,i)
+    for(let i=0;i<26;i++) box(((i*7)%15)-7,((i*5)%9)-2,(time*14+i*3.7)%20-16,.07,-.07,1.8,white)
   }
   // The Leviathan sinks and the Wraith thins to nothing between attacks.
   const gone=f.active && (id===1 || id===8) ? f.dive || 0 : 0

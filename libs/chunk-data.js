@@ -41,7 +41,8 @@ export { index }
 export default function terrain (seed, open = false) {
   const random = seededRandom(seed), shaped = open>=4
   // From the fifth layout on, the number says which land a world starts in.
-  const start = open>=5 ? open-5 : undefined, home = start===undefined ? undefined : hearth(every[start].id)
+  // It counts through the lands once more for worlds with trails to the lairs.
+  const start = open>=5 ? (open-5)%every.length : undefined, home = start===undefined ? undefined : hearth(every[start].id)
   const fromHome = (x,z) => home ? Math.hypot(x-home.x,z-home.z) : Infinity
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
@@ -94,7 +95,12 @@ export default function terrain (seed, open = false) {
   // The cottages of the village around a square, for its people's mornings.
   generate.homes = (x,z) => open ? (clusterAt(x,z)?.lots.filter(s=>s.type===0) || []) :
     Math.hypot(x-13,z-15)<40 ? sites(0,0).filter(s=>s.village) : []
-  generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,shaped ? banks : ()=>false)
+  generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,shaped ? banks : ()=>false,open>=5+every.length && ((x,z) => {
+    // Where a trail shouldn't go: home, a village, a building or water.
+    const town = clusterAt(x,z), site = landmark(x,z)
+    return home.span(x,z)<4 || town && Math.hypot(x-town.x,z-town.z)<42 || Math.hypot(x-site.x,z-site.z)<16 ||
+      banks(x,z,3) || pondsNear(x-8,z-8).some(p => Math.hypot(p.x-x,p.z-z)<12)
+  }))
 
   // Reserve ponds before choosing dry building sites.
   // Pad the banks so a spring cannot immediately flood the valley below.
@@ -229,6 +235,7 @@ export default function terrain (seed, open = false) {
     const gap = site.type>=3 ? 21 : site.build ? 11 : 9
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant || lands && every[n].spread ? 4 : 0)) return
     if ((home ? home.span(x,z)<4 : Math.hypot(x-15,z-22)<10) || lane(x,z)) return
+    if (generate.sky.trail(x,z,4)) return
     if (ponds.some(p => shaped ? pondAt(p,x,z)<p.size+2.5 : Math.hypot(x-p.x,z-p.z)<10)) return
     if (r && r.s<(r.soft ? 2 : 3)) return
     const h = bank(height(x,z),x,z,caves)
@@ -389,6 +396,7 @@ export default function terrain (seed, open = false) {
       data[at] = tile.treasure
       break
     }
+    generate.sky.steps(left,back,put,tile,water,lava,ceiling)
     generate.sky.arenas(left,back,put,tile,water,lava,index)
     return data
   }

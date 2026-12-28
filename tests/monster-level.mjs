@@ -75,7 +75,7 @@ try {
 function warning (level) {
   const hits = []
   const fight = encounter({gear:{survival:true,level,notice:noop},mobs:{hurtPlayer:(t,n,cause) => hits.push([n,cause])}},noop,noop)
-  const state = {wins:0,hp:24}
+  const state = {wins:0,hp:44}
   let length = 0
   for (let t=0;t<4000;t+=10) {
     fight.tick([0,10,0],state,[0,10,3],t)
@@ -83,6 +83,9 @@ function warning (level) {
     else if (length) break
   }
   assert.equal(hits.length,1,'Standing still is hit once')
+  // Fire that misses never reaches the floor of the arena.
+  assert.equal(fight.attack({ignite:true,origin:[0,11.6,3]},[0,-1,0]),true)
+  assert.equal(fight.attack({mine:true,origin:[0,11.6,3]},[0,-1,0]),false)
   return length
 }
 const [easy,normal,hard] = [0,1,2].map(warning)

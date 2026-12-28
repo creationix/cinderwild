@@ -20,7 +20,7 @@ assert.notEqual(open('coop=new'),next)
 assert.equal(lastSeed(),next)
 // New worlds start at home, in any land that has one, or in the land picked. A
 // world keeps the layout it was made with.
-const start = (seed,shared) => lands[openLayout(seed,shared)-5]
+const start = (seed,shared) => lands[openLayout(seed,shared)-5-lands.length]
 assert.ok(beginnings.includes(start(next,false)) && start(next,true)===start(next,false))
 for (const land of beginnings) assert.equal(start(open('new&land='+land.id),false),land)
 assert.ok(!location.search.includes('land'),'a reload keeps the world')

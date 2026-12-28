@@ -269,13 +269,16 @@ makeScene(gl).then(scene => {
   }
   curtain.addEventListener('transitionend',e => { if (e.target===curtain && !curtain.classList.contains('shown')) curtain.hidden = true })
 
-  // The lines of a story, over the first of which the eyes are still closed.
+  // The lines of a story, over the first of which the eyes are still closed. A
+  // guardian's own move is called out in the same place, larger.
   const story = document.getElementById('story'), { morning } = scene.blast
   let line
   function tell () {
-    if (!morning || morning.line===line) return
-    story.classList.toggle('dark',!!morning.line && morning.dark && !line)
-    line = morning.line
+    const call = scene.blast.quest.fight.call, next = call || morning?.line
+    if (next==line) return
+    story.classList.toggle('dark',!!next && !call && morning.dark && !line)
+    line = next
+    if (line) story.classList.toggle('call',!!call)
     if (line) story.lastElementChild.textContent = line
     story.classList.toggle('shown',!!line)
   }
