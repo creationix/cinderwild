@@ -186,6 +186,7 @@ export function adventure (game,world,map,sound) {
     if (tab===3) return Object.entries(badges).map(([id,row])=>[...row,gear.record.badges.includes(id)?'★ Earned':'Locked'])
     const list=tasks.map(([icon,name,hint],i)=>[icon,name,i===3 && game.town && !done(state.tasks,i) ? game.town.locate(0) : hint,done(state.tasks,i)?'✓ Done':
       [stats.wood+'/5',stats.fiber+'/3','','',Math.min(12,gear.record.built)+'/12',Math.floor(sheltered/1000)+'/20s'][i]||''])
+    if (gear.record.keepsake && game.morning) list.unshift([...game.morning.keep,'✓ Kept'])
     if (game.town) {
       const scene=game.town.story()
       const clue=scene.answers ? game.town.locate(scene.who) : ''
@@ -292,6 +293,11 @@ export function adventure (game,world,map,sound) {
     if (inRealm(p[0])) {
       title=game.realm?.biome(p[0],p[2]).name ?? 'The glowing forest'
       target=null
+    }
+    const lead=!fight.active && !inRealm(p[0]) && game.morning?.lead()
+    if (lead) {
+      title=lead.title
+      target=lead.p
     }
     if (!fight.active && target) {
       const angle=Math.atan2(p[0]-target[0],p[2]-target[2])-yaw

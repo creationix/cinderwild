@@ -10,8 +10,8 @@ const smooth = t => clamp(t)**2 * (3-2*clamp(t))
 // around it and the three landmarks that always stand in the same place.
 const dryland = [[12,15,190],[-376,8,75],[392,8,75],[8,392,75]]
 
-export function landscape (random, dx, dz, rivers, landmarks) {
-  const lands = rivers===4 && makeLands(random,dx,dz,hills), water = lands && waters(dx,dz,landmarks,lands)
+export function landscape (random, dx, dz, rivers, landmarks, start) {
+  const lands = rivers>=4 && makeLands(random,dx,dz,hills,start), water = lands && waters(dx,dz,landmarks,lands)
   // Large-scale masks are sampled in world space. Smaller noise breaks up
   // their edges without changing the forest or mountain at chunk seams.
   function hills (x,z) {

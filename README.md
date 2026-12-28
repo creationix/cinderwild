@@ -81,7 +81,15 @@ weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 ## The Shattered Sky
 
 In Survival, open Quests from Craft or press J. In XR press Y then X.
-The story starts where you land, in open country. The arrow under your
+A new world starts at home, in a land you pick or one picked for you: the
+meadows, the white reach or the long dunes so far (`libs/hearths.js`). You are a
+star that fell there. The fox that dug you out follows you, naps at home and
+growls when something hunts nearby, and nothing can hurt it (`libs/friend.js`).
+Each home has one thing to do on the first morning and a keepsake in its chest
+(`libs/morning.js`). Monsters keep away from it, and you wake there unless a
+village you know is nearer. Older worlds start as they always did.
+
+The story starts where you land. The arrow under your
 hearts points to the nearest village, about 120 blocks away. Worlds made
 before villages spread out keep their village at X 13, Z 15. Shelter, exploration and
 five guardian battles lead to a final encounter after three observatories

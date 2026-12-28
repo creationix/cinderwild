@@ -1,4 +1,4 @@
-import { lastSeed } from '../libs/world-seed.js'
+import { lastSeed, beginnings } from '../libs/world-seed.js'
 import { detectVR, requestVR, wantsVR } from './device.js'
 import { setBusy, updateWhenIdle } from '../update.js'
 
@@ -6,8 +6,19 @@ const $ = selector => document.querySelector(selector)
 function showWorld () {
   const seed = lastSeed()
   $('.start .primary').textContent = seed ? 'Continue · '+seed : 'Play now'
-  $('#new-world').hidden = !seed
 }
+const words = {
+  meadow:'A warm hole in a flowery crater. The easiest start', snows:'A snow burrow around a hot spring', dunes:'A cave by a bowl of glass. There’s little wood around, but some in the chest'
+}
+for (const { id,name,icon } of beginnings) {
+  const link = document.createElement('a'), title = document.createElement('b'), about = document.createElement('small')
+  link.href = '/fly/?new&land='+id
+  title.textContent = icon+' '+name
+  about.textContent = words[id]
+  link.append(title,about)
+  $('#land-list').append(link)
+}
+$('#new-world').onclick = () => $('#lands').showModal()
 window.addEventListener('pageshow',showWorld)
 window.addEventListener('storage',showWorld)
 showWorld()

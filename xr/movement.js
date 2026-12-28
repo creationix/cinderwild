@@ -2,7 +2,7 @@ import { makePlayer, moveSpeed } from '../libs/player.js'
 
 export function makeMovement (solid, blast, resume) {
   const seat = blast.coop?.seat || 0
-  const player = resume ? makePlayer(solid,...resume.feet,resume.velocity) : makePlayer(solid, 8.5 + (seat % 4)*1.5, 9, 20.5 + Math.floor(seat/4))
+  const player = resume ? makePlayer(solid,...resume.feet,resume.velocity) : makePlayer(solid, ...(blast.home ? blast.home.wake.map((n,i) => i===1 ? n : n+.5+(i ? 0 : [0,1,-1][seat%3])) : [8.5 + (seat % 4)*1.5, 9, 20.5 + Math.floor(seat/4)]))
   const offset = new Float64Array(3)
   let lastX, lastZ, lastTime
   let running = !!resume?.xr?.running
@@ -10,7 +10,7 @@ export function makeMovement (solid, blast, resume) {
 
   let held = false
   let turning = false, flying = !!resume?.flying && blast.gear.flight, lastTap = -Infinity
-  movement.yaw = resume?.xr?.yaw ?? 0
+  movement.yaw = resume?.xr?.yaw ?? (blast.home && !resume ? Math.PI : 0)
   let cos = Math.cos(movement.yaw), sin = Math.sin(movement.yaw)
   movement.snapshot = () => ({
     feet:player.feet,velocity:player.velocity,flying,

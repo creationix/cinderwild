@@ -46,7 +46,7 @@
       </div>
       <div class="start">
         <a class="primary" href="/fly/">Play now</a>
-        <a id="new-world" hidden href="/fly/?new">New world</a>
+        <button id="new-world" type="button">New world</button>
         <button id="vr" type="button" hidden>VR mode: Off</button>
         <a href="/app/guide/#controls">How to play</a>
         <a hidden id="tv-offline" href="/tv-offline">Offline world</a>
@@ -79,6 +79,11 @@
     <div class="bar"><h2 id="feedback-title">Send feedback</h2><button type="button" data-close>Close</button></div>
     <div id="feedback"></div>
     <small><a href="/privacy">Privacy</a> · Want to write to Tim? <a href="https://testers.revision.site/">Join his testers</a></small>
+  </dialog>
+  <dialog id="lands" aria-labelledby="lands-title">
+    <div class="bar"><h2 id="lands-title">Where did you fall?</h2><button type="button" data-close>Cancel</button></div>
+    <p>A star fell, and it was you. Each land has a home, a fox and a first morning of its own.</p>
+    <div id="land-list"><a href="/fly/?new"><b>✨ Surprise me</b><small>Any land at all</small></a></div>
   </dialog>
   <dialog id="party" aria-labelledby="party-title">
     <div class="bar"><h2 id="party-title">Who’s playing?</h2><button data-close>Done</button></div>

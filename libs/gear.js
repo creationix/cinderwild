@@ -70,7 +70,7 @@ export function makeGear (stats, sound) {
   const durability = {}
   const inventory = new Map()
   let write
-  const record = {badges:[],kit:[],off:[],placed:0,built:0}
+  const record = {badges:[],kit:[],off:[],placed:0,built:0,morning:0,keepsake:false}
   function snapshot () {
     return {record:{...record,badges:[...record.badges],kit:[...record.kit],off:[...record.off]},survival:gear.survival, level:gear.level, items:[...inventory], gems:stats.gems, equipped:[...equipped], durability:{...durability}}
   }
@@ -193,7 +193,7 @@ export function makeGear (stats, sound) {
     for (const tool of handTools) delete durability[tool.id]
     gear.survival = true
     inventory.clear()
-    Object.assign(record,{kit:[],off:[],built:0})
+    Object.assign(record,{kit:[],off:[],built:0,morning:0,keepsake:false})
     gear.quest?.reset()
     stats.gems = 0
     recount()
@@ -210,6 +210,7 @@ export function makeGear (stats, sound) {
   }
   function mine (kind, now, point) {
     if (kind === blocks.treasure.index) {
+      if (gear.keepsake?.(point,now)) return
       const marked = stats.trail?.chest
       gear.quest?.event('chest')
       return loot(now,marked && marked.every((v,i)=>v===point?.[i]))

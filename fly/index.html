@@ -579,6 +579,13 @@
       .touch #tools #palette { max-height:calc(100dvh - 100% - 145px - env(safe-area-inset-bottom)) }
     }
 
+    /* A line of the story. Before the first, the player's eyes are closed. */
+    #story { position:fixed; inset:0; z-index:90; pointer-events:none; display:flex; align-items:flex-start; justify-content:center; padding:max(17vh,110px) 24px 0 }
+    #story i { position:absolute; inset:0; background:#08040a; opacity:0; transition:opacity 1.6s }
+    #story.dark i { opacity:1; transition:none }
+    #story p { position:relative; margin:0; max-width:26em; padding:.5em 1em; border-radius:14px; background:#120a1cb8; color:#fff3dc; text-align:center; text-wrap:balance;
+      font:600 clamp(17px,3vmin,27px)/1.35 system-ui; opacity:0; transition:opacity .5s }
+    #story.shown p { opacity:1 }
     #defeat { position:fixed; inset:0; z-index:100; pointer-events:none; opacity:0; transition:opacity .6s; text-align:center; color:white;
       display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:16vh 20px 0; text-shadow:0 2px 12px #000;
       background:radial-gradient(ellipse at center,#1a081022 25%,#14040bcc 100%) }
@@ -605,6 +612,7 @@
 
 <body>
   <a id="players" href="/app/" hidden style="position:fixed;z-index:125;right:10px;bottom:8px;background:#142332;color:#afffce;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;text-decoration:none" title="Leave world">Joining…</a>
+  <div id="story" role="status"><i></i><p></p></div>
   <div id="defeat" role="status" hidden><strong></strong><span></span></div>
   <script type="module" src="app.js"></script>
   <button type="button" hidden id="mouse-mode" aria-keyshortcuts="M">Capture mouse · M</button>

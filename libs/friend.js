@@ -1,0 +1,105 @@
+// The fox who dug you out. It keeps to whoever is nearest, sleeps at home,
+// growls when something hunts nearby, and nothing can hurt it. The host moves
+// it, and guests know it by its name.
+export const friendId = 'friend'
+const far = 24, off = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2])
+
+export function companion (game,world,liquids,add) {
+  let warned = -Infinity, since = 0, last, idle = 0, seen
+  const { solid } = world
+  function people (feet) {
+    const list = feet && !game.mobs.stats.respawn ? [{ id:null,p:feet,yaw:game.viewYaw ?? 0 }] : []
+    for (const [id,o] of game.coop?.players ?? []) if (o.feet && !o.respawning) list.push({ id,p:o.feet,yaw:o.viewYaw ?? 0 })
+    return list
+  }
+  // Level ground with room to stand, near this height.
+  function footing (x,y,z) {
+    x = Math.floor(x); z = Math.floor(z)
+    if (!world.loaded(x,z)) return
+    for (let h=Math.floor(y)+2;h>y-6;h--) if (solid(x,h-1,z) && !solid(x,h,z) && !solid(x,h+1,z) && !liquids.get(x,h,z)) return [x+.5,h,z+.5]
+  }
+  // Behind them first, then all the way round.
+  function near (who,r) {
+    for (let k=0;k<8;k++) {
+      const a = who.yaw+(k&1 ? 1 : -1)*Math.ceil(k/2)*.8, spot = footing(who.p[0]+Math.sin(a)*r,who.p[1],who.p[2]+Math.cos(a)*r)
+      if (spot) return spot
+    }
+  }
+  // Keep one fox about, close enough to matter.
+  function tick (now,feet,animals) {
+    const home = game.home, m = animals.find(a => a.home===friendId)
+    if (!home) return
+    const all = people(feet), from = m?.p ?? home.nest
+    all.sort((a,b) => off(a.p,from)-off(b.p,from))
+    const who = all[0]
+    if (!who) return
+    if (m && off(m.p,who.p)<far && Math.abs(m.p[1]-who.p[1])<14 && world.loaded(m.p[0],m.p[2]) && !solid(...m.p.map(Math.floor))) return warn(m,who,now,animals)
+    // Nobody in the air gets a fox until there's ground below.
+    const spot = home.inside(who.p) ? home.nest.map((n,i) => i===1 ? n : n+.5) : near(who,m ? 4 : 3)
+    if (m) animals.splice(animals.indexOf(m),1)
+    if (spot && world.loaded(spot[0],spot[2])) add(spot.slice(),'fox',friendId,who.yaw,now).friend = true
+  }
+  function warn (m,who,now,animals) {
+    if (now-warned<45000 || home(who.p)) return
+    const foe = animals.find(a => a.hostile && !a.dead && off(a.p,who.p)<15 && Math.abs(a.p[1]-who.p[1])<8)
+    if (!foe) return
+    warned = now
+    m.alert = { p:foe.p,until:now+2600 }
+    const text = 'Your fox growls · Something is close'
+    if (who.id===null) game.gear.notice(text,now)
+    else game.coop.feedback?.(who.id,text)
+  }
+  const home = p => !!game.home?.safe(p)
+  // Where to go this moment. Sets the way, the pace and whether it naps.
+  function steer (m,now,feet) {
+    const all = people(feet).sort((a,b) => off(a.p,m.p)-off(b.p,m.p)), who = all[0], errand = game.morning?.errand
+    m.still = m.moving = false
+    m.think = now+300
+    if (!who) return
+    if (!seen || off(who.p,seen)>1.5) { seen = who.p.slice(); idle = now }
+    let to, close = .8, pace = 2.6
+    if (m.alert?.until>now) {
+      m.goal = Math.atan2(m.alert.p[0]-m.p[0],m.alert.p[2]-m.p[2])
+      return
+    }
+    if (errand) { to = errand.p; pace = 5.8 }
+    else if (home(who.p) && (game.night || now-idle>9000)) {
+      to = game.home.nest.map(n => n+.5)
+      close = .5
+      if (off(to,m.p)<close) { m.still = true; return }
+    } else {
+      // A step behind, out of the way of tools.
+      to = [who.p[0]+Math.sin(who.yaw+.6)*1.9,who.p[1],who.p[2]+Math.cos(who.yaw+.6)*1.9]
+      close = 1.3
+      const d = off(who.p,m.p)
+      if (d<3.4 && d>1.1) close = 2.6
+      pace = d>9 ? 6.4 : d>4.5 ? 4.6 : 2.6
+    }
+    const d = off(to,m.p)
+    if (d<close) {
+      last = null
+      m.goal = Math.atan2(who.p[0]-m.p[0],who.p[2]-m.p[2])
+      return
+    }
+    m.goal = Math.atan2(to[0]-m.p[0],to[2]-m.p[2])
+    m.moving = true
+    m.pace = pace
+    // Stuck behind something: turn up on the other side of it.
+    if (!last || Math.hypot(m.p[0]-last[0],m.p[2]-last[1])>.7) { last = [m.p[0],m.p[2]]; since = now }
+    else if (now-since>1600) {
+      const spot = errand ? footing(...to) : near(who,2.4)
+      if (spot) for (let i=0;i<3;i++) m.p[i] = spot[i]
+      m.vy = 0
+      last = null
+    }
+  }
+  return { tick,steer }
+}
+
+// Its coat, by the land it lives in: body, chest, ears and paws, and how big
+// its ears are.
+export const coats = {
+  meadow:[0xe96823,0xffedc9,0x342434,1],
+  snows:[0xf3f7fc,0xffffff,0x66718a,.9],
+  dunes:[0xe6bd80,0xfff3da,0x7a5636,1.75]
+}

@@ -1,5 +1,6 @@
 import { slotY } from './height.js'
 import { blocks, turf, ofKind } from './blocks.js'
+import { coats } from './friend.js'
 
 const ground = ofKind(turf+' snow stone sand redSand ash')
 
@@ -60,8 +61,16 @@ export function findTrail (world,liquids,p) {
 
 // `gaze` turns the head, `perk` raises the ears and tail, and `settle` lays
 // the tail around its feet after a landing.
-export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within) {
-  const ginger=0xe96823, cream=0xffedc9, dark=0x342434
+// A nap is lower, with its legs tucked in. `m.small` is something to eat in
+// its mouth.
+export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within,[ginger,cream,dark,ears] = coats.meadow) {
+  if (m.still) {
+    gaze = { yaw:.7,pitch:.3,perk:0,settle:1 }
+    blink = true
+    const flat = box, lie = within
+    box = (x,y,...rest) => flat(x,y-.22,...rest)
+    within = lie && (([x,y,z],...rest) => lie([x,y-.22,z],...rest))
+  }
   const { perk,settle } = gaze
   const wag = Math.sin(now*(m.petUntil>now ? .021 : .005+.003*perk)+m.x)*.26*(1-settle)+.95*settle
   const lift = .42+.75*perk*(1-settle)-.2*settle
@@ -77,8 +86,9 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
     box(0,.73,.36,.61,.45,.5,ginger)
     box(0,.62,.63,.34,.17,.22,cream)
     box(0,.68,.749,.126,.085,.064,dark)
+    if (m.small) box(0,.6,.8,.34,.13,.13,0xf0a040)
     for (const side of [-1,1]) {
-      const h = .15+.09*perk, out = .045*(1-perk)
+      const h = (.15+.09*perk)*ears, out = .045*(1-perk)
       box(side*(.21+out),.915+h/2,.3,.16,h,.13,dark)
       box(side*(.21+out),.905+h*.38,.38,.112,h*.62,.05,0xffb483)
       box(side*.177,.762,.619,.071,blink ? .015 : .085+.02*perk,.025,dark)
@@ -87,7 +97,7 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
   }
   if (within) within([0,.6,.2],gaze.pitch,gaze.yaw,0,head)
   else head()
-  for (const side of [-1,1]) {
+  if (!m.still) for (const side of [-1,1]) {
     for (const end of [-1,1]) {
       const step = side*end*wave
       const lift = .09*Math.max(0,step)

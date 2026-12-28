@@ -52,7 +52,7 @@ export function dreams (game,gen) {
     if (!gear.quest || !lit(feet[0],feet[2])) return false
     const away = inRealm(feet[0])
     if (away) {
-      gear.quest.warp = gear.record.shore || [14,12,23]
+      gear.quest.warp = gear.record.shore || gen.home?.wake || [14,12,23]
       gear.reward = {icon:'🌅',name:'You wake up',effect:'Back beside the glowing lake',quest:true}
     } else {
       gear.record.shore = dry || [Math.floor(feet[0]),Math.floor(feet[1])+5,Math.floor(feet[2])]

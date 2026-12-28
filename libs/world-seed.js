@@ -1,3 +1,6 @@
+import { hearths } from './hearths.js'
+import { lands } from './lands.js'
+
 const last = 'craft.lastSeed'
 
 export function lastSeed () {
@@ -13,15 +16,24 @@ export function lastSeed () {
 // Worlds made before villages spread out keep their village at spawn, so
 // saved builds still fit the ground. The second layout
 // is `true` everywhere. The third is 3, and adds rivers and higher peaks. The
-// fourth is 4, and adds lakes, brooks and marshes, much nearer the start.
-// New and rebuilt worlds get it, and no other world ever changes.
-const newest = '4'
+// fourth is 4, and adds lakes, brooks and marshes, much nearer the start. The
+// fifth adds a home, in any land. New and rebuilt worlds get it, and no other
+// world ever changes.
+// From 5 on, the number says which land the world starts in, by its place in
+// lands.js. Only lands with a home of their own can be picked.
+const first = 5, starts = lands.map((l,i) => hearths.includes(l.id) ? i : -1).filter(i => i>=0)
+export const beginnings = starts.map(i => lands[i])
 const layout = (seed,shared) => 'craft.layout.'+JSON.stringify([seed,shared])
 export function openLayout (seed,shared) {
-  try { const kept = localStorage.getItem(layout(seed,shared)); return kept==='4' ? 4 : kept==='3' ? 3 : kept==='2' } catch { return false }
+  try { const kept = localStorage.getItem(layout(seed,shared)); return Number(kept)>=3 ? Number(kept) : kept==='2' } catch { return false }
 }
-export function markOpen (seed,shared) {
-  try { localStorage.setItem(layout(seed,shared),newest) } catch {}
+export function markOpen (seed,shared,start = pickStart()) {
+  try { localStorage.setItem(layout(seed,shared),String(first+start)) } catch {}
+}
+
+function pickStart (id) {
+  const chosen = starts.find(i => lands[i].id===id)
+  return chosen ?? starts[Math.floor(Math.random()*starts.length)]
 }
 
 export function worldSeed (params) {
@@ -30,10 +42,12 @@ export function worldSeed (params) {
   let seed = params.get('seed') || (!role && !params.has('new') && lastSeed())
   if (!seed) {
     seed = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0')
-    markOpen(seed,false)
-    markOpen(seed,true)
+    const start = pickStart(params.get('land'))
+    markOpen(seed,false,start)
+    markOpen(seed,true,start)
   }
   params.delete('new')
+  params.delete('land')
   params.set('seed',seed)
   if (location.protocol!=='file:') history.replaceState(history.state,'','?'+params+location.hash)
   if (!role) {
