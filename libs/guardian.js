@@ -250,7 +250,7 @@ export function encounter (game,sound,send) {
     const d=Math.hypot(dx,dy,dz)
     // Hovering is less exact than standing, so a tyrant can be hit from further off.
     if (d>(api.id>5 ? 6.5 : 5.1) || dx*direction[0]+dy*direction[1]+dz*direction[2]<d*.62 ||
-      (obstacle && Math.hypot(...obstacle.p.map((n,i)=>n+.5-input.origin[i]))<d-1.6)) return false
+      (obstacle && Math.hypot(...obstacle.p.map((n,i)=>n+.5-input.origin[i]))<d-1.6)) return !!input.ignite // A flame that misses leaves the floor alone.
     return blow(api.shell==='Fire' ? input.ignite : api.shell==='Pickaxe' ? input.mine && gear.held==='pick' :
       api.shell==='Water' && input.build && materials[input.material]?.name==='Water' && gear.count('Water'),
     input.mine || input.finger,gear.held==='sword' ? 3 : gear.held ? 2 : 1,true)

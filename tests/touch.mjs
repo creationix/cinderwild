@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { pushStick, onMoveStick, slideBoost, liftOf } from '../fly/touch.js'
+import { pushStick, onMoveStick, slideBoost, liftOf, tapButtons } from '../fly/touch.js'
 
 const bounds={left:40,top:110,width:100,height:100}
 for (const [x,y,expected] of [[90,160,true],[90,85,true],[157,190,true],[180,160,false],[15,85,false]]) {
@@ -97,3 +97,35 @@ console.log('Touch mining holds, cancellation and retries passed')
   assert.equal(world.edits.length,0)
 }
 console.log('Touch taps attack enemies with fingertip slack')
+
+// With a thumb on the stick, a tap on a button is clicked once, however the
+// browser sees it. Alone, it's left to the browser.
+{
+  let clicks = 0
+  const button = { closest:()=>button,contains:e=>e===button,click:()=>clicks++ }, canvas = { closest:()=>null }
+  const send = tapButtons(), touch = (type,pointerId,target,timeStamp,x=0) => send({type,pointerId,target,timeStamp,pointerType:'touch',clientX:x,clientY:0})
+  touch('pointerdown',1,button,0); touch('pointerup',1,button,50)
+  assert.equal(clicks,0)
+  touch('pointerdown',1,canvas,100); touch('pointerdown',2,button,200); touch('pointerup',2,button,250)
+  assert.equal(clicks,1)
+  let stopped = 0
+  const click = timeStamp => send({type:'click',isTrusted:true,target:button,timeStamp,preventDefault(){},stopImmediatePropagation(){stopped++}})
+  click(300); click(2000)
+  assert.equal(stopped,1)
+  touch('pointerdown',2,button,2100); touch('pointerup',2,button,2150,40)
+  touch('pointerdown',2,button,2200); touch('pointercancel',2,button,2250)
+  assert.equal(clicks,1,'a slide or a lost touch is no tap')
+  touch('pointerup',1,canvas,2300); touch('pointerdown',2,button,2400); touch('pointerup',2,button,2450)
+  assert.equal(clicks,1)
+}
+// A tap opens a chest, whatever is in hand.
+for (const tap of [{build:true,empty(){throw Error('the pack opened instead')}},{ignite:true}]) {
+  let chest = blocks.treasure.index
+  const game = makeBlast({solid:(x,y,z)=>y<=8 && !!chest,loaded:()=>true,edits:[],kindAt:()=>chest,apply(){}})
+  game.gear.survival = true
+  const opened = []
+  game.gear.keepsake = p => opened.push(p.join())
+  game.update(0,{...tap,origin:[3.5,11,4.5],direction:[0,-1,0]})
+  assert.deepEqual(opened,['3,8,4'])
+}
+console.log('Taps beside a held thumb, and chests that open at a tap, passed')

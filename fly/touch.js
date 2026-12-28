@@ -39,6 +39,40 @@ export function onMoveStick ({left,top,width,height},{clientX,clientY}) {
   return Math.hypot(clientX-left-width/2, clientY-top-height/2) <= width*.76
 }
 
+// Browsers only make a click from a touch that's alone on the screen. With a
+// thumb on a stick, a tap on a button has to be clicked for it.
+export function tapButtons () {
+  const down = new Set()
+  let press, clicked, until
+  return event => {
+    const { type,pointerId:id,timeStamp:now } = event
+    if (type==='click') {
+      // Should the browser click it after all, once is enough.
+      if (event.isTrusted && now<until && clicked.contains(event.target)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      return
+    }
+    if (type==='blur') return down.clear()
+    if (event.pointerType!=='touch') return
+    if (type==='pointerdown') {
+      down.add(id)
+      const button = event.target.closest('button')
+      press = button && down.size>1 ? { id,button,x:event.clientX,y:event.clientY } : null
+      return
+    }
+    down.delete(id)
+    if (press?.id!==id) return
+    const { button,x,y } = press
+    press = null
+    if (type!=='pointerup' || button.disabled || Math.hypot(event.clientX-x,event.clientY-y)>=14) return
+    clicked = button
+    until = now+500
+    button.click()
+  }
+}
+
 export function touchControls (canvas, playground, scene) {
   const get = id => document.getElementById(id)
   const body = document.body
@@ -107,6 +141,8 @@ export function touchControls (canvas, playground, scene) {
     stick.el.classList.toggle('fast',stick.fast && !locked)
     stick.el.classList.toggle('slow',stick.id!==null && !flying && (locked || stick.slow))
   }
+  const tapButton = tapButtons()
+  for (const event of ['pointerdown','pointerup','pointercancel','click','blur']) window.addEventListener(event,tapButton,true)
   window.addEventListener('pointerdown', e=>{
     if (e.pointerType==='mouse') return mode(false)
     if (e.pointerType!=='touch') return

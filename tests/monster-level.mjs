@@ -83,6 +83,9 @@ function warning (level) {
     else if (length) break
   }
   assert.equal(hits.length,1,'Standing still is hit once')
+  // Fire that misses never reaches the floor of the arena.
+  assert.equal(fight.attack({ignite:true,origin:[0,11.6,3]},[0,-1,0]),true)
+  assert.equal(fight.attack({mine:true,origin:[0,11.6,3]},[0,-1,0]),false)
   return length
 }
 const [easy,normal,hard] = [0,1,2].map(warning)

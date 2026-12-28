@@ -1,3 +1,4 @@
+import { blocks } from './blocks.js'
 import { makeBooms } from './booms.js'
 import { makeWonders } from './wonders.js'
 import { inRealm } from './realm-place.js'
@@ -517,6 +518,12 @@ export function makeBlast (world, sound = () => {}) {
     // A swing at a guardian comes before the pack, as it does for a monster.
     if (game.quest?.fight.attack(input,direction,hit)) {
       game.mining=game.target=null
+      return
+    }
+    // A tap opens a chest. Holding still breaks into it, like any block.
+    if ((input.build || input.ignite) && gear.survival && hit && world.kindAt?.(...hit.p)===blocks.treasure.index) {
+      game.mining=game.target=null
+      if (!pendingMines.has(hit.p.join())) sendMine({p:hit.p,kind:blocks.treasure.index,harvest:true,survival:true},now)
       return
     }
     if (input.empty) return input.empty()
