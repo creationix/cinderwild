@@ -220,8 +220,11 @@ makeScene(gl).then(scene => {
   }
   const rounded = document.getElementById('rounded')
   const showShapes = () => {
-    rounded.textContent = 'Rounded shapes · '+(shapes.cubes ? 'Off' : 'On')
-    rounded.ariaPressed = !shapes.cubes
+    const on = !shapes.cubes, slow = on && graphics().lean
+    // Worn edges more than double a frame's time on a television's chip.
+    rounded.textContent = 'Rounded shapes · '+(on ? 'On' : 'Off')+(slow ? ' (slow here)' : '')
+    rounded.title = slow ? 'Rounded edges take more than twice the time to draw on this device' : ''
+    rounded.ariaPressed = on
   }
   rounded.onclick = () => { toggleShapes(); showShapes() }
   showShapes()

@@ -42,11 +42,25 @@ headset or a device with four cores or less starts on Classic, the rest on
 Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one
 for a visit. On Automatic, two slow stretches in a row step down a level until
 the next visit. Rounded shapes, also under Pause, is off at first. It wears
-the cubes round and back without rebuilding anything. Hide controls (F1) clears the screen for a picture.
+the cubes round and back without rebuilding anything, and on a television with
+a small chip it more than doubles a frame's time. Hide controls (F1) clears the screen for a picture.
 Every outdoor shader fades color
 through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam.
 Shaders mark what shines in alpha while `gleam` is on. `libs/glow.js` blurs only
 that, before the controls are drawn, so snow and pale fur never bloom.
+
+A television with a small graphics chip (a Mali G31, G52 or G57, a Tegra or a
+PowerVR, found by `small` in `libs/graphics.js`) is `lean`: `styled()` in
+`libs/style.js` defines `LEAN` in every shader. There the ground draws each
+block's own pixels instead of painting them, the air fades once into the mist,
+nothing is lit by fire or by a point, water is the sky's color with the sun
+laid across it, flowers are pixels, and the sky keeps the sun and the weather
+but has no stars, moon or aurora. On the chips in televisions each of those
+cost several milliseconds a frame at 1080p. Such a television starts at 1080p,
+and if two slow stretches in a row say that is too many pixels it draws 720p
+for the visit, and never fewer. Measure it with the bench app: a WebView with
+debugging on and `CraftTV` in its user agent, so the game takes its television
+path, opened at a live branch.
 
 `libs/pose.js` works out lean, bank, scarf and lingering embers from where a
 player was a moment ago, so friends and spectators see them with nothing extra
