@@ -281,7 +281,8 @@ export function settlementLife (game,world,gen) {
   function refuge (p) {
     let best=null
     for (const t of towns) if (alive(t) && (!best || flat(t,p)<flat(best,p))) best=t
-    return best
+    // Home is nearer than any village found so far.
+    return gen.home && best && flat(gen.home,p)<flat(best,p) ? null : best
   }
   function settle (x,y,z,key,now) {
     const town=found(x,y,z,townName(key))

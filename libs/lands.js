@@ -59,7 +59,8 @@ const giants = at('giants'), amber = at('amber'), cinder = at('cinder'), meadow 
 export const crater = 11, craterFloor = 44
 const size = 600, soft = 75, slots = 2048
 
-export function makeLands (random,dx,dz,hills) {
+// `start` is the land around the start: the meadow, unless the world says otherwise.
+export function makeLands (random,dx,dz,hills,start = meadow) {
   // Each seed turns the pattern its own way round.
   const turn = Math.floor(random(0,0,801)*8), centers = new Map()
   function center (i,j) {
@@ -68,10 +69,11 @@ export function makeLands (random,dx,dz,hills) {
     if (c) return c
     if (centers.size>400) centers.clear()
     const a = turn&1 ? -i : i, b = turn&2 ? -j : j, home = !i && !j
-    const n = (((meadow+(turn&4 ? a+3*b : 3*a+b))%lands.length)+lands.length)%lands.length
+    const n = (((start+(turn&4 ? a+3*b : 3*a+b))%lands.length)+lands.length)%lands.length
     // Next to the start, a volcano keeps its distance.
     const far = n===cinder && Math.max(Math.abs(i),Math.abs(j))<2 ? 1.3 : 1
-    centers.set(id,c = home ? { x:12,z:15,n,more:0 } :
+    // A volcano that is home stands a walk away.
+    centers.set(id,c = home ? { x:n===cinder ? 190 : 12,z:15,n,more:n===cinder ? 90 : 0 } :
       { x:Math.round((i+(random(i,j,802)-.5)*.62)*size*far),z:Math.round((j+(random(i,j,803)-.5)*.62)*size*far),n,more:random(i,j,805)*110-55 })
     return c
   }

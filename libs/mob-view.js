@@ -12,6 +12,7 @@ import { attacks } from './combat.js'
 import { nameplates } from './nameplates.js'
 import { strikePose } from './held-tool.js'
 import { fox } from './fox.js'
+import { friendId, coats } from './friend.js'
 import { kins, drawKin } from './land-mobs.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
@@ -600,7 +601,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       y += bob
       if (kins[m.kin]) drawKin(box,m,game.now,wave,m.hurt>game.now,false)
       else if (m.type === 'villager') person(m,wave)
-      else if (m.type==='fox') fox(box,m,wave,blink,game.now,gaze(m,now,avatar),within)
+      else if (m.type==='fox') fox(box,m,wave,blink,game.now,gaze(m,now,avatar),within,m.home===friendId ? coats[game.home?.id] : undefined)
       else if (bird) {
         box(0,.4,0,.48,.42,.55,wool)
         box(0,face,.16,.4,.4,.38,0xfffcf1)

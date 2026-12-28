@@ -15,6 +15,7 @@ import { inRealm } from './realm-place.js'
 import { native, watched, gust } from './realm-mobs.js'
 import { launchers } from './launchers.js'
 import { kins, wildlife } from './land-mobs.js'
+import { companion } from './friend.js'
 
 export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, snapper:6, bandit:8, ram:10 }
 // Allow both groups during the change of light.
@@ -38,7 +39,7 @@ export const fallDamage = blocks => blocks >= 25 ? 3 : blocks >= 13 ? 2 : blocks
 
 export function makeMobs (world, liquids, solid = world.solid, reward = () => {}, sound = () => {}, fire, explode) {
   const animals = []
-  let caller
+  let caller, friend
   const visitors=new Map()
   let last, night = false, nextSpawn = 0, fresh = false, restUntil = 0
   // Who is out of hearts: guests by id, and this player as null.
@@ -57,7 +58,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   }
 
   function damage (m, amount, now, melee = false) {
-    if (m.dead) return
+    if (m.dead || m.friend) return
     // Small hits glance off crystal unless it is folded away.
     if (m.kin==='shardback' && amount<3 && !(m.exposed>now)) amount *= .5
     m.hp -= amount
@@ -154,6 +155,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const aquatic = type === 'snapper'
     const hostile = !!enemyHealth[type]
     if (defeated.has(home) || animals.some(m => m.home === home)) return
+    const own = api.game?.home
+    if (hostile && own && Math.hypot(x-own.x,z-own.z)<30) return
     const col = world.columns.get((x >> 4) + ',' + (z >> 4))
     if (!col?.kinds) return
     const slot = (x & 15) + (z & 15) * 16
@@ -261,7 +264,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     for (const [id, until] of defeated) if (now >= until) defeated.delete(id)
     for (const [id,until] of healReady) if (now>=until) healReady.delete(id)
     // The departing group must not use up the incoming group's slots.
-    let limit = (!night ? mobLimit : now<restUntil ? 0 : fresh ? fewer : hostileLimit) + animals.filter(m=>m.hostile!==night).length
+    let limit = (!night ? mobLimit : now<restUntil ? 0 : fresh ? fewer : hostileLimit) + animals.filter(m=>m.hostile!==night || m.friend && !night).length
     const calm = api.game?.weather?.calmAt?.(eye)
     if (!night && !calm && animals.length<limit) guides(eye,now)
     if (peaceful) return
@@ -469,7 +472,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         gear.notice('Night is here · Get under a roof',now)
       }
       for (const m of animals) {
-        m.departing = night && !m.hostile && m.place?.kind!=='cave'
+        m.departing = night && !m.hostile && !m.friend && m.place?.kind!=='cave'
         if (m.departing) {
           m.lastSeen = now
           m.think = now
@@ -483,6 +486,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       populate(eye, now, peaceful)
       nextSpawn = now + 500
     }
+    const own = api.game?.home
+    if (own && !peaceful) (friend ??= companion(api.game,world,liquids,add)).tick(now,feet,animals)
     for (let i = animals.length - 1; i >= 0; i--) {
       const m = animals[i], p = m.p
       if (m.dead) {
@@ -503,12 +508,18 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         continue
       }
       const sunlight = !night && !api.game?.weather?.underAt?.(m.p[0],m.p[2]) && m.hostile && sunlit(m,sun,now)
-      const own = kins[m.kin]
-      if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight) && !own?.fireproof) {
+      const kin = kins[m.kin]
+      if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight) && !kin?.fireproof) {
         damage(m, 1, now)
         if (m.dead) continue
       }
-      if (own?.fireproof) m.burning = 0
+      if (kin?.fireproof || m.friend) m.burning = 0
+      // Nothing that hunts comes near the home by the crater.
+      if (m.hostile && own?.safe(p)) {
+        m.scared = m.think = now+1500
+        m.goal = Math.atan2(p[0]-own.middle[0],p[2]-own.middle[2])
+        m.moving = true
+      }
       const fleeing = now < m.scared || m.burning > now
       if (m.burning > now) {
         m.moving = true
@@ -517,7 +528,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const game=api.game
       const tactical=game?.town && m.hostile
       const foe=tactical && !fleeing && foeOf(m,now)
-      const prey=foe ? foe.p : tactical && !fleeing ? sense(m,game,feet,now,clear) : feet
+      let prey=foe ? foe.p : tactical && !fleeing ? sense(m,game,feet,now,clear) : feet
+      if (!foe && prey && own?.safe(prey)) prey=null
       const aggressive = m.angry && (m.prey!=null ? game.coop.players.get(m.prey)?.survival : gear.survival)
       // Warnings and openings last as long as the player it is after has chosen.
       m.slack = slack[(m.prey!=null ? game.coop.players.get(m.prey)?.level : gear.level) ?? 1] ?? 1
@@ -554,7 +566,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         m.moving = distance<8 && trail.step<trail.path.length-1
         if (m.moving && Math.hypot(ax,az)<.37) trail.step++
         m.think = now+400
-      } else if (chasing) {
+      } else if (m.friend) friend.steer(m,now,feet)
+      else if (chasing) {
         if (tactical) {
           const ax=prey[0]-p[0],az=prey[2]-p[2],apart=Math.hypot(ax,az)
           // Two bodies don't share a spot: after a leap it backs off a step.
@@ -610,7 +623,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         m.think = now + 1300 + Math.random() * 2300
       }
       const turn = Math.atan2(Math.sin(m.goal - m.yaw), Math.cos(m.goal - m.yaw))
-      const rate = (fleeing || chasing || guiding ? 7 : 3.2) * dt
+      const rate = (fleeing || chasing || guiding || m.friend ? 7 : 3.2) * dt
       m.yaw += Math.max(-rate, Math.min(rate, turn))
       const sx = Math.sin(m.yaw), sz = Math.cos(m.yaw)
       let walk = m.moving && Math.abs(turn) < 0.9 && !(m.frozen>now)
@@ -618,7 +631,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         if (!m.charge) m.goal = Math.atan2(m.x-p[0],m.z-p[2])
         walk = false
       }
-      if (own?.bouncy && walk && m.grounded && now>=m.hop) {
+      if (kin?.bouncy && walk && m.grounded && now>=m.hop) {
         m.vy = 6.4
         m.hop = now+500+Math.random()*500
       }
@@ -641,7 +654,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (ox*sx + oz*sz > 0 && Math.hypot(ox, oz) < m.r + other.r + 0.25) walk = false
         }
       }
-      const speed = !walk || m.still ? 0 : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : prowling ? 2.4 : following || guiding ? 2.6 : 0.85
+      const speed = !walk || m.still ? 0 : m.friend && !guiding ? m.pace : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : prowling ? 2.4 : following || guiding ? 2.6 : 0.85
       if (m.charge) m.speed = walk ? m.rush : 0
       else m.speed += (speed - m.speed) * Math.min(1, dt * 9)
       const travelSpeed = now < m.recoil ? -3 : m.speed
@@ -667,12 +680,12 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         m.grounded = false
         continue
       }
-      if (own?.hover && !(m.stunned>now)) {
+      if (kin?.hover && !(m.stunned>now)) {
         // Hold a height over whatever is below, and rise over what's ahead.
         let floor = Math.floor(p[1])
         for (let k=0;k<7 && !world.solid(x,floor-1,z);k++) floor--
         const blocked = walk && Math.hypot(mx,mz)<Math.abs(travelSpeed)*dt*.5
-        const want = blocked ? 2.6 : Math.max(-2,Math.min(2.4,(floor+own.hover+.3*Math.sin(now*.0017+m.x)-p[1])*2.2))
+        const want = blocked ? 2.6 : Math.max(-2,Math.min(2.4,(floor+kin.hover+.3*Math.sin(now*.0017+m.x)-p[1])*2.2))
         m.vy = want
         p[1] += m.sweep(1,want*dt)
         m.grounded = false

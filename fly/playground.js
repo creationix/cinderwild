@@ -436,7 +436,8 @@ export function controls (canvas, scene, drag) {
     creativeSlots:shownMode ? creativeSlots : slotNames(), filled:slots.map(s=>s.filled)
   })
   fire.onclick = () => select('fire')
-  canvas.oncontextmenu = e => e.preventDefault()
+  // A right click plays, and so does a finger held on a button. Only text boxes keep the menu.
+  window.addEventListener('contextmenu',e => { if (!e.target.closest('input,textarea')) e.preventDefault() })
   function point (e) {
     x = e.clientX * 2 / canvas.clientWidth - 1
     y = 1 - e.clientY * 2 / canvas.clientHeight

@@ -112,8 +112,9 @@ makeScene(gl).then(scene => {
     get z() { return move.KeyW - move.KeyS },
     get x() { return move.KeyA - move.KeyD },
     get y() { return Number(!!(move.ShiftLeft || move.ShiftRight)) - move.Space },
-    rotateY: resume?.desktop?.yaw ?? 37,
-    rotateX: resume?.desktop?.pitch ?? -21
+    // The door of a home is on the +Z side.
+    rotateY: resume?.desktop?.yaw ?? (scene.wake ? 180 : 37),
+    rotateX: resume?.desktop?.pitch ?? (scene.wake ? -10 : -21)
   }
 
   const keys = Object.keys(move).filter(key => /^(Key|Shift|Space)/.test(key))
@@ -242,7 +243,7 @@ makeScene(gl).then(scene => {
   let pace = 0
 
   const seat = scene.blast.coop?.seat || 0
-  const spawn = at => at ? makePlayer(scene.solid,...at,0) : makePlayer(scene.solid, 14.5 - (seat % 4)*2, 13.5 - 1.62, 23.5 - Math.floor(seat/4))
+  const spawn = at => at || scene.wake ? makePlayer(scene.solid,...at || scene.wake(seat),0) : makePlayer(scene.solid, 14.5 - (seat % 4)*2, 13.5 - 1.62, 23.5 - Math.floor(seat/4))
   let player = resume ? makePlayer(scene.solid,...resume.feet,resume.velocity) : spawn()
   if (scene.state) scene.state.capture = () => ({
     feet:player.feet, velocity:player.velocity, flying,
@@ -268,6 +269,16 @@ makeScene(gl).then(scene => {
   }
   curtain.addEventListener('transitionend',e => { if (e.target===curtain && !curtain.classList.contains('shown')) curtain.hidden = true })
 
+  // The lines of a story, over the first of which the eyes are still closed.
+  const story = document.getElementById('story'), { morning } = scene.blast
+  let line
+  function tell () {
+    if (!morning || morning.line===line) return
+    story.classList.toggle('dark',!!morning.line && morning.dark && !line)
+    line = morning.line
+    if (line) story.lastElementChild.textContent = line
+    story.classList.toggle('shown',!!line)
+  }
   const T = vec3.create()
   const Q = quat.create()
 
@@ -378,9 +389,11 @@ makeScene(gl).then(scene => {
       v.fill(0)
       position = player.eye
       flying = !survival()
-      move.rotateY = 37
-      move.rotateX = -21
+      const inside = scene.wake && !woke.feet
+      move.rotateY = inside ? 180 : 37
+      move.rotateX = inside ? -10 : -21
     }
+    tell()
     const avatar = {
       armOnly: position === player.eye,
       feet: player.stance, eye: player.eye, seat, yaw,

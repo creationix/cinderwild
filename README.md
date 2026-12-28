@@ -4,7 +4,7 @@ Cinderwild, called Craft until December 2026, is a voxel sandbox and adventure g
 
 **Returning to development?** Start with the [handoff and prioritized tasks](dev/README.md) in the repository. It includes the two-browser high-drop test.
 
-Chunk meshing is compiled from Encantis (`libs/mesh.ents`) to `libs/mesh.wasm`. Rebuild it with `sh dev/mesh.sh`, which pins the Encantis version (0.9.1).
+Chunk meshing is compiled from Encantis (`libs/mesh.ents`) to `libs/mesh.wasm`. Rebuild it with `sh dev/mesh.sh`, which pins the Encantis version (0.9.2).
 
 Revision serves `master` from the `revision` remote at https://cinderwild.com/ and
 https://cinderwild.revision.site/. Stored names and the `craft` seed
@@ -81,7 +81,14 @@ weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 ## The Shattered Sky
 
 In Survival, open Quests from Craft or press J. In XR press Y then X.
-The story starts where you land, in open country. The arrow under your
+A new world starts at home, in any of the eleven lands: pick one, or have one
+picked for you (`libs/hearths.js`). You are a star that fell there. The fox that dug you out follows you, naps at home and
+growls when something hunts nearby, and nothing can hurt it (`libs/friend.js`).
+Each home has one thing to do on the first morning and a keepsake in its chest
+(`libs/morning.js`), which the first villager you talk to asks about. Monsters keep away from it, and you wake there unless a
+village you know is nearer. Older worlds start as they always did.
+
+The story starts where you land. The arrow under your
 hearts points to the nearest village, about 120 blocks away. Worlds made
 before villages spread out keep their village at X 13, Z 15. Shelter, exploration and
 five guardian battles lead to a final encounter after three observatories

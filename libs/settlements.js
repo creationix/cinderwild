@@ -1,5 +1,6 @@
 import { mill, lodge, observatory, chalet, plaza } from './regional.js'
 import { simplex2 } from './noise.js'
+import { fade } from './hearths.js'
 
 const empty = { x:Infinity, z:Infinity, type:-1 }
 const distance = (s,x,z) => Math.max(Math.abs(x-s.x),Math.abs(z-s.z))
@@ -10,10 +11,10 @@ const face = (x,z) => Math.abs(x)>Math.abs(z) ? x>0 ? 1 : 3 : z>0 ? 0 : 2
 // The open layout has no village at spawn. Villages fill 192-block cells
 // from about 100 blocks out, each with a square and its own lanes.
 const cell = 192
-export function settlements (random,ridge,woodland,grand,pondsNear,open,banks) {
+export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home) {
   const village = open ? [] : [{x:8,z:8,y:8,type:0,turn:0,village:true}]
   const count = 7+Math.floor(random(0,0,510)*5)
-  const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r) || banks(x,z,open===4 ? r-5 : r)
+  const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r) || banks(x,z,open>=4 ? r-5 : r)
   const clusters = new Map()
   // A square needs dry, fairly level ground away from spawn and landmarks.
   function level (x,z) {
@@ -31,7 +32,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks) {
   function first () {
     if (nearest!==undefined) return nearest
     nearest=null
-    for (let k=0;k<40 && !nearest;k++) {
+    for (let k=0;k<(home ? 400 : 40) && !nearest;k++) {
       const angle=random(k,0,534)*Math.PI*2, r=112+random(k,0,535)*60
       const x=Math.round(14+Math.sin(angle)*r), z=Math.round(20+Math.cos(angle)*r)
       const u=x-Math.floor(x/cell)*cell, v=z-Math.floor(z/cell)*cell
@@ -217,9 +218,13 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks) {
   // Blend neighboring clearings together instead of switching elevation
   // abruptly at the midpoint. Keep foundations and doorways level.
   function height (x,z) {
-    const spawn = Math.hypot(x-15,z-19)
-    if (spawn<=14) return 8
+    const spawn = home ? home.span(x,z)+14 : Math.hypot(x-15,z-19)
+    if (spawn<=14) return home ? Math.round(8+home.rise(x-home.x,z-home.z)) : 8
     let total = 1, sum = ridge(x,z)
+    if (home) {
+      const t = Math.min(1,(spawn-14)/fade)
+      sum = 8+(sum-8)*t*t*(3-2*t)
+    } else
     if (spawn<28) {
       const w = ((28-spawn)/(spawn-14))**2
       sum += 8*w

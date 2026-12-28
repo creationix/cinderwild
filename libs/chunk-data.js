@@ -13,6 +13,7 @@ import { shapePond } from './waters.js'
 import { lands as every, plant, shapeTop, crater } from './lands.js'
 import { realmTerrain } from './realm.js'
 import { inRealm } from './realm-place.js'
+import { hearth, reach } from './hearths.js'
 
 const tile = {}
 for (const [name, block] of Object.entries(blocks)) tile[name] = ((block.index + 1) << 5) | 24
@@ -38,10 +39,13 @@ const palettes = every.map(({ id }) => {
 export { index }
 
 export default function terrain (seed, open = false) {
-  const random = seededRandom(seed), shaped = open===4
+  const random = seededRandom(seed), shaped = open>=4
+  // From the fifth layout on, the number says which land a world starts in.
+  const start = open>=5 ? open-5 : undefined, home = start===undefined ? undefined : hearth(every[start].id)
+  const fromHome = (x,z) => home ? Math.hypot(x-home.x,z-home.z) : Infinity
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
-  const { lands, ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open>=3 && open,grandNear)
+  const { lands, ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open>=3 && open,grandNear,start)
 
   // Where the large landmark of a district really stands, as settlements.js puts it.
   const castle = (i,j) => [i*64-15+Math.floor(random(i,j,515)*47),j*64-15+Math.floor(random(i,j,516)*47)]
@@ -75,9 +79,10 @@ export default function terrain (seed, open = false) {
     if (shaped && random(a,b,310)<.65) return 6
     return random(a,b,302)<.5 ? 3 : 4
   }
-  const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open,banks)
+  const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open,banks,home)
   generate.sites = (i,j) => inRealm(i*64) ? [] : sites(i,j)
   generate.open = open
+  generate.home = home
   generate.height = height
   // The land a place is in: { id, name, icon, cold, dry }.
   if (lands) generate.land = (x,z) => inRealm(x) ? undefined : every[lands.land(Math.floor(x),Math.floor(z)).n]
@@ -89,7 +94,7 @@ export default function terrain (seed, open = false) {
   // The cottages of the village around a square, for its people's mornings.
   generate.homes = (x,z) => open ? (clusterAt(x,z)?.lots.filter(s=>s.type===0) || []) :
     Math.hypot(x-13,z-15)<40 ? sites(0,0).filter(s=>s.village) : []
-  generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,open===4 ? banks : ()=>false)
+  generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,shaped ? banks : ()=>false)
 
   // Reserve ponds before choosing dry building sites.
   // Pad the banks so a spring cannot immediately flood the valley below.
@@ -104,8 +109,8 @@ export default function terrain (seed, open = false) {
         result.push(shaped ? shapePond(pond,random) : pond)
       }
     }
-    add(21,21,8,4.25)
-    add(-9,-7,8,3.7)
+    if (!home) add(21,21,8,4.25)
+    if (!home || !home.dry) add(-9,-7,8,3.7)
     const cx = Math.round(left/64), cz = Math.round(back/64)
     for (let i=cx-1; i<=cx+1; i++) for (let j=cz-1; j<=cz+1; j++) {
       if (grand(i,j) || (!i && !j) || random(i,j,80) > (shaped ? .42 : .68)) continue
@@ -122,7 +127,7 @@ export default function terrain (seed, open = false) {
   const strata = geology(tile,dx,dz)
   const cavesNear = cavePlanner(random,(x,z) => {
     const site = landmark(x,z)
-    if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
+    if (fromHome(x,z)<48 || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
     return height(x,z)<=15 && !banks(x,z,8) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
   generate.cave = (x,z) => inRealm(x) ? undefined : cavesNear(x,z)
@@ -223,7 +228,7 @@ export default function terrain (seed, open = false) {
     const site = landmark(x,z)
     const gap = site.type>=3 ? 21 : site.build ? 11 : 9
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant || lands && every[n].spread ? 4 : 0)) return
-    if (Math.hypot(x-15,z-22)<10 || lane(x,z)) return
+    if ((home ? home.span(x,z)<4 : Math.hypot(x-15,z-22)<10) || lane(x,z)) return
     if (ponds.some(p => shaped ? pondAt(p,x,z)<p.size+2.5 : Math.hypot(x-p.x,z-p.z)<10)) return
     if (r && r.s<(r.soft ? 2 : 3)) return
     const h = bank(height(x,z),x,z,caves)
@@ -312,8 +317,9 @@ export default function terrain (seed, open = false) {
           else arch(u, v, stack)
         }
         carve(x,z,caves,put,tile,pool,water)
+        if (home) home.build(x,z,h,(y,value) => put(x,y,z,value),tile,y => water?.push(index(x,y,z)))
         if (flowers && grassy.has(data[index(x,h,z)]) && !path && !depth) {
-          const kind = flower(x,z)
+          const kind = start===undefined || start<every.length-1 || fromHome(x,z)>9 || random(x,z,201)>.7 ? flower(x,z) : Math.floor(random(x,z,202)*5)
           if (kind >= 0) flowers.push(index(x,h,z),kind)
         }
       }
@@ -368,7 +374,7 @@ export default function terrain (seed, open = false) {
       const x = left+1+Math.floor(random(cx,cz,411+2*n)*14)
       const z = back+1+Math.floor(random(cx,cz,412+2*n)*14)
       const site = landmark(x,z)
-      if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 21 : 10)) continue
+      if (fromHome(x,z)<reach || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 21 : 10)) continue
       let top = ceiling-1
       while (top>0 && !data[index(x,top,z)]) top--
       const surface = data[index(x,top,z)]

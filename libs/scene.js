@@ -21,6 +21,7 @@ import makeSky from './sky.js'
 import makeWorld from './chunk.js'
 import { makeCombatView } from './hud.js'
 import { dreams } from './dream.js'
+import { makeMorning } from './morning.js'
 import { inRealm } from './realm-place.js'
 import { makeWeather } from './weather.js'
 import { makeVolcano } from './volcano.js'
@@ -65,6 +66,9 @@ export default async function makeScene (gl, observer) {
   const gen=terrain(seed,open)
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
   const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
+  blast.home=gen.home
+  const morning=blast.morning=gen.home ? makeMorning(blast,world,gen.home) : null
+  if (morning) blast.gear.keepsake=morning.open
   blast.realm=gen.realm
   blast.land=gen.land
   blast.dream=dreams(blast,gen)
@@ -191,8 +195,14 @@ export default async function makeScene (gl, observer) {
   const feedback = !observer && makeFeedback(gl, blast)
   const log = !observer && playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
     page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop },picture:graphics()})
+  // Where a player starts and wakes: at home, or out in the open in a world
+  // older than homes.
+  const wake=gen.home && (seat => {
+    const [x,y,z]=gen.home.wake
+    return [x+.5+[0,1,-1][seat%3],y,z+.5-Math.floor(seat/3)]
+  })
   return {
-    blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
+    wake, blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
       weather.sense(coop?.hostHour ?? day.time ?? 0,now,eye)
       day.update(now, coop?.hostHour, inRealm(eye[0]) && gen.realm.biome(eye[0],eye[2]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green, weather.cast)
@@ -226,6 +236,7 @@ export default async function makeScene (gl, observer) {
         day = makeDay(hour>=0 && hour<24 ? hour : 8)
         town.reset()
         town.save()
+        morning?.reset()
         weather.reset()
         volcano.reset()
         regrow.reset()
@@ -245,6 +256,7 @@ export default async function makeScene (gl, observer) {
       if (landed) log.tick(now,feet)
       if (landed && !blast.coop?.waiting) {
         town.tick(now,feet,day.hour)
+        morning?.tick(now,feet)
         quest.tick(now,feet,viewYaw??yaw-Math.PI)
       }
       blast.update(now, action, feet, eye, landing)
