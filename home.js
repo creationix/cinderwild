@@ -14,6 +14,7 @@ const account = $('#account'), editor = $('#editor'), panel = $('#friend-panel')
 let guest = false
 let owner, active, creating, saved, draft, turn = .38, render = () => {}
 function report (error) {
+  if (!error.refused) console.error(error)
   const target = $('dialog[open] [role=status]') || $('#notice')
   target.textContent = error.refused ? error.message : 'Could not reach Revision. Please try again.'
 }

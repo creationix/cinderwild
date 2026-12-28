@@ -478,7 +478,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         stride.time = now
       }
       // Out of hearts, a body falls on its back and lies there.
-      const down = !first && (id==='self' ? game.mobs?.stats.respawn : body.respawning)
+      const down = !first && (id==='self' ? game.mobs?.stats?.respawn : body.respawning)
       stride.fell = down ? stride.fell || now : 0
       const pose = stride.pose, still = first || body.armOnly || body.hands
       if (dt>0) {
