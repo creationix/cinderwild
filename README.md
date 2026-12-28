@@ -60,7 +60,8 @@ cost several milliseconds a frame at 1080p. Such a television starts at 1080p,
 and if two slow stretches in a row say that is too many pixels it draws 720p
 for the visit, and never fewer. Measure it with the bench app: a WebView with
 debugging on and `CraftTV` in its user agent, so the game takes its television
-path, opened at a live branch.
+path, opened at a live branch. On any device, `?stats` shows the page's frame
+rate and intervals, the game's own share of a frame, and the canvas size.
 
 `libs/pose.js` works out lean, bank, scarf and lingering embers from where a
 player was a moment ago, so friends and spectators see them with nothing extra
