@@ -7,12 +7,15 @@ main{width:min(90vw,420px)}h1{font-size:58px;margin:0}p{font-size:17px;color:#c6
 button{width:calc(100% - 28px);border:0;font:inherit}a,button{display:block;color:white;background:#2a2359;padding:16px;margin:14px;border-radius:10px;text-decoration:none;font-weight:700}
 a:first-of-type{background:linear-gradient(#ffcf5a,#ff8a24);color:#3a1206}:focus{outline:4px solid #7df5dc;outline-offset:3px}
 #share-ask{display:grid;grid-template-columns:1fr 1fr}#share-ask p{grid-column:1/-1}#share-ask button{width:auto}
+/* Until it's answered, the question explains sharing in place of the switch. */
+main:has(#share-ask) :is(#share-play,#share-words){display:none}
+/* A phone on its side: two buttons to a row, clear of the edges. */
 @media(max-height:540px){
- main{width:min(90vw,640px);display:grid;grid-template-columns:1fr 1fr;gap:8px}
- #share-ask{grid-column:1/-1;gap:8px}
- h1,p,a:first-of-type,a:last-of-type,button{grid-column:1/-1;margin:0}
- h1{font-size:30px} p{font-size:14px} a,button{box-sizing:border-box;width:100%;font-size:17px;margin:0;padding:11px}
- #share-ask button{grid-column:auto}
+ main{width:min(90vw,680px);display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:8px 0}
+ h1,p,#share-ask,a:first-of-type,main:has(#share-ask) #guide{grid-column:1/-1}
+ h1{font-size:28px;line-height:1.1} p{font-size:13px;line-height:1.3;margin:0}
+ a,button,#share-ask button{box-sizing:border-box;width:100%;font-size:16px!important;margin:0;padding:8px!important}
+ #share-ask{gap:7px}
 }
 </style>
 <main><h1>Cinderwild</h1>
@@ -20,8 +23,8 @@ a:first-of-type{background:linear-gradient(#ffcf5a,#ff8a24);color:#3a1206}:focus
 <p>Sign in with a phone to play or watch together.</p>
 <button id="solo-player">Solo player</button>
 <a href="game.html">Play Solo</a>
-<a href="https://cinderwild.com/app/guide/#controls">How to play · Online</a>
 <p>Solo games work offline. Online saves are separate.</p>
+<a id="guide" href="https://cinderwild.com/app/guide/#controls">How to play · Online</a>
 <button id="share-play" style="font-size:16px;padding:10px">Share play data</button>
 <p id="share-words" style="font-size:13px"></p>
 <a style="font-size:16px;padding:10px" href="/privacy">Privacy</a>

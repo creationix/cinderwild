@@ -6,7 +6,7 @@ const share = document.getElementById('share-play')
 if (share) {
   sharingSwitch(share)
   document.getElementById('share-words').textContent = explain()
-  askToShare(document.querySelector('a[href="game.html"]'))
+  askToShare(document.getElementById('solo-player'))
 }
 
 // Both offline menus use the same guest selection as the bundled game.
