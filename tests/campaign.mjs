@@ -6,6 +6,7 @@ import { makeBlast } from '../libs/blast.js'
 import { choices } from '../libs/gear.js'
 import { materials } from '../libs/materials.js'
 import { blocks } from '../libs/blocks.js'
+import { guardians } from '../libs/quest-book.js'
 import { makePlayer } from '../libs/player.js'
 
 const gen=terrain('craft'), map=gen.sky
@@ -59,7 +60,7 @@ const restored=adventure(second,world,map,()=>{})
 restored.bind(saved,()=>{})
 assert.equal(restored.chapter(),3)
 restored.accept('hit',3,village)
-assert.equal(restored.state.hp,24)
+assert.equal(restored.state.hp,44)
 gear.collect('Water',now)
 const water=materials.findIndex(m=>m.name==='Water')
 gear.durability.sword=64
@@ -68,6 +69,7 @@ gear.durability.sword=64
 function duel (id,start,speed) {
   const pos=[...start]
   let hurt=0, spent=0, moved=false, first
+  const own=new Set()
   gear.durability.sword=64
   for(;q.state.wins===id && spent<150000;spent+=100) {
     const f=q.fight, boss=f.p || start
@@ -82,7 +84,16 @@ function duel (id,start,speed) {
     let goal=away(boss,id>5 ? 4 : 3), y=start[1]
     if (f.active && f.warn) {
       const {pattern,spot,aim}=f
-      if (pattern==='slam') goal=away(spot,4.4)
+      if (['cage','freeze','gale'].includes(pattern)) {
+        own.add(pattern+Math.floor(3*(guardians[id][4]-q.state.hp)/guardians[id][4]))
+        goal=f.patch && pattern==='freeze' ? [f.patch[0]+.5,f.patch[2]+.5] : pattern==='gale' ? away(spot,8) : [pos[0],pos[2]]
+        // Half a second to see what it is, then Fire at the way out or at the floor.
+        const to=f.safe ? [f.safe[0]-pos[0],0,f.safe[2]-pos[2]] : [.6,-.8,0], l=Math.hypot(...to) || 1
+        if (pattern!=='gale' && f.progress>.15 && !f.patch && f.roots.length!==1) {
+          if (pattern==='freeze' || f.roots.length>=16) f.attack({origin:[pos[0],pos[1]+1.6,pos[2]],ignite:true},to.map(n=>n/l))
+          else goal=[f.safe[0],f.safe[2]]
+        }
+      } else if (pattern==='slam') goal=away(spot,4.4)
       else if (pattern==='roots') goal=away(spot,3.2)
       else if (pattern==='ring') goal=away(spot,f.radius>4.2 ? f.radius-2.6 : f.radius+2.6)
       else if (pattern==='beam') {
@@ -96,8 +107,8 @@ function duel (id,start,speed) {
       }
     }
     const dx=goal[0]-pos[0], dz=goal[1]-pos[2], d=Math.hypot(dx,dz), reach=speed*.1
-    pos[0]+=d>reach ? dx/d*reach : dx
-    pos[2]+=d>reach ? dz/d*reach : dz
+    const u=pos[0]+(d>reach ? dx/d*reach : dx)+(f.wind ? f.wind[0]*.1 : 0), v=pos[2]+(d>reach ? dz/d*reach : dz)+(f.wind ? f.wind[2]*.1 : 0)
+    if (!f.blocks(Math.floor(u),start[1],Math.floor(v))) { pos[0]=u; pos[2]=v }
     pos[1]=y
     step(pos,100)
     assert.ok(q.fight.active)
@@ -109,7 +120,7 @@ function duel (id,start,speed) {
     const aim=[q.fight.p[0]+.5-origin[0],q.fight.p[1]+1.6-origin[1],q.fight.p[2]+.5-origin[2]]
     const far=Math.hypot(...aim)
     gear.hold(!open && shell==='Pickaxe' ? 'pick' : 'sword')
-    q.fight.attack({origin,mine:open || shell==='Pickaxe' || shell==='Dodge',ignite:!open && shell==='Fire',
+    q.fight.attack({origin,mine:open || shell==='Pickaxe' || shell==='Dodge',ignite:!open && shell==='Fire' && !q.fight.warn,
       build:!open && shell==='Water',material:water},aim.map(n=>n/far))
     if (gear.stats.hearts<5 && process.env.PACE) console.log('  hurt by',f.pattern,'at',spent,'progress',f.progress.toFixed(2),'warn',f.warn)
     hurt+=5-gear.stats.hearts
@@ -117,7 +128,9 @@ function duel (id,start,speed) {
   }
   // No guardian holds still.
   assert.ok(moved,'Guardian '+id+' never left its lair')
-  assert.ok(spent<90000,'Fight '+id+' took '+spent/1000+' seconds')
+  // Both later stages show the guardian's own move.
+  if ([0,3,6].includes(id)) assert.ok(own.size===2 && spent>20000,'Fight '+id+' stages '+[...own]+' in '+spent/1000)
+  assert.ok(spent<120000,'Fight '+id+' took '+spent/1000+' seconds')
   if (process.env.PACE) console.log('fight',id,spent/1000+'s')
   return hurt
 }
@@ -150,10 +163,14 @@ assert.equal(gear.stats.gems,gems)
 assert.ok(gear.record.badges.includes('victory'))
 // Three sky tyrants take over the domes once the sky is restored. They
 // hover above the build limit, so a hit from the ground never counts.
-assert.equal(q.state.hp,44)
+assert.equal(q.state.hp,60)
 const legacy=adventure(makeBlast(world),world,map,()=>{})
 legacy.bind({tasks:511,towers:7,wins:6,hp:0},()=>{})
-assert.equal(legacy.state.hp,44)
+assert.equal(legacy.state.hp,60)
+legacy.bind({tasks:511,towers:7,wins:6,hp:44},()=>{})
+assert.equal(legacy.state.hp,60,'health from before the stages is filled up')
+legacy.bind({tasks:511,towers:7,wins:6,hp:31},()=>{})
+assert.equal(legacy.state.hp,31,'and a fight under way is kept')
 assert.equal(legacy.chapter(),5)
 const purse=gear.stats.gems
 for (let id=6;id<9;id++) {
@@ -165,7 +182,7 @@ for (let id=6;id<9;id++) {
   assert.match(q.title,new RegExp('^. '+['Storm Roc','Cloud Serpent','Eclipse Wraith'][id-6]+' · \\d+m$'))
   assert.match(q.rows(0).find(r=>r[3]==='Hunt')[2],new RegExp('Fly up to X '+x+', Y 88, Z '+z+'\\.$'))
   q.accept('hit',id*4+3,map.tower(id-6))
-  assert.equal(q.state.hp,[44,52,60][id-6])
+  assert.equal(q.state.hp,[60,52,60][id-6])
   assert.equal(duel(id,[x+.5,y,z+5],10),0,'Tyrant '+id+' hurt a careful flier')
   assert.equal(q.state.wins,id+1)
 }

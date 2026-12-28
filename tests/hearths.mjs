@@ -11,7 +11,7 @@ import { coats } from '../libs/friend.js'
 
 const seeds = ['valley','ember','q7','maple']
 for (const id of hearths) for (const seed of seeds) {
-  const make = terrain(seed,5+lands.findIndex(l => l.id===id)), { home } = make, name = id+' '+seed, columns = new Map(), wet = new Set()
+  const make = terrain(seed,5+lands.length+lands.findIndex(l => l.id===id)), { home } = make, name = id+' '+seed, columns = new Map(), wet = new Set()
   assert.equal(home.id,id)
   assert.ok(coats[id],name+' has a fox')
   for (const [x,z] of [[0,0],[0,40],[40,0],[-40,0]]) assert.equal(make.land(home.x+x,home.z+z).id,id,name)

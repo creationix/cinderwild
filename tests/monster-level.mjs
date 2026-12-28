@@ -75,7 +75,7 @@ try {
 function warning (level) {
   const hits = []
   const fight = encounter({gear:{survival:true,level,notice:noop},mobs:{hurtPlayer:(t,n,cause) => hits.push([n,cause])}},noop,noop)
-  const state = {wins:0,hp:24}
+  const state = {wins:0,hp:44}
   let length = 0
   for (let t=0;t<4000;t+=10) {
     fight.tick([0,10,0],state,[0,10,3],t)

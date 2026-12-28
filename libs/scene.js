@@ -287,7 +287,8 @@ export default async function makeScene (gl, observer) {
       // The local menu pauses the host's character, not other players' edits.
       updateWorld(eye)
     },
-    solid: world.solid,
+    // A guardian's roots stand in the way too.
+    solid: Object.assign((x,y,z) => world.solid(x,y,z) || quest.fight.blocks(x,y,z),world.solid),
     draw (viewProjection, positions) {
       day.restored=quest.chapter()===5 || day.realm
       day.lamp=blast.gear.tier>=3

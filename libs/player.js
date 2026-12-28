@@ -184,9 +184,9 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
     const mired = !!gear?.mired && flight===null && !swimming
     if (mired) { dx *= .45; dz *= .45 }
     const hop = autoJump && !swimming && (dx || dz)
-    if (current) {
-      dx += current[0] * seconds
-      dz += current[2] * seconds
+    for (const push of [current,gear?.quest?.fight.wind]) if (push) {
+      dx += push[0] * seconds
+      dz += push[2] * seconds
     }
     if (flight !== null) {
       velocity = grace = buffered = 0

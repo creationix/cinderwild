@@ -316,7 +316,12 @@ export function adventure (game,world,map,sound) {
   const api={observe,lit:[],event,tick,accept,rows,chapter,fight,marketOpen,get market () { return market() },portal,
     get celebrating () { return celebration>now },
     get state () { return state }, get title () { return title }, get target () { return target },
-    bind (saved,save) {persist=save;set(saved||fresh(),true)},
+    bind (saved,save) {
+      persist=save
+      // These three had less health before they fought in stages.
+      const full=saved && saved.hp==={ 0:24,3:36,6:44 }[saved.wins] && guardians[saved.wins][4]
+      set(saved ? { ...saved,hp:full || saved.hp } : fresh(),true)
+    },
     receive (value,passive=false) { if (JSON.stringify(state)!==JSON.stringify(value)) set(value,passive) },
     reset () { set(fresh(),true); persist?.(state); fight.reset(); sheltered=merchantUntil=celebration=0; api.warp=null }
   }
