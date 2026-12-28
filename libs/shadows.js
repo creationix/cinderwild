@@ -16,8 +16,13 @@ precision mediump float;
 void main() {}`
 
 const roundVertex = `#version 300 es
+// The same attributes, in the same order, as the worn ground's own shader,
+// so both read one vertex array. Only the place and the push matter here.
 in vec3 spot;
+in vec2 skin;
 in vec4 push;
+in vec4 face;
+in vec2 blend;
 uniform mat4 vp;
 uniform vec3 offset;
 void main() { gl_Position = vp*vec4(spot/256.+push.xyz*${pushScale}+offset,1.); }`
