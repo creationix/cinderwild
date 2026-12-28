@@ -143,11 +143,13 @@ void main() {
   }
 #ifdef LEAN
   // A television's water is the sky's color by angle with the sun laid
-  // across it and a pale line at the shore. Its lava glows without a crust.
+  // across it and a pale line at the shore. Two ripples turn the reflection
+  // a little, so the light moves. Its lava glows without a crust.
   {
   bool lava = kind < 0., stream = kind > 3.5;
   bool lit = kind > 2.5 && !stream, rain = kind > 1.2 && kind < 1.8;
-  vec3 look = normalize(way), r = reflect(look,vec3(0.,1.,0.));
+  vec2 slope = lava || rain ? vec2(0.) : vec2(sin(uv.x*5.+time*1.3),sin(uv.y*6.+time*1.1))*.055;
+  vec3 look = normalize(way), r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
   float mirror = lava ? 0. : .10+.72*pow(1.-abs(look.y),3.);
   vec3 c = lava ? mix(vec3(.93,.17,.02),vec3(1.,.66,.14),clamp((-kind-1.)/.75,0.,1.)) : mix(vec3(.04,.45,.85)*tint, mist(r), mirror);
   if (!lava && !rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));

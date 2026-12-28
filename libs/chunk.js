@@ -210,15 +210,14 @@ const frag = `#version 300 es
 #endif
 #endif
     // Turn the light around outside edges, as if they were worn round. It fades
-    // before the edge gets thinner than a pixel.
+    // before the edge gets thinner than a pixel. A television has no time for it.
     highp float away = length(position);
 #ifdef LEAN
     const vec4 turn = vec4(0.);
+    vec3 bent = normal;
 #else
     vec4 turn = max(vec4(0.),1.-rim/.2)*(1.-smoothstep(18.,42.,away));
-#endif
     vec3 bent = normal;
-#ifndef LEAN
     if (turn!=vec4(0.)) {
       vec3 flank = abs(normal);
       bent = normalize(normal+flank.zxy*(turn.y-turn.x)+flank.yzx*(turn.w-turn.z));
