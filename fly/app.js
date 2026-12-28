@@ -288,15 +288,36 @@ makeScene(gl).then(scene => {
   const T = vec3.create()
   const Q = quat.create()
 
+  // ?stats shows how the frame is going: the page's frames, the game's own
+  // share of one, and what it draws at.
+  const stats = new URLSearchParams(location.search).has('stats') && document.createElement('output')
+  if (stats) {
+    stats.style.cssText = 'position:fixed;z-index:160;left:8px;bottom:8px;background:#142233cc;color:#bfffdc;font:bold 13px system-ui;padding:4px 8px;border-radius:6px;pointer-events:none'
+    document.body.append(stats)
+  }
+  let frames = [], busy = 0, shown = 0
+  function note (start) {
+    const now = performance.now()
+    frames.push(now)
+    busy += now-start
+    if (now-shown<500 || frames.length<20) return
+    const gaps = frames.slice(1).map((t,i) => t-frames[i]).sort((a,b) => a-b), q = p => gaps[Math.min(gaps.length-1,Math.floor(gaps.length*p))].toFixed(1)
+    stats.textContent = `${Math.round(1000*(frames.length-1)/(now-frames[0]))} fps · frame ${q(.5)} ms, 9 in 10 under ${q(.9)} · game ${(busy/frames.length).toFixed(1)} ms · ${gl.canvas.width}×${gl.canvas.height}, ${graphics().level}`
+    frames = []
+    busy = 0
+    shown = now
+  }
   window.requestAnimationFrame(render)
   // One bad frame must not end the game, or the page only freezes. The error
   // still reaches the console and the play log, and the next frame goes on.
   function render() {
+    const start = performance.now()
     try { frame() }
     catch (error) {
       console.error(error)
       dispatchEvent(new ErrorEvent('error',{error,message:error.message}))
     }
+    if (stats) note(start)
     window.requestAnimationFrame(render)
   }
   function frame() {
