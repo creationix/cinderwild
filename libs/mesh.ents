@@ -152,7 +152,9 @@ func is_glass(voxel: u16) -> bool => voxel != 0 && kind_of(voxel) == glass
 
 func opaque(side: u32#6, slice: u32, a: u32, b: u32) -> u32 {
   let voxel = voxel_at(side, slice, a, b)
-  return (voxel != 0 && kind_of(voxel) != glass && kind_of(voxel) != stair) as u32
+  return 0 when voxel == 0
+  let kind = kind_of(voxel)
+  return (kind != glass && kind != stair) as u32
 }
 
 // da and db are 1 or back, toward the corner being shaded.
@@ -253,11 +255,13 @@ func push_quad(q: Quad) {
 // agree: both ends of every row, and the far side all along the last one.
 func row_same(b: u32, a: u32, end: u32, cell: u32, last: u32, above: u32) -> bool {
   return false when b >= size || above & far_b_side != 0
-  assert a < size && end - 1 < size
-  let far = cells[b][a] & far_b_side
-  return false when (cells[b][a] ^ cell) & near_a != 0
-  return false when (cells[b][end - 1] ^ last) & far_a_side != 0
-  for c in cells[b][a..end] ?? [] {
+  assert a <= end && end <= size
+  let run = cells[b][a..end]
+  assert run.len > 0
+  let far = run[0] & far_b_side
+  return false when (run[0] ^ cell) & near_a != 0
+  return false when (run[run.len - 1] ^ last) & far_a_side != 0
+  for c in run {
     return false when (c ^ cell) & 0xffffff != 0 || c & far_b_side != far
   }
   return true
@@ -352,7 +356,6 @@ func draw_slice(side: u32#6, slice: u32) {
       let b1 = b + 1
       if cell & 255 != 17 {
         while a1 < size {
-          assert a1 < size
           break when (cells[b][a1] ^ cell) & (0xffffff | near_b | far_b_side) != 0
           a1 += 1
         }
@@ -360,18 +363,13 @@ func draw_slice(side: u32#6, slice: u32) {
         let last = cells[b][a1 - 1]
         let row = cell
         while b1 < size && row_same(b1, a, a1, cell, last, row) {
-          assert b1 < size
           row = cells[b1][a]
           b1 += 1
         }
         cell = (cell & (0xffffff | near_a | near_b)) | (last & far_a_side) | (row & far_b_side)
       }
-      let row = b
-      while row < b1 {
-        assert row < size
-        cells[row][a..a1] = 0
-        row += 1
-      }
+      assert b < b1 && b1 <= size
+      for &row in cells[b..b1] { row[a..a1] = 0 }
       push_quad((side, slice, a, b, h: a1 - a, d: b1 - b, cell))
     }
   }
@@ -386,9 +384,7 @@ export func generate_mesh() -> u32 {
 }
 
 func clear() {
-  for z in 18 {
-    for y in 18 { chunk[z][y][..] = 0 }
-  }
+  chunk.u16[..] = 0
 }
 
 test "an empty chunk has no vertices" {
@@ -418,9 +414,7 @@ test "the open sides of a face are marked on every corner" {
 }
 
 test "solid neighbors hide every boundary face" {
-  for z in 18 {
-    for y in 18 { chunk[z][y][..] = 17 << 5 | 24 }
-  }
+  chunk.u16[..] = 17 << 5 | 24
   assert generate_mesh() == 0
 }
 
