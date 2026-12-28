@@ -11,18 +11,24 @@ const patterns = [['roots','slam'],['wave','slam'],['slam','beam'],['beam','slam
 const range = [[3.2,5],[3.6,5.5],[3.2,5],[3.6,5],[3.4,5],[3.8,6],[4.6,6.5],[4.6,6.5],[4.6,6.5]]
 // From its second stage on, a guardian has a move of its own. It gives a long
 // warning and something to do about it, and leaves the guardian worn out.
-const signs = { 0:'cage',3:'freeze',6:'gale' }
+// The Star Eater borrows them all from those beaten on the way, and starts at once.
+const signs = [['cage'],['flood'],['hurl'],['freeze'],['lava'],['cage','hurl','flood','freeze','lava'],['gale'],['coil'],['split']]
 // What to do about each, before and after Fire has done its part.
 const advice = {
   cage:['Use Fire on the roots to get out','Run through the gap!'],
   freeze:['Use Fire on the floor to melt a safe spot','Stand where the ice melted!'],
-  gale:['Fly against the wind, away from the lightning']
+  gale:['Fly against the wind, away from the lightning'],
+  flood:['Climb onto a rock before the flood'],
+  hurl:['Hide behind a boulder!'],
+  lava:['Pour water on the floor for a safe spot','Stand where it cooled!'],
+  coil:['Get out through the gap in its coils!'],
+  split:['Strike the one with a shadow!','That was only a copy. Look for the shadow!']
 }
-const signTime = 4200, windSpeed = 5, patchSize = 1.9
+const signTime = 4200, windSpeed = 5, patchSize = 1.9, coilSize = 6.4
 export function encounter (game,sound,send) {
   const gear=game.gear
   const api={tick,attack,shot,reset,blocks,trail:[],roots:[]}
-  let now=0, calm=0, beat=0, blows=0, begin, rush, lead, next, ready, exposed, sealed, hit, stage, round, cooldown, feet, at, from, to, side=1, give=1
+  let now=0, calm=0, beat=0, turn=0, blows=0, begin, rush, lead, next, ready, exposed, sealed, hit, stage, round, cooldown, feet, at, from, to, side=1, give=1
   function reset () {
     api.active=api.warn=false
     api.leap=api.dive=api.progress=0
@@ -33,22 +39,34 @@ export function encounter (game,sound,send) {
   }
   reset()
   function clear () {
-    api.roots.length=0
+    api.roots=[]
+    api.fakes=[]
     api.patch=api.wind=api.safe=api.call=null
   }
   // Roots stand in the way of the one player they grew around.
   function blocks (x,y,z) {
-    return api.roots.some(r=>r[0]===x && r[2]===z && y>=r[1] && y<r[1]+3)
+    return api.roots.some(r=>r[0]===x && r[2]===z && y>=r[1] && y<r[1]+r[3])
   }
   function advise (step) {
     // The page shows the call large, in the middle of things.
     api.call=api.tip=advice[api.pattern][step]
     gear.notice(api.tip,now)
   }
+  // Rocks or coral, `size` blocks across and `tall`, at up to three of these
+  // places: the nearest to the player that wouldn't grow on anybody.
+  function raise (places,size,tall,keep) {
+    const px=feet[0]-.5, pz=feet[2]-.5, far=p=>Math.hypot(p[0]-px,p[1]-pz)
+    const found=places.filter(p=>far(p)>keep && Math.hypot(p[0]-at[0],p[1]-at[2])>keep).sort((a,b)=>far(a)-far(b)).slice(0,3)
+    for (const [x,z] of found) for (let a=0;a<size;a++) for (let b=0;b<size;b++) {
+      api.roots.push([Math.round(x-(size-1)/2)+a,at[1],Math.round(z-(size-1)/2)+b,tall])
+    }
+    return found[0]
+  }
   // Mark where a guardian's own move lands, and which way is safe.
   function sign (pattern,px,pz,pos) {
     advise(0)
     const dx=px-at[0], dz=pz-at[2], d=Math.hypot(dx,dz) || 1
+    const round=(n,r,x=pos[0],z=pos[2])=>Array.from({length:n},(_,i)=>[x+r*Math.sin(i*2*Math.PI/n),z+r*Math.cos(i*2*Math.PI/n)])
     if (pattern==='gale') {
       // It blows across the roost, toward where the lightning will strike.
       api.aim=Math.atan2(pos[0]-px,pos[2]-pz)+side*.6
@@ -57,28 +75,94 @@ export function encounter (game,sound,send) {
       api.safe=[px-u*5,pos[1],pz-v*5]
       return [px+u*5,pz+v*5]
     }
-    if (pattern==='freeze') return [pos[0],pos[2]]
-    const x=Math.floor(feet[0]), z=Math.floor(feet[2])
-    for (let i=0;i<24;i++) {
-      const root=[x+Math.round(3*Math.sin(i*Math.PI/12)),pos[1],z+Math.round(3*Math.cos(i*Math.PI/12))]
-      if (!blocks(...root)) api.roots.push(root)
+    if (pattern==='flood') {
+      // Coral on the four dry paths and in the middle, clear of the pools.
+      const [x,z]=raise([[pos[0],pos[2]],...round(4,5)],3,1,3)
+      api.safe=[x,pos[1],z]
+    } else if (pattern==='hurl') {
+      const [x,z]=raise(round(6,4.5),2,3,2.6), r=Math.hypot(x-at[0],z-at[2])
+      api.safe=[x+(x-at[0])/r*2,pos[1],z+(z-at[2])/r*2]
+      return [at[0],at[2]]
+    } else if (pattern==='coil') {
+      // A wall of cloud all round, but for one gap.
+      api.aim=Math.atan2(pos[0]-px,pos[2]-pz)+side
+      for (const [x,z] of round(60,coilSize,px,pz)) {
+        const root=[Math.round(x),pos[1]-7,Math.round(z),16]
+        if ((x-px)*Math.sin(api.aim)+(z-pz)*Math.cos(api.aim)<coilSize*.93 && !blocks(...root)) api.roots.push(root)
+      }
+      api.trail=round(16,coilSize,px,pz).map(([x,z])=>[x,pos[1],z]).filter(p=>blocks(Math.round(p[0]),pos[1],Math.round(p[2])))
+      api.safe=[px+9*Math.sin(api.aim),pos[1],pz+9*Math.cos(api.aim)]
+      return [px,pz]
+    } else if (pattern==='split') {
+      // Three of it, and the real one could be any of them.
+      const all=round(3,range[8][0],px,pz).map(([x,z])=>[x,pos[1],z])
+      at.splice(0,3,...all.splice(Math.floor(Math.random()*3),1)[0])
+      api.fakes=all
+      return [px,pz]
+    } else if (pattern==='cage') {
+      const x=Math.floor(feet[0]), z=Math.floor(feet[2])
+      for (const [a,b] of round(24,3,x,z)) {
+        const root=[Math.round(a),pos[1],Math.round(b),3]
+        if (!blocks(...root)) api.roots.push(root)
+      }
+      api.safe=[x+dx/d*5,pos[1],z+dz/d*5]
+      return [x,z]
     }
-    api.safe=[x+dx/d*5,pos[1],z+dz/d*5]
-    return [x,z]
+    return [pos[0],pos[2]]
   }
-  // Fire burns a gap in the roots, or melts a patch of the frozen floor.
+  // Fire burns a gap in the roots or melts a patch of the frozen floor, and
+  // water cools a patch of the burning one.
   function counter ({ origin:[x,y,z] },[u,v,w]) {
     const flat=Math.hypot(u,w) || 1
-    if (api.pattern==='freeze') {
-      const reach=Math.min(2.5,v<0 ? (y-at[1])*flat/-v : 2.5)
-      api.patch=[x-.5+u/flat*reach,at[1],z-.5+w/flat*reach]
-    } else {
+    if (api.pattern==='cage') {
       const facing=r=>((r[0]+.5-x)*u+(r[2]+.5-z)*w)/flat
       const near=api.roots.reduce((a,b)=>facing(b)>facing(a) ? b : a)
       api.roots=api.roots.filter(r=>Math.hypot(r[0]-near[0],r[2]-near[2])>1.6)
+    } else {
+      const reach=Math.min(2.5,v<0 ? (y-at[1])*flat/-v : 2.5)
+      api.patch=[x-.5+u/flat*reach,at[1],z-.5+w/flat*reach]
+      // Never over the Magma King's own pools.
+      const a=Math.abs(api.patch[0]-api.home[0]), b=Math.abs(api.patch[2]-api.home[2]), r=Math.hypot(a,b)
+      if (api.id===4 && r>2.5 && r<8 && Math.min(a,b)>1) api.patch=[x-.5,at[1],z-.5]
     }
-    sound('fire')
+    sound(api.pattern==='lava' ? 'pour' : 'fire')
     advise(1)
+  }
+  // Striking the real one ends the trick. A copy bursts.
+  function unmask ([x,y,z],[u,v,w]) {
+    const facing=([a,b,c])=>{
+      const dx=a+.5-x, dy=b+1.6-y, dz=c+.5-z
+      return (dx*u+dy*v+dz*w)/Math.hypot(dx,dy,dz)
+    }
+    const best=[at,...api.fakes].reduce((a,b)=>facing(b)>facing(a) ? b : a)
+    if (facing(best)<.75) return false
+    // A blow already on its way when it split doesn't count.
+    if (now<ready || api.progress<.1) return true
+    ready=now+600
+    if (best===at) return caught()
+    api.fakes=api.fakes.filter(p=>p!==best)
+    sound('smack')
+    advise(1)
+    return true
+  }
+  function caught () {
+    hit=true
+    lead=now-begin
+    exposed=now+3000*give
+    sealed=next=exposed+900
+    blows=0
+    sound('opening')
+    clear()
+    gear.notice('You found it · Attack!',now)
+    return true
+  }
+  // Whether a rock stands between the guardian and the player.
+  function sheltered (bx,bz) {
+    const d=bx*bx+bz*bz
+    return api.roots.some(r=>{
+      const a=r[0]-at[0], b=r[2]-at[2], t=(a*bx+b*bz)/d
+      return t>0 && t<1 && Math.hypot(a-t*bx,b-t*bz)<.85
+    })
   }
   // Move toward a point by at most one step.
   function glide (x,z,step) {
@@ -126,9 +210,9 @@ export function encounter (game,sound,send) {
       return
     }
     const full=guardians[id][4]
-    const phase=id===5 || signs[id] ? Math.max(0,Math.min(2,Math.floor(3*(full-state.hp)/full))) : 0
+    const phase=Math.max(0,Math.min(2,Math.floor(3*(full-state.hp)/full)))
     if (!api.active || stage!==id*3+phase) {
-      const broke=api.active && signs[id]
+      const broke=api.active
       sound('roar')
       reset()
       stage=id*3+phase
@@ -139,7 +223,7 @@ export function encounter (game,sound,send) {
         game.mobs.stats.hearts=Math.min(5,game.mobs.stats.hearts+2)
         api.call='It breaks off · You catch your breath'
         gear.notice('It breaks off · You catch your breath · +2 hearts',now)
-      }
+      } else turn=0
     }
     const shell=id===5 ? ['Fire','Pickaxe','Water'][phase] : shells[id]
     // It speeds up as it weakens.
@@ -160,9 +244,12 @@ export function encounter (game,sound,send) {
       side=-side
       begin=now
       rush=650*haste
-      const own=signs[id] && phase && round%(4-phase)===0
+      const move=signs[id][turn%signs[id].length]
+      // Nobody is asked for water they don't have.
+      const due=id===5 ? round%2===0 : phase && round%(4-phase)===0, own=due && (move!=='lava' || gear.count('Water'))
+      if (due) turn++
       clear()
-      api.pattern=own ? signs[id] : patterns[id][beat++%patterns[id].length]
+      api.pattern=own ? move : patterns[id][beat++%patterns[id].length]
       // The Roc is spent after its dive, not after a gust.
       const spent=own || shell==='Dodge' && !(id===6 && api.pattern==='wave')
       lead=rush+(own ? signTime : 1100*haste)*give
@@ -191,8 +278,7 @@ export function encounter (game,sound,send) {
         const dx=px-at[0], dz=pz-at[2]
         api.face=api.aim=Math.atan2(dx,dz)
         api.radius=Math.max(2,Math.hypot(dx,dz))
-        const own=api.pattern===signs[id]
-        const [x,z]=own ? sign(pattern,px,pz,pos) : strikes ? within(px,pz,leash+2) : [at[0],at[2]]
+        const [x,z]=advice[pattern] ? sign(pattern,px,pz,pos) : strikes ? within(px,pz,leash+2) : [at[0],at[2]]
         api.spot=[x,pos[1],z]
         from=[at[0],at[2]]
         api.dive=0
@@ -212,14 +298,15 @@ export function encounter (game,sound,send) {
         const bx=px-at[0], bz=pz-at[2], r=Math.hypot(bx,bz)
         const off=Math.hypot(px-api.spot[0],pz-api.spot[2])
         const danger=pattern==='beam' ? Math.abs(bx*Math.cos(api.aim)-bz*Math.sin(api.aim))<1.45 :
-          pattern==='freeze' ? !api.patch || Math.hypot(px-api.patch[0],pz-api.patch[2])>patchSize :
+          pattern==='split' ? true : pattern==='coil' ? off<coilSize+.7 :
+          pattern==='flood' ? feet[1]<at[1]+.9 : pattern==='hurl' ? !sheltered(bx,bz) :
+          pattern==='freeze' || pattern==='lava' ? !api.patch || Math.hypot(px-api.patch[0],pz-api.patch[2])>patchSize :
           pattern==='wave' ? feet[1]<at[1]+.6 : pattern==='ring' ? Math.abs(r-api.radius)<1.6 :
           off<(pattern==='roots' ? 2.2 : 3.2) && (!aloft || Math.abs(feet[1]-at[1])<3.5)
         if (danger) game.mobs.hurtPlayer(now,id>=5?2:1,'guardian')
         sound(pattern==='slam' ? 'boom' : 'smack')
         if (pattern==='slam') game.impact?.(at,true)
-        const own=pattern===signs[id]
-        if (own || shell==='Dodge' && !(id===6 && pattern==='wave')) {
+        if (advice[pattern] || shell==='Dodge' && !(id===6 && pattern==='wave')) {
           exposed=now+1700*give
           sealed=exposed+900
           blows=0
@@ -243,23 +330,29 @@ export function encounter (game,sound,send) {
   }
   function attack (input,direction,obstacle) {
     if (!api.active || !(input.mine || input.ignite || input.build)) return false
-    if (input.ignite && api.warn && (api.pattern==='freeze' || api.roots.length)) {
-      counter(input,direction)
-      return true
+    const water=input.build && materials[input.material]?.name==='Water' && gear.count('Water')
+    if (api.warn) {
+      if (api.pattern==='split') return unmask(input.origin,direction)
+      if (api.pattern==='lava' ? water : input.ignite && (api.pattern==='freeze' || api.pattern==='cage' && api.roots.length)) {
+        // The first patch stays where it is, however often they try.
+        if (!api.patch) counter(input,direction)
+        return true
+      }
     }
     const [x,y,z]=api.p
     const dx=x+.5-input.origin[0],dy=y+1.6-input.origin[1],dz=z+.5-input.origin[2]
     const d=Math.hypot(dx,dy,dz)
     // Hovering is less exact than standing, so a tyrant can be hit from further off.
     if (d>(api.id>5 ? 6.5 : 5.1) || dx*direction[0]+dy*direction[1]+dz*direction[2]<d*.62 ||
-      (obstacle && Math.hypot(...obstacle.p.map((n,i)=>n+.5-input.origin[i]))<d-1.6)) return !!input.ignite // A flame that misses leaves the floor alone.
+      (obstacle && Math.hypot(...obstacle.p.map((n,i)=>n+.5-input.origin[i]))<d-1.6)) return !!input.ignite || !!water // What misses leaves the floor alone.
     return blow(api.shell==='Fire' ? input.ignite : api.shell==='Pickaxe' ? input.mine && gear.held==='pick' :
-      api.shell==='Water' && input.build && materials[input.material]?.name==='Water' && gear.count('Water'),
+      api.shell==='Water' && water,
     input.mine || input.finger,gear.held==='sword' ? 3 : gear.held ? 2 : 1,true)
   }
   // Fire breaks a shell of roots, water or ice a molten one and a drill or cannonball rock.
   function shot ({does,hot,hit},time) {
     now=time
+    if (api.warn && api.pattern==='split') return caught()
     const suits={Fire:hot || does==='fire' || does==='lava',Water:['water','frost','ice'].includes(does),Pickaxe:does==='drill' || does==='rock'}
     blow(!!suits[api.shell],true,Math.max(1,Math.min(3,hit-1)))
   }
@@ -289,7 +382,7 @@ export function encounter (game,sound,send) {
     send('hit',api.id*4+damage)
     // Two good hits, or three once it's worn out, and it covers up again. So
     // every stage gets its turn.
-    if (signs[api.id] && ++blows>=(api.pattern===signs[api.id] ? 3 : 2)) {
+    if (++blows>=(advice[api.pattern] ? 3 : 2)) {
       exposed=now
       sealed=now+3800
     }

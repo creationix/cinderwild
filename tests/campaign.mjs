@@ -84,15 +84,16 @@ function duel (id,start,speed) {
     let goal=away(boss,id>5 ? 4 : 3), y=start[1]
     if (f.active && f.warn) {
       const {pattern,spot,aim}=f
-      if (['cage','freeze','gale'].includes(pattern)) {
-        assert.ok(f.call,'the page calls out '+pattern)
+      if (f.call) {
         own.add(pattern+Math.floor(3*(guardians[id][4]-q.state.hp)/guardians[id][4]))
-        goal=f.patch && pattern==='freeze' ? [f.patch[0]+.5,f.patch[2]+.5] : pattern==='gale' ? away(spot,8) : [pos[0],pos[2]]
-        // Half a second to see what it is, then Fire at the way out or at the floor.
-        const to=f.safe ? [f.safe[0]-pos[0],0,f.safe[2]-pos[2]] : [.6,-.8,0], l=Math.hypot(...to) || 1
-        if (pattern!=='gale' && f.progress>.15 && !f.patch && f.roots.length!==1) {
-          if (pattern==='freeze' || f.roots.length>=16) f.attack({origin:[pos[0],pos[1]+1.6,pos[2]],ignite:true},to.map(n=>n/l))
-          else goal=[f.safe[0],f.safe[2]]
+        // Half a second to see what it is, then the way out it asks for.
+        const seen=f.progress>.15, melts=pattern==='freeze' || pattern==='lava'
+        goal=pattern==='gale' ? away(spot,8) : melts && f.patch ? [f.patch[0]+.5,f.patch[2]+.5] :
+          seen && f.safe && (pattern!=='cage' || f.roots.length<16) ? [f.safe[0]+.5,f.safe[2]+.5] : [pos[0],pos[2]]
+        const to=pattern==='split' ? [boss[0]+.5-pos[0],0,boss[2]+.5-pos[2]] : melts ? [.6,-.8,0] : [f.safe[0]-pos[0],0,f.safe[2]-pos[2]], l=Math.hypot(...to) || 1
+        if (seen && (pattern==='split' || melts && !f.patch || pattern==='cage' && f.roots.length>=16)) {
+          const lava=pattern==='lava'
+          f.attack({origin:[pos[0],pos[1]+1.6,pos[2]],mine:pattern==='split',ignite:!lava,build:lava,material:water},to.map(n=>n/l))
         }
       } else if (pattern==='slam') goal=away(spot,4.4)
       else if (pattern==='roots') goal=away(spot,3.2)
@@ -108,8 +109,16 @@ function duel (id,start,speed) {
       }
     }
     const dx=goal[0]-pos[0], dz=goal[1]-pos[2], d=Math.hypot(dx,dz), reach=speed*.1
-    const u=pos[0]+(d>reach ? dx/d*reach : dx)+(f.wind ? f.wind[0]*.1 : 0), v=pos[2]+(d>reach ? dz/d*reach : dz)+(f.wind ? f.wind[2]*.1 : 0)
-    if (!f.blocks(Math.floor(u),start[1],Math.floor(v))) { pos[0]=u; pos[2]=v }
+    // Round a rock, or up onto one that's a single block high.
+    for (const turn of [0,.6,-.6,1.2,-1.2,1.8,-1.8]) {
+      const c=Math.cos(turn), n=Math.sin(turn), a=d>reach ? reach/d : 1, wind=f.wind || [0,0,0]
+      const u=pos[0]+(dx*c-dz*n)*a+wind[0]*.1, v=pos[2]+(dz*c+dx*n)*a+wind[2]*.1, at=h=>f.blocks(Math.floor(u),start[1]+h,Math.floor(v))
+      if (at(1)) continue
+      if (at(0)) y=Math.max(y,start[1]+1)
+      pos[0]=u
+      pos[2]=v
+      break
+    }
     pos[1]=y
     step(pos,100)
     assert.ok(q.fight.active)
@@ -129,8 +138,8 @@ function duel (id,start,speed) {
   }
   // No guardian holds still.
   assert.ok(moved,'Guardian '+id+' never left its lair')
-  // Both later stages show the guardian's own move.
-  if ([0,3,6].includes(id)) assert.ok(own.size===2 && spent>20000,'Fight '+id+' stages '+[...own]+' in '+spent/1000)
+  // Both later stages show the guardian's own move. The Star Eater borrows five.
+  assert.ok((id===5 ? new Set([...own].map(o=>o.slice(0,-1))).size===5 : own.size>=2) && spent>20000,'Fight '+id+' stages '+[...own]+' in '+spent/1000)
   assert.ok(spent<120000,'Fight '+id+' took '+spent/1000+' seconds')
   if (process.env.PACE) console.log('fight',id,spent/1000+'s')
   return hurt
@@ -183,7 +192,7 @@ for (let id=6;id<9;id++) {
   assert.match(q.title,new RegExp('^. '+['Storm Roc','Cloud Serpent','Eclipse Wraith'][id-6]+' · \\d+m$'))
   assert.match(q.rows(0).find(r=>r[3]==='Hunt')[2],new RegExp('Fly up to X '+x+', Y 88, Z '+z+'\\.$'))
   q.accept('hit',id*4+3,map.tower(id-6))
-  assert.equal(q.state.hp,[60,52,60][id-6])
+  assert.equal(q.state.hp,60)
   assert.equal(duel(id,[x+.5,y,z+5],10),0,'Tyrant '+id+' hurt a careful flier')
   assert.equal(q.state.wins,id+1)
 }

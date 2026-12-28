@@ -92,4 +92,20 @@ const [easy,normal,hard] = [0,1,2].map(warning)
 assert.ok(Math.abs(normal-1100)<=20,'Normal warns for '+normal)
 assert.ok(Math.abs(easy-1100*1.35)<=20,'Easy warns for '+easy)
 assert.ok(Math.abs(hard-1100*.75)<=20,'Hard warns for '+hard)
+// Every guardian's own move is called out, and hits whoever ignores it once.
+const { guardians } = await import('../libs/quest-book.js')
+for (const [id,moves] of [['cage'],['flood'],['hurl'],['freeze'],['lava'],['cage','hurl','flood','freeze','lava'],['gale'],['coil'],['split']].entries()) {
+  const hits = {}, called = {}, stats = {hearts:5}
+  const fight = encounter({gear:{survival:true,level:1,notice:noop,count:() => 1},mobs:{stats,hurtPlayer:() => { hits[fight.pattern] = (hits[fight.pattern]||0)+1 }}},noop,noop)
+  const state = {wins:id,hp:Math.floor(guardians[id][4]/2)}, start = [.5,10,3.5]
+  let last
+  for (let t=0;t<60000 && moves.some(m => !hits[m]);t+=20) {
+    // The gale carries off a player who does nothing about it.
+    if (!fight.wind) last = [...start]
+    else for (const i of [0,2]) last[i] += fight.wind[i]*.02
+    fight.tick([0,10,0],state,last,t)
+    if (fight.call && fight.warn) called[fight.pattern] = fight.call
+  }
+  for (const move of moves) assert.ok(hits[move] && called[move],guardians[id][1]+' '+move+' hits, and says what to do')
+}
 console.log('Monster levels save, scale hits from monsters and guardians only, and stretch or trim every warning and opening')
