@@ -45,12 +45,11 @@ export function skyView (q,now,anchor,box,merchant) {
   const core=f.open ? teal : f.shell==='Water' ? 0x3b91ff : f.shell==='Fire' ? 0xff5723 : gold
   // Its eyes redden as it winds up, and stay red once it's badly hurt.
   const glare=(f.active && f.warn) || rage>.6 ? 0xff2626 : white
-  if (f.active && f.warn && f.spot && anchor(f.spot)) {
+  if (f.active && f.warn && f.spot && !['freeze','lava','flood','split'].includes(f.pattern) && anchor(f.spot)) {
     for(let i=0;i<36;i++) {
       const a=i*Math.PI/18
-      const r=f.pattern==='ring' ? f.radius : f.pattern==='wave' ? 11*(1-f.progress) : f.pattern==='roots' ? 2.2 : 3.2
+      const r=f.pattern==='ring' ? f.radius : f.pattern==='wave' ? 11*(1-f.progress) : f.pattern==='roots' ? 2.2 : f.pattern==='coil' ? 7.1 : 3.2
       let u=r*Math.cos(a), v=r*Math.sin(a)
-      if (f.pattern==='freeze') break
       if (f.pattern==='beam') {
         const d=Math.floor(i/2)-9
         const edge=i%2?1.45:-1.45
@@ -65,24 +64,41 @@ export function skyView (q,now,anchor,box,merchant) {
       box(r*Math.cos(a),.2,r*Math.sin(a),.42,-.3,.42,0xff2626,a)
     }
   }
-  // What each guardian's own move leaves about: roots, ice or a gale.
-  for (const [i,p] of (f.roots || []).entries()) if (anchor(p)) {
-    const h=2.6+.5*Math.sin(i*2.4), grown=Math.min(1,f.progress*8)
-    box(0,h*grown*.5,0,.8,h*grown,.8,i%2 ? 0x5a3018 : 0x784325,i)
-    box(.1*Math.sin(time*3+i),h*grown,0,.4,.8*grown,.4,0x3c9a4a,i)
+  // What a guardian's own move leaves about: roots, coral, boulders or cloud.
+  const own=f.active && f.warn ? f.pattern : '', grown=Math.min(1,(f.progress || 0)*8)
+  for (const [i,p] of (f.roots || []).entries()) if (anchor(own==='coil' ? [p[0],f.spot[1],p[2]] : p)) {
+    if (own==='flood') box(0,.5*grown,0,1,grown,1,i%2 ? 0xff7f6b : 0xffa58a)
+    else if (own==='hurl') {
+      // They drop out of the roof, and shake as they land.
+      box(0,1.5+9*(1-grown),0,1,3,1,i%3 ? 0x8b8378 : 0x7d756b)
+    } else if (own==='coil') for (let k=0;k<4;k++) box(0,(k-1)*1.9+.3*Math.sin(time*3+i+k),0,1.15*grown,1.7*grown,1.15*grown,(i+k)%2 ? white : 0xbcd4ff,i+k)
+    else {
+      const h=2.6+.5*Math.sin(i*2.4)
+      box(0,h*grown*.5,0,.8,h*grown,.8,i%2 ? 0x5a3018 : 0x784325,i)
+      box(.1*Math.sin(time*3+i),h*grown,0,.4,.8*grown,.4,0x3c9a4a,i)
+    }
   }
-  if (f.active && f.warn && f.pattern==='freeze' && anchor(f.spot)) {
-    const [a,b]=f.patch ? [f.patch[0]-f.spot[0],f.patch[2]-f.spot[2]] : [99,99]
+  // Or a floor of ice, lava or rising water, with the player's patch in it.
+  const floor={ freeze:[0x8beaff,0xceffff,white],lava:[0xff5c23,0xffa031,gold],flood:[0x2fc4d6,0x55dce6] }[own]
+  if (floor && anchor(f.spot)) {
+    const [a,b]=f.patch ? [f.patch[0]-f.spot[0],f.patch[2]-f.spot[2]] : [99,99], y=own==='flood' ? .1+.75*f.progress : .06
     for(let u=-8;u<=8;u+=2) for(let v=-8;v<=8;v+=2) {
       if (Math.hypot(u,v)>9 || Math.hypot(u-a,v-b)<2.4) continue
-      box(u,.06,v,1.9,-.08,1.9,(u+v)%4 ? 0x8beaff : 0xceffff)
-      // Spikes push up through it as the frost comes.
-      box(u+.5,f.progress*.5,v-.4,.24,f.progress,.24,white,u)
+      box(u,y+(own==='freeze' ? 0 : .05*Math.sin(time*3+u+v)),v,own==='freeze' ? 1.9 : 2,-.08,own==='freeze' ? 1.9 : 2,floor[(u+v)%4 ? 0 : 1])
+      // Spikes or flames push up through it as the time runs out.
+      if (floor[2]) box(u+.5,f.progress*.5,v-.4,.24,f.progress,.24,floor[2],u+(own==='lava' ? time*4 : 0))
     }
-    if (f.patch) for(let i=0;i<14;i++) box(a+1.9*Math.cos(i*Math.PI/7),.2,b+1.9*Math.sin(i*Math.PI/7),.3,-.3,.3,0xff8a2a,i)
+    if (f.patch) for(let i=0;i<14;i++) box(a+1.9*Math.cos(i*Math.PI/7),.2,b+1.9*Math.sin(i*Math.PI/7),.3,-.3,.3,own==='lava' ? teal : 0xff8a2a,i)
+  }
+  // Two posts of light mark the gap in the coils.
+  if (own==='coil' && anchor(f.spot,f.aim)) for (const sign of [-1,1]) for (let k=-1;k<3;k++) box(sign*2.2,k*2,6.2,.4,-1.5,.4,k%2 ? teal : gold,time*2)
+  // The Colossus lets fly in every direction at once.
+  if (own==='hurl' && f.progress>.86 && anchor(f.spot)) for(let i=0;i<24;i++) {
+    const r=(f.progress-.86)*75, a=i*Math.PI/12
+    box(r*Math.cos(a),1.4+.4*Math.sin(i*5),r*Math.sin(a),.6,.6,.6,0x6a635b,time*9+i)
   }
   if (f.wind && anchor(f.spot,f.aim)) {
-    for(let i=0;i<5;i++) box(.5*Math.sin(i*5+time*20),i*4,0,.14+.5*f.progress,-4,.14+.5*f.progress,f.progress>.72 ? white : gold,i)
+    for(let i=0;i<15;i++) box((i%3-1)*6+.5*Math.sin(i*5+time*20),Math.floor(i/3)*4,0,.14+.5*f.progress,-4,.14+.5*f.progress,f.progress>.72 ? white : gold,i)
     for(let i=0;i<26;i++) box(((i*7)%15)-7,((i*5)%9)-2,(time*14+i*3.7)%20-16,.07,-.07,1.8,white)
   }
   // The Leviathan sinks and the Wraith thins to nothing between attacks.
@@ -161,27 +177,35 @@ export function skyView (q,now,anchor,box,merchant) {
     return
   }
   if (id===8) {
-    // The Eclipse Wraith: a hooded cloak in tatters under a black sun.
-    for(let i=0;i<7;i++) {
-      const sway=.25*Math.sin(time*3+i*.7)
-      box(sway*i*.3,3.1+lift-i*.5,-.1*i,2.1-i*.24,.56,1.2-i*.1,i%2 ? dark : color)
+    // The Eclipse Wraith: a hooded cloak in tatters under a black sun. Its
+    // copies are perfect, but only the real one casts a shadow.
+    for (const p of [f.p,...(f.fakes || [])]) {
+      const split=own==='split'
+      anchor([p[0],p[1]+rise,p[2]],split ? Math.atan2(f.spot[0]-p[0],f.spot[2]-p[2]) : f.face||0)
+      if (split && p===f.p) {
+        for (let k=0;k<4;k++) box(0,-.6,0,6.4,.1,2.7,0x0b0812,k*Math.PI/4)
+      }
+      for(let i=0;i<7;i++) {
+        const sway=.25*Math.sin(time*3+i*.7)
+        box(sway*i*.3,3.1+lift-i*.5,-.1*i,2.1-i*.24,.56,1.2-i*.1,i%2 ? dark : color)
+      }
+      for(let i=0;i<5;i++) box((i-2)*.34,-.2+lift+.2*Math.sin(time*4+i),-.7,.18,.9,.14,i%2 ? color : dark)
+      box(0,3.6+lift,0,1.5,1.3,1.5,dark)
+      box(0,3.75+lift,.72,.9,.8,.1,0x0b0812)
+      for(const sign of [-1,1]) {
+        box(sign*.26,4.2+lift,.8,.26,-.16,.1,glare)
+        // Its arms reach for the player as it winds up.
+        const reach=f.warn ? f.progress : .15
+        box(sign*1.35,2.9+lift,.4+reach,.34,.34,1.3+reach*1.4,dark,sign*-.25)
+        for(let i=-1;i<=1;i++) box(sign*1.35+i*.16,2.95+lift,1.3+reach*2.2,.08,-.08,.5,white,sign*-.25)
+      }
+      box(0,2.6+lift,.64,.8,-.7,.2,core,time,.78)
+      for(let i=0;i<16;i++) {
+        const a=-time+i*Math.PI/8
+        box(2.7*Math.cos(a),3.2+lift+2.7*Math.sin(a),-.9,.34,-.34,.2,i%2 ? gold : 0x0b0812,a)
+      }
+      bar()
     }
-    for(let i=0;i<5;i++) box((i-2)*.34,-.2+lift+.2*Math.sin(time*4+i),-.7,.18,.9,.14,i%2 ? color : dark)
-    box(0,3.6+lift,0,1.5,1.3,1.5,dark)
-    box(0,3.75+lift,.72,.9,.8,.1,0x0b0812)
-    for(const sign of [-1,1]) {
-      box(sign*.26,4.2+lift,.8,.26,-.16,.1,glare)
-      // Its arms reach for the player as it winds up.
-      const reach=f.warn ? f.progress : .15
-      box(sign*1.35,2.9+lift,.4+reach,.34,.34,1.3+reach*1.4,dark,sign*-.25)
-      for(let i=-1;i<=1;i++) box(sign*1.35+i*.16,2.95+lift,1.3+reach*2.2,.08,-.08,.5,white,sign*-.25)
-    }
-    box(0,2.6+lift,.64,.8,-.7,.2,core,time,.78)
-    for(let i=0;i<16;i++) {
-      const a=-time+i*Math.PI/8
-      box(2.7*Math.cos(a),3.2+lift+2.7*Math.sin(a),-.9,.34,-.34,.2,i%2 ? gold : 0x0b0812,a)
-    }
-    bar()
     return
   }
   // Spent after a miss, it sags until it recovers.

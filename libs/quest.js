@@ -318,8 +318,8 @@ export function adventure (game,world,map,sound) {
     get state () { return state }, get title () { return title }, get target () { return target },
     bind (saved,save) {
       persist=save
-      // These three had less health before they fought in stages.
-      const full=saved && saved.hp==={ 0:24,3:36,6:44 }[saved.wins] && guardians[saved.wins][4]
+      // Most had less health before they fought in stages.
+      const full=saved && saved.hp===[24,28,32,36,40,60,44,52,60][saved.wins] && guardians[saved.wins][4]
       set(saved ? { ...saved,hp:full || saved.hp } : fresh(),true)
     },
     receive (value,passive=false) { if (JSON.stringify(state)!==JSON.stringify(value)) set(value,passive) },

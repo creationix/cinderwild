@@ -19,15 +19,15 @@ export const tasks = [
 ]
 export const guardians = [
   ['🌳','Ancient Treant','Use Fire on the roots, then strike the glowing heart. Get clear when it leaps.',0x58b45a,44],
-  ['🐙','Leviathan','Dodge the wave. Attack while the tentacles drop.',0x20bebe,28],
-  ['🗿','Stone Colossus','Strike with a pickaxe to break its rock armor.',0xa99f91,32],
+  ['🐙','Leviathan','Dodge the wave. Attack while the tentacles drop.',0x20bebe,48],
+  ['🗿','Stone Colossus','Strike with a pickaxe to break its rock armor.',0xa99f91,52],
   ['❄','Frost Giant','Use Fire to melt the shell. Sidestep the ice beam.',0x8beaff,60],
-  ['🌋','Magma King','Use a water bucket to cool it. Dodge the lava ring.',0xff5c23,40],
+  ['🌋','Magma King','Use a water bucket to cool it. Dodge the lava ring.',0xff5c23,56],
   ['☄','Star Eater','Break each new shell with Fire, pickaxe or water.',0xae6aff,60],
   // The sky tyrants arrive once the sky is restored. They hover far above
   // the build limit, so only a flying player can reach them.
   ['🦅','Storm Roc','Fly above its gust and get clear of its dive. Strike while it recovers.',0xffc93c,60],
-  ['🐉','Cloud Serpent','Use Fire to burn off its mist. Sidestep the lightning.',0x3b7bdc,52],
+  ['🐉','Cloud Serpent','Use Fire to burn off its mist. Sidestep the lightning.',0x3b7bdc,60],
   ['🌑','Eclipse Wraith','Throw water to break its shadow. Stay off the dark ring.',0x7d5cff,60]
 ]
 export const badges = {
