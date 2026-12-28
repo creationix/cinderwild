@@ -128,8 +128,8 @@ export function touchControls (canvas, playground, scene) {
     if (held.has(el)) return
     if (el===sneak && !flying) lock(!locked)
     // In flight the Rise button is a slider: how far the finger has moved from
-    // where it landed, up to rise and down to lower.
-    held.set(el,{id:e.pointerId,x:e.clientX,y:e.clientY,size:el.offsetWidth || 64,fast:false,lift:0,travel:el.offsetHeight*.36})
+    // where it landed, up to rise and down to lower. Its travel is the top arrow's height.
+    held.set(el,{id:e.pointerId,x:e.clientX,y:e.clientY,size:el.offsetWidth || 64,fast:false,lift:0,travel:el.firstElementChild?.offsetHeight || 0})
     el.classList.add('held')
     if (el===jump) {
       toggle=e.timeStamp-lastJump<=300 && scene.blast.gear.flight
@@ -181,9 +181,6 @@ export function touchControls (canvas, playground, scene) {
   get('touch-pause').onclick=()=>{
     playground.pause()
   }
-  // A finger held on a control climbs or swims. Without this, Android's
-  // long-press menu opens half a second in and ends the press.
-  for (const button of [jump,sneak]) button.addEventListener('contextmenu',e=>e.preventDefault())
   const input={}
   read.clear=clear
   return read
@@ -196,7 +193,7 @@ export function touchControls (canvas, playground, scene) {
       lock(false)
       // In flight one slider on the right rises and lowers; the left thumb stays on the move stick.
       body.classList.toggle('flight',flight)
-      jump.textContent=flight?'Rise':'Jump'
+      jump.innerHTML=flight?'<b>▲</b><b>▼</b>':'Jump'
       jump.setAttribute('aria-label',flight?'Slide up to rise, down to lower':'Jump')
       sneak.textContent=flight?'Lower':'Sneak'
     }
