@@ -298,6 +298,8 @@ export function encounter (game,sound,send) {
         const bx=px-at[0], bz=pz-at[2], r=Math.hypot(bx,bz)
         const off=Math.hypot(px-api.spot[0],pz-api.spot[2])
         const danger=pattern==='beam' ? Math.abs(bx*Math.cos(api.aim)-bz*Math.sin(api.aim))<1.45 :
+          // The lightning catches anybody the wind has carried that far, or past it.
+          pattern==='gale' ? (px-api.spot[0])*Math.sin(api.aim)+(pz-api.spot[2])*Math.cos(api.aim)>-3.2 :
           pattern==='split' ? true : pattern==='coil' ? off<coilSize+.7 :
           pattern==='flood' ? feet[1]<at[1]+.9 : pattern==='hurl' ? !sheltered(bx,bz) :
           pattern==='freeze' || pattern==='lava' ? !api.patch || Math.hypot(px-api.patch[0],pz-api.patch[2])>patchSize :

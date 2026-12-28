@@ -98,7 +98,7 @@ export function skyView (q,now,anchor,box,merchant) {
     box(r*Math.cos(a),1.4+.4*Math.sin(i*5),r*Math.sin(a),.6,.6,.6,0x6a635b,time*9+i)
   }
   if (f.wind && anchor(f.spot,f.aim)) {
-    for(let i=0;i<5;i++) box(.5*Math.sin(i*5+time*20),i*4,0,.14+.5*f.progress,-4,.14+.5*f.progress,f.progress>.72 ? white : gold,i)
+    for(let i=0;i<15;i++) box((i%3-1)*6+.5*Math.sin(i*5+time*20),Math.floor(i/3)*4,0,.14+.5*f.progress,-4,.14+.5*f.progress,f.progress>.72 ? white : gold,i)
     for(let i=0;i<26;i++) box(((i*7)%15)-7,((i*5)%9)-2,(time*14+i*3.7)%20-16,.07,-.07,1.8,white)
   }
   // The Leviathan sinks and the Wraith thins to nothing between attacks.
