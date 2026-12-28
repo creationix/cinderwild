@@ -18,7 +18,16 @@ float dab (highp vec3 p) {
 // anything with a picture on it keeps that.
 export const paint = `${noise}
 // Broad washes with short strokes over them.
+#ifdef LEAN
+// A slow television draws too few pixels to show the strokes, so one read of
+// the noise does for all of them. Wood and straw keep their grain.
+float wash (highp vec3 w) { return .1+.8*dab(w*1.7+7.); }
+float grain (highp vec3 p) { return dab(p); }
+#define dab(p) a
+#else
 float wash (highp vec3 w) { return dab(w*.23)*.45+dab(w*.9+7.)*.33+smoothstep(.35,.65,dab(w*3.7+19.))*.22; }
+#define grain dab
+#endif
 float line (float at, float wide) { return smoothstep(wide,wide*.35,abs(at)); }
 vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   int layer = int(uv.z+.5);
@@ -77,7 +86,7 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
     return mix(low,high,tuft*.65+a*.35)*(.85+.25*max(0.,n.y));
   }
   if (layer==6 || layer==44 || layer==8) {
-    float bark = dab(vec3(w.x*11.,w.y*.9,w.z*11.));
+    float bark = grain(vec3(w.x*11.,w.y*.9,w.z*11.));
     vec3 c = layer==8 ? vec3(.80,.58,.38) : layer==44 ? vec3(.44,.30,.27) : vec3(.46,.29,.26);
     return c*(.74+.34*bark+.12*a);
   }
@@ -88,8 +97,8 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
   if (layer==5 || layer==45) {
     float row = uv.y*3., board = floor(row), end = uv.x+.37*board;
     float tone = fract(sin(board*12.9+floor(end)*78.2+floor(dot(w,abs(n)))*3.1)*437.5);
-    float grain = dab(vec3(uv.x*2.+board*9.,uv.y*22.,board));
-    vec3 c = layer==5 ? mix(vec3(.60,.37,.24),vec3(.86,.61,.37),tone*.55+grain*.45) : mix(vec3(.62,.28,.30),vec3(.88,.54,.48),tone*.5+grain*.5);
+    float vein = grain(vec3(uv.x*2.+board*9.,uv.y*22.,board));
+    vec3 c = layer==5 ? mix(vec3(.60,.37,.24),vec3(.86,.61,.37),tone*.55+vein*.45) : mix(vec3(.62,.28,.30),vec3(.88,.54,.48),tone*.5+vein*.5);
     return c*(1.-.5*max(line(fract(row+.5)-.5,.055),line(fract(end+.5)-.5,.02)));
   }
   if (layer==26 || (layer>=40 && layer<=43)) {
@@ -104,7 +113,7 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
     float side = abs(n.x)>abs(n.z) ? w.z : w.x, up = (abs(n.y)>.9 ? w.x+w.z-side : w.y)*(layer==91 ? 1.1 : 2.6);
     float row = floor(up), at = up-row;
     if (layer==91) {
-      float straw = dab(vec3(side*17.,up*1.3,row))*.6+dab(vec3(side*6.,up*.7,4.))*.4;
+      float straw = grain(vec3(side*17.,up*1.3,row))*.6+dab(vec3(side*6.,up*.7,4.))*.4;
       return mix(vec3(.52,.35,.17),vec3(.95,.76,.39),straw*.8+.2*a)*(.62+.38*smoothstep(0.,.3,at+.25*straw));
     }
     float x = side*2.2+.5*mod(row,2.), tone = fract(sin(row*41.3+floor(x)*17.7)*437.5), across = fract(x)-.5;
@@ -118,7 +127,8 @@ vec3 painted (vec3 tile, highp vec3 uv, highp vec3 w, vec3 n) {
     return mean*(.76+.48*a);
   }
   return tile;
-}`
+}
+#undef dab`
 
 // The noise `dab` reads stays on a texture unit of its own.
 const speckUnit = 3

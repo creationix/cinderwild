@@ -56,6 +56,18 @@ for (let i=0;i<4;i++) nextGraphics()
 const run = (ms,seconds) => { const pace = makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
 assert.equal(run(20,60),0)
 assert.ok(run(22,12)>=1)
+// A television with a small chip starts on far fewer pixels and keeps them. A
+// fast one draws them all.
+for (const [name,lean,sharp] of [['Mali-G31',true,.4],['Mali-G52',true,.4],['NVIDIA Tegra',false,1]]) {
+  const contains = document.body.classList.contains
+  document.body.classList.contains = () => true
+  const tv = await import('../libs/graphics.js?'+name)
+  tv.rate({ getExtension:() => ({}),getParameter:() => name })
+  const { level } = tv.graphics()
+  assert.deepEqual([level,tv.graphics().lean,tv.graphics().sharp],['classic',lean,sharp])
+  if (lean) { tv.stepDown(60); tv.stepDown(60); assert.equal(tv.graphics().sharp,sharp) }
+  document.body.classList.contains = contains
+}
 // A phone draws sharper than its page counts, and gives that up first.
 const phone = () => +density(450,800,3).toFixed(2)
 assert.equal(phone(),1)

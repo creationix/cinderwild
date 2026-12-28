@@ -39,7 +39,9 @@ export function graphics () {
   const requested = new URLSearchParams(location.search).get('graphics')
   const level = chosen(requested,saved,{
     tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
-  return current = { level, automatic:!levels[requested] && !levels[saved], ...levels[level] }
+  // The chips in most televisions draw far fewer pixels, and simpler ground.
+  const lean = document.body.classList.contains('tv') && small.test(gpu)
+  return current = { level, automatic:!levels[requested] && !levels[saved], lean, sharp:lean ? .4 : 1, ...levels[level] }
 }
 
 // Phones pack two or three real pixels into each one a page counts. Above
@@ -57,7 +59,7 @@ export function nextGraphics () {
   const { level,automatic } = graphics()
   const next = automatic ? order[0] : order[order.indexOf(level)+1]
   before = undefined
-  current.sharp = 1
+  current.sharp = current.lean ? .4 : 1
   current.plain = false
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
   const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
@@ -90,7 +92,7 @@ export function makePace (slow = 24) {
 // Below Classic there are only fewer pixels to draw, whoever chose it. If that
 // doesn't make frames any quicker, pixels weren't the trouble: put them back.
 export function stepDown (ms) {
-  const { level,automatic,dense } = graphics(), next = order[order.indexOf(level)-1]
+  const { level,automatic,dense,lean } = graphics(), next = order[order.indexOf(level)-1]
   if (dense>1) {
     current.plain = true
     globalThis.dispatchEvent?.(new Event('resize'))
@@ -100,6 +102,7 @@ export function stepDown (ms) {
     if (automatic) Object.assign(current,{ level:next },levels[next])
     return
   }
+  if (lean) return
   // Far fewer are only for a device that is still very slow.
   if (before===0 || before && ms<before*.93 && ms<=24) return
   current.sharp = !before ? .8 : ms<before*.93 ? .6 : 1

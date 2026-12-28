@@ -212,12 +212,18 @@ const frag = `#version 300 es
     // Turn the light around outside edges, as if they were worn round. It fades
     // before the edge gets thinner than a pixel.
     highp float away = length(position);
+#ifdef LEAN
+    const vec4 turn = vec4(0.);
+#else
     vec4 turn = max(vec4(0.),1.-rim/.2)*(1.-smoothstep(18.,42.,away));
+#endif
     vec3 bent = normal;
+#ifndef LEAN
     if (turn!=vec4(0.)) {
       vec3 flank = abs(normal);
       bent = normalize(normal+flank.zxy*(turn.y-turn.x)+flank.yzx*(turn.w-turn.z));
     }
+#endif
     float hemi = bent.y * 0.5 + 0.5;
     vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
     float light1 = max(dot(bent, normalize(light1Pos - position)), 0.0) * 0.32;
@@ -286,8 +292,9 @@ const img = loadImage('../imgs/minecraft-block-textures.webp')
 
 export default async function makeWorld (gl, seed, open = false) {
   const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
-  const source = shadows ? frag.replace('#version 300 es','#version 300 es\n#define SHADOWS') : frag
-  const define = word => styled(source).replace('#version 300 es','#version 300 es\n#define '+word)
+  const having = (text,word) => text.replace('#version 300 es','#version 300 es\n#define '+word)
+  const lit = shadows ? having(frag,'SHADOWS') : frag, source = graphics().lean ? having(lit,'LEAN') : lit
+  const define = word => having(styled(source),word)
   const { program, attributes, uniforms } = createProgram(gl, vert, styled(source))
   const glass = createProgram(gl, vert, define('PANES'))
   const worn = soft && createProgram(gl,roundVert,define('ROUND'))
