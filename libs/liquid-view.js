@@ -141,6 +141,30 @@ void main() {
     color = vec4(air(vec3(.80,.93,1.)*tint+ember*.4,way,way.y+eye.y),.75);
     return;
   }
+#ifdef LEAN
+  // A television's water is the sky's color by angle with the sun laid
+  // across it and a pale line at the shore. Its lava glows without a crust.
+  {
+  bool lava = kind < 0., stream = kind > 3.5;
+  bool lit = kind > 2.5 && !stream, rain = kind > 1.2 && kind < 1.8;
+  vec3 look = normalize(way), r = reflect(look,vec3(0.,1.,0.));
+  float mirror = lava ? 0. : .10+.72*pow(1.-abs(look.y),3.);
+  vec3 c = lava ? mix(vec3(.93,.17,.02),vec3(1.,.66,.14),clamp((-kind-1.)/.75,0.,1.)) : mix(vec3(.04,.45,.85)*tint, mist(r), mirror);
+  if (!lava && !rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
+  vec2 at = fract(uv)+.03125;
+  float near = (shore&1)!=0 ? (at.y>.5 ? 1.-at.y : 1.) : 1.;
+  if ((shore&2)!=0) near = min(near,at.y);
+  if ((shore&4)!=0) near = min(near,at.x>.5 ? 1.-at.x : 1.);
+  if ((shore&8)!=0) near = min(near,at.x);
+  if (near<.10 && !lit) c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62);
+  if (lit) c = mix(c, vec3(.35,.66,.90), glow);
+  c = mix(c, vec3(.80,.93,1.)*tint, clamp(swell*1.5,0.,.55));
+  float clear = lava ? 1. : rain ? (kind < 1.5 ? .45*smoothstep(-.1,.1,deep) : .61*smoothstep(.02,.13,deep)) : lit ? mix(.68,.86,glow) : .68+.24*mirror;
+  if (clear < .01) discard;
+  color = vec4(air(c*(lava ? 1. : shade),way,way.y+eye.y), clear);
+  return;
+  }
+#endif
   bool lava = kind < 0.;
   // 4 to 7 is a stream running along +X, -X, +Z or -Z.
   bool stream = kind > 3.5;
