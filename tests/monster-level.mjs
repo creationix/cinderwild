@@ -108,14 +108,26 @@ for (const [id,moves] of [['cage'],['flood'],['hurl'],['freeze'],['lava'],['cage
   const hits = {}, called = {}, stats = {hearts:5}
   const fight = encounter({gear:{survival:true,level:1,notice:noop,count:() => 1},mobs:{stats,hurtPlayer:() => { hits[fight.pattern] = (hits[fight.pattern]||0)+1 }}},noop,noop)
   const state = {wins:id,hp:Math.floor(guardians[id][4]/2)}, start = [.5,10,3.5]
-  let last
-  for (let t=0;t<60000 && moves.some(m => !hits[m]);t+=20) {
+  let last, crust
+  for (let t=0;t<60000 && (moves.some(m => !hits[m]) || id===4 && !crust);t+=20) {
     // The gale carries off a player who does nothing about it.
-    if (!fight.wind) last = [...start]
+    if (!fight.wind) last = id===4 && last?.[0]>5 ? last : [...start]
     else for (const i of [0,2]) last[i] += fight.wind[i]*.02
     fight.tick([0,10,0],state,last,t)
     if (fight.call && fight.warn) called[fight.pattern] = fight.call
+    // The burning floor covers the pools, and holds whoever stands over one.
+    if (id===4 && fight.pattern==='lava') last = [5.5,10,5.5]
+    if (id===4 && last[0]>5) {
+      assert.ok(fight.pattern!=='lava' || !fight.warn || fight.blocks(5,9,5),'a crust covers the pools')
+      if (fight.pattern!=='lava') {
+        assert.ok(fight.blocks(5,9,5),'and stays under the player')
+        fight.tick([0,10,0],state,last = [...start],t+1)
+        assert.ok(!fight.blocks(5,9,5),'until they step off')
+        crust = true
+      }
+    }
   }
+  if (id===4) assert.ok(crust)
   for (const move of moves) assert.ok(hits[move] && called[move],guardians[id][1]+' '+move+' hits, and says what to do')
 }
 console.log('Monster levels save, scale hits from monsters and guardians only, and stretch or trim every warning and opening')

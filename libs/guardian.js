@@ -43,8 +43,14 @@ export function encounter (game,sound,send) {
     api.fakes=[]
     api.patch=api.wind=api.safe=api.call=null
   }
+  // Whether this is over one of the Magma King's own pools, or at its edge.
+  function pool (x,z) {
+    const a=Math.abs(x-api.home[0]), b=Math.abs(z-api.home[2]), r=Math.hypot(a,b)
+    return r>2.5 && r<8 && Math.min(a,b)>1
+  }
   // Roots stand in the way of the one player they grew around.
   function blocks (x,y,z) {
+    if (api.crust && y===api.home[1]-1 && feet[1]>=api.home[1]-.1 && pool(x,z)) return true
     return api.roots.some(r=>r[0]===x && r[2]===z && y>=r[1] && y<r[1]+r[3])
   }
   function advise (step) {
@@ -122,8 +128,7 @@ export function encounter (game,sound,send) {
       const reach=Math.min(2.5,v<0 ? (y-at[1])*flat/-v : 2.5)
       api.patch=[x-.5+u/flat*reach,at[1],z-.5+w/flat*reach]
       // Never over the Magma King's own pools.
-      const a=Math.abs(api.patch[0]-api.home[0]), b=Math.abs(api.patch[2]-api.home[2]), r=Math.hypot(a,b)
-      if (api.id===4 && r>2.5 && r<8 && Math.min(a,b)>1) api.patch=[x-.5,at[1],z-.5]
+      if (api.id===4 && pool(api.patch[0],api.patch[2])) api.patch=[x-.5,at[1],z-.5]
     }
     sound(api.pattern==='lava' ? 'pour' : 'fire')
     advise(1)
@@ -201,6 +206,9 @@ export function encounter (game,sound,send) {
       return d>r ? [pos[0]+dx*r/d,pos[2]+dz*r/d] : [x,z]
     }
     const px=feet[0]-.5, pz=feet[2]-.5
+    // The burning floor hides those pools, so a crust covers them until it's
+    // over and the player has stepped off.
+    api.crust=id===4 && (api.pattern==='lava' || api.crust && pool(px,pz))
     if (!gear.survival || Math.hypot(px-pos[0],pz-pos[2])>(aloft ? 26 : 14) || Math.abs(feet[1]-pos[1]-1)>(aloft ? 6 : 5)) {
       // A fall from the arena is a way out: nothing can be dodged from down there.
       // At rest it paces its lair, or circles its roost.
