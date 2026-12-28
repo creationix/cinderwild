@@ -36,12 +36,14 @@ export function graphics () {
   if (current) return current
   let saved
   try { saved = localStorage.getItem(key) } catch {}
-  const requested = new URLSearchParams(location.search).get('graphics')
-  const level = chosen(requested,saved,{
+  const params = new URLSearchParams(location.search), requested = params.get('graphics')
+  // `?lean` shows what a slow television sees, on any device.
+  const shown = params.has('lean')
+  const level = shown ? levels[requested] ? requested : 'classic' : chosen(requested,saved,{
     tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
   // The chips in most televisions draw simpler ground. If 1080p is still too
   // many pixels for one, it draws 720p for the visit, and no fewer.
-  const lean = document.body.classList.contains('tv') && small.test(gpu)
+  const lean = shown || document.body.classList.contains('tv') && small.test(gpu)
   return current = { level, automatic:!levels[requested] && !levels[saved], lean, sharp:1, ...levels[level] }
 }
 

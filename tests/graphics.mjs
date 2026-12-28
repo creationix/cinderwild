@@ -73,6 +73,16 @@ for (const [name,lean] of [['Mali-G31',true],['Mali-G52',true],['NVIDIA Tegra',f
   }
   document.body.classList.contains = contains
 }
+// `?lean` shows a slow television's picture on any device, with any graphics level asked for.
+globalThis.location = { search:'?lean&graphics=cinematic', pathname:'/fly/' }
+const shown = await import('../libs/graphics.js?lean')
+shown.rate({ getExtension:() => ({}),getParameter:() => 'Apple GPU' })
+assert.deepEqual([shown.graphics().lean,shown.graphics().level,shown.graphics().sharp],[true,'cinematic',1])
+globalThis.location = { search:'?lean', pathname:'/fly/' }
+const plain = await import('../libs/graphics.js?lean-classic')
+plain.rate({ getExtension:() => ({}),getParameter:() => 'Apple GPU' })
+assert.deepEqual([plain.graphics().lean,plain.graphics().level],[true,'classic'])
+globalThis.location = { search:'', pathname:'/fly/' }
 // A phone draws sharper than its page counts, and gives that up first.
 const phone = () => +density(450,800,3).toFixed(2)
 assert.equal(phone(),1)

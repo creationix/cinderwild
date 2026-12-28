@@ -1,6 +1,7 @@
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import { createProgram } from './gl.js'
 import { pushScale } from './round.js'
+import { graphics } from './graphics.js'
 
 const vertex = `#version 300 es
 in vec4 data;
@@ -28,7 +29,8 @@ uniform vec3 offset;
 void main() { gl_Position = vp*vec4(spot/256.+push.xyz*${pushScale}+offset,1.); }`
 
 export function makeShadows (gl) {
-  if (document.body.classList.contains('tv')) return
+  // A slow television's chip has no time for a shadow map.
+  if (graphics().lean) return
   const setting = new URLSearchParams(location.search).get('shadows')
   const xr = location.pathname.startsWith('/xr/')
   const low = navigator.hardwareConcurrency<=4 || navigator.deviceMemory<=4

@@ -61,7 +61,8 @@ and if two slow stretches in a row say that is too many pixels it draws 720p
 for the visit, and never fewer. Measure it with the bench app: a WebView with
 debugging on and `CraftTV` in its user agent, so the game takes its television
 path, opened at a live branch. On any device, `?stats` shows the page's frame
-rate and intervals, the game's own share of a frame, and the canvas size.
+rate and intervals, the game's own share of a frame, and the canvas size, and
+`?lean` shows the picture a slow television gets.
 
 `libs/pose.js` works out lean, bank, scarf and lingering embers from where a
 player was a moment ago, so friends and spectators see them with nothing extra
