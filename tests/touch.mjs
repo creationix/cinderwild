@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { pushStick, onMoveStick, slideBoost } from '../fly/touch.js'
+import { pushStick, onMoveStick, slideBoost, liftOf } from '../fly/touch.js'
 
 const bounds={left:40,top:110,width:100,height:100}
 for (const [x,y,expected] of [[90,160,true],[90,85,true],[157,190,true],[180,160,false],[15,85,false]]) {
@@ -34,7 +34,14 @@ for (const [x,y,fast] of [[500,400,false],[500,360,false],[500,350,true],[500,36
   slideBoost(press,x,y)
   assert.equal(press.fast,fast,'at '+x+','+y)
 }
-console.log('Floating sticks, independent dead zones, drift, sprint thresholds and the button slide passed')
+// In flight the Rise slider is analog from where the finger landed: a small
+// wobble stays level, a slide rises or lowers in proportion, and the ends boost.
+const slider={y:400,travel:100,fast:false}
+for (const [y,lift,fast] of [[400,0,false],[394,0,false],[350,.5,false],[300,1,true],[500,-1,true],[470,-.7,false]]) {
+  assert.equal(liftOf(slider,y),lift,'at '+y)
+  assert.equal(slider.fast,fast,'at '+y)
+}
+console.log('Floating sticks, independent dead zones, drift, sprint thresholds, the button slide and the flight slider passed')
 
 // A hold can wobble within a block. Crossing a face or lifting cancels
 // the job, even on the frame it would otherwise have completed.

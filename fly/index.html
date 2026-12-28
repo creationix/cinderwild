@@ -547,6 +547,18 @@
       position:relative; right:clamp(28px,5vw,76px); bottom:clamp(68px,10vmin,102px);
       width:clamp(64px,11vmin,96px);
     }
+    /* In flight, Rise is a slider the right thumb finds without looking, and Lower has gone. */
+    .flight #touch-sneak { display:none }
+    .flight #touch-controls #touch-jump, .flight #touch-controls #touch-jump.held {
+      width:clamp(52px,8vmin,68px); height:clamp(170px,40vmin,320px); aspect-ratio:auto; font-size:0; touch-action:none;
+      border-radius:999px; background:linear-gradient(#bfffdcdd,#112233aa 42%,#112233aa 58%,#8fd0ffdd);
+    }
+    .flight #touch-controls #touch-jump::before {
+      content:''; position:absolute; left:50%; top:calc(50% - var(--lift,0)*36%); width:calc(100% - 8px); aspect-ratio:1;
+      border-radius:50%; background:#bfffdc; border:2px solid #fff; transform:translate(-50%,-50%); transition:top .05s;
+    }
+    .flight #touch-controls #touch-jump.held::before { background:#f1fff7 }
+    .flight #touch-controls #touch-jump.held.fast { background:#ffcd62dd; border-color:#ffdb67 }
     #touch-controls button.held, #touch-sneak[aria-pressed=true] { color:#112233; background:#bfffdcdd }
     #touch-controls button.held.fast { background:#ffcd62dd; border-color:#ffdb67; box-shadow:0 0 0 5px #ffc83f55 }
     #touch-controls #touch-pause { position:absolute; top:max(10px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); border-radius:10px; width:46px; height:42px; font-size:22px }

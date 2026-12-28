@@ -24,6 +24,16 @@ export function slideBoost (press, x, y) {
   press.fast = reach >= (press.fast ? .45 : .6)
 }
 
+// In flight the Rise slider is analog: the finger's travel from where it
+// landed, as lift from -1 to 1. A small dead zone keeps a tap at level, and
+// the very ends boost.
+export function liftOf (press, y) {
+  const lift = Math.max(-1,Math.min(1,(press.y-y)/press.travel))
+  press.lift = Math.abs(lift)<.08 ? 0 : lift
+  press.fast = Math.abs(press.lift)>.95
+  return press.lift
+}
+
 // Include the dashed sprint ring. Claim this pointer before tap/hold detection.
 export function onMoveStick ({left,top,width,height},{clientX,clientY}) {
   return Math.hypot(clientX-left-width/2, clientY-top-height/2) <= width*.76
@@ -60,6 +70,7 @@ export function touchControls (canvas, playground, scene) {
     stop(move)
     stop(aim)
     for (const button of held.keys()) button.classList.remove('held','fast')
+    jump.style.removeProperty('--lift')
     held.clear()
     lock(false)
     lastJump = -Infinity
@@ -116,7 +127,9 @@ export function touchControls (canvas, playground, scene) {
     }
     if (held.has(el)) return
     if (el===sneak && !flying) lock(!locked)
-    held.set(el,{id:e.pointerId,x:e.clientX,y:e.clientY,size:el.offsetWidth || 64,fast:false})
+    // In flight the Rise button is a slider: how far the finger has moved from
+    // where it landed, up to rise and down to lower.
+    held.set(el,{id:e.pointerId,x:e.clientX,y:e.clientY,size:el.offsetWidth || 64,fast:false,lift:0,travel:el.offsetHeight*.36})
     el.classList.add('held')
     if (el===jump) {
       toggle=e.timeStamp-lastJump<=300 && scene.blast.gear.flight
@@ -140,7 +153,8 @@ export function touchControls (canvas, playground, scene) {
       start(finger.clientX<innerWidth/2 ? move : aim,finger)
     }
     for (const [button,press] of held) if (press.id===e.pointerId) {
-      slideBoost(press,e.clientX,e.clientY)
+      if (button===jump && flying) button.style.setProperty('--lift',liftOf(press,e.clientY))
+      else slideBoost(press,e.clientX,e.clientY)
       button.classList.toggle('fast',press.fast && !!flying)
     }
     if (move.id===e.pointerId) moveStick(move,e)
@@ -157,6 +171,7 @@ export function touchControls (canvas, playground, scene) {
     for (const [button,press] of held) if (press.id===e.pointerId) {
       held.delete(button)
       button.classList.remove('held','fast')
+      button.style.removeProperty('--lift')
     }
   }
   for (const event of ['pointerup','pointercancel','lostpointercapture']) window.addEventListener(event,end)
@@ -166,6 +181,9 @@ export function touchControls (canvas, playground, scene) {
   get('touch-pause').onclick=()=>{
     playground.pause()
   }
+  // A finger held on a control climbs or swims. Without this, Android's
+  // long-press menu opens half a second in and ends the press.
+  for (const button of [jump,sneak]) button.addEventListener('contextmenu',e=>e.preventDefault())
   const input={}
   read.clear=clear
   return read
@@ -176,7 +194,10 @@ export function touchControls (canvas, playground, scene) {
     if (flight!==flying) {
       flying=flight
       lock(false)
+      // In flight one slider on the right rises and lowers; the left thumb stays on the move stick.
+      body.classList.toggle('flight',flight)
       jump.textContent=flight?'Rise':'Jump'
+      jump.setAttribute('aria-label',flight?'Slide up to rise, down to lower':'Jump')
       sneak.textContent=flight?'Lower':'Sneak'
     }
     Object.assign(input,pad)
@@ -186,7 +207,7 @@ export function touchControls (canvas, playground, scene) {
     input.fast=(move.fast && !locked) || (flight && [...held.values()].some(press=>press.fast))
     input.lookX=aim.x*Math.abs(aim.x)
     input.lookY=aim.y*Math.abs(aim.y)
-    input.lift=Number(held.has(jump))-Number(flight && held.has(sneak))
+    input.lift=flying ? held.get(jump)?.lift || 0 : Number(held.has(jump))
     input.sneak=!flight && (locked || move.slow)
     const finger = tap || touches.values().next().value
     if (finger && !tap && now-finger.start>=holdTime) finger.holding=true
