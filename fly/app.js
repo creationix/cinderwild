@@ -272,7 +272,17 @@ makeScene(gl).then(scene => {
   const Q = quat.create()
 
   window.requestAnimationFrame(render)
+  // One bad frame must not end the game, or the page only freezes. The error
+  // still reaches the console and the play log, and the next frame goes on.
   function render() {
+    try { frame() }
+    catch (error) {
+      console.error(error)
+      dispatchEvent(new ErrorEvent('error',{error,message:error.message}))
+    }
+    window.requestAnimationFrame(render)
+  }
+  function frame() {
     const now = performance.now()
     const elapsed = now - time
     const delta = Math.min(100, elapsed)
@@ -284,7 +294,6 @@ makeScene(gl).then(scene => {
       if (playground.dialogue.open) playground.dialogue.draw(gl,scene,player.eye,width,height)
       gamepad.display(flying)
       touch.clear()
-      window.requestAnimationFrame(render)
       return
     }
     // The world waits while the player is in another app or tab.
@@ -383,7 +392,5 @@ makeScene(gl).then(scene => {
     }
     scene.draw(V, { avatar, light1Pos: player.eye, light2Pos: [position[0] + 40, 100, position[2] + 30], eyePos: position, screen: true, hideHud: photo, wake: playground.wakes() })
     updateWhenIdle()
-
-    window.requestAnimationFrame(render)
   }
 })
