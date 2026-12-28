@@ -49,8 +49,8 @@ of Tim's games: you can remove them at app.revision.studio. Cinderwild only asks
 Revision which of your friends play Cinderwild too, to show them your games.
 
 When you play together, the other players see your player's name, look,
-position and what you do. Use a nickname. Anyone with a game's code can join
-or watch it.
+position, what you do and when, so you move smoothly on their screens. Use a
+nickname. Anyone with a game's code can join or watch it.
 
 ## Changes
 

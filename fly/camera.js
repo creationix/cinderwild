@@ -1,7 +1,8 @@
 // Sweep a padded boom from the player's eyes to a centered chase view.
 // Move in immediately on collision and ease back out after clearing a wall.
-export function followCamera (solid) {
-  let distance = 0
+// A watcher's `calm` camera eases in too, and waits before it goes back out.
+export function followCamera (solid, calm) {
+  let distance = 0, wait = 0
   const position = new Float64Array(3)
   const target = new Float64Array(3)
   let tracking = false
@@ -36,7 +37,10 @@ export function followCamera (solid) {
       }
       clear = t
     }
-    distance = clear <= distance ? clear : clear - (clear-distance)*Math.exp(-dt/175)
+    if (calm && clear < distance) wait = 500
+    else wait -= dt
+    if (!calm) distance = clear <= distance ? clear : clear - (clear-distance)*Math.exp(-dt/175)
+    else if (clear < distance || wait<=0) distance = clear - (clear-distance)*Math.exp(-dt/(clear < distance ? 90 : 600))
     if (distance < .17) return eye
     position[0] = eye[0]+distance*x
     position[1] = eye[1]+distance*y
@@ -70,21 +74,26 @@ export function facing () {
   }
 }
 
-// Poses arrive at 10 Hz. Interpolate from the last displayed view, even if
-// a new packet arrives early. The avatar can turn without moving the camera.
+// Moves toward a goal like a weight on a soft spring, without passing it.
+export function makeSpring (stiff) {
+  let speed = 0
+  return (off, dt) => {
+    const s = dt/1000, pull = (speed+stiff*off)*s, left = Math.exp(-stiff*s)
+    speed = (speed-stiff*pull)*left
+    return (off+pull)*left
+  }
+}
+
+// A watcher's view turns after the player's, gently. Quick looks around that
+// feel fine with a hand on the mouse are hard to watch.
 export function spectatorRotation () {
-  const view = { yaw:0, pitch:0 }
-  let previous, yaw, pitch, turn
-  return (pose, t) => {
-    if (pose !== previous) {
-      yaw = previous ? view.yaw : pose.viewYaw
-      pitch = previous ? view.pitch : pose.viewPitch
-      const delta = pose.viewYaw - yaw
-      turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-      previous = pose
-    }
-    view.yaw = yaw + turn*t
-    view.pitch = pitch + (pose.viewPitch-pitch)*t
+  const view = { yaw:0,pitch:0 }, turn = makeSpring(7), nod = makeSpring(7)
+  let started = false
+  return ({ viewYaw,viewPitch }, dt) => {
+    if (!started) Object.assign(view,{ yaw:viewYaw,pitch:viewPitch })
+    started = true
+    view.yaw = viewYaw+turn(Math.atan2(Math.sin(view.yaw-viewYaw),Math.cos(view.yaw-viewYaw)),dt)
+    view.pitch = viewPitch+nod(view.pitch-viewPitch,dt)
     return view
   }
 }

@@ -428,7 +428,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   }
   function draw (vp, { eyePos, avatar, casting }, sky) {
     n = kept = 0
-    const now = performance.now()
+    // A watcher's camera and what it follows are placed at the same moment.
+    const now = game.coop?.frame ?? performance.now()
     function player (id, body, first) {
       if (!body) return
       if (id === 'self' && game.look) body.look = game.look
@@ -537,14 +538,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     if (game.coop) {
       for (const key of strides.keys()) if (key !== 'self' && !game.coop.players.has(key)) strides.delete(key)
       for (const [id, remote] of game.coop.players) {
-        const t = Math.min(1,(now-remote.at)/100)
-        const mix = (p,q) => p.map((v,i) => v + (q[i]-v)*t)
-        const feet = mix(remote.from,remote.feet)
-        feet[1] += remote.oldLift+(remote.lift-remote.oldLift)*t
-        const hands = remote.hands?.map((hand,i) => hand && remote.oldHands?.[i] ? mix(remote.oldHands[i],hand) : hand)
-        const turn = remote.yaw-remote.oldYaw
-        const yaw = remote.oldYaw + t*Math.atan2(Math.sin(turn),Math.cos(turn))
-        const eye = mix(remote.oldEye,remote.eye)
+        const { feet,hands,yaw,eye } = remote.shown(now)
         if (!casting) remote.head = [feet[0]-eyePos[0],eye[1]+.64-eyePos[1],feet[2]-eyePos[2]]
         player(id, { ...remote, feet, hands, yaw, eye }, false)
       }
@@ -566,10 +560,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     for (const body of game.mobs.animals) {
       const speaking=talking && body.home===talking.home
       const m=speaking?talking:body
-      const mix=!speaking && m.from ? Math.max(0,1-(now-m.arrival)/100) : 0
-      x = m.p[0] - eyePos[0] + (mix?(m.from[0]-m.p[0])*mix:0)
-      y = m.p[1] - eyePos[1] + (mix?(m.from[1]-m.p[1])*mix:0) + (m.tread?.lift ?? 0)
-      z = m.p[2] - eyePos[2] + (mix?(m.from[2]-m.p[2])*mix:0)
+      const { p,yaw,stride }=!speaking && m.shown ? m.shown(now) : m
+      x = p[0] - eyePos[0]
+      y = p[1] - eyePos[1] + (m.tread?.lift ?? 0)
+      z = p[2] - eyePos[2]
       const npc=villagers[m.role]
       if (!casting && !talking && npc && !m.dead && x*x+y*y+z*z<225) {
         heads.set('@'+m.home,{head:[x,y+2.35,z],look:{name:(m.name ? m.name+' · ' : '')+npc[1]}})
@@ -577,7 +571,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       // Count either eye in XR, never the sun's shadow camera. Beyond
       // 46 blocks the mob shader has already blended completely into haze.
       if (m.departing && !casting && x*x+z*z<48*48 && visible(vp,x-1,y,z-1,2)) m.lastSeen = game.now
-      const angle=speaking?Math.atan2(-x,-z):m.warning && Number.isFinite(m.goal)?m.goal:m.yaw
+      const angle=speaking?Math.atan2(-x,-z):m.warning && Number.isFinite(m.goal)?m.goal:yaw
       c = Math.cos(angle)
       s = Math.sin(angle)
       if (!m.dead && m.burning > game.now) flames(m.height)
@@ -589,7 +583,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         const a = i*Math.PI/2+game.now*.004, h = m.height*.5+Math.sin(game.now*.003+i*2)*m.height*.35
         box(Math.cos(a)*(m.r+.35),h,Math.sin(a)*(m.r+.35),.1,-.1,.1,[0x7dffe0,0xc79bff,0xffe98a,0xff8fc8][i],a,a)
       }
-      const wave = Math.sin(m.stride) * Math.min(1, m.speed * 1.5)
+      const wave = Math.sin(stride) * Math.min(1, m.speed * 1.5)
       if (m.hostile) {
         monster(m, wave, casting)
         continue

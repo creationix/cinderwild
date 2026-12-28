@@ -57,12 +57,29 @@ assert.ok(lifted > beforeJump && lifted < beforeJump+.5)
 console.log('Independent orbit, tool facing and jump damping passed')
 
 const watch = spectatorRotation()
-const look = { viewYaw:Math.PI-.1, viewPitch:-.25, yaw:0 }
-watch(look,0)
-assert.deepEqual(watch({...look,yaw:Math.PI},1),{yaw:look.viewYaw,pitch:look.viewPitch})
-const across = {...look, viewYaw:-Math.PI+.1, viewPitch:.25}
-assert.ok(Math.abs(watch(across,.5).yaw-Math.PI)<1e-6)
-assert.equal(watch(across,.5).pitch,0)
-assert.equal(watch(look,0).pitch,0)
-assert.equal(watch(look,1).pitch,-.25)
-console.log('Spectator ignores body turns, interpolates pitch and crosses yaw wrap smoothly')
+const look = { viewYaw:Math.PI-.1, viewPitch:-.25 }
+assert.deepEqual({...watch(look,16)},{yaw:look.viewYaw,pitch:look.viewPitch})
+// A quick look around moves the watcher's view a little at a time, the short
+// way round, and settles without passing it.
+const across = { viewYaw:-Math.PI+.4, viewPitch:.25 }
+let turned = look.viewYaw, most = 0
+for (let i=0;i<90;i++) {
+  const { yaw,pitch } = watch(across,16)
+  most = Math.max(most,yaw-turned<Math.PI ? Math.abs(Math.atan2(Math.sin(yaw-turned),Math.cos(yaw-turned))) : 0)
+  turned = yaw
+  assert.ok(pitch<=.2500001)
+}
+assert.ok(most<.04 && Math.abs(Math.atan2(Math.sin(turned-across.viewYaw),Math.cos(turned-across.viewYaw)))<.01)
+// Something passing behind the player eases a watcher's camera in.
+let post = false
+const calm = followCamera((x,y,z) => post && z>=3,true)
+let far = 0
+for (let i=0;i<300;i++) far = calm(eye,basis,16,1.6)[2]
+post = true
+const first = calm(eye,basis,16,1.6)[2]
+assert.ok(first<far && far-first<1)
+for (let i=0;i<40;i++) calm(eye,basis,16,1.6)
+const near = calm(eye,basis,16,1.6)[2]
+post = false
+for (let i=0;i<20;i++) assert.ok(Math.abs(calm(eye,basis,16,1.6)[2]-near)<.05,'it waits before going back out')
+console.log('A watcher sees turns, walls and trees eased')

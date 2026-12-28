@@ -13,6 +13,7 @@ import { blockNames } from './blocks.js'
 import { fireLimit } from './fire.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
+import { makeClock, makeTrack } from './playback.js'
 import { blastEdit, blastRadius, blastSize, cracks } from './crater.js'
 
 // Validate incoming work against the same coordinate domain as player poses.
@@ -304,13 +305,16 @@ export async function connect (code, seed, observer, shared = true, open = false
     const strike = hit && [hit.phase,hit.pitch,hit.aim].every(Number.isFinite) && {
       phase:hit.phase, pitch:hit.pitch, aim:hit.aim, tool:handTools.find(t=>t.id===hit.tool)?.id
     }
-    players.set(id, { strike, viewYaw,viewPitch, feet: data.feet, eye: data.eye, yaw: data.yaw, at: performance.now(),
-      from: old?.feet || data.feet, oldEye: old?.eye || data.eye, oldYaw: old?.yaw ?? data.yaw,
-      hands, oldHands: old?.hands, seat: Number.isInteger(data.seat) ? Math.abs(data.seat) : 0,
+    const now = performance.now(), t = Number.isFinite(data.t) ? data.t : now
+    const lift = Number.isFinite(data.lift) ? Math.max(-2.6,Math.min(1.5,data.lift)) : 0
+    const clock = old?.clock ?? makeClock(), track = old?.track ?? makeTrack(), [x,y,z] = data.feet
+    if (clock.hear(t,now)) track.add(t,{ feet:[x,y+lift,z],eye:data.eye,yaw:data.yaw,viewYaw,viewPitch,hands })
+    players.set(id, { t,clock,track,shown:now => track.at(clock.time(now)), strike, viewYaw,viewPitch, feet: data.feet, eye: data.eye, yaw: data.yaw, at: now,
+      hands, seat: Number.isInteger(data.seat) ? Math.abs(data.seat) : 0,
       look: data.look ? appearance(data.look) : undefined,
       survival: typeof data.survival === 'boolean' ? data.survival : undefined,
       level: [0,1,2].includes(data.level) ? data.level : 1,
-      lift: Number.isFinite(data.lift) ? Math.max(-2.6,Math.min(1.5,data.lift)) : 0, oldLift: old?.lift || 0,
+      lift,
       comet: Number.isFinite(data.comet) ? Math.max(0,Math.min(1,data.comet)) : 0,
       magnet: !!data.magnet, respawning: !!data.respawning,
       using: !!data.using, burning: !!data.burning, torch: !!data.torch })
@@ -343,12 +347,13 @@ export async function connect (code, seed, observer, shared = true, open = false
       if (id === host && Number.isFinite(data.hour)) hostHour = data.hour
       if (id === host) game.weather?.receive(data)
       if (id===host && Array.isArray(data.animals)) {
-        const animals=game.mobs.animals
+        const animals=game.mobs.animals, { clock,t } = players.get(id)
         const incoming=data.animals.slice(0,24).filter(m=>validPoint(m?.p) && typeof m.home==='string')
         for (const m of incoming) {
           const old=animals.find(a=>a.home===m.home)
-          m.from=old?.p
-          m.arrival=performance.now()
+          const track=m.track=old?.track ?? makeTrack()
+          track.add(t,{ p:m.p,yaw:+m.yaw || 0,stride:+m.stride || 0 })
+          m.shown=now=>track.at(clock.time(now))
           m.petUntil=old?.petUntil||0
           m.hurt=old?.hp>m.hp ? game.now+180 : old?.hurt||0
           m.heartUntil=Math.max(old?.heartUntil||0,game.now+(m.healing?300:0))
@@ -445,7 +450,7 @@ export async function connect (code, seed, observer, shared = true, open = false
     if (hosting && room.members.size===1 && !watched) return
     next = now + 100
     sentHeight=eye[1]
-    const pose = { count:hosting ? log.length : undefined, strike:strikePose(game,eye,yaw), hour, viewYaw, viewPitch, look:game.look, survival:game.gear.survival, level:game.gear.level, eye: Array.from(eye), feet: Array.from(feet), yaw, hands, seat, using, burning: game.mobs.stats.burning > game.now }
+    const pose = { t:Math.round(now), count:hosting ? log.length : undefined, strike:strikePose(game,eye,yaw), hour, viewYaw, viewPitch, look:game.look, survival:game.gear.survival, level:game.gear.level, eye: Array.from(eye), feet: Array.from(feet), yaw, hands, seat, using, burning: game.mobs.stats.burning > game.now }
     if (hosting) Object.assign(pose,{story:game.quest?.state},game.weather?.shared())
     // Peers draw the wake of a fall or of fast flight from one figure.
     if (game.heat) pose.comet = game.heat
@@ -469,8 +474,8 @@ export async function connect (code, seed, observer, shared = true, open = false
       if (feeds.size>1) {
         const peers = []
         for (const [id,p] of players) {
-          const {eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift} = p
-          peers.push({id,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift})
+          const {t,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift} = p
+          peers.push({id,t,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift})
         }
         mirror({...pose,peers})
       }

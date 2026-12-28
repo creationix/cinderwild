@@ -1,6 +1,6 @@
 import { resizeView } from '../libs/gl.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
-import { followCamera, spectatorRotation } from '../fly/camera.js'
+import { followCamera, makeSpring, spectatorRotation } from '../fly/camera.js'
 import { connect } from '../libs/coop.js'
 import makeScene from '../libs/scene.js'
 
@@ -35,6 +35,7 @@ export async function followHost (canvas, room, subject, status, end) {
   window.addEventListener('keydown',key)
   const basis = mat4.create(), projection = mat4.create(), vp = mat4.create()
   const eye = [0,0,0]
+  let bob, level
   let frame, last, aspect, orbit = 0, tilt = 0, drag
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId)
@@ -62,7 +63,9 @@ export async function followHost (canvas, room, subject, status, end) {
     const p = players.get(subject)
     if (target!==subject) {
       target = subject
-      camera = followCamera(scene.solid)
+      camera = followCamera(scene.solid,true)
+      bob = makeSpring(9)
+      level = undefined
       rotation = spectatorRotation()
       orbit = tilt = 0
       drag = null
@@ -81,9 +84,14 @@ export async function followHost (canvas, room, subject, status, end) {
       aspect = width/height
       mat4.perspective(projection,Math.PI/3,aspect,.1,1000)
     }
-    const t = Math.max(0,Math.min(1,(now-p.at)/100))
-    for (let i=0;i<3;i++) eye[i]=p.oldEye[i]+(p.eye[i]-p.oldEye[i])*t
-    const view = rotation(p,t)
+    observer.frame = now
+    const shown = p.shown(now), view = rotation(shown,dt)
+    // Steps and hops lift the camera softly, but it never falls far behind.
+    const goal = shown.eye[1]
+    level = goal+Math.max(-1,Math.min(1,bob((level ?? goal)-goal,dt)))
+    eye[0] = shown.eye[0]
+    eye[1] = level
+    eye[2] = shown.eye[2]
     tilt = Math.max(-Math.PI/2-view.pitch,Math.min(Math.PI/2-view.pitch,tilt))
     mat4.fromYRotation(basis,view.yaw+orbit)
     mat4.rotateX(basis,basis,view.pitch+tilt)
@@ -91,7 +99,7 @@ export async function followHost (canvas, room, subject, status, end) {
     mat4.invert(vp,basis)
     mat4.multiply(vp,projection,vp)
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    scene.update(eye,p.feet,null,now)
+    scene.update(eye,shown.feet,null,now)
     scene.draw(vp,{eyePos:position,light1Pos:p.hands?.[0]||eye,light2Pos:p.hands?.[1]||eye})
   }
   frame=requestAnimationFrame(render)
