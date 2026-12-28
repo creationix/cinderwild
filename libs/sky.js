@@ -81,6 +81,9 @@ const frag = `#version 300 es
       dusk += (fog-haze)*(1.-smoothstep(.0,.55,d.y));
       sky = mix(sky,dusk,min(1.,ember.r*1.8));
     }
+#ifndef LEAN
+    // A television's sky keeps the sun and the weather, and leaves out the
+    // stars, the moon, shooting stars and the aurora, which cost a pixel plenty.
     // Stable points on the celestial sphere, with no star geometry.
     if (daylight < 1. && d.y > .04) {
       vec3 p = d*95.;
@@ -93,13 +96,15 @@ const frag = `#version 300 es
       sky += step(.955,star)*(.38+.9*big)*twinkle*mix(vec3(.80,.86,1.),vec3(1.,.90,.78),fract(star*917.))*
         (1.-smoothstep(.06,.20+.14*big,length(fract(p)-.5)))*(1.-daylight);
     }
+#endif
     sky = mix(fog,sky,horizon);
     float shine = 0.;
+    float rim = smoothstep(-.04,.03,d.y);
+#ifndef LEAN
     // The moon trails the sun by its age, lit on the side that faces the
     // sun. By day it is pale and its dark side is lost in the sky.
     float facing = dot(sun,moon);
     float moonward = max(0., dot(moon,d));
-    float rim = smoothstep(-.04,.03,d.y);
     sky += vec3(.32,.53,.95)*.33*pow(moonward,55.)*(.5-.5*facing)*(1.-daylight);
     vec3 toSun = sun-facing*moon;
     vec3 side = length(toSun) > .001 ? normalize(toSun) : vec3(.6,0.,-.8);
@@ -107,6 +112,7 @@ const frag = `#version 300 es
     float lit = smoothstep(-.06,.06,at.x-facing*sqrt(max(0.,1.-at.y*at.y)));
     sky = mix(sky, mix(mix(vec3(.09,.12,.2),sky,daylight),mix(vec3(.85,.95,1.),vec3(.95,.97,1.),daylight),lit),
       smoothstep(.9977,.9981,moonward)*rim*(1.-.25*daylight));
+#endif
     if (sun.y >= 0.) {
       float alignment = max(0., dot(sun,d));
       sky += vec3(1.,.72,.25)*.33*pow(alignment,55.);
@@ -115,6 +121,7 @@ const frag = `#version 300 es
       // Light shafts start from a wider patch of bright sky.
       shine = max(disc*.42,shafts*.24*pow(alignment,120.))*(1.-gloom);
     }
+#ifndef LEAN
     // Now and then a shooting star, bright at the head.
     if (meteor.w > 0.) {
       vec3 line = meteor.xyz-wake;
@@ -135,6 +142,7 @@ const frag = `#version 300 es
       sky += light;
       shine = max(shine,.30*min(1.,light.g));
     }
+#endif
 #ifdef CLOUDS
     // Square banks of cloud on a flat ceiling. A second look a little higher
     // finds their sides, which face the light.
