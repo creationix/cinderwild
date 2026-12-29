@@ -43,13 +43,21 @@ gl.cullFace(gl.BACK)
 makeScene(gl).then(scene => {
   if (!scene) return
   // Auto resize canvas to fit in the window and have proper perspective.
-  function resize() {
+  function resizeNow() {
     width = window.innerWidth
     height = window.innerHeight
     resizeView(gl,width,height,tv)
   }
+  // Going fullscreen, turning round or opening a keyboard fires several of
+  // these in a moment. Wait for the last, so the canvas is sized once, when
+  // the page is still: Safari on an iPad keeps the old picture otherwise.
+  let resizeTimer
+  function resize() {
+    clearTimeout(resizeTimer)
+    resizeTimer = setTimeout(resizeNow,150)
+  }
+  resizeNow()
   window.onresize = resize
-  resize()
 
   // Linked players host automatically. Unlinked players can still invite
   // someone by code without listing their world in a family account.

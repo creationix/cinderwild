@@ -253,5 +253,12 @@ export function resizeView (gl, width, height, tv) {
   canvas.width = w
   canvas.height = h
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)
+  // Safari on an iPad goes on showing the old picture after the canvas is
+  // sized while the page changes to or from fullscreen. Out of the page for an
+  // instant, the canvas comes back with a new layer, and the new picture shows.
+  const shown = canvas.style.display
+  canvas.style.display = 'none'
+  canvas.getBoundingClientRect()
+  canvas.style.display = shown
   return true
 }
