@@ -86,8 +86,9 @@ export function makeFar (gl,{ seed,open },reach,location) {
     world = undefined
     edits = []
   }
-  function draw (viewProjection,eyePos,offsetLocation,columns) {
+  function draw (viewProjection,eyePos,offsetLocation,columns,wanted) {
     for (const tile of tiles.values()) {
+      if (wanted && !wanted(tile)) continue
       offset[0] = tile.x*tileSize-eyePos[0]
       offset[1] = -eyePos[1]
       offset[2] = tile.z*tileSize-eyePos[2]

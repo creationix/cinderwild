@@ -2,7 +2,7 @@ import { floorY, ceiling, editable, index, bit, word, surface, setHeight } from 
 import { cracks, openFloor } from './crater.js'
 import { blocks as kindsByName, ofKind, slopes } from './blocks.js'
 import { makeFlowers } from './flowers.js'
-import { makeShadows } from './shadows.js'
+import { makeShadows, shares } from './shadows.js'
 import { viewDistance } from './view-distance.js'
 import { graphics, shapes } from './graphics.js'
 import { makeFar } from './far.js'
@@ -124,6 +124,23 @@ const frag = `#version 300 es
   uniform highp vec3 relativeEye;
   uniform float shadowStrength;
   uniform float softness;
+  // How much of the sun reaches a place on a map. Past either end of its
+  // depth the comparison clamps, which is the right answer there too.
+  float sunlit (highp sampler2DShadow map, highp vec3 at, highp float bias, highp float soft) {
+    float visibility = texture(map,vec3(at.xy,at.z-bias));
+    if (soft>0.) {
+      for (int i=0;i<4;i++) visibility += texture(map,vec3(at.xy+vec2(i&1,i>>1)*soft*2.-soft,at.z-bias*1.2));
+      visibility *= .2;
+    }
+    return visibility;
+  }
+  float middle (highp vec3 at, float from) { return 1.-smoothstep(from,.50,max(abs(at.x-.5),abs(at.y-.5))); }
+#ifdef WIDE
+  uniform highp sampler2DShadow wideDepth;
+  uniform highp mat4 wideVP;
+  uniform highp vec3 wideEye;
+  uniform highp float wideTexel;
+#endif
 #endif
   ${daylight}
 
@@ -229,15 +246,17 @@ const frag = `#version 300 es
 #endif
     if (shadowStrength > 0.) {
       highp vec3 sc = (sunVP*vec4(position+relativeEye+normal*lift,1.)).xyz*.5+.5;
-      float edge = max(abs(sc.x-.5),abs(sc.y-.5));
-      if (edge<.5 && sc.z>0. && sc.z<1.) {
-        float visibility = texture(sunDepth,vec3(sc.xy,sc.z-.00018));
-        if (softness>0.) {
-          for (int i=0;i<4;i++) visibility += texture(sunDepth,vec3(sc.xy+vec2(i&1,i>>1)*softness*2.-softness,sc.z-.00022));
-          visibility *= .2;
-        }
-        shade = (1.-visibility)*shadowStrength*(1.-smoothstep(.39,.50,edge));
+      float close = middle(sc,.39);
+      if (close>0.) shade = (1.-sunlit(sunDepth,sc,.00018,softness))*close;
+#ifdef WIDE
+      if (close<1.) {
+        // Its texels are far bigger, so it stands further off each face.
+        sc = (wideVP*vec4(position+wideEye+normal*wideTexel*800.,1.)).xyz*.5+.5;
+        float wide = middle(sc,.40)*(1.-close);
+        if (wide>0.) shade += (1.-texture(wideDepth,vec3(sc.xy,sc.z-.0003)))*wide;
       }
+#endif
+      shade *= shadowStrength;
     }
 #endif
     vec3 color = daylight(bent,position,elevation,shade) * ao * textureColor.rgb * (1.+.3*max(max(turn.x,turn.y),max(turn.z,turn.w)));
@@ -265,7 +284,7 @@ export default async function makeWorld (gl, seed, open = false) {
   const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
   const having = (text,word) => text.replace('#version 300 es','#version 300 es\n#define '+word)
   // `styled` says whether this is a slow television (LEAN); the shadow map is known here.
-  const source = styled(shadows ? having(frag,'SHADOWS') : frag), define = word => having(source,word)
+  const source = styled(shadows ? having(shadows.wide ? having(frag,'WIDE') : frag,'SHADOWS') : frag), define = word => having(source,word)
   const { program, attributes, uniforms } = createProgram(gl, vert, source)
   const glass = createProgram(gl, vert, define('PANES'))
   const worn = soft && createProgram(gl,roundVert,define('ROUND'))
@@ -567,10 +586,11 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.bindVertexArray(null)
   }
   // `only` picks solid ground or glass, and leaves out what the rounded pass
-  // draws. Shadows need it all.
-  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,only) {
+  // draws. Shadows need it all, or one `share` of it in each of several frames.
+  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,only,share) {
     ordered.length = 0
     for (const c of columns.values()) {
+      if (share>=0 && (c.x+c.z*3&shares-1)!==share) continue
       c.away = Math.hypot(c.x*16+8-eyePos[0],c.z*16+8-eyePos[2])
       ordered.push(c)
     }
@@ -606,7 +626,10 @@ export default async function makeWorld (gl, seed, open = false) {
   function cast (now,day,body,framebuffer,mobs) {
     // Headsets keep the small shadows they have always had.
     if (!graphics().shadows && !xr) return
-    shadows.update(now,day,body,framebuffer,terrain,mobs,worn && !shapes.cubes && rounded)
+    const [x,,z] = body.feet, column = at(Math.floor(x),Math.floor(z))
+    const land = column ? surface(column.occupancy,(Math.floor(x)&15)+(Math.floor(z)&15)*16) : 13
+    shadows.update(now,day,body,[x,Math.max(land,0),z],framebuffer,{ terrain,rounded:worn && !shapes.cubes && rounded,
+      distant:(vp,eye,at,share) => far?.draw(vp,eye,at,columns,tile => (tile.x+tile.z*3&shares-1)===share) },mobs)
   }
 
   function dispose () {
