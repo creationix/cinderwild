@@ -43,24 +43,13 @@ gl.cullFace(gl.BACK)
 makeScene(gl).then(scene => {
   if (!scene) return
   // Auto resize canvas to fit in the window and have proper perspective.
-  function resizeNow(w = window.innerWidth, h = window.innerHeight) {
-    width = w
-    height = h
+  function resize() {
+    width = window.innerWidth
+    height = window.innerHeight
     resizeView(gl,width,height,tv)
   }
-  // Going fullscreen, turning round or opening a keyboard fires several of
-  // these in a moment. Wait for the last, so the canvas is sized once, when
-  // the page is still: Safari on an iPad keeps the old picture otherwise.
-  let resizeTimer
-  function resize() {
-    // The canvas took the screen's size before the page went fullscreen, since
-    // Safari on an iPad freezes a canvas that is sized inside fullscreen.
-    if (document.fullscreenElement) return
-    clearTimeout(resizeTimer)
-    resizeTimer = setTimeout(resizeNow,150)
-  }
-  resizeNow()
   window.onresize = resize
+  resize()
 
   // Linked players host automatically. Unlinked players can still invite
   // someone by code without listing their world in a family account.
@@ -142,21 +131,11 @@ makeScene(gl).then(scene => {
     fullscreen.hidden = false
     fullscreen.onclick = () => {
       const change = document.fullscreenElement
-        ? document.exitFullscreen() : (resizeNow(screen.width,screen.height), canvas.requestFullscreen())
+        ? document.exitFullscreen() : document.documentElement.requestFullscreen()
       change.catch(() => { fullscreen.textContent = 'Fullscreen unavailable' })
     }
-    document.addEventListener('fullscreenchange',() => { syncFullscreen(); resize(); front() })
+    document.addEventListener('fullscreenchange',syncFullscreen)
   }
-  // The controls live in the page's top layer, above everything, so they show
-  // over the canvas when it is fullscreen. Each time the canvas goes there they
-  // go back in front of it. A browser without popovers keeps them in the page.
-  const overlay = document.getElementById('overlay')
-  function front () {
-    if (!overlay.showPopover) return overlay.removeAttribute('popover')
-    if (overlay.matches(':popover-open')) overlay.hidePopover()
-    overlay.showPopover()
-  }
-  front()
 
   const sprintLabel = document.getElementById('sprint')
   let ctrl = false

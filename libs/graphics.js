@@ -93,8 +93,8 @@ export function nextGraphics () {
 
 // Two slow stretches in a row, about five seconds each, call for less. A
 // pause, a hidden tab or a single hitch doesn't count. Pixels go sooner than
-// anything else, since that shows the least. A television keeps 1080p as long
-// as it holds about thirty frames a second, which is what its viewers watch.
+// anything else, since that shows the least: a television gives up 1080p if it
+// can't come close to sixty frames a second.
 export function makePace (slow = 24) {
   let last, elapsed = 0, frames = 0, strikes = 0
   return now => {
@@ -105,7 +105,7 @@ export function makePace (slow = 24) {
     frames++
     if (elapsed<5000) return false
     const mean = elapsed/frames
-    strikes = mean>(current?.dense>1 ? 19 : current?.lean ? 32 : current?.level==='classic' ? 20 : slow) ? strikes+1 : 0
+    strikes = mean>(current?.dense>1 ? 19 : current?.level==='classic' ? 20 : slow) ? strikes+1 : 0
     elapsed = frames = 0
     if (strikes<2) return false
     strikes = 0

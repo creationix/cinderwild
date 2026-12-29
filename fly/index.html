@@ -42,16 +42,6 @@
     canvas {
       touch-action: none;
     }
-    /* The controls sit in the page's top layer, above everything, so they show
-       over the canvas when the canvas is fullscreen. What has no business
-       taking a touch lets it through to the canvas. */
-    #overlay, #overlay:popover-open {
-      position: fixed; inset: 0; margin: 0; padding: 0; border: 0; background: transparent;
-      width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden; pointer-events: none;
-    }
-    #overlay > * {
-      pointer-events: auto;
-    }
 
     #gamepad {
       position: absolute;
@@ -639,7 +629,6 @@
 </head>
 
 <body>
-  <div id="overlay" popover="manual">
   <a id="players" href="/app/" hidden style="position:fixed;z-index:125;right:10px;bottom:8px;background:#142332;color:#afffce;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;text-decoration:none" title="Leave world">Joining…</a>
   <div id="story" role="status"><i></i><p><span></span><small hidden></small></p></div>
   <div id="defeat" role="status" hidden><strong></strong><span></span></div>
@@ -733,7 +722,6 @@
       <button type="button" id="touch-jump">Jump</button>
       <button type="button" id="touch-sneak">Sneak</button>
     </div>
-  </div>
   </div>
   <script src="/fly/tv.js"></script>
 </body>
