@@ -92,8 +92,9 @@ export function makeMorning (game,world,home) {
   // Three blocks wide, as every way out is.
   const cells = (rows,heights) => rows.flatMap(v => heights.flatMap(y => [-1,0,1].map(u => [home.x+u,y,home.z+v])))
   const solid = p => world.solid(...p)
-  let lines = [], shown = 0, leg = 0, puff = 0, here
-  const say = (list,now) => { lines = list; shown = now }
+  let lines = [], shown = 0, opening = false, leg = 0, puff = 0, here
+  const say = (list,now) => { lines = list; shown = now; opening = list===story.open }
+  const turn = now => { lines = lines.slice(1); shown = now }
   // What has to happen. Each answers whether it has, and says where to look
   // and where the fox should be.
   const kinds = {
@@ -142,7 +143,7 @@ export function makeMorning (game,world,home) {
   const kind = Object.keys(kinds).find(k => story[k])
   function tick (now,feet) {
     here = feet
-    if (lines.length && now-shown>lineTime) { lines = lines.slice(1); shown = now }
+    if (lines.length && !api.asking && now-shown>Math.max(lineTime,lines[0].length*75)) turn(now)
     api.goal = api.errand = null
     if (home.spring && off(feet,home.spring)<20 && now>puff && game.liquids.get(home.spring[0],floor-1,home.spring[2])) {
       puff = now+4200
@@ -158,7 +159,7 @@ export function makeMorning (game,world,home) {
     if (record.morning!==1) return
     const left = off(feet,[home.x,0,home.z])>55
     // A chase waits until the story has been told.
-    if (!left && (story.food && lines.length>1 || !kinds[kind](story[kind],feet,now))) return
+    if (!left && (api.asking || story.food && lines.length>1 || !kinds[kind](story[kind],feet,now))) return
     api.errand = null
     record.morning = 2
     if (story.tool) gear.durability[story.tool] = 64
@@ -189,6 +190,10 @@ export function makeMorning (game,world,home) {
       gear.save()
       return story.said
     },
+    // Where the page can ask, each opening line waits until it has been read. A
+    // second press right after the first doesn't skip one.
+    asks:false, get asking () { return api.asks && opening && lines.length>0 },
+    next (now) { if (api.asking && now-shown>400) turn(now) },
     get line () { return lines[0] }, get dark () { return lines===story.open },
     reset () { lines = []; leg = 0 } }
   return api

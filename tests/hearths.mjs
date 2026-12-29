@@ -39,8 +39,17 @@ for (const id of hearths) for (const seed of seeds) {
   const game = { apply:(op,p) => op==='pour' ? wells.push(p) : edits.add(p.join()),gear:{ record,durability:{},survival:true,save () {},collect:(n,_,k) => got.push([n,k]) },mobs:{ animals:[fox] },liquids:{ get () {} },booms:{ add () {} } }
   const morning = makeMorning(game,{ solid,loaded:() => true,roof:() => 8 },home), feet = home.wake.map((n,i) => i===1 ? n : n+.5)
   let now = 0
-  for (let k=0;k<120;k++) morning.tick(now += 100,feet)
+  // Each opening line waits to be read, and a double press turns one page.
+  morning.asks = true
+  for (const line of morning.story.open) {
+    for (let k=0;k<200;k++) morning.tick(now += 100,feet)
+    assert.ok(morning.asking && morning.line===line && record.morning===1,name+' waits')
+    morning.next(now)
+    morning.next(now+100)
+  }
+  assert.ok(!morning.asking && !morning.line,name+' has told its story')
   assert.equal(record.morning,1,name)
+  morning.tick(now += 100,feet)
   assert.ok(morning.lead().title && morning.lead().p,name+' shows the way')
   const { story,kind:task } = morning
   if (task==='clear') for (const v of story.clear) for (const h of [y,y+1]) edits.add([home.x,h,home.z+v].join())
