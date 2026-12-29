@@ -43,9 +43,9 @@ gl.cullFace(gl.BACK)
 makeScene(gl).then(scene => {
   if (!scene) return
   // Auto resize canvas to fit in the window and have proper perspective.
-  function resizeNow() {
-    width = window.innerWidth
-    height = window.innerHeight
+  function resizeNow(w = window.innerWidth, h = window.innerHeight) {
+    width = w
+    height = h
     resizeView(gl,width,height,tv)
   }
   // Going fullscreen, turning round or opening a keyboard fires several of
@@ -53,6 +53,9 @@ makeScene(gl).then(scene => {
   // the page is still: Safari on an iPad keeps the old picture otherwise.
   let resizeTimer
   function resize() {
+    // The canvas took the screen's size before the page went fullscreen, since
+    // Safari on an iPad freezes a canvas that is sized inside fullscreen.
+    if (document.fullscreenElement) return
     clearTimeout(resizeTimer)
     resizeTimer = setTimeout(resizeNow,150)
   }
@@ -139,10 +142,10 @@ makeScene(gl).then(scene => {
     fullscreen.hidden = false
     fullscreen.onclick = () => {
       const change = document.fullscreenElement
-        ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+        ? document.exitFullscreen() : (resizeNow(screen.width,screen.height), document.documentElement.requestFullscreen())
       change.catch(() => { fullscreen.textContent = 'Fullscreen unavailable' })
     }
-    document.addEventListener('fullscreenchange',syncFullscreen)
+    document.addEventListener('fullscreenchange',() => { syncFullscreen(); resize() })
   }
 
   const sprintLabel = document.getElementById('sprint')
