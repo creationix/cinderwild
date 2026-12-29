@@ -8,7 +8,7 @@ import { resumeCharacter } from './character-save.js'
 import { checkpoint } from './checkpoint.js'
 import { saveStore } from './save-store.js'
 import { buildPrefix, buildSave } from './build-save.js'
-import { makeDay, airAt } from './day.js'
+import { makeDay, airAt, depths } from './day.js'
 import { makeFeedback } from './feedback.js'
 import { playLog } from './play-log.js'
 import { maxHearts } from './mobs.js'
@@ -312,7 +312,7 @@ export default async function makeScene (gl, observer) {
       if (glowing) glow ??= makeGlow(gl)
       day.gleam = glowing ? 1 : 0
       day.shafts = glowing && level.shafts ? 1 : 0
-      const dark = positions.eyePos[1]<4 ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
+      const dark = positions.eyePos[1]<depths.rock[1] ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
       // A television looks its lamplight up in a field around the eye.
       day.lamps = level.lean ? (lampField ??= makeLampField(gl)).update(blast,positions.avatar,Array.from(positions.eyePos),performance.now(),{ columns:world.columns,dark }) : null
       day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })

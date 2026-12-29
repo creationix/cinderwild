@@ -32,7 +32,7 @@ assert.equal(sent.edits[0].kinds[0],blocks.grass.index)
 // A distant tile knows how tall it is, so its peaks stay when only they show.
 const edits = new Map([['0,0',{ tops:sent.edits[0].tops,kinds:sent.edits[0].kinds }]])
 const { high,vertices } = farTile(terrain('valley',tall),0,0,4,edits)
-assert.ok(high>=121 && vertices.every((v,i) => i%4!==1 || v<=high))
+assert.ok(high===121 && vertices.every((v,i) => i%4!==1 || v<=high))
 const look = mat4.lookAt(mat4.create(),[0,0,0],[0,1,1],[0,1,0])
 const vp = mat4.multiply(mat4.create(),mat4.perspective(mat4.create(),.8,1,.1,900),look)
 assert.ok(!visible(vp,-32,-40,70,64),'The first 64 blocks are out of view')

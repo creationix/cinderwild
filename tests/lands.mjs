@@ -39,7 +39,7 @@ for (const seed of ['valley','ember','q7']) {
     const land = lands.find(l => l.id===id), top = blockNames[(land.top>>5)-1]
     assert.ok(count[top]>400,seed+' '+id+' shows its ground: '+count[top])
     for (const [n,c] of Object.entries(count)) (sum[id] ??= {})[n] = (sum[id][n] || 0)+c
-    const far = farTile(make,spot[0]>>6,spot[1]>>6,8,undefined,true)
+    const far = farTile(make,spot[0]>>6,spot[1]>>6,8)
     assert.ok(far.vertices.length && far.vertices.every(Number.isFinite))
   }
 }

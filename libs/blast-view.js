@@ -145,7 +145,7 @@ void main() {
       }
     } else {
       if (texel.a < 0.5) discard;
-#if defined(SOFT) && !defined(LEAN)
+#ifndef LEAN
       texel.rgb = painted(texel.rgb, at, world, lie);
 #endif
       color = lit(texel.rgb, at.z);
@@ -216,7 +216,8 @@ export function makeBlastView (gl, game, terrain) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.generateMipmap(gl.TEXTURE_2D)
 
-  function draw (vp, { eyePos, light1Pos, light2Pos }, sky) {
+  function draw (vp, positions, sky) {
+    const { eyePos } = positions
     let n = 0
     function cube (p, size, kind, progress = 0, x = 0, y = 0, z = 0, from = p) {
       data[n++] = p[0] + 0.5 - eyePos[0] + x
@@ -327,14 +328,7 @@ export function makeBlastView (gl, game, terrain) {
     batch.upload(n)
     if (stair || game.preview?.rotation !== undefined) gl.uniformMatrix3fv(uniforms.previewRotation, false, rotations[stair || game.preview.rotation])
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
-    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
-    gl.uniform1f(uniforms.eyeY,eyePos[1])
-    gl.uniform1f(uniforms.lamp,sky.lamp ? 1 : 0)
-    gl.uniform3fv(uniforms.tint,sky.tint)
-    const [x,y,z] = eyePos
-    gl.uniform3f(uniforms.light1Pos,light1Pos[0]-x,light1Pos[1]-y,light1Pos[2]-z)
-    gl.uniform3f(uniforms.light2Pos,light2Pos[0]-x,light2Pos[1]-y,light2Pos[2]-z)
-    setAir(gl,uniforms,sky,game.horizon ?? 46)
+    setAir(gl,uniforms,sky,game.horizon,positions)
     batch.draw(n)
   }
   function dispose () {

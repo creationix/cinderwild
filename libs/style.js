@@ -1,11 +1,10 @@
-// The look: soft, worn shapes and painted surfaces, over the same cubes.
-// `?shape=cubes` shows the blocks and pixels underneath, for comparison.
+// The look: painted surfaces over plain cubes.
 import { blocks } from './blocks.js'
 import { graphics } from './graphics.js'
-export const soft = typeof document!=='undefined' && new URLSearchParams(location.search).get('shape')!=='cubes'
-// What a shader is told about the device it runs on: whether surfaces are
-// painted, and whether it is a slow television that must be spared.
-export const styled = source => source.replace('#version 300 es','#version 300 es'+(soft ? '\n#define SOFT' : '')+(graphics().lean ? '\n#define LEAN' : ''))
+import { depths } from './day.js'
+// What a shader is told about the device it runs on: whether it is a slow
+// television that must be spared.
+export const styled = source => graphics().lean ? source.replace('#version 300 es','#version 300 es\n#define LEAN') : source
 
 export const noise = `
 uniform mediump sampler3D specks;
@@ -187,21 +186,24 @@ vec3 daylight (vec3 normal, highp vec3 position, highp float elevation, float sh
   illumination += gold()*.30*(1.-.6*shade)*max(0.,dot(normal.xz,sun.xz));
   float nearby = 1. - smoothstep(1., 7.+lamp*9., length(position));
   illumination *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
-  if (elevation < 8.) {
-    float depth = 1.-smoothstep(3.,8.,elevation);
+  if (elevation < ${depths.rock[0].toFixed(1)}) {
+    float depth = 1.-smoothstep(${depths.rock[1].toFixed(1)},${depths.rock[0].toFixed(1)},elevation);
     illumination *= mix(vec3(1.),vec3(.39,.29,.32)+nearby*vec3(.72,.6,.46),depth);
   }
   return illumination;
 }
-// Tiles that light themselves, and how much each one glows.
-float selfLit (float layer, vec3 tile, inout vec3 color) {
-  if (layer < 20.) return 0.;
-  if (layer == 37. && tile.g > .46) { color = tile; return .55; }
-  if ((layer == 71. || layer == 72. || layer == 73.) && tile.b > tile.r + .3 && tile.g > .5) { color = tile; return .5; }
-  if (layer >= 74. && layer <= 77.) { color = max(color,tile*.86); return .22; }
-  if (layer == 90. && tile.r > .5) { color = tile*1.1; return .5*tile.r; }
-  if (layer >= 38. && layer <= 39.) color = max(color,tile*.96);
-  if (layer == 52. || layer == 53.) { color = max(color,tile*.96); return .28; }
-  if (layer == 20. && tile.r > .7 && tile.b < .5) { color = tile; return .6; }
+// Tiles that light themselves, and how much each one glows. Goes after paint,
+// which names the layers.
+float selfLit (highp float layer, vec3 tile, inout vec3 color) {
+  int at = int(layer+.5);
+  // Nothing before these does, and most ground is one of those.
+  if (at < layer_furnaceOnBack) return 0.;
+  if (at==layer_furnaceOnBack && tile.r > .7 && tile.b < .5) { color = tile; return .6; }
+  if (at==layer_crystal && tile.g > .46) { color = tile; return .55; }
+  if ((at==layer_moonGrassTop || at==layer_moonGrassSide || at==layer_moonwood) && tile.b > tile.r + .3 && tile.g > .5) { color = tile; return .5; }
+  if (at>=layer_glowLeaves && at<=layer_goldCap) { color = max(color,tile*.86); return .22; }
+  if (at==layer_magma && tile.r > .5) { color = tile*1.1; return .5*tile.r; }
+  if (at==layer_treasureSide || at==layer_treasureEnd) color = max(color,tile*.96);
+  if (at==layer_lantern || at==layer_aquaLamp) { color = max(color,tile*.96); return .28; }
   return 0.;
 }`

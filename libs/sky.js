@@ -39,13 +39,9 @@ const frag = `#version 300 es
     q += dot(q,q.yzx+33.33);
     return fract((q.x+q.y)*q.z);
   }
-  // Smooth noise read once per block of cloud, so banks have square edges.
+  // Smooth noise for banks of cloud.
   float bank (vec2 p) {
-#ifdef SOFT
     p = (p+vec2(drift,drift*.4))*.115;
-#else
-    p = floor(p+vec2(drift,drift*.4))*.115;
-#endif
     vec2 i = floor(p), f = p-i;
     f *= f*(3.-2.*f);
     float a = mix(mix(spot(i),spot(i+vec2(1,0)),f.x),mix(spot(i+vec2(0,1)),spot(i+vec2(1,1)),f.x),f.y);
@@ -144,16 +140,12 @@ const frag = `#version 300 es
     }
 #endif
 #ifdef CLOUDS
-    // Square banks of cloud on a flat ceiling. A second look a little higher
+    // Banks of cloud on a flat ceiling. A second look a little higher
     // finds their sides, which face the light.
     if (d.y>.035) {
       vec2 at = d.xz/d.y*19.;
       float veil = smoothstep(.035,.16,d.y)*(1.-smoothstep(.0,.9,gloom));
-#ifdef SOFT
       float under = smoothstep(.55,.72,bank(at)), side = smoothstep(.55,.72,bank(at*1.05));
-#else
-      float under = step(.635,bank(at)), side = step(.635,bank(at*1.07));
-#endif
       float body = max(under,side)*veil;
       if (body > 0.) {
         float ahead = .5+.5*dot(normalize(d.xz),normalize(sun.xz+.0001));

@@ -25,13 +25,12 @@ the view instead, and pushing against a screen edge keeps turning.
 
 ## Graphics
 
-The world is still cubes for collision, building and saves, but it is drawn
-worn round. `libs/round.js` moves the corners of the ground near a player, in
-the terrain worker, by what each block is made of: turf and snow melt into
-slopes, stone breaks in facets, and anything built keeps its crisp edges. It
-also gives tree crowns their leaves. `libs/style.js` paints every surface from
-its place in the world instead of from pixels. Open /fly/?shape=cubes to see
-the plain blocks underneath.
+The world is cubes, and `libs/style.js` paints every surface from its place in
+the world instead of from pixels. With Rounded shapes on in the Pause menu the
+ground near a player is drawn worn round: `libs/round.js` moves its corners, in
+the terrain worker, by what each block is made of. Turf and snow melt into
+slopes, stone breaks in facets, and anything built keeps its crisp edges. Tree
+crowns get leaves too. Collision, building and saves use the cubes either way.
 
 Explosions are drawn by `libs/boom-view.js`: a flash, fire that cools into
 climbing smoke, dust, a shock wave and sparks. Rock throws dust and ice throws
@@ -45,7 +44,10 @@ the next visit. Rounded shapes, also under Pause, is off at first. It wears
 the cubes round and back without rebuilding anything, and on a television with
 a small chip it more than doubles a frame's time. Hide controls (F1) clears the screen for a picture.
 Every outdoor shader fades color
-through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam.
+through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam,
+and `setAir` beside it hands each one the light, haze and lamps of the moment.
+`depths` in `libs/day.js` says how far down the ground, the air and the water
+grow dark.
 Shaders mark what shines in alpha while `gleam` is on. `libs/glow.js` blurs only
 that, before the controls are drawn, so snow and pale fur never bloom.
 
@@ -53,7 +55,8 @@ A television with a small graphics chip (a Mali G31, G52 or G57, a Tegra or a
 PowerVR, found by `small` in `libs/graphics.js`) is `lean`: `styled()` in
 `libs/style.js` defines `LEAN` in every shader. There the ground draws each
 block's own pixels instead of painting them, the air fades once into the mist,
-nothing is lit by fire or by a point, water is the sky's color with the sun
+firelight is looked up in a small block of cells around the player, no point
+lights the ground, water is the sky's color with the sun
 laid across it, flowers are pixels, and the sky keeps the sun and the weather
 but has no stars, moon or aurora. On the chips in televisions each of those
 cost several milliseconds a frame at 1080p. Such a television starts at
@@ -70,8 +73,8 @@ rate and intervals, the game's own share of a frame, and the canvas size, and
 
 `libs/pose.js` works out lean, bank, scarf and lingering embers from where a
 player was a moment ago, so friends and spectators see them with nothing extra
-sent. `libs/firelight.js` picks the four nearest fires, comets and held flames
-to warm the ground, water and creatures around them.
+sent. `libs/firelight.js` picks the nearest eight fires, lamps, comets and held
+flames, or three on Classic, to warm the ground, water and creatures around them.
 
 `libs/far.js` keeps tiles of distant ground around the player, sampled from the
 same generator every 4, 8 and then 16 blocks by a worker of its own. A tile's
