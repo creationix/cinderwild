@@ -1,3 +1,4 @@
+import { inRealm } from './realm-place.js'
 import { blocks } from './blocks.js'
 import { above, layers, slotY } from './height.js'
 
@@ -43,7 +44,7 @@ vec3 warmth (highp vec3 at, vec3 normal) {
 }
 #endif`
 
-const flame = [1,.56,.22], molten = [1,.38,.12]
+const starlit = [.62,.78,1], flame = [1,.56,.22], molten = [1,.38,.12]
 // Blocks that glow: their color and how far one alone reaches.
 const lamps = []
 for (const [name,hue,reach] of [['lantern',[1,.70,.34],8],['aquaLamp',[.30,.86,.95],8],['furnaceOn',[1,.52,.20],6],['magma',molten,5]]) {
@@ -129,7 +130,7 @@ function nearest (game,avatar,eye,now,columns,dark) {
   function person (p,heat,torch) {
     if (!p) return
     const [x,y,z] = p.feet
-    if (heat) add(x,y+1,z,9+9*heat)
+    if (heat) add(x,y+1,z,9+9*heat,inRealm(x) ? starlit : flame)
     if (torch) add(x+Math.sin(p.yaw)*.45-Math.cos(p.yaw)*.5,y+2.1,z+Math.cos(p.yaw)*.45+Math.sin(p.yaw)*.5,11)
   }
   person(avatar,game.heat,game.gear?.torch)

@@ -115,7 +115,8 @@ export function adventure (game,world,map,sound) {
       lastBoom=now
       if (burst>=100) badge('tnt')
     }
-    if (name==='impact') {
+    // Beyond the lakes a landing makes butterflies, not a crater.
+    if (name==='impact' && !inRealm(p.x)) {
       if (p.radius>=25) badge('crater')
       const site=map.site?.(p.x,p.z)
       if (site?.type===5 && p.y===site.y+targetHeight && Math.hypot(site.x-p.x,site.z-p.z)<1.5 &&
@@ -218,7 +219,8 @@ export function adventure (game,world,map,sound) {
     const dt=Math.min(250,time-last)
     last=time
     if (stats.respawn) { sheltered=0; fight.reset(); return }
-    if (game.comet) badge('comet')
+    const away=inRealm(p[0])
+    if (game.comet && !away) badge('comet')
     if (now>=next && world.loaded(p[0],p[2])) {
       next=now+240
       if (game.town) {
@@ -227,8 +229,8 @@ export function adventure (game,world,map,sound) {
         if (towns.length>=3) badge('trade')
         if (towns.some(t=>t.festival)) badge('dawn')
       }
-      if (p[1]>=500) badge('high')
-      if (p[1]<=-30.9) badge('deep')
+      if (p[1]>=500 && !away) badge('high')
+      if (p[1]<=-30.9 && !away) badge('deep')
       if (game.coop?.players.size>=3) badge('family')
       if (p[1]<-10 && !gear.record.badges.includes('cave')) {
         const v=map.cave?.(Math.floor(p[0]),Math.floor(p[2]))?.vault
@@ -239,7 +241,7 @@ export function adventure (game,world,map,sound) {
           task(3)
           gear.notice('Market open · Craft → Quests',now)
         }
-        if (p[1]<=-17) task(6)
+        if (p[1]<=-17 && !away) task(6)
         if (gear.durability.pick) task(2)
         if (gear.record.built>=12) task(4)
         event('collect')
@@ -291,11 +293,11 @@ export function adventure (game,world,map,sound) {
         target=lead.p
       }
     }
-    if (inRealm(p[0])) {
+    if (away) {
       title=game.realm?.biome(p[0],p[2]).name ?? 'The glowing forest'
       target=null
     }
-    const lead=!fight.active && !inRealm(p[0]) && game.morning?.lead()
+    const lead=!fight.active && !away && game.morning?.lead()
     if (lead) {
       title=lead.title
       target=lead.p

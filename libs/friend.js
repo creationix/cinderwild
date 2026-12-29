@@ -1,11 +1,14 @@
 // The fox who dug you out. It keeps to whoever is nearest, sleeps at home,
-// growls when something hunts nearby, and nothing can hurt it. The host moves
+// growls when something hunts nearby, and nothing can hurt it. Once fed, it
+// fights whatever hunts the people it is with. The host moves
 // it, and guests know it by its name.
+import { knock } from './combat.js'
 export const friendId = 'friend'
+const meal = 600000
 const far = 24, off = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2])
 
 export function companion (game,world,liquids,add) {
-  let warned = -Infinity, since = 0, last, idle = 0, seen
+  let warned = -Infinity, since = 0, last, idle = 0, seen, fed = 0, bites = 0, ready = 0
   const { solid } = world
   function people (feet) {
     const list = feet && !game.mobs.stats.respawn ? [{ id:null,p:feet,yaw:game.viewYaw ?? 0 }] : []
@@ -44,29 +47,59 @@ export function companion (game,world,liquids,add) {
     const safe = who.id===null && game.quest?.fight?.safe
     if (safe) m.alert = { p:safe,until:now+400 }
     if (now-warned<45000 || home(who.p)) return
-    const foe = animals.find(a => a.hostile && !a.dead && off(a.p,who.p)<15 && Math.abs(a.p[1]-who.p[1])<8)
+    const foe = animals.find(a => a.hostile && !a.grudge && !a.dead && off(a.p,who.p)<15 && Math.abs(a.p[1]-who.p[1])<8)
     if (!foe) return
     warned = now
     m.alert = { p:foe.p,until:now+2600 }
-    const text = 'Your fox growls · Something is close'
+    const text = 'Your fox growls · '+(m.fed ? 'Something is close' : 'Pet it with a pumpkin or a gem and it will fight')
     if (who.id===null) game.gear.notice(text,now)
     else game.coop.feedback?.(who.id,text)
   }
   const home = p => !!game.home?.safe(p)
+  // The nearest monster that is after somebody. Villagers aren't monsters.
+  function quarry (m,who) {
+    let best, near = 13
+    for (const a of game.mobs.animals) {
+      const d = off(a.p,m.p)
+      if (!a.hostile || a.dead || a.grudge || a.aquatic || a.prey===undefined || d>=near || off(a.p,who.p)>15 || Math.abs(a.p[1]-m.p[1])>3) continue
+      best = a
+      near = d
+    }
+    return best
+  }
+  // Every third bite is a burst of starlight that throws back all around it.
+  function bite (m,prey,who,now) {
+    if (now<ready) return
+    ready = now+750
+    const burst = ++bites%3===0, { animals,wound } = game.mobs
+    if (burst) game.burst?.(m.p.map(Math.floor),now)
+    for (const a of burst ? animals.filter(a => a.hostile && !a.dead && !a.grudge && off(a.p,m.p)<4 && Math.abs(a.p[1]-m.p[1])<3) : [prey]) {
+      wound(a,burst ? 3 : 1.5,now,who.id ?? undefined)
+      knock(a,m.p,burst ? 9 : 4)
+    }
+  }
   // Where to go this moment. Sets the way, the pace and whether it naps.
   function steer (m,now,feet) {
     const all = people(feet).sort((a,b) => off(a.p,m.p)-off(b.p,m.p)), who = all[0], errand = game.morning?.errand
     m.still = m.moving = false
     m.think = now+300
     if (!who) return
+    if (m.fed && now>=fed) game.gear.notice('Your fox is hungry again',now)
+    m.fed = now<fed
     if (!seen || off(who.p,seen)>1.5) { seen = who.p.slice(); idle = now }
     let to, close = .8, pace = 2.6
+    const prey = m.fed && !home(who.p) && quarry(m,who)
     // It stops to point, but not while they walk away from it.
-    if (m.alert?.until>now && off(who.p,m.p)<6) {
+    if (!prey && m.alert?.until>now && off(who.p,m.p)<6) {
       m.goal = Math.atan2(m.alert.p[0]-m.p[0],m.alert.p[2]-m.p[2])
       return
     }
-    if (errand) { to = errand.p; pace = 5.8 }
+    if (prey) {
+      to = prey.p
+      close = prey.r+.9
+      pace = 6.8
+      if (off(to,m.p)<close+.4) bite(m,prey,who,now)
+    } else if (errand) { to = errand.p; pace = 5.8 }
     else if (home(who.p) && (game.night || now-idle>9000)) {
       to = game.home.nest.map(n => n+.5)
       close = .5
@@ -103,7 +136,7 @@ export function companion (game,world,liquids,add) {
       last = null
     }
   }
-  return { tick,steer }
+  return { tick,steer,feed (now) { fed = now+meal } }
 }
 
 // Its coat, by the land it lives in: body, chest, ears and paws, and how big

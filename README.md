@@ -112,6 +112,8 @@ In Survival, open Quests from Craft or press J. In XR press Y then X.
 A new world starts at home, in any of the eleven lands: pick one, or have one
 picked for you (`libs/hearths.js`). You are a star that fell there. The fox that dug you out follows you, naps at home and
 growls when something hunts nearby, and nothing can hurt it (`libs/friend.js`).
+Pet it with a pumpkin or a gem in your pack and it fights monsters beside you for
+ten minutes. Every third bite throws back all of them around it.
 Each home has one thing to do on the first morning and a keepsake in its chest
 (`libs/morning.js`), which the first villager you talk to asks about. Monsters keep away from it, and you wake there unless a
 village you know is nearer. Older worlds start as they always did.
@@ -759,10 +761,17 @@ a lonely mill, tower, lodge or lookout. Name tags show each person’s name
 and trade. The delver stays in the cave at night. Aim at a villager
 and use Mine or Use to talk and recover up to half a heart. Villagers share a
 one-minute healing cooldown.
+How they talk depends on the land they live in, and the cities underground have
+ways of their own (`libs/manners.js`).
+
+Wreck three homes in one village and its people come after you with swords and
+bows, in Creative too. They have 30 health, hit for two hearts, and leave other
+players alone. Build homes back on the same spots until fewer than three are
+wrecked and they make peace. Blow up the square without that and they leave.
 
 ### Combat and gems
 
-In Creative, enemies leave you alone unless you hit them. Only the
+In Creative, enemies leave you alone unless you hit them or wreck a village. Only the
 creature you hurt gets angry. Anger lasts across mode changes until
 the mob dies or unloads. In Survival, enemies attack on sight and
 angry ones chase faster, pursue farther and recover sooner between attacks.

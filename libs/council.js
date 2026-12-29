@@ -1,4 +1,5 @@
 import { losses } from './homes.js'
+import { manners, cityFolk } from './manners.js'
 
 // Dialogue is a graph of authored questions. Only the selected branch is
 // expanded. Every variable line comes from a local fact or a named speaker.
@@ -73,7 +74,7 @@ const solitude={tower:'Not many climb all the way up here.',mill:'Visitors! The 
 export function conversation (game,view,life) {
   let session
   // What each person has already said about a wrecked home, by how it stood.
-  const told=new Map()
+  const told=new Map(), greeted=new Set()
   function meet (actor) {
     const {town,near}=view()
     const place=actor.place ?? (actor.home?.[0]==='@' ? life.place(actor.home.slice(1)) : undefined)
@@ -83,14 +84,20 @@ export function conversation (game,view,life) {
     const who=actor.role ?? households[slot]
     if (!villagers[who]) return
     const name=actor.name || life.name(t || place,slot)
-    const [,role,,friend,memory,habit,myth]=villagers[who]
-    const here=place?.key ?? t.key
+    const role=villagers[who][1], {key:here,x,z}=place ?? t
+    // The land someone lives in shapes how they talk, and nobody under the
+    // ground talks like the people above.
+    const city=t?.y<0
+    const way=manners[city ? 'city' : game.land?.(x,z)?.id], turn=(slot ?? who)%3
+    const [friend,memory,habit,myth,loss=losses[who]]=city ? cityFolk(slot) : villagers[who].slice(3)
     const current=session={actor,name,role,history:[]}
     const person=place ? place.key : t.key+'/'+slot
     const me=game.look?.name || 'Explorer'
-    let encounters=0
+    let encounters=0, hello=''
     function say (line,replies=[],note='') {
       if (session!==current) return
+      line=hello+line
+      hello=''
       const answers=[...replies]
       if (answers.length<3) answers.push(['Let’s change the subject.',topics])
       answers.push(['Goodbye',close])
@@ -128,7 +135,7 @@ export function conversation (game,view,life) {
     function home (r) {
       const saw=r.saw.includes(person), teller=r.saw.length && !saw ? life.called(r.saw[0]) : '', you=r.by===me
       const others=['Can we talk about something else?',opening]
-      const lost=['What did you lose?',()=>say(losses[who],[rebuild,others])]
+      const lost=['What did you lose?',()=>say(loss,[rebuild,others])]
       const rebuild=['Can it be rebuilt?',()=>say('Walls and a roof on the same spot. It doesn’t have to look the same. I’d be happy just to be out of the rain.',[others],'Build on the same spot to give '+name+' a home again')]
       const confess=label=>[label,()=>send('home',place ? 6 : slot,()=>say(saw ? 'Sorry doesn’t keep the rain off. But I heard you.' :
         'I would have wondered about that for years. Thank you for telling me. I’m still angry.',[rebuild,others]))]
@@ -162,7 +169,7 @@ export function conversation (game,view,life) {
         else say('Thank you! Your journal will tell you who to see when you’re done.',[],f.goal)
       })
       say(f.ready?'I heard what you did. I saved these two gems for you.':f.line,
-        [[f.ready?'Thank you.':'I’ll help.',accept],['Maybe later.',()=>say('Of course. Take your time.')]],f.ready?f.title:f.goal)
+        [[f.ready?'Thank you.':'I’ll help.',accept],['Maybe later.',()=>say(way?.wait ?? 'Of course. Take your time.')]],f.ready?f.title:f.goal)
     }
     // A letter always offers two roads: the next village or someone who
     // lives alone. Whoever receives it has letters of their own.
@@ -205,14 +212,14 @@ export function conversation (game,view,life) {
       const r=life.homeOf(person), ruined=r && !r.mended
       const replies=[
         ruined ? ['What happened to your home?',()=>home(r)] : ['Who are you close to?',()=>say('That would be '+friend+'. '+memory)],
-        ['Ever seen anything strange?',()=>say(myth,[['Tell me about the bell.',bell]])]
+        ['Ever seen anything strange?',()=>say(way?.strange[turn] ?? myth,[...way ? [['Anything else?',()=>say(myth)]] : [],['Tell me about the bell.',bell]])]
       ]
-      if (t) replies.push(['What’s the latest news?',()=>say(t.news[slot%t.news.length] || 'It’s quiet today. Everyone is busy building.',
+      if (t) replies.push(['What’s the latest news?',()=>say(t.news[slot%t.news.length] || way?.quiet || 'It’s quiet today. Everyone is busy building.',
         [['I can help with supplies.',work]])])
-      say(ruined ? losses[who]+' It’s hard to think about anything else.' : habit,replies)
+      say(ruined ? loss+' It’s hard to think about anything else.' : (way ? way.life[turn]+' ' : '')+habit,replies)
     }
     function travel () {
-      say('The roads are quiet, but keep an eye out for monsters.',[
+      say(way?.road ?? 'The roads are quiet, but keep an eye out for monsters.',[
         ['Teach me how to fight.',fight],
         ['Who else lives out here?',()=>say(life.neighbors(here),[
           ['Can I fly there?',()=>say(game.gear.flight?'Double-tap Jump to take off.':'Get Comet Boots from Gear. Save a gem for takeoff.')]
@@ -227,6 +234,9 @@ export function conversation (game,view,life) {
     function opening () {
       const story=game.town.story()
       const f=t && view().favor
+      // Whatever is on their mind, they greet a newcomer in their own way first.
+      if (t && way && !greeted.has(person)) hello=way.hello[turn]+' '
+      greeted.add(person)
       if (life.letter?.to===here) deliver()
       else if (f && f.who===slot && (f.ready || !story.answers || story.who!==who)) favor()
       else if (story.answers && (story.who===who || t===life.first)) bell(story)

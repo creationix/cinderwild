@@ -13,6 +13,8 @@ export function sense (m,game,feet,now,clear) {
     let best=Infinity, chosen
     function consider (id,p,survival,dead) {
       if (!p || dead || !(survival || m.angry)) return
+      // Villagers go after whoever wrecked their homes and nobody else.
+      if (m.grudge && m.grudge!==((id===null ? game : game.coop.players.get(id)).look?.name || 'Explorer')) return
       const d=gap(m.p,p)
       if (d>=best || d>(m.angry?20:14) || (m.aquatic && !game.liquids.underwater(p,.1))) return
       if (Math.abs(p[1]-m.p[1])>(ranged(m.type)?5:3.6)) return

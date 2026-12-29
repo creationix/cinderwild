@@ -7,6 +7,8 @@ import { aim } from './ray.js'
 // { by, storm, night, saw, sorry, left, builder, mended }, kept by home.
 // `saw` lists people: a hermit by their place, a resident by village/slot.
 const most = 64, memory = 60000, sight = 40
+// This many homes of one village wrecked by one player, and its people fight back.
+export const enough = 3
 const wild = ofKind(foliage+' glowLeaves grass dirt sand snow')
 const personOf = m => m.place ? m.place.key : m.town && m.town.key+'/'+m.resident
 
@@ -69,18 +71,24 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
   // A player is about to change something here, or a storm is. What follows
   // within a minute, such as a fire or a falling roof, is put down to them.
   function deed (p,id,storm = false) {
-    const now = game.now ?? 0, list = around(p).filter(h => reaches(h,p))
+    // A big blast reaches homes well away from where the player aimed.
+    const now = game.now ?? 0, list = around(p).filter(h => reaches(h,p,30))
     if (!list.length || game.guest) return
     deeds.push({ p,at:now,storm,by:storm ? undefined : nameOf(id),saw:storm ? [] : witnesses(eyeOf(id)) })
     if (deeds.length>48) deeds.shift()
-    for (const h of list) watch.set(h.key,{ home:h,until:now+memory })
+    for (const h of list) if (reaches(h,p)) watch.set(h.key,{ home:h,until:now+memory })
   }
+  const cause = (p,r) => deeds.findLast(d => (game.now ?? 0)-d.at<memory && Math.hypot(...d.p.map((v,i) => v-p[i]))<r+12)
+  // Who has wrecked more of a village than its people will stand for. Homes
+  // that were built back are forgiven.
+  const count = (key,by) => Object.entries(records).filter(([k,r]) => k.startsWith(key+'#') && r.by===by && !r.mended).length
+  const foe = key => Object.values(records).find(r => r.by && count(key,r.by)>=enough)?.by
   // One blast sets off the next, and the blame goes with it.
   function blast (p,r) {
-    const last = deeds.findLast(d => (game.now ?? 0)-d.at<memory && Math.hypot(...d.p.map((v,i) => v-p[i]))<r+12)
+    const last = cause(p,r)
     const list = around(p).filter(h => reaches(h,p,r))
     if (!list.length || game.guest) return
-    if (last) deeds.push({ ...last,p,at:game.now ?? 0 })
+    if (last) deeds.push({ ...last,p,r,at:game.now ?? 0 })
     for (const h of list) watch.set(h.key,{ home:h,until:(game.now ?? 0)+memory })
   }
   function built (p,id) {
@@ -97,7 +105,7 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
         changed()
       }
     } else if (state.whole<.7 && (!old || state.built<old.left-.2)) {
-      const near = deeds.filter(d => now-d.at<memory && reaches(home,d.p,4)), last = near.at(-1)
+      const near = deeds.filter(d => now-d.at<memory && reaches(home,d.p,(d.r ?? 0)+4)), last = near.at(-1)
       const saw = [...new Set(near.filter(d => last.by && d.by===last.by).flatMap(d => d.saw))].slice(0,8)
       const keys = Object.keys(records)
       if (keys.length>=most) delete records[keys[0]]
@@ -125,7 +133,7 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
       if (r && text(r.by) && text(r.builder) && Array.isArray(r.saw) && r.saw.every(s => typeof s==='string')) records[key] = r
     }
   }
-  return { deed,blast,built,tick,receive, reset () { records = {}; deeds = []; watch.clear(); next = 0 },
+  return { cause,count,foe,deed,blast,built,tick,receive, reset () { records = {}; deeds = []; watch.clear(); next = 0 },
     get records () { return records } }
 }
 // What each kind of person misses most, in the order of `villagers`.

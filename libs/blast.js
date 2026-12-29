@@ -426,11 +426,13 @@ export function makeBlast (world, sound = () => {}) {
       if (hearts) mobs.hurtPlayer(now,hearts,'blast')
     }
     detonations.length = 0
+    // Nobody burns beyond the lakes.
+    const fireproof = gear.has('fire') || feet && inRealm(feet[0])
     if (feet && eye && !mobs.stats.respawn &&
-        liquids.contact(mobs.stats, feet, .28, eye[1]-feet[1]+.16, now, fire) && !gear.has('fire')) mobs.hurtPlayer(now, 1, 'burn')
+        liquids.contact(mobs.stats, feet, .28, eye[1]-feet[1]+.16, now, fire) && !fireproof) mobs.hurtPlayer(now, 1, 'burn')
     billow(now,feet)
     gear.mired = !!feet && !mobs.stats.respawn && mobs.stats.mired
-    if (gear.has('fire')) mobs.stats.burning=0
+    if (fireproof) mobs.stats.burning=0
     if (feet && eye) {
       const stats = mobs.stats
       stats.swimming = !stats.respawn && liquids.underwater(feet, .15)
@@ -438,8 +440,10 @@ export function makeBlast (world, sound = () => {}) {
       game.dream?.tick(now,feet,world.solid)
       if (!stats.respawn && liquids.underwater(eye)) {
         if (stats.airUntil == null) game.dream?.under(now,feet)
-        stats.airUntil ??= now + 10000
-        stats.air = Math.max(0, (stats.airUntil-now)/10000)
+        // Creative holds its breath five times as long.
+        const breath = gear.survival ? 10000 : 50000
+        stats.airUntil ??= now + breath
+        stats.air = Math.max(0, Math.min(1,(stats.airUntil-now)/breath))
         if (!stats.air && !game.dream?.drown(now,feet)) mobs.hurtPlayer(now, 1, 'drown')
       } else {
         stats.airUntil = null

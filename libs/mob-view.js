@@ -18,7 +18,7 @@ import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
 import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl.js'
-import { mobLimit, hostileLimit, enemyHealth } from './mobs.js'
+import { mobLimit, hostileLimit, enemyHealth, furious } from './mobs.js'
 
 import { graphics } from './graphics.js'
 import { fireFloats } from './firelight.js'
@@ -155,7 +155,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     const bandit = m.hostile
     const waveHello = !bandit && m.petUntil > game.now
     const attack = m.warning > game.now || m.charge > game.now
-    const coat = m.hurt > game.now ? 0xff7280 : m.type==='archer'?0x2c6652:m.type==='shaman'?0x7138aa:bandit?0x433550:(villagers[m.role]?.[2]??0x258a79)
+    const coat = m.hurt > game.now ? 0xff7280 : villagers[m.role]?.[2] ?? (m.type==='archer'?0x2c6652:m.type==='shaman'?0x7138aa:bandit?0x433550:0x258a79)
     const accent = bandit ? 0xe34235 : 0xffcd59
     const boots = 0x402b36, skin = 0xdc935e
     y += Math.abs(wave)*.04
@@ -331,6 +331,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     s = Math.sin(angle)
     const top = m.height+.36+.04*pulse
     if (casting) return
+    const full = m.small ? 2 : villagers[m.role] ? furious : kins[m.kin]?.hp ?? enemyHealth[m.type]
     if (m.exposed>now) {
       for (const side of [-1,1]) {
         box(side*.16,top,0,.08,.4,.08,0x65ffaf)
@@ -343,8 +344,8 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     } else if (m.fumed>now) {
       // Cross with another monster: four red dashes round an empty middle.
       for (const a of [-1,1]) for (const b of [-1,1]) box(a*.13,top+b*.13,0,a*b>0 ? .16 : .06,a*b>0 ? .06 : .16,.07,0xff3347)
-    } else if (m.hp < (m.small ? 2 : kins[m.kin]?.hp ?? enemyHealth[m.type])) {
-      const remaining = m.hp / (m.small ? 2 : kins[m.kin]?.hp ?? enemyHealth[m.type])
+    } else if (m.hp < full) {
+      const remaining = m.hp / full
       box(0,top,0,.84,.1,.04,0x431d31)
       box(.4*(remaining-1),top,0,.8*remaining,.075,.06,0xff475d)
     }
@@ -377,7 +378,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   }
   // Tumbling cubes left along the way, cooling as they sink.
   let kept
-  function linger (trail,eyePos,now) {
+  function linger (trail,eyePos,now,hues) {
     c = 1
     s = 0
     for (const { p,at,heat,seed } of trail) {
@@ -393,7 +394,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       for (let i=0;i<graphics().embers;i++) {
         const a = seed*2.4+i*3.3, size = (i ? i>1 ? .09 : .13 : .3)*(1-age)*(.6+.7*heat)*(seed%5 ? 1 : 1.5)
         box(Math.cos(a)*spread,Math.sin(a*1.7)*spread*.6-1.1*t*t,Math.sin(a)*spread,size,-size,size,
-          age<.3 ? 0xffd75a : age<.6 ? 0xff8a1e : 0xe8401a,a+t*3,a+t*4)
+          hues ? hues[i%3] : age<.3 ? 0xffd75a : age<.6 ? 0xff8a1e : 0xe8401a,a+t*3,a+t*4)
       }
     }
   }
@@ -511,9 +512,9 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       if (heat && !casting) {
         c = 1
         s = 0
-        comet(box,heat,game.now,x,y,z,stride.tail,first || body.armOnly)
+        comet(box,heat,game.now,x,y,z,stride.tail,first || body.armOnly,sky?.realm?.glimmer)
       }
-      if (!casting) linger(pose.trail,eyePos,now)
+      if (!casting) linger(pose.trail,eyePos,now,sky?.realm?.glimmer)
     }
     player('self', avatar, avatar?.xr)
     // Small chips kick out from the struck face, then fall under gravity.
@@ -583,6 +584,11 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       if (!m.dead && m.floating > game.now) for (let i=0;i<4;i++) {
         const a = i*Math.PI/2+game.now*.004, h = m.height*.5+Math.sin(game.now*.003+i*2)*m.height*.35
         box(Math.cos(a)*(m.r+.35),h,Math.sin(a)*(m.r+.35),.1,-.1,.1,[0x7dffe0,0xc79bff,0xffe98a,0xff8fc8][i],a,a)
+      }
+      // A fed fox carries a little starlight with it.
+      if (m.fed) for (let i=0;i<5;i++) {
+        const a = i*1.257+game.now*.002, w = .05+.03*Math.sin(game.now*.006+i*2)
+        box(Math.cos(a)*.62,.35+.3*Math.sin(game.now*.003+i),Math.sin(a)*.62,w,-w,w,i%2 ? 0xffe98a : 0xfff7dc,a,a)
       }
       const wave = Math.sin(stride) * Math.min(1, m.speed * 1.5)
       if (m.hostile) {

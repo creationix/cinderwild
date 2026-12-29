@@ -3,7 +3,8 @@
 // The wake streams along `tail`, a unit vector that points away from the
 // motion: up in a fall, down in a climb and behind in level flight.
 const up = [0,1,0]
-export function comet (box,heat,now,x,y,z,tail,first) {
+export function comet (box,heat,now,x,y,z,tail,first,hues) {
+  if (hues) return sparkle(box,heat,now,x,y,z,tail || up,first ? .7 : 1.3,hues)
   const [tx,ty,tz] = tail || up
   const flat = Math.hypot(tx,tz)
   // Two axes across the tail. A vertical tail keeps the world's own.
@@ -72,5 +73,19 @@ export function comet (box,heat,now,x,y,z,tail,first) {
     const h = w*(spark ? 3 : 4.4)
     const color = spark ? 0xffcf4a : age<.22 ? 0xffb020 : age<.6 ? 0xff6c12 : 0xec3612
     ember(Math.sin(angle)*r,h*.5+age*(1.6+length*(spark ? 1.25 : .72)),Math.cos(angle)*r,w,h,color,angle)
+  }
+}
+
+// Beyond the lakes nothing burns. Speed leaves a drift of twinkling lights in
+// the colors of the land, none of them within `clear` of the eye.
+function sparkle (box,heat,now,x,y,z,[tx,ty,tz],clear,hues) {
+  const clock = now*.001
+  for (let i=0;i<20+heat*50;i++) {
+    const age = (i*.618+clock*(.45+(i%5)*.09))%1, a = i*2.4+clock*(i%2 ? .9 : -.9)
+    const r = .55+age*(.7+heat), far = age*(2.5+11*heat)
+    const px = tx*far+r*Math.cos(a), py = .95+ty*far+r*Math.sin(a*1.7), pz = tz*far+r*Math.sin(a)
+    if (Math.hypot(px+x,py+y,pz+z)<clear) continue
+    const w = (.04+.07*heat)*(1-age)*(.25+.75*Math.abs(Math.sin(clock*6+i*1.7)))
+    box(px,py,pz,w,-w,w,hues[i%3],a,clock*3+i)
   }
 }

@@ -466,7 +466,7 @@ export async function connect (code, seed, observer, shared = true, open = false
         p:[m.p[0],m.p[1]+(m.tread?.lift ?? 0),m.p[2]], type:m.type, x:m.x, yaw:m.yaw, stride:m.stride, speed:m.speed,
         ghost:m.ghost, kin:m.kin, small:m.small, still:m.still, hostile:m.hostile, aquatic:m.aquatic, grounded:m.grounded, hp:m.hp, r:m.r, height:m.height,
         aim:m.aim, fuse:!!m.fuse, charge:m.charge>game.now ? 1e12 : 0, exposed:m.exposed>game.now ? 1e12 : 0,
-        burning:m.burning>game.now ? 1e12 : 0, frozen:m.frozen>game.now ? 1e12 : 0, floating:m.floating>game.now ? 1e12 : 0, warning:m.warning>game.now ? 1e12 : 0
+        burning:m.burning>game.now ? 1e12 : 0, frozen:m.frozen>game.now ? 1e12 : 0, floating:m.floating>game.now ? 1e12 : 0, fed:m.fed, warning:m.warning>game.now ? 1e12 : 0
       }))
       if (watched) pose.loot = game.drops.map(({item,p})=>({item,p}))
       // Build-room spectators already hear each player. A read-only room

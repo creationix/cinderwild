@@ -15,9 +15,11 @@ import { inRealm } from './realm-place.js'
 import { native, watched, gust } from './realm-mobs.js'
 import { launchers } from './launchers.js'
 import { kins, wildlife } from './land-mobs.js'
-import { companion } from './friend.js'
+import { companion, friendId } from './friend.js'
 
 export const enemyHealth = { archer:5, shaman:7, ember:6, streak:6, hopper:6, snapper:6, bandit:8, ram:10 }
+// How much a villager takes once their village has turned on someone.
+export const furious = 30
 // Allow both groups during the change of light.
 export const mobLimit = 14
 export const hostileLimit = 5
@@ -76,8 +78,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.dead = now + 320
       defeated.set(m.home, now + 30000)
       const game=api.game
-      if (m.hostile) game?.town?.victory(m.p,melee ? caller?.look?.name || game.look?.name || 'Explorer' : null)
-      if (m.type==='villager') game?.town?.fallen(m)
+      if (m.hostile && !m.grudge) game?.town?.victory(m.p,melee ? caller?.look?.name || game.look?.name || 'Explorer' : null)
+      if (m.role!=null) game?.town?.fallen(m)
       if (m.loot && caller) game.coop.reward(caller.id,m.loot)
       else if (m.loot) reward(m.p,now,m.loot)
       if (m.kin==='sporeling' && !m.small) split(m,now)
@@ -92,7 +94,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     stats.by = by
     // The monster level scales what monsters and guardians do, not falls, fire, water or blasts.
     const wild = !['fall','blast','burn','drown','crush'].includes(cause)
-    stats.hearts = Math.max(0, stats.hearts - damage * (wild ? harm[gear.level] ?? 1 : 1) * (gear.survival ? gear.tier>=2 ? .75 : 1 : .25))
+    stats.hearts = Math.max(0, stats.hearts - damage * (wild ? harm[gear.level] ?? 1 : 1) * (gear.survival ? gear.tier>=2 ? .75 : 1 : cause==='villager' ? 1 : .25))
     stats.hit = now + 450
     stats.immune = now + 1450
     if (!stats.hearts) {
@@ -115,7 +117,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
 
   // Harm from one monster to another, and the grudge that follows.
   const infight = (m,now,feet) => (victim,n) => {
-    if (!victim.hostile) return
+    if (!victim.hostile || m.grudge && victim.grudge) return
     damage(victim,n,now)
     if (!provoke(victim,m,now)) return
     if (feet && Math.hypot(feet[0]-m.p[0],feet[2]-m.p[2])<16) gear.notice('They turned on each other!',now)
@@ -200,6 +202,15 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     m.tread = makeTread(solid,p,m.sweep)
     animals.push(m)
     return m
+  }
+
+  // People whose village was wrecked take up swords and bows against whoever
+  // did it, and put them down again once enough homes are built back.
+  function rouse (m,grudge) {
+    if (m.grudge===grudge) return
+    if (!grudge!==!m.grudge) Object.assign(m,{ type:!grudge ? 'villager' : m.resident%3===1 ? 'archer' : 'bandit',
+      hostile:!!grudge,angry:!!grudge,departing:false,hp:grudge ? furious : 2,maxHP:grudge ? furious : 2,warning:0,charge:0,petUntil:0,prey:undefined })
+    m.grudge = grudge
   }
 
   function summon (m,eye,now) {
@@ -303,9 +314,10 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const m=animals[i]
       if (!m.dead && ((m.place && life.gone(m.place.key)) || m.town?.lost)) animals.splice(i,1)
     }
+    if (life) for (const m of animals) if (m.town && !m.dead) rouse(m,life.grudge(m.town))
     const town=life?.near(eye)
     // It's always the same hour in a city underground.
-    if (town && (!night || town.y<0)) {
+    if (town && (!night || town.y<0 || life.grudge(town))) {
       // In older worlds the smith stays at the market.
       const fixed=life.market && town===life.towns[0]
       for (let i=0;i<6;i++) {
@@ -508,7 +520,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         animals.splice(i,1)
         continue
       }
-      const sunlight = !night && !api.game?.weather?.underAt?.(m.p[0],m.p[2]) && m.hostile && sunlit(m,sun,now)
+      const sunlight = !night && !api.game?.weather?.underAt?.(m.p[0],m.p[2]) && m.hostile && !m.grudge && sunlit(m,sun,now)
       const kin = kins[m.kin]
       if (liquids.contact(m, p, m.r, m.height, now, fire, sunlight) && !kin?.fireproof) {
         damage(m, 1, now)
@@ -531,7 +543,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const foe=tactical && !fleeing && foeOf(m,now)
       let prey=foe ? foe.p : tactical && !fleeing ? sense(m,game,feet,now,clear) : feet
       if (!foe && prey && own?.safe(prey)) prey=null
-      const aggressive = m.angry && (m.prey!=null ? game.coop.players.get(m.prey)?.survival : gear.survival)
+      const aggressive = m.grudge || m.angry && (m.prey!=null ? game.coop.players.get(m.prey)?.survival : gear.survival)
       // Warnings and openings last as long as the player it is after has chosen.
       m.slack = slack[(m.prey!=null ? game.coop.players.get(m.prey)?.level : gear.level) ?? 1] ?? 1
       const chasing = tactical ? !!prey && !fleeing : m.hostile && (gear.survival || m.angry) && feet && !fleeing && !stats.respawn &&
@@ -579,10 +591,13 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           const harm=infight(m,now,feet)
           const hit=(time,n)=>{
             if (foe) return harm(foe,2*n)
+            // They mean it, even in Creative.
+            const who=m.grudge ? 'villager' : m.type
+            if (m.grudge) n*=2
             const pull=m.aquatic ? [p[0],p[1]-1,p[2],.26] : m.kin==='howler' ? gust(m,prey) : null
-            if (m.prey!=null) game.coop.hurt(m.prey,n,pull,m.type,m.kin)
+            if (m.prey!=null) game.coop.hurt(m.prey,n,pull,who,m.kin)
             else {
-              hurtPlayer(time,n,m.type,m.kin)
+              hurtPlayer(time,n,who,m.kin)
               if (pull) gear.pull=pull
             }
           }
@@ -794,6 +809,17 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     }
     if (!held && (nearest.type==='villager' || nearest.petUntil <= now)) {
       nearest.petUntil = now + 1300
+      const hungry = nearest.home===friendId && !nearest.fed
+      if (hungry && treat(now)) {
+        nearest.fed = true
+        nearest.heartUntil = nearest.petUntil
+        const net = api.game?.coop
+        if (net && !net.hosting) net.attack(friendId)
+        else friend.feed(now)
+        gear.notice('Your fox is fed · It fights beside you for 10 minutes',now)
+        sound('gem')
+        return true
+      }
       if (nearest.type==='fox' && !nearest.departing) {
         const trail = findTrail(world,liquids,nearest.p)
         if (trail) {
@@ -801,7 +827,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           trail.home = nearest.home
         }
         stats.trail = trail
-        gear.notice(trail ? 'Follow the sparks · Dig under the X!' : 'No treasure in reach',now)
+        gear.notice(trail ? 'Follow the sparks · Dig under the X!' : hungry ? 'Your fox is hungry · Bring it a pumpkin or a gem' : 'No treasure in reach',now)
       }
       const villager = nearest.type === 'villager'
       if (!villager && nearest.grounded) nearest.vy = 3.9
@@ -827,7 +853,16 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     }
     return true
   }
+  // It likes pumpkin best, and starlight will do.
+  function treat (now) {
+    if (!gear.survival) return true
+    if (gear.count('Pumpkin')) return gear.take('Pumpkin',now)
+    if (!gear.spend({ gems:1 })) return false
+    gear.save()
+    return true
+  }
   function remoteHit (id,player,home,held,now) {
+    if (home===friendId) return friend?.feed(now)
     const m=animals.find(a=>a.home===home && a.hostile && !a.dead)
     if (!m || player.respawning || Math.hypot(...m.p.map((n,i)=>n-player.feet[i]))>(player.survival?5.5:25) || !clear(m.p,player.feet)) return
     const net=api.game.coop

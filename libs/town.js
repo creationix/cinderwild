@@ -3,7 +3,7 @@ import { advanceBell, bellScene } from './bell.js'
 import { blocks } from './blocks.js'
 import { villagers, households, hermits, nameOf, projects, supplies, costText, request, conversation } from './council.js'
 import { atlas, hash, placeKinds } from './places.js'
-import { makeHomes } from './homes.js'
+import { makeHomes, enough } from './homes.js'
 
 const front=['Hearth','Rowan','Mist','Copper','Fox','Cloud','Star','West','Amber','Birch','Clover','Dawn',
   'Elder','Fern','Heron','Juniper','Kestrel','Linden','Maple','Otter','Quarry','Raven','Thistle','Willow']
@@ -38,6 +38,8 @@ export function settlementLife (game,world,gen) {
   let scan=0, nextGuard=0, nextDim=0
   let selected=0, pending, ticket=0
   const doors=new Map(), memo=new Map()
+  // Villages whose square a player blew up. Their people fight or leave.
+  const shaken=new Map()
   const identity=()=>game.look?.name || 'Explorer'
   const alive=t=>t && !t.lost
   const gone=key=>lost.includes(key)
@@ -57,6 +59,7 @@ export function settlementLife (game,world,gen) {
     next=nextGuard=nextDim=selected=sent=0
     pending=undefined
     homes.reset()
+    shaken.clear()
     update()
   }
   const cottages=t=>{
@@ -72,11 +75,13 @@ export function settlementLife (game,world,gen) {
       people:households.map((_,i)=>i).filter(i=>i%all.length===k && !t.gone.includes(i)).map(i=>t.key+'/'+i)}))
     return list
   },wrecked(home,r) {
-    const names=home.people.map(called)
-    if (!names.length) return
-    const t=townAt(home.key.split('#')[0]), whose=names.join(' and ')+'’s home', seen=r.saw.length ? called(r.saw[0]) : ''
+    const names=home.people.map(called), t=townAt(home.key.split('#')[0])
+    const whose=names.length ? names.join(' and ')+'’s home' : 'A house in '+t?.name, seen=r.saw.length ? called(r.saw[0]) : ''
     if (t) remember(t,whose+(r.storm ? ' was lost to the storm.' : ' was wrecked. '+(seen ? seen+' saw '+r.by+' do it.' : 'Nobody saw who did it.')))
-    if (r.by) gear.notice(whose+' is wrecked · '+(seen ? seen+' saw '+(r.by===identity() ? 'you' : r.by) : 'Nobody saw'),game.now)
+    const wrecks=t && r.by ? homes.count(t.key,r.by) : 0, you=r.by===identity() ? 'you' : r.by
+    if (wrecks===enough) remember(t,'Nobody here will stand for '+r.by+' any longer.')
+    if (wrecks>=enough) gear.notice(t.name+' has turned on '+you+' · Build the homes back to make peace',game.now)
+    else if (r.by) gear.notice(whose+' is wrecked · '+(wrecks===enough-1 ? 'One more and they will fight' : seen ? seen+' saw '+you : 'Nobody saw'),game.now)
   }})
   // A person's name from their place, or from their village and household.
   const called=id=>{
@@ -277,10 +282,12 @@ export function settlementLife (game,world,gen) {
     if (i>0) towns.splice(i,1)
     return i>0
   }
-  // The nearest village the player has found, to wake up in.
+  const grudge=t=>homes.foe(t.key)
+  // The nearest village the player has found, to wake up in. Not one that is
+  // after them.
   function refuge (p) {
     let best=null
-    for (const t of towns) if (alive(t) && (!best || flat(t,p)<flat(best,p))) best=t
+    for (const t of towns) if (alive(t) && grudge(t)!==identity() && (!best || flat(t,p)<flat(best,p))) best=t
     // Home is nearer than any village found so far.
     return gen.home && best && flat(gen.home,p)<flat(best,p) ? null : best
   }
@@ -318,6 +325,11 @@ export function settlementLife (game,world,gen) {
         }
       }
       scan++
+      // Give the wrecked homes time to be counted.
+      for (const [key,at] of shaken) if (now-at>25000) {
+        shaken.delete(key)
+        if (!homes.foe(key)) lose(key)
+      }
       const living=towns.filter(alive)
       if (now>=nextDim) {
         nextDim=now+15000
@@ -329,7 +341,7 @@ export function settlementLife (game,world,gen) {
       if (now>=nextGuard) {
         nextGuard=now+3000
         for (const a of living) if (a.level>=2) {
-          const target=game.mobs.animals.find(m=>m.hostile && !m.dead && range(a,m.p)<10)
+          const target=game.mobs.animals.find(m=>m.hostile && !m.grudge && !m.dead && range(a,m.p)<10)
           if (target) game.mobs.guard(target,now)
         }
       }
@@ -342,7 +354,10 @@ export function settlementLife (game,world,gen) {
     if (game.guest) return
     for (const t of towns) {
       // The starter village of older worlds sits beside its own powder.
-      if (alive(t) && range(t,p)<r+1 && (open || t!==towns[0])) lose(t.key)
+      if (alive(t) && range(t,p)<r+1 && (open || t!==towns[0])) {
+        if (homes.cause(p,r)?.by) shaken.set(t.key,game.now)
+        else lose(t.key)
+      }
     }
     // A hermit stays beside a wrecked home. A vault that caves in has no beside.
     for (const place of places.near(p,r+2)) {
@@ -492,7 +507,7 @@ export function settlementLife (game,world,gen) {
   }
   const sound=t=>t && [t.x,t.y,t.z].every(Number.isFinite) && [0,1,2,3,4].includes(t.level) &&
     typeof t.name==='string' && [t.path,t.news,t.gone].every(Array.isArray)
-  const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,
+  const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,grudge,
     market:open ? null : [13,9,15],
     bind(data,write) {
       persist=write
