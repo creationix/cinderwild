@@ -611,6 +611,8 @@
     #story p { position:relative; margin:0; max-width:26em; padding:.5em 1em; border-radius:14px; background:#120a1cb8; color:#fff3dc; text-align:center; text-wrap:balance;
       font:600 clamp(17px,3vmin,27px)/1.35 system-ui; opacity:0; transition:opacity .5s }
     #story.shown p { opacity:1 }
+    #story small { display:block; margin-top:.5em; font-size:.68em; color:#ffc359 }
+    #story small[hidden] { display:none }
     #story.call { padding-top:max(9vh,72px) }
     #story.call p { font-size:clamp(20px,4.4vmin,40px); font-weight:800; transition-duration:.12s; box-shadow:0 0 0 3px #ffc359 }
     #defeat { position:fixed; inset:0; z-index:100; pointer-events:none; opacity:0; transition:opacity .6s; text-align:center; color:white;
@@ -628,7 +630,7 @@
 
 <body>
   <a id="players" href="/app/" hidden style="position:fixed;z-index:125;right:10px;bottom:8px;background:#142332;color:#afffce;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;text-decoration:none" title="Leave world">Joining…</a>
-  <div id="story" role="status"><i></i><p></p></div>
+  <div id="story" role="status"><i></i><p><span></span><small hidden></small></p></div>
   <div id="defeat" role="status" hidden><strong></strong><span></span></div>
   <script type="module" src="app.js"></script>
   <button type="button" hidden id="mouse-mode" aria-keyshortcuts="M">Capture mouse · M</button>

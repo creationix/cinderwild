@@ -165,6 +165,11 @@ makeScene(gl).then(scene => {
       if (!evt.repeat) switchView()
       return
     }
+    if (scene.blast.morning?.asking && /^(Space|Enter|NumpadEnter)$/.test(evt.code)) {
+      evt.preventDefault()
+      if (!evt.repeat) confirmed = true
+      return
+    }
     if (typeof move[evt.code] !== 'number') return
     evt.preventDefault()
     if (evt.repeat) return
@@ -275,14 +280,21 @@ makeScene(gl).then(scene => {
   // The lines of a story, over the first of which the eyes are still closed. A
   // guardian's own move is called out in the same place, larger.
   const story = document.getElementById('story'), { morning } = scene.blast
-  let line
-  function tell () {
+  if (morning) morning.asks = true
+  let line, confirmed = false
+  const prompt = story.querySelector('small')
+  window.addEventListener('pointerdown',e => { if (e.pointerType==='mouse' && e.target===canvas) confirmed = true },true)
+  function tell (pad) {
+    const how = !morning?.asking ? '' : pad.touch ? 'Tap to continue' :
+      'Press '+(pad.pad ? document.querySelector('#gamepad .jump').textContent : tv ? 'OK' : 'Space')+' to continue'
+    if (how && prompt.textContent!==how) prompt.textContent = how
+    prompt.hidden = !how
     const call = scene.blast.quest.fight.call, next = call || morning?.line
     if (next==line) return
     story.classList.toggle('dark',!!next && !call && morning.dark && !line)
     line = next
     if (line) story.classList.toggle('call',!!call)
-    if (line) story.lastElementChild.textContent = line
+    if (line) story.querySelector('span').textContent = line
     story.classList.toggle('shown',!!line)
   }
   const T = vec3.create()
@@ -351,7 +363,11 @@ makeScene(gl).then(scene => {
     if (!canFly()) flying = false
     else if (pad.toggle) toggleFlight()
     if (pad.camera) switchView()
-    if (pad.jump && !dead) jump()
+    // In bed until the story is told. Whatever turns the page does nothing else.
+    const abed = !!morning?.asking
+    if (abed && (confirmed || pad.jump || pad.use)) morning.next(playTime)
+    confirmed = false
+    if (pad.jump && !dead && !abed) jump()
     gamepad.display(flying)
     if (!dead) onDrag(pad.lookX * delta * 0.36, pad.lookY * delta * 0.24)
     const fast = pad.fast || ctrl
@@ -365,7 +381,7 @@ makeScene(gl).then(scene => {
       sprintLabel.textContent = flying ? 'Boost' : 'Sprinting'
       sprintLabel.hidden = false
     } else if (!sprinting && !sprintLabel.hidden) sprintLabel.hidden = true
-    if (dead) vec3.set(T,0,0,0)
+    if (dead || abed) vec3.set(T,0,0,0)
     if (l > 1) vec3.scale(T, T, 1 / l)
     vec3.rotateY(T, T, [0, 0, 0], ry)
     const seconds = delta / 1000
@@ -400,7 +416,7 @@ makeScene(gl).then(scene => {
 
     mat4.multiply(V, P, mat4.invert(V, V))
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    const tool = playground(pad, player.eye, Q, width / height, now), action = dead ? null : tool
+    const tool = playground(pad, player.eye, Q, width / height, now), action = dead || abed ? null : tool
     if (action) action.sneak=sneak
     if (action && position !== player.eye) action.camera = position
     const yaw = face(playTime, delta, ry + Math.PI, third || dead, T, action)
@@ -420,7 +436,7 @@ makeScene(gl).then(scene => {
       move.rotateY = inside ? 180 : 37
       move.rotateX = inside ? -10 : -21
     }
-    tell()
+    tell(pad)
     const avatar = {
       armOnly: position === player.eye,
       feet: player.stance, eye: player.eye, seat, yaw,
