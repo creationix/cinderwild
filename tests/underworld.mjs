@@ -97,7 +97,7 @@ for (const seed of ['craft','valley']) {
   for (let y=bed;y>bed-4;y--) { dug.add([X,y,Z].join()); flow.breach(X,y,Z,now) }
   for (let i=0;i<120;i++) flow.update(now += 100)
   for (let y=bed;y>bed-4;y--) assert.equal(flow.get(X,y,Z)?.type,'water','flooded at '+y)
-  assert.ok(flow.cells.size<liquidLimit*.7)
+  assert.ok(flow.cells.size<liquidLimit*.9)
   assert.ok(![...flow.cells.values()].some(c => c.still),'the sea is not kept block by block')
 }
 console.log('Seas, high country, lava rivers and underground cities hold together')

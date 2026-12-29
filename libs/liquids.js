@@ -111,7 +111,7 @@ export function makeLiquids (world) {
       const { x, y, z } = b, cell = get(x, y, z)
       // The ground is still there until the edit has gone round.
       if (cell?.still || !world.loaded(x, z) || world.solid(x, y, z) && now > b.until) breaches.delete(id)
-      else if (!world.solid(x, y, z) && !(cell?.level >= full) && cells.size < liquidLimit*.6) add(x, y, z, full)
+      else if (!world.solid(x, y, z) && !(cell?.level >= full) && cells.size < liquidLimit*.85) add(x, y, z, full)
     }
   }
   const lava = makeLava(world,{ cells,get,key,name,drained,unsaved,limit:liquidLimit,bump:()=>version++,

@@ -6,6 +6,9 @@ import { mostRings } from './splash.js'
 import { mostPuddles } from './puddles.js'
 
 const mostSpray = 600
+// No sky shines on water far below ground.
+const buried = `
+vec3 buried (highp float height) { return mix(vec3(.26,.36,.44),vec3(1.),smoothstep(-14.,-1.,height)); }`
 
 // Each instance describes one exposed quad. Neighbors share the height of the
 // corner between them, so a surface is one smooth sheet and never needs walls
@@ -33,7 +36,7 @@ out float deep;
 // glows without a crust.
 uniform vec3 tint;
 uniform float glow;
-${air}
+${air}${buried}
 out vec4 surface;
 out float foam;
 void paint () {
@@ -45,11 +48,14 @@ void paint () {
   if (kind < 0.) c = mix(vec3(.93,.17,.02),vec3(1.,.66,.14),clamp((-kind-1.)/.75,0.,1.));
   else {
     // The corners tilt in turn, so the light moves.
-    vec2 slope = rain ? vec2(0.) : vec2(sin(uv.x*5.+time*1.3),sin(uv.y*6.+time*1.1))*.055;
+    vec2 slope = rain || kind < 1. ? vec2(0.) : vec2(sin(uv.x*5.+time*1.3),sin(uv.y*6.+time*1.1))*.055;
     vec3 look = way/far, r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
     float mirror = .10+.72*pow(1.-abs(look.y),3.);
     c = mix(vec3(.04,.45,.85)*tint,mist(r),mirror);
-    if (!rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
+    // A sheet of sea is too large for so small a glint.
+    if (kind < 1.) c += gold()*.6*pow(max(0.,dot(r,sun)),24.);
+    else if (!rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
+    c *= buried(way.y+eye.y);
     if (lit) c = mix(c,vec3(.35,.66,.90),glow);
     c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55))*shade;
     clear = lit ? mix(.68,.86,glow) : mix(.68+.24*mirror,1.,kind < 1. ? smoothstep(10.,45.,far) : 0.);
@@ -173,7 +179,7 @@ in float deep;
 uniform float time;
 uniform vec3 tint;
 uniform vec3 eye;
-${air}
+${air}${buried}
 uniform float glow;
 uniform float gleam;
 out vec4 color;
@@ -286,6 +292,7 @@ void main() {
     if (near<lap && !lit) { c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62); clear = .84; }
     c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55));
   } else if (!lava && wave > .9) c = mix(c,vec3(.86,.95,1.)*tint,.4);
+  if (!lava) c *= buried(way.y+eye.y);
   if (!lava) c += vec3(.55,.62,.60)*warmth(way,vec3(0.,1.,0.));
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.

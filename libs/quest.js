@@ -4,6 +4,7 @@ import { targetHeight } from './landmarks.js'
 import { blocks } from './blocks.js'
 import { encounter } from './guardian.js'
 import { inRealm } from './realm-place.js'
+import { ceiling } from './height.js'
 
 const distance = (p,q) => Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
 const fresh = () => ({tasks:0,towers:0,wins:0,hp:guardians[0][4]})
@@ -125,7 +126,7 @@ export function adventure (game,world,map,sound) {
     }
     if (name==='place') {
       if (++gear.record.placed===1000) badge('build')
-      if (p[1]===63) badge('sky')
+      if (p[1]===ceiling-1) badge('sky')
       if (gear.survival && ++gear.record.built>=12) task(4)
       gear.save()
     }

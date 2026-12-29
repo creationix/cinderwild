@@ -1,5 +1,6 @@
 // The great buildings of each land: whole, within reach, and open to walk in.
 import assert from 'node:assert/strict'
+import { Worker } from 'node:worker_threads'
 import { monuments } from '../libs/monuments.js'
 import { blocks, blockNames } from '../libs/blocks.js'
 import { lands } from '../libs/lands.js'
@@ -70,8 +71,18 @@ for (const [id,x,z,from,to] of [['blossom',0,0,2,29],['moor',11,-11,1,18]]) {
   assert.ok(best>=30,'climbed the tree to '+best)
 }
 // They stand in the world, each in its own land, with the fixed three unmoved.
+// Every tile is on its own, so four workers share them.
+const search = `import { parentPort, workerData as first } from 'node:worker_threads'
+import terrain from '${new URL('../libs/chunk-data.js',import.meta.url)}'
 const gen = terrain('valley',4), found = new Set()
-for (let i=-60;i<=60;i++) for (let j=-60;j<=60;j++) for (const s of gen.sites(i,j)) if (s.type===6) found.add(gen.land(s.x,s.z).id)
+let tiles = 0
+for (let i=first-60;i<=60;i+=4) for (let j=-60;j<=60;j++,tiles++) for (const s of gen.sites(i,j)) if (s.type===6) found.add(gen.land(s.x,s.z).id)
+parentPort.postMessage([tiles,...found])`
+const parts = await Promise.all([0,1,2,3].map(first => new Promise((done,fail) => {
+  new Worker(new URL('data:text/javascript,'+encodeURIComponent(search)),{ workerData:first }).on('message',done).on('error',fail)
+})))
+assert.equal(parts.reduce((n,p) => n+p[0],0),121*121)
+const gen = terrain('valley',4), found = new Set(parts.flatMap(p => p.slice(1)))
 assert.ok(found.size>=9,'found in '+[...found])
 assert.equal(gen.sites(-6,0).find(s => s.type>=3).type,5)
 assert.equal(gen.sites(6,0).find(s => s.type>=3).type,3)

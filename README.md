@@ -91,6 +91,14 @@ across, with lakes, brooks, marshes, uneven ponds, rivers and falls.
 which one a spot is in. `libs/waters.js` lays the water. In the cinder land
 magma runs down a volcano with a lake of lava in its crater. The layout is
 saved per seed (`libs/world-seed.js`), so every older world keeps its ground.
+
+New worlds since then start at a home, and stand 256 blocks tall, from Y=−96
+to Y=159. `libs/relief.js` lifts the country by up to 64 blocks and lays the
+seas, `libs/underworld.js` digs the passages, lava rivers and underground
+cities, and `libs/height.js` says how tall a world is. The sea is not kept
+cell by cell: `world.still` says where it stands, and it floods any hole that
+opens into it. Run `node tests/underworld.mjs`.
+
 Run `node tests/lands.mjs` and `node tests/rivers.mjs`. `node dev/flight.mjs <preview> <folder>` flies out and back,
 and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`
 draws the VR page through a stand-in headset, one eye on each half.
@@ -234,7 +242,8 @@ View in a WebXR capable browser (such as Oculus Browser) for an immersive view a
 Open `/fly/?seed=meadow` or `/xr/?seed=meadow` to visit the same terrain.
 Play starts a random seed on first use. Continue reopens it and New world rolls another seed. The HUD shows the seed beneath the coordinates. Double-tap Space to toggle flight when available. Hold Space to climb or Shift to descend.
 
-The world extends horizontally and spans 96 layers from Y=−32 to Y=63.
+The world extends horizontally and spans 256 layers from Y=−96 to Y=159, or
+96 from Y=−32 to Y=63 in older worlds.
 A worker meshes the nonempty 16³ chunks with a one-block neighbor border and
 transfers the vertices to the renderer. Columns load nearest first within
 five columns of the camera. With sustained fast frames this expands to
