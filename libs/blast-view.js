@@ -89,8 +89,10 @@ void main() {
   gl_Position = vp * vec4(position, 1.0);
   look = style;
 }`
+// Mesa 26.2 crashes on AMD chips compiling this one at mediump, which takes
+// down all of the browser's graphics.
 const fragment = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 uv;
 in float light;
 flat in vec2 look;
