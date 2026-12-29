@@ -195,11 +195,14 @@ function stage (height,top=blocks.stone) {
       big = Math.max(big,...s.game.booms.list.map(b=>b.r))
       column ||= v.plume?.size
     }
-    // First the ground rumbles, for ten seconds or until the land is made.
+    // First the ground rumbles, for a minute or until the land is made.
     s.world.settled = false
     heard.length = 0
-    s.run(12,()=>v.update(s.now,start-1,feet),feet)
-    assert.ok(!s.game.volley.shots.length && heard.length>20 && heard.every(n=>n==='quake'),'a long rumble first')
+    const shook = []
+    s.game.impact = (p,boom,reach)=>shook.push(1-Math.hypot(...p.map((n,i)=>n-feet[i]))/reach)
+    s.run(62,()=>v.update(s.now,start-1,feet),feet)
+    assert.ok(shook[0]<.15 && shook.at(-1)>.25,'it builds up')
+    assert.ok(!s.game.volley.shots.length && heard.length>60 && heard.every(n=>n==='quake'),'a long rumble first')
     s.world.settled = true
     s.run(26,()=>{ v.update(s.now,start-1,feet); watch(); seen = Math.max(seen,s.game.volley.shots.length); wet = Math.max(wet,s.units); for (const q of s.game.volley.shots) high = Math.max(high,q.p[1]) },feet)
     assert.ok(seen>1 && high>40 && wet>60,JSON.stringify({ seen,high,wet }))

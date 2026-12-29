@@ -3,10 +3,10 @@ import { crater } from './lands.js'
 // The volcano wakes about every eleven minutes. The clock and its place decide
 // when, so everyone sharing a world feels it together, and only the host
 // throws the bombs and pours the lava. TNT in the crater wakes it too. The
-// ground rumbles for ten seconds, and a little longer while the land around is
+// ground rumbles for a minute, more and more, and a little longer while the land around is
 // still being made. Then it opens with one enormous blast, whose ring runs out
 // over the land.
-const hourMs = 30000, cycle = 22, rumbles = 10500, patience = 6000, lasts = 27000
+const hourMs = 30000, cycle = 22, rumbles = 60000, patience = 6000, lasts = 27000
 const warning = rumbles/hourMs, opening = 2500, seen = 440, near = 370
 const news = { rumble:'🌋 The ground shakes · The volcano is waking',burst:'🌋 Eruption! · Watch for falling lava' }
 const none = { ended:-Infinity }
@@ -58,12 +58,14 @@ export function makeVolcano (game,world,find,sound=()=>{}) {
       return
     }
     if (plume.ended<now) plume = { p:[at.x+.5,y,at.z+.5],seed:Math.random()*100,n:1,born:now,ended:Infinity }
-    plume.size = erupts ? 30 : 8
+    // It builds from 0 to 1 while the ground rumbles.
+    const build = Math.min(1,1+late/rumbles)
+    plume.size = erupts ? 30 : 4+20*build
     if (now>=ready) {
       // One long low drone with the ground trembling, then a rumble now and then.
-      ready = now+(waking ? 300 : 3000)
+      ready = now+(waking ? 900-650*build : 3000)
       if (at.far<near) sound(waking ? 'quake' : 'rumble')
-      game.impact?.([at.x,y,at.z],true,(at.far+60)/.7)
+      game.impact?.([at.x,y,at.z],true,(Math.hypot(at.far,y-feet[1])+1)/(.95-.35*build))
     }
     if (waking) return
     if (now>=nextBoom) {
