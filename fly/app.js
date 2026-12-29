@@ -142,7 +142,7 @@ makeScene(gl).then(scene => {
     fullscreen.hidden = false
     fullscreen.onclick = () => {
       const change = document.fullscreenElement
-        ? document.exitFullscreen() : (resizeNow(screen.width,screen.height), document.documentElement.requestFullscreen())
+        ? document.exitFullscreen() : (resizeNow(screen.width,screen.height), canvas.requestFullscreen())
       change.catch(() => { fullscreen.textContent = 'Fullscreen unavailable' })
     }
     document.addEventListener('fullscreenchange',() => { syncFullscreen(); resize() })
