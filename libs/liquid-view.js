@@ -1,4 +1,4 @@
-import { above, slotY } from './height.js'
+import { above, bit, ceiling, floorY, index, slotY, word } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
 import { soft, styled } from './style.js'
@@ -52,7 +52,7 @@ void paint () {
     if (!rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
     if (lit) c = mix(c,vec3(.35,.66,.90),glow);
     c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55))*shade;
-    clear = lit ? mix(.68,.86,glow) : .68+.24*mirror;
+    clear = lit ? mix(.68,.86,glow) : mix(.68+.24*mirror,1.,kind < 1. ? smoothstep(10.,45.,far) : 0.);
     foam = lit || rain ? 0. : .62*(1.-smoothstep(horizon*.3,horizon*.8,far));
   }
   surface = vec4(air(c,way,0.),clear);
@@ -103,6 +103,8 @@ void main() {
   float lip = p.z < .5 ? (p.x < .5 ? rim.x : rim.y) : (p.x < .5 ? rim.z : rim.w);
   bool upper = p.y > .5;
   p.y = upper ? lip : shape.x;
+  // Open sea is drawn in larger sheets.
+  if (face == 4) uv = p.xz *= max(1.,shape.x);
   deep = p.y;
   // How much land meets at this corner. Water runs on under a worn shore.
   dry = float((shore>>(5+3*((p.x<.5 ? 0 : 1)+(p.z<.5 ? 0 : 2))))&7)*.25;
@@ -266,6 +268,8 @@ void main() {
     c = mix(c, mix(mist(r),haze*vec3(.46,.58,.98),smoothstep(.05,.8,r.y)), mirror);
     c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
     clear += .24*mirror;
+    // The bed of a sea isn't there to see from far away.
+    if (kind < 1.) clear = mix(clear,1.,smoothstep(10.,45.,depth));
     // Foam where water meets land, and a churning patch below a fall.
     vec2 at = fract(pixel)+.03125;
     float near = 1.;
@@ -304,7 +308,7 @@ void main() {
 
 export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), styled(fragment))
-  const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray)
+  const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray+20000)
   const { data } = batch
   // What the rain leaves standing, apart from the real water. See puddles.js.
   const rainy = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],mostPuddles)
@@ -324,6 +328,38 @@ export function makeLiquidView (gl, game, world) {
       surfaces.set(pond,pond.filter(slot => !slots.has(above(slot))))
     }
     return surfaces.get(pond)
+  }
+  // The top of the sea in a column, as x, y, z, size and shore. Whole squares
+  // of open water go in one piece, larger where they are farther off.
+  const sheets = new WeakMap()
+  function sheet (c, far) {
+    const old = sheets.get(c.occupancy)
+    if (old?.far===far) return old
+    const list = [], bits = c.still, wet = (x,y,z) => !!(bits[word(index(x,y,z))] & bit(index(x,y,z)))
+    list.far = far
+    for (let y=floorY;y<ceiling;y++) {
+      const open = new Uint8Array(256)
+      let any = 0
+      for (let i=0;i<256;i++) {
+        const x = i&15, z = i>>4
+        if (!wet(x,y,z) || y+1<ceiling && wet(x,y+1,z) && !c.kinds[index(x,y+1,z)] || c.kinds[index(x,y,z)]) continue
+        let shore = 0
+        for (let k=0;k<4;k++) if (world.kindAt(c.x*16+x+sides[k][0],y,c.z*16+z+sides[k][1])>=0) shore |= 1<<k
+        open[i] = 1+shore
+        any++
+      }
+      for (const size of any ? any===256 && far ? [16,4,1] : [4,1] : []) for (let z=0;z<16;z+=size) for (let x=0;x<16;x+=size) {
+        const first = open[x+z*16]
+        if (!first) continue
+        let whole = size===1 || first===1
+        for (let i=0;whole && i<size*size;i++) whole = open[x+i%size+(z+Math.floor(i/size))*16]===first
+        if (!whole) continue
+        for (let i=0;i<size*size;i++) open[x+i%size+(z+Math.floor(i/size))*16] = 0
+        list.push(c.x*16+x,y,c.z*16+z,size,first-1)
+      }
+    }
+    sheets.set(c.occupancy,list)
+    return list
   }
   // For each corner of a surface, how many of the four columns there are land.
   function land (x,y,z) {
@@ -380,7 +416,7 @@ export function makeLiquidView (gl, game, world) {
       data[n++] = face+shore*8
       data[n++] = bottom
       data[n++] = top
-      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.type==='lava' ? 1+(cell.heat ?? 2)*.125 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : 1)
+      data[n++] = (cell.type === 'water' ? 1 : -1) * (cell.flow>=0 && cell.flow<4 ? 4+cell.flow : cell.type==='lava' ? 1+(cell.heat ?? 2)*.125 : cell.type==='water' && game.dream?.glows(cell.x,cell.z) ? 3 : cell.still ? .9 : 1)
       for (const h of rim) data[n++] = h
     }
     // Water that came or went meanwhile waits for the next time.
@@ -415,6 +451,12 @@ export function makeLiquidView (gl, game, world) {
       }
     }
     rim.fill(.9)
+    for (const c of world.columns.values()) {
+      if (!c.still) continue
+      yield
+      const list = sheet(c,Math.hypot(c.x*16+8-eye[0],c.z*16+8-eye[2])>56)
+      for (let i=0;i<list.length && n+11<=data.length;i+=5) quad({x:list[i],y:list[i+1],z:list[i+2],type:'water',still:true},4,list[i+3],.9,list[i+4])
+    }
     // Beyond the active area only the top of each pond is visible.
     for (const c of world.columns.values()) {
       if (c.active || !c.pond?.length) continue

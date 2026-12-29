@@ -301,8 +301,11 @@ export function settlementLife (game,world,gen) {
       const peers=game.coop?.players
       const slot=peers?.size ? scan%(peers.size+1) : 0
       const visitor=slot?[...peers.values()][slot-1].feet:p
-      if (visitor[1]>0 && visitor[1]<48 && !near(visitor)) {
-        if (open) {
+      if ((open || visitor[1]>0 && visitor[1]<48) && !near(visitor)) {
+        const c=gen.city?.(visitor[0],visitor[2]), id=c && 'city:'+c.x+','+c.z
+        if (c && visitor[1]<c.y+45) {
+          if (Math.hypot(visitor[0]-c.x,visitor[2]-c.z)<50 && !gone(id) && !townAt(id) && room()) settle(c.x,c.y+1,c.z,id,now)
+        } else if (open) {
           const s=places.near(visitor,26).find(v=>v.kind==='village' && !gone(v.key) && !townAt(v.key) && Math.abs(visitor[1]-v.y)<16)
           if (s && room()) settle(s.x,s.y,s.z,s.key,now)
         } else {

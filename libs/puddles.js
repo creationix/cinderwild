@@ -22,7 +22,7 @@ export function thirst (x,z,walls) {
 
 // `ground(x,z)` is the first open Y above natural ground. `level(x,y,z)` is
 // how full of real water a cell is, from 0 to 1.
-export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
+export function makePuddles (world,{ ground,level,wetAt,wasWet,snowAt }) {
   const columns = new Map()
   let version = 0, dirty = false, last, mine, nextLook = 0, nextStep = 0, queue = [], from = [0,0]
   // Which cells of a column can hold rain. `t` is when each starts to show,
@@ -61,7 +61,7 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
     const cells = []
     for (let a=0;a<16;a++) for (let b=0;b<16;b++) {
       const i = a+3+(b+3)*w, y = tops[i], x = cx*16+a, z = cz*16+b
-      if (y===999 || y<=0 || y>=snowLine || wet[i]===2) continue
+      if (y===999 || y<=0 || y>=snowAt(x,z) || wet[i]===2) continue
       if (wet[i]) { cells.push({x,y,z,pond:1,t:0}); continue }
       let walls = 0, drop = false, bank = 9
       for (let p=-2;p<=2;p++) for (let q=-2;q<=2;q++) {

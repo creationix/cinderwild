@@ -33,6 +33,8 @@ const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n))
 const calmSky = {kind:'clear',power:0,gloom:0,twister:0}
 export function makeWeather (game,world,seed,{forced,land,sound=()=>{},ambience=()=>{},random=Math.random}={}) {
   const { liquids,mobs,gear } = game
+  // High country has its snow higher up.
+  const snowAt = (x,z) => game.snowAt?.(x,z) ?? snowLine
   let middle, forecast = makeForecast(seed,forced)
   let now = 0, next = 0, nextBolt = 0, nextTear = 0, nextBlaze = 0, caught = 0, thrown = 0, frozen = 0
   let alert, chimed = '', green = 0, sensed
@@ -66,7 +68,7 @@ export function makeWeather (game,world,seed,{forced,land,sound=()=>{},ambience=
   const wetAt = (x,z) => (climate(x,z)==='rain' || climate(x,z)==='snow') && underAt(x,z)
   const rainAt = (x,z) => climate(x,z)==='rain' && underAt(x,z)
   // Snow falls on high ground anywhere, but dust and ash stay what they are.
-  const formAt = (x,z,y) => { const f = climate(x,z); return f==='rain' && y>=snowLine ? 'snow' : f }
+  const formAt = (x,z,y) => { const f = climate(x,z); return f==='rain' && y>=snowAt(x,z) ? 'snow' : f }
 
   // The first open cell above the ground, looking down through any trees.
   // Undefined on a building, which sheds no stream and grows no snow.
@@ -94,7 +96,7 @@ export function makeWeather (game,world,seed,{forced,land,sound=()=>{},ambience=
 
   const isWater = (x,y,z) => liquids.get(x,y,z)?.type==='water'
   // What the rain leaves standing. See puddles.js.
-  const puddles = game.puddles = makePuddles(world,{ ground,wetAt:rainAt,snowLine,
+  const puddles = game.puddles = makePuddles(world,{ ground,wetAt:rainAt,snowAt,
     level (x,y,z) {
       const c = liquids.get(x,y,z)
       return c?.type==='water' && !c.rain ? Math.min(1,c.level/8) || .01 : 0
@@ -126,7 +128,7 @@ export function makeWeather (game,world,seed,{forced,land,sound=()=>{},ambience=
     nextFreeze = now+1500
     const still = new Map()
     for (const {x,y,z,type,source} of liquids.cells.values()) {
-      if (y<snowLine || !source || type!=='water' || !home([x]) || isWater(x,y+1,z) || !world.loaded(x,z)) continue
+      if (y<snowAt(x,z) || !source || type!=='water' || !home([x]) || isWater(x,y+1,z) || !world.loaded(x,z)) continue
       if (liquids.hot(x,y,z) || game.dream?.glows(x,z) || !exposed(x,y,z)) continue
       const id = x+','+y+','+z, since = cold.get(id) ?? now
       if (now-since<15000+(x*7+z*13&15)*1000) still.set(id,since)
@@ -464,7 +466,7 @@ export function makeWeather (game,world,seed,{forced,land,sound=()=>{},ambience=
           liquids.rain((x,y,z)=>rainAt(x,z) && exposed(x,y,z))
           for (let i=0;i<4;i++) {
             const at = game.regrow?.puddle()
-            if (at && rainAt(at[0],at[2]) && at[1]<snowLine && liquids.cells.size<1400 && exposed(...at)) liquids.add(...at,1)
+            if (at && rainAt(at[0],at[2]) && at[1]<snowAt(at[0],at[2]) && liquids.cells.size<1400 && exposed(...at)) liquids.add(...at,1)
           }
           snow()
           for (const [id,{p}] of game.flames) if (wetAt(p[0],p[2]) && !fierce(p) && exposed(...p)) game.flames.delete(id)

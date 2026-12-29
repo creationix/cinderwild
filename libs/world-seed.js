@@ -22,7 +22,8 @@ export function lastSeed () {
 // From 5 on, the number says which land the world starts in, by its place in
 // lands.js. Only lands with a home of their own can be picked.
 // Worlds from the first of them have no trails to the lairs, so new ones count on from there.
-const first = 5+lands.length, starts = lands.map((l,i) => hearths.includes(l.id) ? i : -1).filter(i => i>=0)
+// The third round of them stands 256 blocks tall, with seas and cities.
+const first = 5+2*lands.length, starts = lands.map((l,i) => hearths.includes(l.id) ? i : -1).filter(i => i>=0)
 export const beginnings = starts.map(i => lands[i])
 const layout = (seed,shared) => 'craft.layout.'+JSON.stringify([seed,shared])
 export function openLayout (seed,shared) {

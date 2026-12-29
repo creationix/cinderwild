@@ -72,6 +72,7 @@ export default async function makeScene (gl, observer) {
   blast.realm=gen.realm
   blast.land=gen.land
   blast.ground=gen.height
+  blast.snowAt=gen.snow
   blast.dream=dreams(blast,gen)
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{land:gen.land,sound:audio?.play,ambience:audio?.ambience,
@@ -304,13 +305,27 @@ export default async function makeScene (gl, observer) {
       const dark = positions.eyePos[1]<4 ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
       // A television's shaders have no firelight, so none is gathered for them.
       day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
-      world.draw(viewProjection, positions, day)
-      sky.draw(viewProjection, day, still.matches)
-      mobs.draw(viewProjection, positions, day)
-      view.draw(viewProjection, positions, day)
-      liquids.draw(viewProjection, positions, day)
-      twister.draw(viewProjection, positions, day, still.matches)
-      booms.draw(viewProjection, positions, day, still.matches)
+      // Under water, everything fades into it a little way off.
+      const sunk = blast.liquids.underwater(positions.eyePos)
+      let seen = day
+      if (sunk) {
+        const fog = [.03,.24,.42].map((n,i) => n*day.tint[i])
+        seen = { ...day,fog,ember:[0,0,0],damp:0,thick:.018 }
+        // Each eye clears only its own half.
+        gl.enable(gl.SCISSOR_TEST)
+        gl.scissor(...gl.getParameter(gl.VIEWPORT))
+        gl.clearColor(...fog,1)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.clearColor(0,0,0,1)
+        gl.disable(gl.SCISSOR_TEST)
+      }
+      world.draw(viewProjection, positions, seen)
+      if (!sunk) sky.draw(viewProjection, seen, still.matches)
+      mobs.draw(viewProjection, positions, seen)
+      view.draw(viewProjection, positions, seen)
+      liquids.draw(viewProjection, positions, seen)
+      twister.draw(viewProjection, positions, seen, still.matches)
+      booms.draw(viewProjection, positions, seen, still.matches)
       if (glowing) glow.draw(day.shafts && viewProjection,day)
       if (positions.dialogue) return
       if (feedback) feedback.draw(positions.projection)

@@ -5,7 +5,7 @@ import { dying } from './defeat.js'
 import { defuse, pursue, strike, provoke, foeOf, knock } from './combat.js'
 import { seededRandom } from './noise.js'
 import { findTrail } from './fox.js'
-import { ceiling, surface as groundHeight, slotY } from './height.js'
+import { ceiling, index, surface as groundHeight, slotY } from './height.js'
 import { makeGear, harm, slack } from './gear.js'
 import { blocks, turf, ofKind } from './blocks.js'
 import { makeSweep } from './player.js'
@@ -163,7 +163,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const y = surface ?? groundHeight(col.occupancy,slot)
     if (!y || y > ceiling-2 || solid(x, y, z) || solid(x, y+1, z)) return
     if (!aquatic) {
-      const kind = col.kinds[slot + (y - 1) * 256] - 1
+      const kind = col.kinds[index(x,y-1,z)] - 1
       if (liquids.get(x,y,z)) return
       // Avoid stranding guides high above the player. A valley floor
       // beside a cliff is fine if the fox has two ways out.
@@ -304,7 +304,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       if (!m.dead && ((m.place && life.gone(m.place.key)) || m.town?.lost)) animals.splice(i,1)
     }
     const town=life?.near(eye)
-    if (town && !night) {
+    // It's always the same hour in a city underground.
+    if (town && (!night || town.y<0)) {
       // In older worlds the smith stays at the market.
       const fixed=life.market && town===life.towns[0]
       for (let i=0;i<6;i++) {

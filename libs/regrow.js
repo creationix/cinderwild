@@ -102,7 +102,7 @@ export function makeRegrow (game,world,random=Math.random) {
       const realm = inRealm(x)
       // Only the forest's moss spreads. The other lands keep their scars.
       if (realm && game.realm && game.realm.biome(x,z).id!=='forest') continue
-      if (!realm && y>=snowLine) game.volley.set(x,y,z,blocks.snow)
+      if (!realm && y>=(game.snowAt?.(x,z) ?? snowLine)) game.volley.set(x,y,z,blocks.snow)
       else {
         let turf = beside(x,y,z)
         if (!turf && random()<.03) turf = area.turf ??= around(area.balls)

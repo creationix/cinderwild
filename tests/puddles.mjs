@@ -9,7 +9,7 @@ function stage () {
   let wet = true, now = 0
   const world = { columns:new Map(),solid:(x,y,z)=>y<floor(x,z) && !dug.has([x,y,z].join()) }
   for (let x=-2;x<4;x++) for (let z=-2;z<3;z++) world.columns.set(x+','+z,{x,z,active:true})
-  const puddles = makePuddles(world,{ snowLine:24,wetAt:x=>wet && x<1000,wasWet:()=>false,
+  const puddles = makePuddles(world,{ snowAt:()=>24,wetAt:x=>wet && x<1000,wasWet:()=>false,
     ground:(x,z)=>x===20 ? undefined : floor(x,z),level:(x,y,z)=>pond(x,z) && y>=7 && y<10 ? 1 : 0 })
   const eye = [8,12,8]
   return { puddles,world,dug,eye,dry:()=>{ wet = false },

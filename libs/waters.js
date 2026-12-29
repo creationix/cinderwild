@@ -15,7 +15,7 @@ const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
 const dryland = [[12,15,46],[-376,8,60],[392,8,60],[8,392,60]]
 const size = 2048
 
-export function waters (dx,dz,landmarks,lands) {
+export function waters (dx,dz,landmarks,lands,relief) {
   const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
   const brook = (x,z) => simplex2(x/210+5,z/210+71)+.17*simplex2(x/46+11,z/46)+.035*simplex2(x/15,z/15+3)
   // Roughly how many blocks away a field's zero line is.
@@ -29,13 +29,14 @@ export function waters (dx,dz,landmarks,lands) {
     for (const [a,b,r] of dryland) reach = Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/34))
     if (!reach) return
     reach *= smooth((lands.volcano(x,z)-120)/50)
-    if (!reach) return
+    if (!reach || relief && relief.at(x,z).shore<0) return
     const { wet,bog:boggy,bank:wide } = lands.land(x,z)
     const X = x+dx, Z = z+dz, fall = simplex2(X/230+7,Z/230+91)
+    const stand = relief && relief.water(x,z,fall)
     // Lakes and marshes keep clear of the falls between levels, and of castles.
     let clear = reach
     for (const [a,b] of landmarks(x,z)) clear = Math.min(clear,smooth((Math.hypot(x-a,z-b)-34)/20))
-    const calm = clear*smooth((Math.min(Math.abs(fall-.3),Math.abs(fall+.3))-.1)/.08)
+    const calm = clear*(stand ? smooth((stand.room-.4)/.35) : smooth((Math.min(Math.abs(fall-.3),Math.abs(fall+.3))-.1)/.08))
     let s = Infinity, pull = 0, deep = 3, soft = false, isle = 0
     const main = line(river,X,Z,.42)
     if (main<62) {
@@ -65,7 +66,7 @@ export function waters (dx,dz,landmarks,lands) {
       }
     }
     if (!pull || s>40) return
-    return { s, pull, level:level(fall), bank:level(fall+.075), isle, soft, wide:soft ? Math.min(14,wide) : wide,
+    return { s, pull, level:stand ? stand.level : level(fall), bank:stand ? stand.bank : level(fall+.075), isle, soft, wide:soft ? Math.min(14,wide) : wide,
       depth:s>=0 ? 0 : Math.min(deep,s<-7 ? 3 : s<-1.6 ? 2 : 1) }
   }
   // Heights, trees, houses and caves all ask about the same places.

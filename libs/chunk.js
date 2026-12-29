@@ -402,7 +402,7 @@ export default async function makeWorld (gl, seed, open = false) {
     c.active = active
     if (active) ready?.(c.x,c.z,performance.now(),c.pond,c.lava,c.river)
     else gone?.(c.x,c.z)
-    if (c.pond?.length) api.waterVersion++
+    if (c.still || c.pond?.length) api.waterVersion++
   }
 
   // Keep a single batch in flight. Newly queued edits remain available to
@@ -452,16 +452,17 @@ export default async function makeWorld (gl, seed, open = false) {
       const old = columns.get(id)
       if (!old) far?.changed()
       const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,turns:pending.turns,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
-        pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false }
+        still:pending.still ?? old?.still, pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false }
       columns.set(id,column)
       byPlace.set(keyOf(x,z),column)
       if (pending.round) smooth(column,pending)
       nearX = undefined
       if (old?.active) {
         column.active = true
+        if (column.still) api.waterVersion++
         columnReady?.(x,z,performance.now())
       } else if (Math.hypot(x-cx,z-cz)<=6) activate(column,true,columnReady,columnGone)
-      else if (column.pond?.length) api.waterVersion++
+      else if ((column.still || column.pond?.length)) api.waterVersion++
       if (pending.fragments) scatter(x, z, pending.fragments)
       if (performance.now()>=deadline) break
     }
@@ -483,7 +484,7 @@ export default async function makeWorld (gl, seed, open = false) {
           byPlace.delete(keyOf(column.x,column.z))
           far?.changed()
           nearX = undefined
-          if (column.pond?.length) api.waterVersion++
+          if ((column.still || column.pond?.length)) api.waterVersion++
         }
       }
     }
@@ -629,6 +630,11 @@ export default async function makeWorld (gl, seed, open = false) {
     const slot = index(x,y,z)
     return y < ceiling && !!(column.occupancy[word(slot)] & bit(slot))
   }
+  // Whether the sea stands here. It fills whatever isn't solid.
+  function still (x, y, z) {
+    const mask = editable(y) && at(x,z)?.still, slot = mask && index(x,y,z)
+    return !!mask && !!(mask[word(slot)] & bit(slot)) && !solid(x,y,z)
+  }
   // The first open cell above everything in this column.
   function roof (x, z) {
     const column = at(x,z)
@@ -674,6 +680,6 @@ export default async function makeWorld (gl, seed, open = false) {
     expires=0
     edits.length = published = 0
   }
-  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
+  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, still, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
   return api
 }

@@ -11,7 +11,7 @@ const face = (x,z) => Math.abs(x)>Math.abs(z) ? x>0 ? 1 : 3 : z>0 ? 0 : 2
 // The open layout has no village at spawn. Villages fill 192-block cells
 // from about 100 blocks out, each with a square and its own lanes.
 const cell = 192
-export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home) {
+export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home,base = () => 0) {
   const village = open ? [] : [{x:8,z:8,y:8,type:0,turn:0,village:true}]
   const count = 7+Math.floor(random(0,0,510)*5)
   const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r) || banks(x,z,open>=4 ? r-5 : r)
@@ -25,7 +25,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     }
     const slopes=[ridge(x,z),ridge(x,z+16),ridge(x+16,z),ridge(x,z-16),ridge(x-16,z)]
     const y=Math.round(slopes[0])
-    if (y<=16 && Math.max(...slopes)-Math.min(...slopes)<=9) return y
+    if (y-base(x,z)<=16 && Math.max(...slopes)-Math.min(...slopes)<=9) return y
   }
   // One village always stands within a short walk of spawn.
   let nearest
@@ -124,7 +124,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     if (type) {
       const x=X+Math.floor(random(i,j,515)*47)-23
       const z=Z+Math.floor(random(i,j,516)*47)-23
-      lots.push({x,z,y:8,type,turn:type===3 ? 3 : 2,priority:2})
+      lots.push({x,z,y:8+Math.round(base(x,z)),type,turn:type===3 ? 3 : 2,priority:2})
       return lots
     }
     const density = simplex2(X/165+shift,Z/165)
@@ -135,13 +135,13 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
       if (Math.hypot(x-12,z-15)<53 || wet(x,z,17)) continue
       const slopes = [ridge(x,z+9),ridge(x+9,z),ridge(x,z-9),ridge(x-9,z)]
       const y = Math.round(ridge(x,z))
-      if (Math.max(...slopes)-Math.min(...slopes)>19 || y>46) continue
+      if (Math.max(...slopes)-Math.min(...slopes)>19 || y-base(x,z)>46) continue
       const type = random(x,z,3)<.13 ? 1 : random(x,z,305)<.8 ? 0 : 2
       const s = {x,y,z,type,turn:slopes.indexOf(Math.min(...slopes)),
         variant:Math.floor(random(x,z,92)*4),priority:random(x,z,518)}
       if (type===0) {
         const woods = woodland(x,z)
-        if (y>=19) s.build = observatory
+        if (y-base(x,z)>=19) s.build = observatory
         else if (woods>.28) s.build = lodge
         else if (woods<-.08 && random(x,z,311)<.62) s.build = mill
         if (!s.build) s.powder = random(x,z,310)<.25

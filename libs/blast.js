@@ -294,6 +294,7 @@ export function makeBlast (world, sound = () => {}) {
     } else if (op === 'mine') {
       fire.remove(x,y,z)
       world.edits.push([...p,0])
+      liquids.breach(x,y,z,game.now)
     } else if (op === 'drain') liquids.scoop(x,y,z)
     else if (op === 'recover') {
       const charge = chargeAt(p)

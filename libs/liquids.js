@@ -75,6 +75,11 @@ export function makeLiquids (world) {
       }
     }
     version++
+    // Wherever the hole meets the sea, it comes in.
+    if (world.still) for (let i = 0; i < 48; i++) {
+      const up = 1 - (i + .5) / 24, flat = Math.sqrt(1 - up * up), way = [Math.cos(i * 2.4) * flat, up, Math.sin(i * 2.4) * flat]
+      breach(...way.map((n, k) => Math.round(edit[k] + n * (r - .7))), nextSave)
+    }
     return { lost, near, molten }
   }
   // Pools to look at again, by any of their cells.
@@ -87,9 +92,28 @@ export function makeLiquids (world) {
   // springs belong to a column of the world, and leave with it.
   const beds = new Map(), springs = new Map(), falls = new Map()
   const bed = (x, z) => beds.get(key(x, 0, z))
-  let nextSpring = 0, nextFall = 0, nextEbb = 0
+  let nextFlood = 0, nextSpring = 0, nextFall = 0, nextEbb = 0
   let version = 0
-  const get = (x, y, z) => cells.get(key(x, y, z))
+  // The sea isn't kept block by block. It stands where the world says, never
+  // moves or runs out, and floods any hole that opens into it.
+  const get = (x, y, z) => cells.get(key(x, y, z)) ||
+    (world.still?.(x, y, z) ? { x, y, z, type: 'water', level: full, source: true, natural: true, still: true } : undefined)
+  const breaches = new Map()
+  function breach (x, y, z, now) {
+    if (world.remote || !neighbors.some(([a, b, c]) => b >= 0 && world.still?.(x + a, y + b, z + c))) return
+    if (breaches.size >= 60) breaches.delete(breaches.keys().next().value)
+    breaches.set(key(x, y, z), { x, y, z, until: now + 5000 })
+  }
+  function flood (now) {
+    if (!breaches.size || now < nextFlood) return
+    nextFlood = now + 250
+    for (const [id, b] of breaches) {
+      const { x, y, z } = b, cell = get(x, y, z)
+      // The ground is still there until the edit has gone round.
+      if (cell?.still || !world.loaded(x, z) || world.solid(x, y, z) && now > b.until) breaches.delete(id)
+      else if (!world.solid(x, y, z) && !(cell?.level >= full) && cells.size < liquidLimit*.6) add(x, y, z, full)
+    }
+  }
   const lava = makeLava(world,{ cells,get,key,name,drained,unsaved,limit:liquidLimit,bump:()=>version++,
     // Water beside it boils away a little.
     boil (x,y,z) {
@@ -108,7 +132,7 @@ export function makeLiquids (world) {
   // wins at a mixed boundary. Currents run down the local level gradient.
   function contact (actor, p, radius, size, now, fire, sunlight = false) {
     let wet = false, hot = false, dx = 0, dz = 0, down = 0, speed = 0
-    if (cells.size) {
+    if (cells.size || world.still) {
       for (let x = Math.floor(p[0]-radius); x < p[0]+radius; x++) {
         for (let z = Math.floor(p[2]-radius); z < p[2]+radius; z++) {
           for (let y = Math.floor(p[1]); y < p[1]+size; y++) {
@@ -172,7 +196,7 @@ export function makeLiquids (world) {
     else if (pooled(cell)) active.add(key(cell.x, cell.y, cell.z))
   }
   // Rain streams and springs only look like water that flows.
-  const pooled = cell => cell?.type === 'water' && !cell.rain && !cell.spring
+  const pooled = cell => cell?.type === 'water' && !cell.rain && !cell.spring && !cell.still
   // Above a river's own level, where its current carries water away.
   const swept = (x, y, z) => beds.size > 0 && y >= bed(x, z)
   const inBed = (x, y, z) => beds.size > 0 && y < bed(x, z)
@@ -493,7 +517,7 @@ export function makeLiquids (world) {
   }
   function remove (x, y, z) {
     const old = get(x, y, z)
-    if (!old) return
+    if (!old || old.still) return
     if (pooled(old)) {
       fill(x, y, z, 0)
       world.sourceChanged?.(x, y, z, 'dry')
@@ -546,7 +570,7 @@ export function makeLiquids (world) {
   // A bucket takes one block from the top of a pool, wherever it dips in.
   const scoopable = (x, y, z) => {
     const cell = get(x, y, z)
-    return pooled(cell) ? gather(cell, undefined, full).units >= full : cell?.type === 'lava' && !!lava.bucket(x, y, z)
+    return cell?.still || (pooled(cell) ? gather(cell, undefined, full).units >= full : cell?.type === 'lava' && !!lava.bucket(x, y, z))
   }
   function scoop (x, y, z) {
     const cell = get(x, y, z)
@@ -659,6 +683,7 @@ export function makeLiquids (world) {
     }
   }
   function update (now, fire, feet, eye) {
+    flood(now)
     feed(now)
     cascade(now)
     run(now)
@@ -716,14 +741,15 @@ export function makeLiquids (world) {
     lava.reset()
     unsaved.clear()
     basins.clear()
+    breaches.clear()
     beds.clear()
     springs.clear()
     falls.clear()
-    nextSpring = nextFall = nextEbb = 0
+    nextFlood = nextSpring = nextFall = nextEbb = 0
     nextWater = nextSave = nextDry = 0
     version++
   }
-  const api = { lava, raining: false, springs, rain, pack, unpack, save, add, displace, scoopable, scoop, trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
+  const api = { lava, raining: false, springs, rain, pack, unpack, save, add, displace, scoopable, scoop, breach, trickle, restore, cells, blast, missing, underwater, drained, replace, get, height, contact, source, pour, remove, columnReady, columnGone, update, reset,
     get version () { return version },
     wet: (x, y, z) => touches(x, y, z, 'water'),
     hot: (x, y, z) => touches(x, y, z, 'lava') || get(x, y, z)?.type === 'lava' }

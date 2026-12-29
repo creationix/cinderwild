@@ -1,6 +1,8 @@
 import { simplex2 } from './noise.js'
 import { waters } from './waters.js'
 import { makeLands, lands as every } from './lands.js'
+import { makeRelief } from './relief.js'
+import { isTall } from './height.js'
 
 const clamp = t => Math.max(0, Math.min(1,t))
 const smooth = t => clamp(t)**2 * (3-2*clamp(t))
@@ -11,7 +13,8 @@ const smooth = t => clamp(t)**2 * (3-2*clamp(t))
 const dryland = [[12,15,190],[-376,8,75],[392,8,75],[8,392,75]]
 
 export function landscape (random, dx, dz, rivers, landmarks, start) {
-  const lands = rivers>=4 && makeLands(random,dx,dz,hills,start), water = lands && waters(dx,dz,landmarks,lands)
+  const lands = rivers>=4 && makeLands(random,dx,dz,hills,start), relief = isTall(rivers) && makeRelief(random,dx,dz,lands)
+  const water = lands && waters(dx,dz,landmarks,lands,relief)
   // Large-scale masks are sampled in world space. Smaller noise breaks up
   // their edges without changing the forest or mountain at chunk seams.
   function hills (x,z) {
@@ -51,8 +54,10 @@ export function landscape (random, dx, dz, rivers, landmarks, start) {
     const w = 2.4*reach
     return { d, s:d-w, reach, depth:d<w ? d<w*.45 ? 2 : 1 : 0, level:level(fall), bank:level(fall+.075) }
   }
-  function ridge (x,z) {
-    const h = lands ? lands.land(x,z).h : hills(x,z), r = river(x,z)
+  const ridge = relief ? (x,z) => relief.coast(slope(relief.raise(lands.land(x,z).h,x,z),x,z),x,z) :
+    (x,z) => slope(lands ? lands.land(x,z).h : hills(x,z),x,z)
+  function slope (h,x,z) {
+    const r = river(x,z)
     if (!r) return h
     if (water) {
       const t = smooth((r.s-1.5)/r.wide)
@@ -65,7 +70,7 @@ export function landscape (random, dx, dz, rivers, landmarks, start) {
   function banks (x,z,r) {
     if (!rivers) return false
     if (water) {
-      if (lands.volcano(x,z)<75+r) return true
+      if (lands.volcano(x,z)<75+r || relief && relief.at(x,z).shore<14+r) return true
       // Look closely enough that no brook slips between. Castles
       // only need to look for rivers, as brooks go round them.
       const n = Math.ceil(r/(r>20 ? 8 : 3))
@@ -103,7 +108,7 @@ export function landscape (random, dx, dz, rivers, landmarks, start) {
     const d = entranceDistance(cave,x,z)
     return d<9 ? Math.round(8+(h-8)*smooth((d-4)/5)) : h
   }
-  return { lands, ridge, river, banks, woodland, flower, bank }
+  return { lands, relief, ridge, river, banks, woodland, flower, bank }
 }
 
 export function entranceDistance (cave,x,z) {

@@ -65,8 +65,8 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     if (!entry) {
       const pond = []
       const flowers = [], river = []
-      const lava = []
-      entry = { id, x, z, data: generate(x, z, pond, flowers, lava, river), flowers, pond, river, lava, drawn: false }
+      const lava = [], still = []
+      entry = { id, x, z, data: generate(x, z, pond, flowers, lava, river, still), still, flowers, pond, river, lava, drawn: false }
       if (history.has(id)) for (const op of history.get(id)) {
         if (Array.isArray(op)) restoreImpact(entry.data,x,z,op)
         else for (const [slot,value] of op) entry.data[slot]=value
@@ -366,6 +366,9 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       const roll = random(c.x*16+(slot&15),c.z*16+((slot>>4)&15),760)
       if (roll<kind[1]) growth.push(slot,kind[0]===5 && roll<.09 ? 6 : kind[0])
     }
+    // The sea, one bit a voxel.
+    const still = !c.drawn && c.still.length ? new Uint32Array(maskSize) : undefined
+    if (still) for (const slot of c.still) still[word(slot)] |= bit(slot)
     c.drawn = true
     // One bit per voxel, shared lifetime with the matching rendered column.
     const occupancy = new Uint32Array(maskSize)
@@ -390,6 +393,6 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const shape = near ? worn(c,meshes) : c.round = null
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }
+    return { x: c.x, z: c.z, still, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }
   }
 }
