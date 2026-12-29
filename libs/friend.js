@@ -61,7 +61,8 @@ export function companion (game,world,liquids,add) {
     if (!who) return
     if (!seen || off(who.p,seen)>1.5) { seen = who.p.slice(); idle = now }
     let to, close = .8, pace = 2.6
-    if (m.alert?.until>now) {
+    // It stops to point, but not while they walk away from it.
+    if (m.alert?.until>now && off(who.p,m.p)<6) {
       m.goal = Math.atan2(m.alert.p[0]-m.p[0],m.alert.p[2]-m.p[2])
       return
     }

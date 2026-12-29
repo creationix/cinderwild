@@ -41,6 +41,17 @@ run(14000,false,5.5)
 assert.ok(away()<9,'it keeps up with a walk: '+away())
 run(3000)
 assert.ok(away()<4.5 && !fox().still,'it stays close by: '+away())
+// Slow animals in its way don't hold it up.
+const slow = mobs.animals.find(m => m.home!==friendId && !m.hostile && !m.dead)
+assert.ok(slow)
+feet[2] += 12
+const start = fox().p[2]
+for (let i=0;i<28;i++) {
+  const [x,y,z] = fox().p
+  if (i%7===0) slow.p.splice(0,3,x+.1,y,z+1)
+  run(50)
+}
+assert.ok(fox().p[2]-start>4,'it slips round a slow animal: '+(fox().p[2]-start))
 run(14000,true)
 assert.ok(growled,'it warns of what comes at night')
 // Someone who comes back from far away finds it beside them.

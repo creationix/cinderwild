@@ -652,7 +652,10 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         if (!m.charge) for (const other of animals) {
           if (other === m || other.dead || Math.abs(other.p[1] - p[1]) > 1.4) continue
           const ox = other.p[0] - p[0], oz = other.p[2] - p[2]
-          if (ox*sx + oz*sz > 0 && Math.hypot(ox, oz) < m.r + other.r + 0.25) walk = false
+          if (ox*sx + oz*sz <= 0 || Math.hypot(ox, oz) >= m.r + other.r + 0.25) continue
+          // The fox slips round whoever is in its way, or it would be left behind.
+          if (m.friend) m.yaw += ox*sz > oz*sx ? -rate*1.5 : rate*1.5
+          else walk = false
         }
       }
       const speed = !walk || m.still ? 0 : m.friend && !guiding ? m.pace : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : prowling ? 2.4 : following || guiding ? 2.6 : 0.85
