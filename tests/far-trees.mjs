@@ -21,3 +21,8 @@ for (const step of [4,8,16]) for (const [x,z] of [[-3,5],[2,-6],[-8,-9],[0,16],[
 }
 assert.ok(trees>1000,'trees '+trees)
 console.log('Distant trees taper and stand on their hills')
+
+// The heights it hands over are those of the ground it draws.
+const { tops } = farTile(gen,2,-6,4,undefined,true), land = gen.distant(2*64+16,-6*64+32)
+assert.equal(tops.length,256)
+for (let i=0;i<4;i++) for (let j=0;j<4;j++) assert.equal(tops[4+i+(8+j)*16],Math.trunc(land.ground(2*64+16+i*4+2,-6*64+32+j*4+2).h))

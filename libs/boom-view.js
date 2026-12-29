@@ -244,8 +244,8 @@ export function makeBoomView (gl,game) {
     const list = game.booms?.list ?? []
     smoke.update(game.now,game.flames)
     // Puffs over puffs are what a television draws slowest.
-    const fires = smoke.near(eyePos).slice(graphics().lean ? -7 : 0), { plume } = game.volcano ?? {}
-    if (plume && game.now-plume.ended<rises) fires.unshift(plume)
+    const fires = smoke.near(eyePos).slice(graphics().lean ? -7 : 0), { plume } = game.volcano
+    if (game.now-plume.ended<rises) fires.unshift(plume)
     if (!list.length && !fires.length) return
     const { program,uniforms } = made, now = game.now
     const { lean,plants } = graphics(), share = lean ? .48 : Math.min(1,.45+plants*.6)

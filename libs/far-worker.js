@@ -14,5 +14,5 @@ self.onmessage = ({ data }) => {
   if (!data.tile) return
   const { x,z,step } = data.tile
   const mesh = farTile(generate,x,z,step,edits,soft)
-  self.postMessage({ x,z,step,...mesh },[mesh.vertices.buffer,mesh.ranges.buffer])
+  self.postMessage({ x,z,step,...mesh },[mesh.vertices.buffer,mesh.ranges.buffer,mesh.tops.buffer])
 }

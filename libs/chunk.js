@@ -703,6 +703,8 @@ export default async function makeWorld (gl, seed, open = false) {
     expires=0
     edits.length = published = 0
   }
-  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, still, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
+  const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, distant:(x,z) => far?.height(x,z),
+    // Whether all the land in view has been made.
+    get settled () { return !more && !uploads.length && !(far?.extent<reach) }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, still, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
   return api
 }

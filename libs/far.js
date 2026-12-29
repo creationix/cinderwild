@@ -30,7 +30,7 @@ export function makeFar (gl,{ seed,open },reach,location) {
     gl.enableVertexAttribArray(location)
     gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
     gl.bindVertexArray(null)
-    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,vao,ranges:data.ranges,dirty:false,version:-1 })
+    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,vao,ranges:data.ranges,tops:data.tops,dirty:false,version:-1 })
   }
   function drop (tile) {
     gl.deleteBuffer(tile.buffer)
@@ -112,9 +112,14 @@ export function makeFar (gl,{ seed,open },reach,location) {
     }
     gl.bindVertexArray(null)
   }
+  // The ground of a tile that is already made.
+  function height (x,z) {
+    const tile = tiles.get((x>>6)+','+(z>>6)), n = tileSize/tile?.step
+    return tile?.tops[Math.floor((x&63)*n/tileSize)+Math.floor((z&63)*n/tileSize)*n]
+  }
   function dispose () {
     worker.terminate()
     for (const t of tiles.values()) drop(t)
   }
-  return { update,draw,remember,reset,dispose, changed () { version++ }, get extent () { return extent }, set reach (n) { reach = n; looked = null } }
+  return { update,draw,height,remember,reset,dispose, changed () { version++ }, get extent () { return extent }, set reach (n) { reach = n; looked = null } }
 }

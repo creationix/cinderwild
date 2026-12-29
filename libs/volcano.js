@@ -1,14 +1,18 @@
-import { crater, craterFloor } from './lands.js'
+import { crater } from './lands.js'
 
 // The volcano wakes about every eleven minutes. The clock and its place decide
 // when, so everyone sharing a world feels it together, and only the host
-// throws the bombs and pours the lava. TNT in the crater wakes it at once.
-// It opens with one enormous blast, whose ring runs out over the land.
-const cycle = 22, warning = .5, lasts = .9
-const early = 26000, opening = 2500, seen = 440, near = 370
+// throws the bombs and pours the lava. TNT in the crater wakes it too. The
+// ground rumbles for ten seconds, and a little longer while the land around is
+// still being made. Then it opens with one enormous blast, whose ring runs out
+// over the land.
+const hourMs = 30000, cycle = 22, rumbles = 10500, patience = 6000, lasts = 27000
+const warning = rumbles/hourMs, opening = 2500, seen = 440, near = 370
+const news = { rumble:'🌋 The ground shakes · The volcano is waking',burst:'🌋 Eruption! · Watch for falling lava' }
+const none = { ended:-Infinity }
 
 export function makeVolcano (game,world,find,sound=()=>{}) {
-  let next = 0, nextBoom = 0, nextFlow = 0, said = '', forced = 0, vent, ready = 0, wave, plume, first = 0
+  let next = 0, nextBoom = 0, nextFlow = 0, said = '', due = -Infinity, vent, ready = 0, wave, plume = none, first = 0
   // Hours into its cycle, for the volcano at a place.
   const phase = (hour,{x,z}) => {
     const n = Math.sin(x*12.9898+z*78.233)*43758.5453
@@ -17,15 +21,12 @@ export function makeVolcano (game,world,find,sound=()=>{}) {
   function tell (stage,close,now) {
     if (stage===said) return
     said = stage
-    if (!stage || !close) return
-    game.gear.notice(stage==='rumble' ? '🌋 The ground shakes · The volcano is waking' : '🌋 Eruption! · Watch for falling lava',now)
-    sound('rumble')
+    if (close && news[stage]) game.gear.notice(news[stage],now)
   }
   // Where lava breaks out of the side: just below the rim, on one side only.
   function open (at) {
     const a = Math.random()*Math.PI*2, r = crater+6
-    const x = Math.round(at.x+Math.sin(a)*r), z = Math.round(at.z+Math.cos(a)*r)
-    if (world.loaded(x,z)) vent = [x,world.roof(x,z),z]
+    vent = [Math.round(at.x+Math.sin(a)*r),Math.round(at.z+Math.cos(a)*r)]
   }
   function erupt ([x,y,z],far,now) {
     first = now+opening
@@ -40,20 +41,31 @@ export function makeVolcano (game,world,find,sound=()=>{}) {
       sound('eruption')
       wave = undefined
     }
-    if (!at || at.far>seen) { said = ''; vent = plume = undefined; return }
+    if (!at || at.far>seen) { said = ''; vent = undefined; plume = none; return }
     // A guest hears of one that TNT woke by what flies out of it.
-    if (game.guest && game.volley.shots.some(s => s.spell.id==='bomb' && !s.done)) forced = now+3000
-    const p = phase(hour,at), erupts = now<forced || p>=warning && p<warning+lasts, stage = erupts ? 'burst' : p<warning ? 'rumble' : ''
-    const y = world.loaded(at.x,at.z) ? world.roof(at.x,at.z) : (game.ground?.(at.x,at.z) ?? craterFloor)+1, top = [at.x+.5,y,at.z+.5]
+    if (game.guest && said!=='burst' && game.volley.shots.some(s => s.spell.id==='bomb' && s.gone<20)) due = now
+    // How long ago it was due, or how long until then.
+    const late = now-due<lasts ? now-due : (phase(hour,at)-warning)*hourMs
+    const waking = late<0 || late<patience && said==='rumble' && !world.settled
+    const erupts = !waking && late<lasts, stage = waking ? 'rumble' : erupts ? 'burst' : ''
+    const y = game.ground(at.x,at.z)+1
     // Whoever comes by later has missed the start.
-    if (erupts && said!=='burst' && (now<forced || p<warning+.1)) erupt([at.x,y,at.z],at.far,now)
+    if (erupts && said!=='burst' && late<patience+500) erupt([at.x,y,at.z],at.far,now)
     tell(stage,at.far<near,now)
-    if (stage) {
-      if (!plume || plume.ended<now) plume = { seed:Math.random()*100,n:1,born:now }
-      Object.assign(plume,{ p:top,size:erupts ? 30 : 8,ended:Infinity })
-    } else if (plume?.ended>now) plume.ended = now
-    if (!erupts) { vent = undefined; return }
-    if (now>=ready) { ready = now+3000; if (at.far<near) sound('rumble') }
+    if (!stage) {
+      plume = { ...plume,ended:Math.min(plume.ended,now) }
+      vent = undefined
+      return
+    }
+    if (plume.ended<now) plume = { p:[at.x+.5,y,at.z+.5],seed:Math.random()*100,n:1,born:now,ended:Infinity }
+    plume.size = erupts ? 30 : 8
+    if (now>=ready) {
+      // One long low drone with the ground trembling, then a rumble now and then.
+      ready = now+(waking ? 300 : 3000)
+      if (at.far<near) sound(waking ? 'quake' : 'rumble')
+      game.impact?.([at.x,y,at.z],true,(at.far+60)/.7)
+    }
+    if (waking) return
     if (now>=nextBoom) {
       nextBoom = now+900+Math.random()*700
       game.booms.add([at.x,y+2,at.z],7,now,'fire')
@@ -64,15 +76,14 @@ export function makeVolcano (game,world,find,sound=()=>{}) {
     if (game.guest) return
     // Lava flies even when the crater is too far off to be live ground.
     if (!vent && world.loaded(at.x,at.z)) { open(at); game.liquids.lava.stoke() }
-    if (vent && now>=nextFlow) {
+    if (vent && now>=nextFlow && world.loaded(...vent)) {
       nextFlow = now+300
-      const [x,y,z] = vent
-      if (world.loaded(x,z)) game.liquids.lava.add(x,world.solid(x,y,z) ? world.roof(x,z) : y,z,2)
+      game.liquids.lava.add(vent[0],world.roof(...vent),vent[1],2)
     }
   }
   function struck (x,z,now) {
     const at = find?.(x,z)
-    if (at && at.far<crater+2) forced = Math.max(forced,now+early)
+    if (at && at.far<crater+2 && !said) due = now+rumbles
   }
-  return { update,struck,get plume () { return plume },reset () { next = nextBoom = nextFlow = forced = ready = first = 0; said = ''; vent = wave = plume = undefined } }
+  return { update,struck,get plume () { return plume },reset () { next = nextBoom = nextFlow = ready = first = 0; due = -Infinity; said = ''; vent = wave = undefined; plume = none } }
 }

@@ -42,11 +42,11 @@ export const launchers = [
 const called = [
   { id:'star', does:'fire', r:16, hit:16, speed:30, drop:0, range:130, form:'ball', size:1.5, color:0xff5a14, core:0xfff1a0, sound:'roar' },
   // What a volcano throws out, and what a blast throws out of lava.
-  // Clots only splash: they leave no crater, and each one lands without a bang.
+  // `lava` is how much each carries, where 8 fill a block. Clots only splash: they leave no crater, and each one lands without a bang.
   // There are hundreds, so every device throws its own to look at.
-  { id:'bomb', does:'bomb', r:2, hit:8, speed:74, drop:14, range:1000, form:'ball', size:1.4, color:0xff4a12, core:0x3a2220, sound:'cannon' },
-  { id:'clot', does:'bomb', hit:5, quiet:true, speed:74, drop:14, range:1000, form:'ball', size:1, color:0xff5a14, core:0xffc02e },
-  { id:'spatter', does:'bomb', hit:3, speed:12, drop:16, range:60, form:'ball', size:.4, color:0xff5a14, core:0xffc02e, sound:'fire' }
+  { id:'bomb', does:'bomb', r:2, lava:24, hit:8, speed:74, drop:14, range:1000, form:'ball', size:1.4, color:0xff4a12, core:0x3a2220, sound:'cannon' },
+  { id:'clot', does:'bomb', lava:12, hit:5, quiet:true, speed:74, drop:14, range:1000, form:'ball', size:1, color:0xff5a14, core:0xffc02e },
+  { id:'spatter', does:'bomb', lava:3, hit:3, speed:12, drop:16, range:60, form:'ball', size:.4, color:0xff5a14, core:0xffc02e, sound:'fire' }
 ]
 const byId = new Map([...launchers,...called].map(s => [s.id,s]))
 export const launcher = id => byId.get(id)

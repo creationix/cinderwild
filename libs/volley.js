@@ -39,8 +39,8 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   const solid = (x,y,z) => known(x,z) ? occupied(x,y,z) : y<=game.ground?.(x,z)
   solid.step = world.solid.step
   // Working out the height of new land is slow, and a volcano throws hundreds.
-  // Out there they only drop from sight.
-  const plain = (x,y,z) => known(x,z) ? occupied(x,y,z) : y<6
+  // They land on distant hills that are drawn, and drop from sight past those.
+  const plain = (x,y,z) => known(x,z) ? occupied(x,y,z) : y<=(world.distant?.(x,z) ?? 5)
   plain.step = world.solid.step
   // Ice shots stop on the surface of water and lava instead of the bottom.
   const surface = (x,y,z) => !!liquids.get(x,y,z) || solid(x,y,z)
@@ -127,7 +127,8 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       const speed = Math.hypot(...v), length = speed*tick
       const way = v.map(n=>n/speed)
       if (!game.ground && !known(Math.floor(p[0]),Math.floor(p[2]))) { shot.done = now; return }
-      const hit = aim(p,way,spell.does==='bomb' ? plain : spell.wet || shot.dream ? surface : solid,length)
+      // Nothing stands in the way of a clot going up.
+      const hit = !(spell.quiet && v[1]>0) && aim(p,way,spell.does==='bomb' ? plain : spell.wet || shot.dream ? surface : solid,length)
       const body = !spell.quiet && mobs.target(p,way,hit,length,.2,m=>m.hostile)
       const boss = shot.mine && guardian(shot,now)
       shot.trail.unshift([...p])
@@ -323,11 +324,11 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         break
       case 'bomb': {
         // It digs itself in and leaves lava there. Into lava it only falls.
-        if (!world.loaded(near[0],near[2])) break
+        if (!world.loaded(near[0],near[2])) { if (spell.r) game.booms.add(near,spell.r+1,now,'fire'); break }
         const wet = liquids.get(...near), lava = wet?.type==='lava' || liquids.get(...p)?.type==='lava'
         if (spell.r && !lava) explode(center,now,spell.r,true,undefined,'fire')
         if (wet?.type==='water') { liquids.lava.hiss(...near); break }
-        liquids.lava.add(...(spell.r && !lava ? center : near),spell.r ? 6 : 3)
+        liquids.lava.add(...(spell.r && !lava ? center : near),spell.lava)
         break
       }
       case 'mud':

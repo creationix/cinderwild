@@ -174,15 +174,17 @@ function stage (height,top=blocks.stone) {
   const cone = (x,z) => { const d = Math.hypot(x,z); return d<11 ? 30 : Math.round(Math.max(6,34-Math.max(0,d-11)*.9)) }
   for (const guest of [false,true]) {
     const s = stage(cone,blocks.ash), feet = [60.5,6,.5]
+    s.game.ground = cone
+    s.world.settled = true
     if (guest) s.game.coop = { hosting:false,players:new Map() }
     const heard = [], v = makeVolcano(s.game,s.world,(x,z)=>({ x:0,z:0,far:Math.hypot(x,z) }),n=>heard.push(n))
     let seen = 0, high = 0, wet = 0, start, told = new Set()
     for (let h=0;h<22;h+=.05) { v.update(s.now,h,feet); if (/🌋/.test(s.game.gear.message)) { start ??= h; told.add(s.game.gear.message) } }
-    assert.ok(told.size===2 && heard.includes('rumble'),[...told].join())
+    assert.ok(told.size===2 && heard.includes('quake'),[...told].join())
     if (guest) { assert.ok(s.game.volley.shots.every(q=>!q.mine && q.spell.quiet) && !s.units,'a guest only looks'); continue }
     s.game.volley.shots.length = 0
+    v.reset()
     v.struck(2,3,s.now)
-    s.game.ground = cone
     const out = new Set(), fell = new Set(), far = []
     let big = 0, column
     const watch = () => {
@@ -193,7 +195,13 @@ function stage (height,top=blocks.stone) {
       big = Math.max(big,...s.game.booms.list.map(b=>b.r))
       column ||= v.plume?.size
     }
-    s.run(24,()=>{ v.update(s.now,start-1,feet); watch(); seen = Math.max(seen,s.game.volley.shots.length); wet = Math.max(wet,s.units); for (const q of s.game.volley.shots) high = Math.max(high,q.p[1]) },feet)
+    // First the ground rumbles, for ten seconds or until the land is made.
+    s.world.settled = false
+    heard.length = 0
+    s.run(12,()=>v.update(s.now,start-1,feet),feet)
+    assert.ok(!s.game.volley.shots.length && heard.length>20 && heard.every(n=>n==='quake'),'a long rumble first')
+    s.world.settled = true
+    s.run(26,()=>{ v.update(s.now,start-1,feet); watch(); seen = Math.max(seen,s.game.volley.shots.length); wet = Math.max(wet,s.units); for (const q of s.game.volley.shots) high = Math.max(high,q.p[1]) },feet)
     assert.ok(seen>1 && high>40 && wet>60,JSON.stringify({ seen,high,wet }))
     far.sort((a,b)=>a-b)
     if (process.env.SHOW) console.log({ out:out.size,most:seen,median:far[far.length>>1],far:far[Math.floor(far.length*.95)],high,big,column })
@@ -202,7 +210,7 @@ function stage (height,top=blocks.stone) {
     assert.ok(far[far.length>>1]>210 && far[Math.floor(far.length*.95)]>310,'they fly far')
     assert.ok(big>20 && column>10,'a great blast and a column of smoke')
     assert.ok(s.game.booms.list.length<=8)
-    s.run(150,()=>v.update(s.now,start-1,feet),feet)
+    s.run(220,()=>v.update(s.now,start-1,feet),feet)
     // Some may fill a pit the bombs dug, and a walled pool stays molten.
     const pooled = c => c.level>=6 && [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0]].every(([a,b,d])=>s.world.solid(c.x+a,c.y+b,c.z+d) || s.flow.get(c.x+a,c.y+b,c.z+d)?.type==='lava')
     const loose = [...s.flow.cells.values()].filter(c=>c.type==='lava' && !pooled(c)).reduce((n,c)=>n+c.level,0)

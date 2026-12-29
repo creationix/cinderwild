@@ -201,5 +201,7 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
     }
     ranges.push(start,out.length/4-start)
   }
-  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges) }
+  // How high the ground is, for what lands out there.
+  const tops = Int16Array.from({ length:n*n },(_,k) => cell(k%n,Math.floor(k/n)).h)
+  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges), tops }
 }
