@@ -71,12 +71,22 @@ for (const [name,lean] of [['Mali-G31',true],['Mali-G52',true],['NVIDIA Tegra',f
     assert.equal(tv.graphics().sharp,2/3)
     tv.stepDown(60)
     assert.equal(tv.graphics().sharp,2/3)
+    // The next visit starts at 720p, until a week has gone by.
+    const again = async days => {
+      store['craft.slow1080'] = Date.now()-days*864e5
+      const later = await import(`../libs/graphics.js?${name}${days}`)
+      later.rate({ getExtension:() => ({}),getParameter:() => name })
+      return later.graphics().sharp
+    }
+    assert.ok(Date.now()-store['craft.slow1080']<5000)
+    assert.deepEqual([await again(6),await again(8)],[2/3,1])
     // It keeps 1080p while frames come at about thirty a second, and asks for 720p below that.
     const run = (ms,seconds) => { const pace = tv.makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
     assert.equal(run(30,12),0)
     assert.ok(run(34,12)>=1)
     // The menu picks the picture instead: 1080p, 720p, or the television's own choice, which alone steps down.
     tv.nextPicture()
+    assert.equal(store['craft.slow1080'],undefined)
     assert.deepEqual([tv.graphics().pixels,tv.graphics().sharp,tv.graphics().level],['1080p',1,'classic'])
     tv.stepDown(60)
     assert.equal(tv.graphics().sharp,1)
