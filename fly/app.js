@@ -145,8 +145,18 @@ makeScene(gl).then(scene => {
         ? document.exitFullscreen() : (resizeNow(screen.width,screen.height), canvas.requestFullscreen())
       change.catch(() => { fullscreen.textContent = 'Fullscreen unavailable' })
     }
-    document.addEventListener('fullscreenchange',() => { syncFullscreen(); resize() })
+    document.addEventListener('fullscreenchange',() => { syncFullscreen(); resize(); front() })
   }
+  // The controls live in the page's top layer, above everything, so they show
+  // over the canvas when it is fullscreen. Each time the canvas goes there they
+  // go back in front of it. A browser without popovers keeps them in the page.
+  const overlay = document.getElementById('overlay')
+  function front () {
+    if (!overlay.showPopover) return overlay.removeAttribute('popover')
+    if (overlay.matches(':popover-open')) overlay.hidePopover()
+    overlay.showPopover()
+  }
+  front()
 
   const sprintLabel = document.getElementById('sprint')
   let ctrl = false
