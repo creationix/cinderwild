@@ -1,5 +1,5 @@
 import { extraTiles } from './tiles.js'
-import { firelight } from './firelight.js'
+import { firelight, setLamps } from './firelight.js'
 import { useSpecks } from './style.js'
 import { graphics, density } from './graphics.js'
 
@@ -65,7 +65,8 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
 #endif
 }`
-export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires }, horizon) {
+export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires, lamps }, horizon) {
+  setLamps(gl,uniforms,lamps)
   if (uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)
   gl.uniform3fv(uniforms.haze,fog)
   gl.uniform3fv(uniforms.ember,ember)

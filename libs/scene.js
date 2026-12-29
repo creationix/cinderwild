@@ -32,7 +32,7 @@ import { graphics, makePace, stepDown, rate } from './graphics.js'
 import { makeGlow } from './glow.js'
 import { makeTwisterView } from './twister-view.js'
 import { makeBoomView } from './boom-view.js'
-import { gatherFires, fireFloats } from './firelight.js'
+import { gatherFires, fireFloats, makeLampField } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -189,7 +189,7 @@ export default async function makeScene (gl, observer) {
   const view = makeBlastView(gl, blast, world.blocks)
   const fires = new Float32Array(fireFloats)
   const slow = makePace()
-  let glow
+  let glow, lampField
   const combat = !observer ? makeCombatView(gl, blast, seed) : null
   const mobs = makeMobView(gl, blast)
   const liquids = makeLiquidView(gl, blast, world)
@@ -303,7 +303,8 @@ export default async function makeScene (gl, observer) {
       day.gleam = glowing ? 1 : 0
       day.shafts = glowing && level.shafts ? 1 : 0
       const dark = positions.eyePos[1]<4 ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
-      // A television's shaders have no firelight, so none is gathered for them.
+      // A television looks its lamplight up in a field around the eye.
+      day.lamps = level.lean ? (lampField ??= makeLampField(gl)).update(blast,positions.avatar,Array.from(positions.eyePos),performance.now(),{ columns:world.columns,dark }) : null
       day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
@@ -342,6 +343,7 @@ export default async function makeScene (gl, observer) {
       twister.dispose()
       booms.dispose()
       glow?.dispose()
+      lampField?.dispose()
       view.dispose()
       audio?.dispose()
       world.dispose()

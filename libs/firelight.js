@@ -7,10 +7,21 @@ import { above, layers, slotY } from './height.js'
 // rest are their colors.
 export const most = 8, fireFloats = most*8
 
+// The lamplight around a television's player: how many cells across, up and
+// deep, and how many blocks wide each is.
+const field = [48,24,48], step = 2, lampUnit = 6, mostLamps = 48
+
 export const firelight = `
 #ifdef LEAN
-// A television has no time to warm each pixel by its nearest fires.
-vec3 warmth (highp vec3 at, vec3 normal) { return vec3(0.); }
+// A television has no time to warm each pixel by its nearest fires. It looks up
+// what makeLampField worked out for the place instead.
+uniform highp sampler3D lampField;
+uniform highp vec3 lampAt;
+uniform bool lampOn;
+vec3 warmth (highp vec3 at, vec3 normal) {
+  if (!lampOn) return vec3(0.);
+  return textureLod(lampField,(at+lampAt)/vec3(${field.map(n => (n*step).toFixed(1))}),0.).rgb*2.;
+}
 #else
 uniform highp vec4 fires[${most*2}];
 vec3 warmth (highp vec3 at, vec3 normal) {
@@ -94,6 +105,20 @@ function lit (columns,eye) {
 // Fills `list` with the lights nearest the eye, at most `count` of them.
 // `dark` is 0 in full daylight and 1 at night or underground.
 export function gatherFires (game,avatar,eye,now,list,{ columns,dark = 1,count = most } = {}) {
+  const near = nearest(game,avatar,eye,now,columns,dark)
+  list.fill(0)
+  // The last few fade as another gets close to taking their place.
+  const next = near[count]?.[0] ?? Infinity
+  near.slice(0,count).forEach(([score,x,y,z,reach,hue,power],i) => {
+    list.set([x,y,z,reach],i*4)
+    const k = power*Math.min(1,(next-score)/5)
+    list.set(hue.map(c => c*k),(most+i)*4)
+  })
+  return list
+}
+
+// Every light near the eye, nearest first, measured from the eye.
+function nearest (game,avatar,eye,now,columns,dark) {
   const near = []
   function add (x,y,z,reach,hue = flame,power = 1) {
     const far = Math.hypot(x-eye[0],y-eye[1],z-eye[2])
@@ -122,14 +147,88 @@ export function gatherFires (game,avatar,eye,now,list,{ columns,dark = 1,count =
   for (const { p,due } of game.charges) if (due!==Infinity) add(p[0]+.5,p[1]+1.1,p[2]+.5,5)
   for (const { x,y,z,n } of glowing(game.liquids,now)) add(x,y+.5,z,7+Math.min(9,.9*Math.sqrt(n)),molten,1.25*day)
   if (columns && dark>.2) for (const { x,y,z,n,kind } of lit(columns,eye)) add(x,y,z,lamps[kind].reach+Math.min(5,Math.sqrt(n-1)),lamps[kind].hue,dark)
-  near.sort((a,b) => a[0]-b[0])
-  list.fill(0)
-  // The last few fade as another gets close to taking their place.
-  const next = near[count]?.[0] ?? Infinity
-  near.slice(0,count).forEach(([score,x,y,z,reach,hue,power],i) => {
-    list.set([x,y,z,reach],i*4)
-    const k = power*Math.min(1,(next-score)/5)
-    list.set(hue.map(c => c*k),(most+i)*4)
-  })
-  return list
+  return near.sort((a,b) => a[0]-b[0])
+}
+
+// Adds up lights, given as [x,y,z,reach,hue,power] with places measured from the
+// corner of the field, and writes how bright each cell is as RGBA bytes.
+const [wide,tall,deep] = field, sums = new Float32Array(wide*tall*deep*3)
+export function fillField (lights,bytes) {
+  sums.fill(0)
+  for (const [x,y,z,reach,hue,power] of lights) {
+    // The outermost cells stay dark, so nothing is lit beyond them.
+    const span = (at,n) => [Math.max(1,Math.ceil((at-reach)/step-.5)),Math.min(n-2,Math.floor((at+reach)/step-.5))]
+    const [x0,x1] = span(x,wide), [y0,y1] = span(y,tall), [z0,z1] = span(z,deep)
+    const [r,g,b] = hue, most = reach*reach, share = .75*1.9*power
+    for (let k=z0;k<=z1;k++) for (let j=y0;j<=y1;j++) {
+      const side = ((j+.5)*step-y)**2+((k+.5)*step-z)**2
+      if (side>=most) continue
+      for (let i=x0,at=(x0+wide*(j+tall*k))*3;i<=x1;i++,at+=3) {
+        const across = (i+.5)*step-x, far = side+across*across
+        if (far>=most) continue
+        // As in the shader above, for a surface half turned to the light.
+        const near = 1-Math.sqrt(far)/reach, n = near*near*share
+        sums[at] += n*r
+        sums[at+1] += n*(g+near*r*.22)
+        sums[at+2] += n*(b+near*r*.10)
+      }
+    }
+  }
+  bytes.fill(0)
+  for (let i=0,j=0;i<sums.length;i+=3,j+=4) {
+    const r = sums[i], g = sums[i+1], b = sums[i+2]
+    if (!r && !b) continue
+    const k = 127.5/(1+.32*Math.max(r,g,b))
+    bytes[j] = Math.min(255,r*k)
+    bytes[j+1] = Math.min(255,g*k)
+    bytes[j+2] = Math.min(255,b*k)
+  }
+  return bytes
+}
+
+// Lamplight kept in a small block of cells around the eye. It is worked out
+// again only when a light or the eye has moved, a few times a second at most.
+export function makeLampField (gl) {
+  const bytes = new Uint8Array(wide*tall*deep*4), texture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+lampUnit)
+  gl.bindTexture(gl.TEXTURE_3D,texture)
+  gl.texStorage3D(gl.TEXTURE_3D,1,gl.RGBA8,wide,tall,deep)
+  for (const name of ['TEXTURE_MIN_FILTER','TEXTURE_MAG_FILTER']) gl.texParameteri(gl.TEXTURE_3D,gl[name],gl.LINEAR)
+  for (const name of ['TEXTURE_WRAP_S','TEXTURE_WRAP_T','TEXTURE_WRAP_R']) gl.texParameteri(gl.TEXTURE_3D,gl[name],gl.CLAMP_TO_EDGE)
+  gl.activeTexture(gl.TEXTURE0)
+  const base = [0,0,0]
+  let due = 0, was = '', on = false
+  return {
+    // What setAir needs: whether anything is lit, and where the eye is in the field.
+    update (game,avatar,eye,now,{ columns,dark }) {
+      if (now>=due || now<due-1000) {
+        due = now+200
+        const lights = nearest(game,avatar,eye,0,columns,dark).slice(0,mostLamps)
+        const corner = field.map((n,i) => Math.round(eye[i]/8)*8-n*step/2)
+        // Half a block or a tenth of the light is too little to notice.
+        const id = corner+';'+lights.map(([,x,y,z,reach,hue,power]) => [x+eye[0],y+eye[1],z+eye[2],reach,hue[2]*8].map(n => Math.round(n*2))+','+Math.round(power*10)).sort().join(';')
+        if (id!==was) {
+          was = id
+          on = lights.length>0
+          if (on) {
+            corner.forEach((n,i) => { base[i] = n })
+            fillField(lights.map(([,x,y,z,...rest]) => [x+eye[0]-base[0],y+eye[1]-base[1],z+eye[2]-base[2],...rest]),bytes)
+            gl.activeTexture(gl.TEXTURE0+lampUnit)
+            gl.bindTexture(gl.TEXTURE_3D,texture)
+            gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,wide,tall,deep,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+            gl.activeTexture(gl.TEXTURE0)
+          }
+        }
+      }
+      return on ? eye.map((n,i) => n-base[i]) : null
+    },
+    dispose () { gl.deleteTexture(texture) }
+  }
+}
+export function setLamps (gl,uniforms,lamps) {
+  if (!uniforms.lampField) return
+  // Always a unit of its own: two kinds of texture can't share one.
+  gl.uniform1i(uniforms.lampField,lampUnit)
+  gl.uniform1i(uniforms.lampOn,lamps ? 1 : 0)
+  if (lamps) gl.uniform3fv(uniforms.lampAt,lamps)
 }

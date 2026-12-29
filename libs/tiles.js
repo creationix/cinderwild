@@ -10,7 +10,8 @@ function tile (color) {
   }
   return pixels
 }
-const shade = (color,n) => color + 0x010101*Math.floor(n)
+// Each channel stops at its end, or a full one would run over into the next.
+const shade = (color,n) => [16,8,0].reduce((sum,k) => sum | Math.max(0,Math.min(255,(color>>k&255)+Math.floor(n)))<<k,0)
 function basalt (x,y,n) {
   const seam = (x + 2*(y>>2))%8 === 0 || (y%4===0 && n<21)
   return shade(seam ? 0x242435 : 0x383747, n*.58)
