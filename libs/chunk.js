@@ -7,7 +7,7 @@ import { viewDistance } from './view-distance.js'
 import { graphics, shapes } from './graphics.js'
 import { makeFar } from './far.js'
 import { waterLayer } from './tiles.js'
-import { soft, styled, paint } from './style.js'
+import { soft, styled, paint, daylight } from './style.js'
 import { stride, pushScale } from './round.js'
 import { panes } from './mesh.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
@@ -115,8 +115,6 @@ const frag = `#version 300 es
   precision mediump float;
 
   uniform highp sampler2DArray blocks;
-  uniform vec3 tint;
-  uniform float lamp;
   uniform float gleam;
   uniform bool facets;
   ${air}
@@ -127,8 +125,7 @@ const frag = `#version 300 es
   uniform float shadowStrength;
   uniform float softness;
 #endif
-  uniform highp vec3 light1Pos;
-  uniform highp vec3 light2Pos;
+  ${daylight}
 
   in highp vec3 uv;
   in vec3 normal;
@@ -223,16 +220,6 @@ const frag = `#version 300 es
       bent = normalize(normal+flank.zxy*(turn.y-turn.x)+flank.yzx*(turn.w-turn.z));
     }
 #endif
-    float hemi = bent.y * 0.5 + 0.5;
-    vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
-#ifdef LEAN
-    // Two point lights are more than a television can spare a pixel.
-    const float light1 = 0., light2 = 0.;
-#else
-    float light1 = max(dot(bent, normalize(light1Pos - position)), 0.0) * 0.32;
-    float light2 = max(dot(bent, normalize(light2Pos - position)), 0.0) * 0.34;
-#endif
-    float light = max(0.,dot(bent,sun));
     float shade = 0.;
 #ifdef SHADOWS
 #ifdef ROUND
@@ -253,38 +240,17 @@ const frag = `#version 300 es
       }
     }
 #endif
-    vec3 illumination = (ambient+light1+light2)*mix(vec3(1.),vec3(.57,.56,.80),shade);
-    // Gold from a low sun, and a little of its sky on every wall facing it.
-    vec3 key = vec3(.50,.43,.30)*smoothstep(.0,.4,sun.y)+gold()*1.15*smoothstep(-.10,.10,sun.y);
-    illumination += key*light*(1.-shade);
-    illumination += gold()*.30*(1.-.6*shade)*max(0.,dot(bent.xz,sun.xz));
-    vec3 color = illumination * ao * textureColor.rgb * (1.+.3*max(max(turn.x,turn.y),max(turn.z,turn.w)));
+    vec3 color = daylight(bent,position,elevation,shade) * ao * textureColor.rgb * (1.+.3*max(max(turn.x,turn.y),max(turn.z,turn.w)));
 #ifdef ROUND
     color *= 1.+.28*min(1.,bend)*smoothstep(-.1,.6,normal.y);
 #endif
-    float nearby = 1. - smoothstep(1., 7.+lamp*9., away);
-    color *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
-    if (elevation < 8.) {
-      float depth = 1.-smoothstep(3.,8.,elevation);
-      color *= mix(vec3(1.),vec3(.39,.29,.32)+nearby*vec3(.72,.6,.46),depth);
-    }
     color += textureColor.rgb*ao*warmth(position,normal);
-    // Self-lit tiles, and how much each one glows.
-    float shine = 0.;
-    if (uv.z >= 20.) {
-    if (uv.z == 37. && textureColor.g > .46) { color = textureColor.rgb; shine = .55; }
-    if ((uv.z == 71. || uv.z == 72. || uv.z == 73.) && textureColor.b > textureColor.r + .3 && textureColor.g > .5) { color = textureColor.rgb; shine = .5; }
-    if (uv.z >= 74. && uv.z <= 77.) { color = max(color,textureColor.rgb*.86); shine = .22; }
-    if (uv.z == 90. && textureColor.r > .5) { color = textureColor.rgb*1.1; shine = .5*textureColor.r; }
-    if (uv.z >= 38. && uv.z <= 39.) color = max(color,textureColor.rgb*.96);
-    if (uv.z == 52. || uv.z == 53.) { color = max(color,textureColor.rgb*.96); shine = .28; }
-    if (uv.z == 20. && textureColor.r > .7 && textureColor.b < .5) { color = textureColor.rgb; shine = .6; }
+    float shine = selfLit(uv.z,textureColor.rgb,color);
     if (uv.z == ${waterLayer}.) {
       // Far water is mostly sky, with the sun laid across it.
       vec3 way = normalize(position), r = reflect(way,vec3(0.,1.,0.));
       color = mix(vec3(.07,.46,.70)*tint, mist(r)*vec3(.64,.86,1.04), .22+.55*pow(1.-abs(way.y),3.));
       color += gold()*1.5*pow(max(0.,dot(r,sun)),40.);
-    }
     }
     // Alpha tells the glow pass what shines: 1 is nothing.
     outColor = vec4(air(color,position,elevation), shine>0. ? 1.-gleam*shine*exp(-away*.012) : 1.);

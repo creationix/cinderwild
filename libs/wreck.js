@@ -329,10 +329,15 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
   }
   function draw (cube) {
     let left = mostDrawn
-    for (const w of wrecks) for (const [x,y,z,kind] of placed(w,w.skin)) {
-      if (left--<=0) return
-      // A fraction on the kind tells blast-view.js which way it tips.
-      cube([x-.5,y-.5,z-.5],w.way===rests ? .97 : 1,8+kind+(w.way>=0 && w.way<rests ? (w.way+1)/8 : 0),w.spin)
+    for (const w of wrecks) {
+      const list = w.skin ?? w.blocks, at = placed(w,list), root = w.root ??= w.p.map(Math.floor)
+      for (let i=0;i<at.length;i++) {
+        if (left--<=0) return
+        const [x,y,z,kind] = at[i], from = list[i]
+        // A fraction on the kind tells blast-view.js which way it tips.
+        cube([x-.5,y-.5,z-.5],w.way===rests ? .97 : 1,8+kind+(w.way>=0 && w.way<rests ? (w.way+1)/8 : 0),w.spin,0,0,0,
+          [root[0]+from[0],root[1]+from[1],root[2]+from[2]])
+      }
     }
   }
   return { wrecks,drop,update,follow,shared,receive,draw,reset () { wrecks.length = 0 } }

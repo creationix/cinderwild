@@ -5,13 +5,14 @@ import { blastGravity, maxCharges } from './blast.js'
 import { maxFragments } from './crater.js'
 import { blocks, blockNames } from './blocks.js'
 import { mostDrawn } from './wreck.js'
-import { createProgram, cubeCorner, instances } from './gl.js'
-import { styled } from './style.js'
+import { air, createProgram, cubeCorner, instances, setAir } from './gl.js'
+import { daylight, paint, styled } from './style.js'
 
 // One instanced draw for charges, the targeting outline and flying chips.
 const vertex = `#version 300 es
 in vec4 cube;
 in vec2 style;
+in vec3 origin;
 uniform mat4 vp;
 uniform mat3 previewRotation;
 uniform ivec3 tiles[${blockNames.length * 2}];
@@ -26,7 +27,11 @@ vec3 tip(vec3 v, vec2 d, float a) {
 }
 out vec2 uv;
 out float light;
-flat out vec2 paint;
+flat out vec2 look;
+flat out vec3 normal;
+flat out vec3 lie;
+out highp vec3 world;
+out highp vec3 position;
 flat out int face;
 ${cubeCorner}
 void main() {
@@ -48,6 +53,10 @@ void main() {
     if (outlineStep) v = previewRotation * v;
   }
   layer = -1;
+  normal = face >= 4 ? vec3(0,side,0) : face >= 2 ? vec3(side,0,0) : vec3(0,0,side);
+  // Painted by the place it came from, however far it has gone.
+  lie = normal;
+  world = origin+v+.5;
   if (style.x >= 8.0) {
     int kind = int(style.x) - 8;
     int sideIndex = (face + 4) % 6;
@@ -55,7 +64,6 @@ void main() {
     if (face >= 4) uv = vec2(side * v.x, v.z) + 0.5;
     else if (face >= 2) uv = vec2(-side * v.z, -v.y) + 0.5;
     else uv.y = 1.0 - uv.y;
-    vec3 normal = face >= 4 ? vec3(0,side,0) : face >= 2 ? vec3(side,0,0) : vec3(0,0,side);
     if (preview) {
       v = previewRotation * v;
       normal = previewRotation * normal;
@@ -77,22 +85,38 @@ void main() {
     }
     light = 0.84 + dot(normal, vec3(0.12, 0.29, 0.10));
   }
-  gl_Position = vp * vec4(cube.xyz + v * cube.w, 1.0);
-  paint = style;
+  position = cube.xyz + v * cube.w;
+  gl_Position = vp * vec4(position, 1.0);
+  look = style;
 }`
 const fragment = `#version 300 es
 precision mediump float;
 in vec2 uv;
 in float light;
-flat in vec2 paint;
+flat in vec2 look;
+flat in vec3 normal;
+flat in vec3 lie;
+in highp vec3 world;
+in highp vec3 position;
 flat in highp int face;
 uniform sampler2D label;
-uniform highp sampler2DArray terrain;
+uniform highp sampler2DArray blocks;
 uniform float gleam;
+uniform float eyeY;
 flat in highp int layer;
+${air}
+${paint}
+${daylight}
 out vec4 color;
+// Lit like the ground it came from, and seen through the same air.
+vec4 lit(vec3 tile, float id) {
+  highp float height = position.y+eyeY;
+  vec3 c = tile*(daylight(normal,position,height,0.)+warmth(position,normal));
+  float shine = selfLit(id,tile,c);
+  return vec4(air(c,position,height), 1.-gleam*shine*exp(-length(position)*.012));
+}
 void main() {
-  int kind = int(paint.x);
+  int kind = int(look.x);
   if (kind < -1) {
     vec2 edge = min(uv, 1.0 - uv);
     if (min(edge.x,edge.y) > .035 && mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),4.) > 0.) discard;
@@ -100,7 +124,7 @@ void main() {
   } else if (kind == -1) {
     if (face >= 4) discard;
     vec2 cell = floor(uv * vec2(12.0, 18.0));
-    float t = paint.y;
+    float t = look.y;
     float wave = sin(cell.x * 1.1 + t) + 0.6 * sin(cell.x * 2.4 - t * 1.6);
     float heat = 0.66 + wave * 0.17 - cell.y / 18.0;
     if (heat < 0.0) discard;
@@ -108,8 +132,9 @@ void main() {
                  heat > 0.29 ? vec3(1,.64,.05) :
                  heat > 0.12 ? vec3(1,.29,.02) : vec3(.93,.10,.02), 1.-.7*gleam);
   } else if (layer >= 0) {
-    vec4 texel = texture(terrain, vec3(uv, float(layer)));
-    if (paint.y <= -100.0) {
+    highp vec3 at = vec3(uv, float(layer));
+    vec4 texel = texture(blocks, at);
+    if (look.y <= -100.0) {
       vec2 edge = min(uv, 1.0 - uv);
       if (min(edge.x, edge.y) < 0.027) color = vec4(.52,1.,.85,1.);
       else {
@@ -118,18 +143,14 @@ void main() {
       }
     } else {
       if (texel.a < 0.5) discard;
-#ifdef SOFT
-      // Chunks in the air are painted like the ground they came from.
-      vec3 mean = textureLod(terrain, vec3(uv, float(layer)), 4.).rgb;
-      float brush = sin(uv.x*5.+paint.x+sin(uv.y*7.))*sin(uv.y*6.+paint.x*2.);
-      vec2 lip = min(uv, 1.-uv);
-      texel.rgb = mix(mean*(1.+.16*brush), texel.rgb, layer>70 && layer<78 ? 1. : .12)*(1.+.30*smoothstep(.10,.0,min(lip.x,lip.y)));
+#if defined(SOFT) && !defined(LEAN)
+      texel.rgb = painted(texel.rgb, at, world, lie);
 #endif
-      color = vec4(texel.rgb * light, 1.0);
+      color = lit(texel.rgb, at.z);
     }
   } else if (kind == 0) {
     vec3 c = texture(label, vec2((uv.x + (face >= 4 ? 1.0 : 0.0)) * 0.5, 1.0 - uv.y)).rgb;
-    color = vec4(mix(c * light, vec3(1.0,0.88,0.4), paint.y),1.0);
+    color = mix(lit(c,0.), vec4(1.0,0.88,0.4,1.0), look.y);
   } else if (kind == 7) {
     vec2 edge = min(uv, 1.0-uv);
     float border = min(edge.x,edge.y);
@@ -138,13 +159,13 @@ void main() {
     bool chip = abs(d.x - d.y) < 1.0 || pixel.x == 7.0 + floor(mod(pixel.y, 5.0)/2.0)
       || (pixel.x > 8.0 && pixel.y == 8.0 + floor(mod(pixel.x, 4.0)/2.0));
     if (border < 0.023) color = vec4(1.0,0.94,0.56,1.0);
-    else if (chip && length(d) < paint.y * 13.0) color = vec4(0.12,0.07,0.04,1.0);
+    else if (chip && length(d) < look.y * 13.0) color = vec4(0.12,0.07,0.04,1.0);
     else discard;
   } else {
     vec3 colors[6] = vec3[6](vec3(1,.95,.57), vec3(1,.55,.04), vec3(1,.19,.03),
       vec3(.27,.24,.24),vec3(.52,.33,.17),vec3(.68,.63,.55));
-    if (kind == 6 && paint.y > .5) colors[5] = mix(vec3(.10,.44,.86),vec3(.45,.82,1.),light-.54);
-    color = vec4(colors[kind-1] * light,kind<=3 ? 1.-.7*gleam : 1.);
+    if (kind == 6 && look.y > .5) colors[5] = mix(vec3(.10,.44,.86),vec3(.45,.82,1.),light-.54);
+    color = kind<=3 ? vec4(colors[kind-1] * light,1.-.7*gleam) : lit(colors[kind-1],0.);
   }
 }`
 
@@ -181,9 +202,9 @@ function makeLabel () {
 export function makeBlastView (gl, game, terrain) {
   const { program, attributes, uniforms } = createProgram(gl, vertex, styled(fragment))
   gl.useProgram(program)
-  gl.uniform1i(uniforms.terrain, 1)
+  gl.uniform1i(uniforms.blocks, 1)
   gl.uniform3iv(uniforms['tiles[0]'], new Int32Array(blockNames.flatMap(name => blocks[name])))
-  const batch = instances(gl,attributes,[['cube',4],['style',2]],
+  const batch = instances(gl,attributes,[['cube',4],['style',2],['origin',3]],
     720 + mostDrawn + stackLimit*3 + maxCharges*6 + maxFragments*3 + fireLimit*4)
   const { data } = batch
   const label = gl.createTexture()
@@ -193,15 +214,16 @@ export function makeBlastView (gl, game, terrain) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.generateMipmap(gl.TEXTURE_2D)
 
-  function draw (vp, { eyePos }, sky) {
+  function draw (vp, { eyePos, light1Pos, light2Pos }, sky) {
     let n = 0
-    function cube (p, size, kind, progress = 0, x = 0, y = 0, z = 0) {
+    function cube (p, size, kind, progress = 0, x = 0, y = 0, z = 0, from = p) {
       data[n++] = p[0] + 0.5 - eyePos[0] + x
       data[n++] = p[1] + 0.5 - eyePos[1] + y
       data[n++] = p[2] + 0.5 - eyePos[2] + z
       data[n++] = size
       data[n++] = kind
       data[n++] = progress
+      for (let i=0;i<3;i++) data[n++] = from[i]-Math.floor(from[i]/512)*512
     }
     const { now, target, mining } = game
     for (const {p,kind,count} of game.piles) {
@@ -303,7 +325,14 @@ export function makeBlastView (gl, game, terrain) {
     batch.upload(n)
     if (stair || game.preview?.rotation !== undefined) gl.uniformMatrix3fv(uniforms.previewRotation, false, rotations[stair || game.preview.rotation])
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
-    gl.uniform1f(uniforms.gleam,sky?.gleam || 0)
+    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
+    gl.uniform1f(uniforms.eyeY,eyePos[1])
+    gl.uniform1f(uniforms.lamp,sky.lamp ? 1 : 0)
+    gl.uniform3fv(uniforms.tint,sky.tint)
+    const [x,y,z] = eyePos
+    gl.uniform3f(uniforms.light1Pos,light1Pos[0]-x,light1Pos[1]-y,light1Pos[2]-z)
+    gl.uniform3f(uniforms.light2Pos,light2Pos[0]-x,light2Pos[1]-y,light2Pos[2]-z)
+    setAir(gl,uniforms,sky,game.horizon ?? 46)
     batch.draw(n)
   }
   function dispose () {

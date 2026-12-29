@@ -61,6 +61,11 @@ for (const wait of [0,5000]) {
 // A turned piece stays whole: neighbours are still one block apart.
 w.spin = 1.3
 const drawn = []
-s.wreck.draw(p=>drawn.push(p))
+const origins = []
+s.wreck.draw((p,size,kind,spin,x,y,z,from)=>{ drawn.push(p); origins.push(from) })
+// However it has turned and moved, each block is painted as where it came from.
+const first = (w.skin ?? w.blocks)[0]
+for (const [i,b] of (w.skin ?? w.blocks).entries()) assert.deepEqual(origins[i].map((n,k)=>n-origins[0][k]),b.slice(0,3).map((n,k)=>n-first[k]))
+assert.ok(origins.flat().every(Number.isInteger))
 w.blocks.forEach((a,i)=>w.blocks.forEach((b,j)=>assert.ok(Math.abs(Math.hypot(...a.slice(0,3).map((n,k)=>n-b[k]))-Math.hypot(...drawn[i].map((n,k)=>n-drawn[j][k])))<1e-6)))
 console.log('Tornado wreckage checks passed')
