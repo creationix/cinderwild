@@ -182,8 +182,26 @@ function stage (height,top=blocks.stone) {
     if (guest) { assert.equal(s.game.volley.shots.length+s.units,0); continue }
     s.game.volley.shots.length = 0
     v.struck(2,3,s.now)
-    s.run(24,()=>{ v.update(s.now,start-1,feet); seen = Math.max(seen,s.game.volley.shots.length); wet = Math.max(wet,s.units); for (const q of s.game.volley.shots) high = Math.max(high,q.p[1]) },feet)
+    s.game.ground = cone
+    const out = new Set(), fell = new Set(), far = []
+    let big = 0, column
+    const watch = () => {
+      for (const q of s.game.volley.shots) {
+        out.add(q)
+        if (q.done && !fell.has(q)) { fell.add(q); far.push(Math.hypot(q.p[0],q.p[2])) }
+      }
+      big = Math.max(big,...s.game.booms.list.map(b=>b.r))
+      column ||= v.plume?.size
+    }
+    s.run(24,()=>{ v.update(s.now,start-1,feet); watch(); seen = Math.max(seen,s.game.volley.shots.length); wet = Math.max(wet,s.units); for (const q of s.game.volley.shots) high = Math.max(high,q.p[1]) },feet)
     assert.ok(seen>1 && high>40 && wet>60,JSON.stringify({ seen,high,wet }))
+    far.sort((a,b)=>a-b)
+    if (process.env.SHOW) console.log({ out:out.size,most:seen,median:far[far.length>>1],far:far[Math.floor(far.length*.95)],high,big,column })
+    // About ten a second, far out over the land, after one enormous blast.
+    assert.ok(out.size>200 && seen<=128,'thrown '+[out.size,seen])
+    assert.ok(far[far.length>>1]>70 && far[Math.floor(far.length*.95)]>120,'they fly far')
+    assert.ok(big>20 && column>10,'a great blast and a column of smoke')
+    assert.ok(s.game.booms.list.length<=8)
     s.run(150,()=>v.update(s.now,start-1,feet),feet)
     // Some may fill a pit the bombs dug, and a walled pool stays molten.
     const pooled = c => c.level>=6 && [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0]].every(([a,b,d])=>s.world.solid(c.x+a,c.y+b,c.z+d) || s.flow.get(c.x+a,c.y+b,c.z+d)?.type==='lava')

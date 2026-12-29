@@ -137,7 +137,7 @@ function nearest (game,avatar,eye,now,columns,dark) {
   // An explosion lights up everything around it for a second.
   for (const b of game.booms?.list ?? []) {
     const glow = game.booms.light(b,now)
-    if (glow>.02) add(b.p[0],b.p[1]+1.5,b.p[2],(10+b.r*5)*glow)
+    if (glow>.02) add(b.p[0],b.p[1]+1.5,b.p[2],(10+Math.min(12,b.r)*5)*glow)
   }
   const burning = cluster()
   for (const { p } of game.flames.values()) burning.add(...p,1)

@@ -58,10 +58,10 @@ export function volleyView (box,volley,now) {
       along(0,.16,.62,.16,color,true)
       along(.1,.09,.8,.09,core,true)
     } else {
-      const solid = spell.sound==='cannon'
+      const solid = spell.sound==='cannon' && spell.does!=='bomb'
       box(p[0],p[1],p[2],size,solid ? size : -size,size,color,spin,spin*.7)
       box(p[0],p[1],p[2],size*.78,solid ? size*.78 : -size*.78,size*.78,core,-spin*1.3,spin)
-      if (!solid) for (let i=0;i<4;i++) {
+      if (!solid && !spell.quiet) for (let i=0;i<4;i++) {
         const a = spin*1.6+i*Math.PI/2, w = size*.28
         box(p[0]+Math.cos(a)*size,p[1]+Math.sin(a*1.3)*size*.7,p[2]+Math.sin(a)*size,w,-w,w,form==='rainbow' ? rainbow[i] : i%2 ? core : color,a,a)
       }

@@ -164,7 +164,7 @@ export function makeBlast (world, sound = () => {}) {
   }
   // A blast in lava throws it about, and one in a volcano wakes it.
   function spit ([x,y,z],count,now) {
-    while (count--) game.volley.toss([x+.5,y+1.5,z+.5],.35)
+    while (count--) game.volley.toss([x+.5,y+1.5,z+.5])
     game.volcano?.struck(x,z,now)
   }
   // Steam rises where water meets lava, and lifts whoever stands in it.

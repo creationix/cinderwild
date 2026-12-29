@@ -9,7 +9,7 @@ import { growBranch, growTree } from './trees.js'
 // Shots in flight. The device that fired one decides where it lands and asks
 // the host to change the world there, so a slow connection never moves a hit.
 // Everyone else flies a copy that only looks and sounds the part.
-export const shotLimit = 32
+export const shotLimit = 144
 const tick = 1/60
 const fade = 420
 const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
@@ -54,7 +54,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     shot.dream = spell.does!=='pierce' && inRealm(origin[0])
     shots.push(shot)
     if (mine) game.coop?.shot?.(id,shot.p,[...direction])
-    sound(shot.dream ? 'cast' : spell.sound)
+    if (!spell.quiet) sound(shot.dream ? 'cast' : spell.sound)
     return shot
   }
 
@@ -171,7 +171,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       if (shot.mine) cast({id:spell.id,p,near,home:m?.home})
       return
     }
-    sound(spell.does==='frost' || spell.does==='ice' ? 'frost' : spell.does==='water' || spell.does==='lava' ? 'pour' : 'smack')
+    if (!spell.quiet) sound(spell.does==='frost' || spell.does==='ice' ? 'frost' : spell.does==='water' || spell.does==='lava' ? 'pour' : 'smack')
     if (spell.does==='gust') leap(shot.p,spell.r)
     if (!shot.mine) return
     cast({id:spell.id,p,near,home:m?.home})
@@ -195,11 +195,12 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     game.soft = game.now+3000
   }
 
-  // Lava thrown up in some direction, all the way out of a volcano or, with
-  // less power, just out of a pool.
-  function toss (p,power) {
-    const a = Math.random()*Math.PI*2, up = 1.05+Math.random()*.35
-    launch(power<1 ? 'spatter' : 'bomb',p,[Math.sin(a)*Math.cos(up),Math.sin(up),Math.cos(a)*Math.cos(up)],true)
+  // Lava thrown up in some direction, all the way out of a volcano or, as
+  // spatter, just out of a pool. It leaves room for what players shoot.
+  function toss (p,id = 'spatter') {
+    if (shots.length>shotLimit-16) return
+    const a = Math.random()*Math.PI*2, up = 1.02+Math.random()*(id==='clot' ? .5 : .35)
+    launch(id,p,[Math.sin(a)*Math.cos(up),Math.sin(up),Math.cos(a)*Math.cos(up)],true)
   }
   function cast (order) {
     if (game.guest) game.coop.cast?.(order)

@@ -83,15 +83,16 @@ void main () {
   } else if (part==3) {
     p.y += .25-size*.3;
     wide = size*(.5+3.4*(1.-exp(-age*4.5)));
-    life = clamp(1.-age/.62,0.,1.);
+    life = clamp(1.-age/.62,0.,1.)*(size>12. ? 1.25 : 1.);
   } else if (part==5) {
     // Each puff climbs, leans on the wind and spreads, then starts again.
     float full = ${rises/1000}, t = mod(age+rand(2.)*full,full), from = age-t, k = t/full;
     p += vec3(sin(a),0.,cos(a))*size*.45*rand(3.);
-    p.y += .5+t*(1.15+.35*rand(4.)+size*.12)-t*t*.04;
+    // Over a volcano it stands far taller.
+    p.y += .5+t*(1.15+.35*rand(4.)+size*(size>5. ? .34 : .12))-t*t*.04;
     p.x += t*t*.075+.35*sin(t*1.3+seed)*k;
     p.z += .5*sin(t*.9+seed*2.+from)*k;
-    wide = (.28+.30*rand(5.)+.10*size)*(1.+k*3.2);
+    wide = (.28+.30*rand(5.)+.10*size)*(1.+k*3.2)*(size>12. ? 1.7 : 1.);
     life = from<0. || from>ended ? 0. : min(1.,1.15*(1.-k));
     heat = max(0.,1.-k*4.5);
   } else {
@@ -107,6 +108,8 @@ void main () {
   if (part==5) { dark += heat*vec3(.57,.22,.05); pale += heat*vec3(.40,.15,.03); }
   float far = length(p);
   veil = vec4(mist(p),clamp(smoothstep(horizon*.45,horizon,length(p.xz))+far*thick,0.,1.));
+  // A volcano shows through the haze from afar.
+  if (size>12.) veil.a *= .4;
 #endif
   across = normalize(vec3(-look1.z,0.,look1.x)+vec3(.0001,0.,0.));
   above = cross(across,look1);
@@ -220,7 +223,7 @@ void main () {
     a *= smoothstep(0.,.2,life);
   } else if (part==3) {
     if (r>1.) discard;
-    a = smoothstep(.80,.97,r)*smoothstep(1.,.97,r)*life*life*.75;
+    a = min(1.,smoothstep(.80,.97,r)*smoothstep(1.,.97,r)*life*life*.75);
     c = mix(tint,vec3(1.,.95,.85),.6);
   } else {
     if (r>1.) discard;
@@ -241,7 +244,8 @@ export function makeBoomView (gl,game) {
     const list = game.booms?.list ?? []
     smoke.update(game.now,game.flames)
     // Puffs over puffs are what a television draws slowest.
-    const fires = smoke.near(eyePos).slice(graphics().lean ? -7 : 0)
+    const fires = smoke.near(eyePos).slice(graphics().lean ? -7 : 0), { plume } = game.volcano ?? {}
+    if (plume && game.now-plume.ended<rises) fires.unshift(plume)
     if (!list.length && !fires.length) return
     const { program,uniforms } = made, now = game.now
     const { lean,plants } = graphics(), share = lean ? .48 : Math.min(1,.45+plants*.6)
@@ -259,19 +263,19 @@ export function makeBoomView (gl,game) {
     gl.uniform1i(uniforms.look,0)
     gl.uniform1i(uniforms.mark,0)
     gl.colorMask(true,true,true,false)
-    for (const { p,n,seed,born,ended } of fires) {
+    for (const { p,n,seed,born,ended,size } of fires) {
       gl.uniform3f(uniforms.middle,p[0]-eyePos[0],p[1]-eyePos[1],p[2]-eyePos[2])
-      gl.uniform1f(uniforms.size,Math.min(4,.8+.5*Math.sqrt(n)))
+      gl.uniform1f(uniforms.size,size ?? Math.min(4,.8+.5*Math.sqrt(n)))
       gl.uniform1f(uniforms.age,(now-born)/1000)
       gl.uniform1f(uniforms.ended,Math.min(1e6,(ended-born)/1000))
       gl.uniform1f(uniforms.seed,seed)
-      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.round(Math.min(graphics().lean ? 20 : 30,12+4*Math.sqrt(n))*share))
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.round((size ? 80 : Math.min(graphics().lean ? 20 : 30,12+4*Math.sqrt(n)))*share))
     }
     // On Classic a blast among others starts with fewer puffs, and keeps to it.
     const crowd = graphics().glow ? 1 : list.filter(b => now-b.born<2500).length
     const far = b => Math.hypot(...b.p.map((v,i) => v-eyePos[i]))
     for (const b of [...list].sort((a,b) => far(b)-far(a))) {
-      const age = (now-b.born)/1000
+      const age = (now-b.born)/1000*b.pace, more = b.pace<1 ? 2 : 1
       if (age<0 || age*1000>lasts) continue
       gl.uniform3f(uniforms.middle,b.p[0]-eyePos[0],b.p[1]-eyePos[1],b.p[2]-eyePos[2])
       gl.uniform1f(uniforms.size,b.r*1.05+.6)
@@ -279,7 +283,7 @@ export function makeBoomView (gl,game) {
       gl.uniform1f(uniforms.seed,b.seed)
       gl.uniform1i(uniforms.look,b.look)
       const some = share*(b.some ??= Math.max(.35,Math.min(1,1.6/crowd)))
-      for (const [part,count,until] of [[3,1,.62],[1,Math.round(26*some),2],[0,Math.round(puffs*some),9],[2,Math.round(sparks*share),2],[4,1,.16]]) {
+      for (const [part,count,until] of [[3,1,.62],[1,Math.round(26*some*more),2],[0,Math.round(puffs*some*more),9],[2,Math.round(sparks*share),2],[4,1,.16]]) {
         if (age>until) continue
         gl.uniform1i(uniforms.part,part)
         for (const mark of sky.gleam && (part===2 || part===4 || (!part && age<1.4)) ? [0,1] : [0]) {
