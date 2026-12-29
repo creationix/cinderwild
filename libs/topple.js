@@ -23,7 +23,7 @@ const bit = 120, columns = 14, beat = 100, reach = 44
 export function makeTopple (game, world, random=Math.random) {
   const checks = [], swept = new Map()
   let seen = 0, next = 0, turn = 0
-  const id = (x,y,z) => ((x&4095)*4096+(z&4095))*128+y-floorY
+  const id = (x,y,z) => ((x&4095)*4096+(z&4095))*512+y-floorY
   const kind = (x,y,z) => world.solid(x,y,z) ? world.kindAt(x,y,z) : -1
 
   // Call this before the world sends its edits off and empties the list.

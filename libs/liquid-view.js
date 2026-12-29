@@ -1,4 +1,4 @@
-import { slotY } from './height.js'
+import { above, slotY } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
 import { soft, styled } from './style.js'
@@ -321,7 +321,7 @@ export function makeLiquidView (gl, game, world) {
   function surface (pond) {
     if (!surfaces.has(pond)) {
       const slots = new Set(pond)
-      surfaces.set(pond,pond.filter(slot => !slots.has(slot+256)))
+      surfaces.set(pond,pond.filter(slot => !slots.has(above(slot))))
     }
     return surfaces.get(pond)
   }

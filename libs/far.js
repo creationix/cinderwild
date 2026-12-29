@@ -38,7 +38,7 @@ export function makeFar (gl,{ seed,open },reach,location) {
   }
   // A changed column keeps its shape in the distance after it unloads.
   function remember (column,surface) {
-    const tops = new Int8Array(256), kinds = new Uint8Array(256)
+    const tops = new Int16Array(256), kinds = new Uint8Array(256)
     for (let i=0;i<256;i++) {
       const y = surface(column.occupancy,i)-1
       tops[i] = Math.max(0,y)

@@ -1,4 +1,4 @@
-import { floorY, index } from './height.js'
+import { shelf, index } from './height.js'
 import { simplex2 } from './noise.js'
 
 // Anchor each vault on a deep junction. Leave a rock buffer between
@@ -27,7 +27,7 @@ export function carveDeep (x,z,vault,put,tile,route,water,lava) {
     const top = Math.round(-9+3*ripple-Math.max(0,Math.abs(u)-19))
     const lip = route ?? -20
     const bridge = route!=null || Math.abs(u)<=1 || Math.abs(u+14)<=1
-    for (let h=floorY+2;h<=top;h++) {
+    for (let h=shelf+2;h<=top;h++) {
       if (bridge && (h===lip || h===lip-1)) continue
       put(x,h,z,0)
     }
@@ -46,7 +46,7 @@ export function carveDeep (x,z,vault,put,tile,route,water,lava) {
     const island = Math.hypot(u+9,v-4)
     if (route==null && gap>4.5 && Math.hypot(u+9,(v-3)*1.45)+ripple<10) {
       const land = island<2.5 || Math.hypot(u+15,v-1)<1.8
-      const surface = floorY+2
+      const surface = shelf+2
       for (let h=surface;h<=bed;h++) put(x,h,z,0)
       if (land) {
         for (let h=surface;h<=surface+1;h++) put(x,h,z,tile.basalt)

@@ -1,4 +1,4 @@
-import { floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
+import { above, floorY, ceiling, editable, word, bit, maskSize, slotY } from './height.js'
 import { crater, cracks, soften, restoreImpact, maxFragments } from './crater.js'
 import { blocks, turf, ofKind } from './blocks.js'
 import { lopsided } from './orientation.js'
@@ -341,7 +341,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     const flowers = []
     for (let i=0; i<c.flowers.length; i+=2) {
       const slot = c.flowers[i]
-      if (grassy.has((visibleData[slot]>>5)-1) && !visibleData[slot+256]) {
+      if (grassy.has((visibleData[slot]>>5)-1) && !visibleData[above(slot)]) {
         flowers.push(slot,c.flowers[i+1])
       }
     }
@@ -359,9 +359,10 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     // Grass, moss and leafy tips, always in the same places. Each is there
     // only while the block it grows on is, with air above.
     const growth = [], under = new Set(c.pond)
-    for (let slot=0; slot<ceiling*256; slot++) {
+    for (let slot=0; slot<visibleData.length; slot++) {
+      if (slot===64*256) slot = 160*256
       const kind = growing[visibleData[slot]>>5]
-      if (!kind || visibleData[slot+256] && slot<(ceiling-1)*256 || known.has(slot) || under.has(slot+256)) continue
+      if (!kind || visibleData[above(slot)] || known.has(slot) || under.has(above(slot))) continue
       const roll = random(c.x*16+(slot&15),c.z*16+((slot>>4)&15),760)
       if (roll<kind[1]) growth.push(slot,kind[0]===5 && roll<.09 ? 6 : kind[0])
     }

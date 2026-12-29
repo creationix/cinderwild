@@ -7,8 +7,8 @@ export const liquidLimit = 9216
 const horizontal = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]
 const neighbors = [...horizontal, [0, 1, 0], [0, -1, 0]]
 // Water is looked up thousands of times a second, so cells use one exact
-// integer. X and Z wrap after eight million blocks, far past any loaded area.
-const key = (x, y, z) => ((x & 0x7fffff) * 0x800000 + (z & 0x7fffff)) * 128 + (y & 127)
+// integer. X and Z wrap after four million blocks, far past any loaded area.
+const key = (x, y, z) => ((x & 0x3fffff) * 0x400000 + (z & 0x3fffff)) * 512 + (y & 511)
 // Drained sources are sent to guests by name.
 const name = (x, y, z) => x + ',' + y + ',' + z
 

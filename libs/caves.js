@@ -1,5 +1,5 @@
 import { deepCave, carveDeep, escapeRoute } from './deep-caves.js'
-import { floorY } from './height.js'
+import { shelf } from './height.js'
 import { stairRotation } from './orientation.js'
 // A district fits exactly seven chunks per side. Build its branching paths
 // once, then sample the same floor and roof from either side of a chunk seam.
@@ -53,7 +53,7 @@ function plan (left,back,rand,suitable) {
     node.parent = parent
     parent.children++
     node.depth = parent.depth+1
-    node.y = parent===start ? -5 : Math.max(floorY+3,Math.min(-6,parent.y+pick([-6,-5,-4,-2,1,3])))
+    node.y = parent===start ? -5 : Math.max(shelf+3,Math.min(-6,parent.y+pick([-6,-5,-4,-2,1,3])))
     paths.push(node)
   }
   extend(start,first)

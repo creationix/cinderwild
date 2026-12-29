@@ -13,6 +13,6 @@
     "libs/gl-matrix",
     "libs/noise.js"
   ],
-  "tokens": 285000,
-  "decisions": 10100
+  "tokens": 297000,
+  "decisions": 10500
 }

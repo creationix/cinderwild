@@ -32,15 +32,22 @@ export const pondVoxel = kinds.length<<5
 const leafy = new Set(crowns.map(n => blocks[n][0]))
 // What makes a roof over a cave. A tall tree doesn't: the ground under it shows.
 const roof = new Set(blockNames.filter(n => natural[n] && !crowns.includes(n)).map(n => blocks[n].index+1))
-const W = 20, H = layers+2, area = W*W
+const W = 20, area = W*W
 const cellAt = (x,y,z) => x+2+(z+2)*W+(y+1)*area
 const strides = [1,area,W]
 const axes = [[1,2],[1,2],[2,0],[2,0],[0,1],[0,1]]
-const voxels = new Uint16Array(area*H)
-const edges = new Float32Array(area*H*3*8), edgeDone = new Uint8Array(area*H*3)
-const corners = new Float32Array(area*H*11), cornerDone = new Uint8Array(area*H)
-const slopes = new Float32Array(area*H*7), slopeDone = new Uint8Array(area*H)
-const covers = new Uint8Array(area*H*16), coverDone = new Uint8Array(area*H)
+let H, voxels, edges, edgeDone, corners, cornerDone, slopes, slopeDone, covers, coverDone
+// Room for one column, as tall as this world is.
+function makeRoom () {
+  if (H===layers+2) return
+  H = layers+2
+  const n = area*H
+  voxels = new Uint16Array(n)
+  edges = new Float32Array(n*24); edgeDone = new Uint8Array(n*3)
+  corners = new Float32Array(n*11); cornerDone = new Uint8Array(n)
+  slopes = new Float32Array(n*7); slopeDone = new Uint8Array(n)
+  covers = new Uint8Array(n*16); coverDone = new Uint8Array(n)
+}
 let left = 0, back = 0
 const mid = 1-Math.SQRT1_2
 
@@ -237,6 +244,7 @@ export const stride = 20, pushScale = 1/127
 // open ground is made, with its corners moved and no worn edges.
 const tops = new Int16Array(W*W)
 export function roundMesh (read,cx,cz,far = false) {
+  makeRoom()
   left = cx*16
   back = cz*16
   n = 0

@@ -3,7 +3,7 @@ import { geology } from './geology.js'
 import { stairRotation } from './orientation.js'
 import { cavePlanner, carve } from './caves.js'
 import { seededRandom, simplex2 } from './noise.js'
-import { index, floorY, ceiling, layers } from './height.js'
+import { index, floorY, ceiling, layers, setHeight, isTall } from './height.js'
 import { blocks } from './blocks.js'
 import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
 import { monuments } from './monuments.js'
@@ -39,7 +39,8 @@ const palettes = every.map(({ id }) => {
 export { index }
 
 export default function terrain (seed, open = false) {
-  const random = seededRandom(seed), shaped = open>=4
+  setHeight(open)
+  const tall = isTall(open), random = seededRandom(seed), shaped = open>=4
   // From the fifth layout on, the number says which land a world starts in.
   // It counts through the lands once more for worlds with trails to the lairs.
   const start = open>=5 ? (open-5)%every.length : undefined, home = start===undefined ? undefined : hearth(every[start].id)

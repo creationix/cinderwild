@@ -28,11 +28,11 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
   // Which cells of a column can hold rain. `t` is when each starts to show,
   // and `pond` marks water that rises, or a bank it laps over.
   function survey (cx,cz) {
-    const w = 22, tops = new Int16Array(w*w).fill(-99), wet = new Uint8Array(w*w)
+    const w = 22, tops = new Int16Array(w*w).fill(-999), wet = new Uint8Array(w*w)
     for (let i=0;i<w*w;i++) {
       const x = cx*16+i%w-3, z = cz*16+Math.floor(i/w)-3
       let y = ground(x,z)
-      if (y===undefined) { tops[i] = 99; continue }
+      if (y===undefined) { tops[i] = 999; continue }
       if (level(x,y,z)) {
         while (level(x,y+1,z)) y++
         // Only full water rises. Anything lower keeps the rain itself.
@@ -44,7 +44,7 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
     // A hollow closed in on every side fills first, and all of it.
     const hollow = new Uint8Array(w*w), seen = new Uint8Array(w*w)
     for (let i=0;i<w*w;i++) {
-      if (seen[i] || wet[i] || tops[i]===99) continue
+      if (seen[i] || wet[i] || tops[i]===999) continue
       const part = [i]
       let closed = true
       seen[i] = 1
@@ -61,7 +61,7 @@ export function makePuddles (world,{ ground,level,wetAt,wasWet,snowLine }) {
     const cells = []
     for (let a=0;a<16;a++) for (let b=0;b<16;b++) {
       const i = a+3+(b+3)*w, y = tops[i], x = cx*16+a, z = cz*16+b
-      if (y===99 || y<=0 || y>=snowLine || wet[i]===2) continue
+      if (y===999 || y<=0 || y>=snowLine || wet[i]===2) continue
       if (wet[i]) { cells.push({x,y,z,pond:1,t:0}); continue }
       let walls = 0, drop = false, bank = 9
       for (let p=-2;p<=2;p++) for (let q=-2;q<=2;q++) {

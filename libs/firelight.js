@@ -1,5 +1,5 @@
 import { blocks } from './blocks.js'
-import { layers, slotY } from './height.js'
+import { above, layers, slotY } from './height.js'
 
 // What burns or glows lights what is near it. Only the closest few count, so
 // no surface ever adds up more than `most` lights however much is burning.
@@ -82,7 +82,7 @@ function lit (columns,eye) {
       for (let i=0;i<layers*256;i++) {
         const kind = kinds[i]
         // Something buried lights nothing.
-        if (lamps[kind] && !(kinds[i+256] && kinds[i+1] && kinds[i-1] && kinds[i+16] && kinds[i-16])) near.add(x*16+(i&15),slotY(i),z*16+(i>>4&15),1,kind)
+        if (lamps[kind] && !(kinds[above(i)] && kinds[i+1] && kinds[i-1] && kinds[i+16] && kinds[i-16])) near.add(x*16+(i&15),slotY(i),z*16+(i>>4&15),1,kind)
       }
       found.set(id,near.list())
     }
