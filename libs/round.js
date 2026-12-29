@@ -362,7 +362,12 @@ export function roundMesh (read,cx,cz,far = false) {
         n += stride
       }
       room(steps*steps*6*stride)
-      for (let j=0;j<steps-1;j++) for (let i=0;i<steps-1;i++) {
+      if (far) {
+        // Far off, a face is one quad with its corners moved and no worn edges.
+        const p = grid[0], r = grid[1], q = grid[5], t = grid[4], [r2,t2] = side&1 ? [t,r] : [r,t]
+        if (p.ao+q.ao<r.ao+t.ao) { put(p); put(r2); put(t2); put(t2); put(r2); put(q) }
+        else { put(p); put(r2); put(q); put(p); put(q); put(t2) }
+      } else for (let j=0;j<steps-1;j++) for (let i=0;i<steps-1;i++) {
         const p = grid[i+j*4], r = grid[i+1+j*4], q = grid[i+1+j*4+4], t = grid[i+j*4+4]
         const [r2,t2] = side&1 ? [t,r] : [r,t]
         // Split each corner patch across the bend, so it comes out round.

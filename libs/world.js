@@ -233,10 +233,12 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
     },c.x,c.z,c.round===1)
     return { round, flat:flatParts(meshes) }
   }
-  // 2 is fully worn, 1 is the lighter shape for farther off.
+  // 2 is fully worn, 1 is the lighter shape for farther off. Full wear is
+  // dear in memory and in time, four patches where the rest have one, so only
+  // the two nearest rings of columns take it, whatever the level asks for.
   function wanted (c) {
     const far = Math.hypot(c.x-cx,c.z-cz)
-    return far<=near ? 2 : far>near+1 ? 1 : c.round || 1
+    return far<=Math.min(near,2) ? 2 : 1
   }
   function plain () {
     let best, d = Infinity
