@@ -313,6 +313,39 @@ void main() {
 }
 #endif`
 
+// The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
+const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+// The top of the sea in a column, as x, y, z, size and shore. Whole squares
+// of open water go in one piece, larger where they are farther off.
+export function seaTop (c, kindAt, far) {
+  const list = [], bits = c.still, open = new Uint8Array(256)
+  for (let y=floorY;y<ceiling;y++) {
+    // A layer's blocks share one bit, in words that follow each other.
+    const row = index(0,y,0), at = word(row), here = bit(row)
+    const over = y+1<ceiling ? index(0,y+1,0) : -1, up = over<0 ? 0 : word(over), next = over<0 ? 0 : bit(over)
+    let any = 0
+    for (let i=0;i<256;i++) {
+      if (!(bits[at+i]&here) || bits[up+i]&next && !c.kinds[over+i] || c.kinds[row+i]) continue
+      const x = c.x*16+(i&15), z = c.z*16+(i>>4)
+      let shore = 0
+      for (let k=0;k<4;k++) if (kindAt(x+sides[k][0],y,z+sides[k][1])>=0) shore |= 1<<k
+      open[i] = 1+shore
+      any++
+    }
+    // Every square found is taken again below, which leaves `open` clear.
+    for (const size of any ? any===256 && far ? [16,4,1] : [4,1] : []) for (let z=0;z<16;z+=size) for (let x=0;x<16;x+=size) {
+      const first = open[x+z*16]
+      if (!first) continue
+      let whole = size===1 || first===1
+      for (let i=0;whole && i<size*size;i++) whole = open[x+i%size+(z+Math.floor(i/size))*16]===first
+      if (!whole) continue
+      for (let i=0;i<size*size;i++) open[x+i%size+(z+Math.floor(i/size))*16] = 0
+      list.push(c.x*16+x,y,c.z*16+z,size,first-1)
+    }
+  }
+  return list
+}
+
 export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), styled(fragment))
   const batch = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],liquidLimit*6+mostSpray+20000)
@@ -321,8 +354,6 @@ export function makeLiquidView (gl, game, world) {
   const rainy = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],mostPuddles)
   let rained = -1, rainFloats = 0
   const flow = game.liquids
-  // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
-  const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
   let version = -1, waterVersion = -1, shown = 0, molten = false, due = 0, building, spent = 0
   const origin = [0, 0, 0], built = [0, 0]
   const height = flow.height
@@ -336,36 +367,10 @@ export function makeLiquidView (gl, game, world) {
     }
     return surfaces.get(pond)
   }
-  // The top of the sea in a column, as x, y, z, size and shore. Whole squares
-  // of open water go in one piece, larger where they are farther off.
   const sheets = new WeakMap()
   function sheet (c, far) {
-    const old = sheets.get(c.occupancy)
-    if (old?.far===far) return old
-    const list = [], bits = c.still, wet = (x,y,z) => !!(bits[word(index(x,y,z))] & bit(index(x,y,z)))
-    list.far = far
-    for (let y=floorY;y<ceiling;y++) {
-      const open = new Uint8Array(256)
-      let any = 0
-      for (let i=0;i<256;i++) {
-        const x = i&15, z = i>>4
-        if (!wet(x,y,z) || y+1<ceiling && wet(x,y+1,z) && !c.kinds[index(x,y+1,z)] || c.kinds[index(x,y,z)]) continue
-        let shore = 0
-        for (let k=0;k<4;k++) if (world.kindAt(c.x*16+x+sides[k][0],y,c.z*16+z+sides[k][1])>=0) shore |= 1<<k
-        open[i] = 1+shore
-        any++
-      }
-      for (const size of any ? any===256 && far ? [16,4,1] : [4,1] : []) for (let z=0;z<16;z+=size) for (let x=0;x<16;x+=size) {
-        const first = open[x+z*16]
-        if (!first) continue
-        let whole = size===1 || first===1
-        for (let i=0;whole && i<size*size;i++) whole = open[x+i%size+(z+Math.floor(i/size))*16]===first
-        if (!whole) continue
-        for (let i=0;i<size*size;i++) open[x+i%size+(z+Math.floor(i/size))*16] = 0
-        list.push(c.x*16+x,y,c.z*16+z,size,first-1)
-      }
-    }
-    sheets.set(c.occupancy,list)
+    let list = sheets.get(c.occupancy)
+    if (list?.far!==far) sheets.set(c.occupancy,list = Object.assign(seaTop(c,world.kindAt,far),{ far }))
     return list
   }
   // For each corner of a surface, how many of the four columns there are land.

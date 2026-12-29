@@ -203,5 +203,7 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
   }
   // How high the ground is, for what lands out there.
   const tops = Int16Array.from({ length:n*n },(_,k) => cell(k%n,Math.floor(k/n)).h)
-  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges), tops }
+  let high = 0
+  for (let i=1;i<out.length;i+=4) if (out[i]>high) high = out[i]
+  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges), tops, high }
 }

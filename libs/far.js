@@ -1,4 +1,5 @@
 import { visible } from './gl.js'
+import { index } from './height.js'
 import { tileSize, inset } from './far-mesh.js'
 import { soft } from './style.js'
 import { inRealm } from './realm-place.js'
@@ -30,7 +31,7 @@ export function makeFar (gl,{ seed,open },reach,location) {
     gl.enableVertexAttribArray(location)
     gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
     gl.bindVertexArray(null)
-    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,vao,ranges:data.ranges,tops:data.tops,dirty:false,version:-1 })
+    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,vao,ranges:data.ranges,tops:data.tops,high:data.high,dirty:false,version:-1 })
   }
   function drop (tile) {
     gl.deleteBuffer(tile.buffer)
@@ -40,9 +41,8 @@ export function makeFar (gl,{ seed,open },reach,location) {
   function remember (column,surface) {
     const tops = new Int16Array(256), kinds = new Uint8Array(256)
     for (let i=0;i<256;i++) {
-      const y = surface(column.occupancy,i)-1
-      tops[i] = Math.max(0,y)
-      kinds[i] = column.kinds[i+Math.max(0,y)*256]-1
+      const y = tops[i] = Math.max(0,surface(column.occupancy,i)-1)
+      kinds[i] = column.kinds[index(i&15,y,i>>4)]-1
     }
     edits.push({ id:column.x+','+column.z,tops,kinds })
     const tile = tiles.get((column.x>>2)+','+(column.z>>2))
@@ -92,7 +92,7 @@ export function makeFar (gl,{ seed,open },reach,location) {
       offset[0] = tile.x*tileSize-eyePos[0]
       offset[1] = -eyePos[1]
       offset[2] = tile.z*tileSize-eyePos[2]
-      if (!visible(viewProjection,offset[0],offset[1],offset[2],tileSize)) continue
+      if (!visible(viewProjection,offset[0],offset[1],offset[2],tileSize,tile.high)) continue
       offset[0] -= inset
       if (tile.version!==version) {
         // Join the columns that nothing nearer covers into as few draws as can be.
