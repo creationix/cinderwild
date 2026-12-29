@@ -5,6 +5,9 @@ import { inRealm } from './realm-place.js'
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const foliage = set(leafy+' glowLeaves')
 const wood = set('oakLog spruce birch cactus')
+// Wood on water carries itself and two blocks more, so a boat with a mast and
+// brick sides floats, and a tree cut off at the waterline still falls.
+const buoyant = set('oakLog spruce birch oakPlanks'), carries = 3
 const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
 const corners = []
 for (let a=-1;a<2;a++) for (let b=-1;b<2;b++) for (let c=-1;c<2;c++) if (Math.abs(a)+Math.abs(b)+Math.abs(c)>1) corners.push([a,b,c])
@@ -63,6 +66,11 @@ export function makeTopple (game, world, random=Math.random) {
     }
     if (!up) return { cells,mine }
     if (!through) for (const n of mine) held.add(n)
+  }
+  function afloat (cells) {
+    let lift = 0
+    for (const [x,y,z] of cells) if (buoyant.has(kind(x,y,z)) && game.liquids?.get(x,y-1,z)?.type==='water') lift += carries
+    return lift>=cells.length
   }
   // Leaves around some cells, each with its distance through other leaves.
   function leaves (from, reach) {
@@ -128,7 +136,7 @@ export function makeTopple (game, world, random=Math.random) {
     // Under a roof some gold and crystal hang by design.
     if (cells.some(([a,b,c])=>hung.has(kind(a,b,c))) && world.roof(x,z)>Math.max(...cells.map(p=>p[1]))+1) return
     // What somebody put there by hand may float.
-    return cells.some(p=>world.save?.laid?.(...p)) ? undefined : cells
+    return afloat(cells) || cells.some(p=>world.save?.laid?.(...p)) ? undefined : cells
   }
   // A few columns at a time, closer ones more often, for bits with air below.
   function sweep (x, z, now) {
@@ -183,7 +191,7 @@ export function makeTopple (game, world, random=Math.random) {
       if (!found) return
       const { cells,mine } = found
       // A house in a treetop rests on the leaves. A trunk doesn't.
-      if (cells.some(p=>!wood.has(kind(...p))) && !cut([x,y,z],new Set(),true)) {
+      if (afloat(cells) || cells.some(p=>!wood.has(kind(...p))) && !cut([x,y,z],new Set(),true)) {
         for (const m of mine) held.add(m)
         return
       }

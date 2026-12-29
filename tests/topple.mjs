@@ -138,6 +138,29 @@ assert.equal(s.at(12,20,12),stone.index)
 for (let y=10;y<16;y++) assert.equal(s.at(-6+y-10,y,-8),stone.index)
 assert.equal(s.at(14,18,-20),oakPlanks.index,'a floating house waits until someone digs into it')
 
+// Water carries a boat, even with a hole in it, but not a stone one, nor a
+// tree cut off at the waterline. Without the water the boat comes down.
+const pond = (x,y,z)=>y<6 ? grass.index : -1, water = (x,y,z)=>y>5 && y<10 && Math.abs(x)<20 && Math.abs(z)<20 ? { type:'water',level:8 } : undefined
+function boat (s,x,z,hull) {
+  for (let a=-1;a<2;a++) for (let b=-3;b<4;b++) for (let y=10;y<12;y++) if (y===10 || a || Math.abs(b)===3) s.set(x+a,y,z+b,y===10 ? hull : stone)
+  for (let y=11;y<16;y++) s.set(x,y,z,oakLog)
+}
+s = stage(pond)
+s.game.liquids.get = water
+s.feet = [0,10,0]
+boat(s,0,0,oakPlanks); boat(s,8,0,stone)
+for (let y=6;y<18;y++) s.set(-8,y,0,oakLog)
+s.run(60)
+assert.equal(s.at(0,15,0),oakLog.index,'a boat stays up')
+assert.ok(s.at(8,10,0)<0,'stone sinks')
+s.mine(1,10,1); s.mine(-8,9,0)
+s.run(4)
+assert.equal(s.at(0,15,0),oakLog.index,'a hole does not tip it')
+assert.ok(s.at(-8,17,0)<0,'a tree in the water falls')
+s.game.liquids.get = ()=>{}
+s.run(60)
+assert.ok(s.at(0,15,0)<0,'the lake is gone')
+
 // A trunk bent at the corners falls as one.
 s = stage()
 for (let y=10;y<18;y++) s.set(Math.floor((y-10)/3),y,0,oakLog)

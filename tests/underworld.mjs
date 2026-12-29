@@ -6,6 +6,7 @@ import { index, slotY, floorY, word, bit } from '../libs/height.js'
 import { makeLiquids, liquidLimit } from '../libs/liquids.js'
 import { createWorld } from '../libs/world.js'
 import { street } from '../libs/underworld.js'
+import { makeTopple } from '../libs/topple.js'
 
 // Seas, high country, rivers of lava and the cities below, in worlds 256 tall.
 const tall = 5+2*lands.length
@@ -53,6 +54,21 @@ for (const seed of ['craft','valley']) {
   assert.ok(tallest>=30 && tallest<=50,'a mega cavern: '+tallest)
   assert.ok(lake>250 && floor>500,'a lake and streets: '+[lake,floor])
   assert.ok(gen.homes(city.x,city.z).length>=6,'homes for its people')
+
+  // Nothing in it hangs in the air, and the boats float on the lake.
+  const kindAt = (x,y,z) => (column(x,z).kinds[index(x,y,z)]>>5)-1
+  const water = (x,y,z) => sea(x,y,z) ? { type:'water',level:8 } : undefined
+  const hanging = lake => {
+    const { adrift } = makeTopple({ liquids:{ get:lake } },{ edits:[],loaded:()=>true,solid,kindAt,roof:()=>street+90 })
+    const found = []
+    for (let u=-66;u<=66;u++) for (let v=-66;v<=66;v++) for (let y=street-6;y<street+48;y++) {
+      const x = city.x+u, z = city.z+v
+      if (solid(x,y,z) && !solid(x,y-1,z) && adrift(x,y,z)) found.push([u,y-street,v,kindAt(x,y,z)].join())
+    }
+    return found
+  }
+  assert.deepEqual(hanging(water),[])
+  assert.ok(hanging(()=>{}).length>40,'only the lake holds the boat at the middle pier')
 
   // Somebody on foot can climb from the square to daylight, a block at a time.
   const stand = (x,y,z) => solid(x,y-1,z) && !solid(x,y,z) && !solid(x,y+1,z)
