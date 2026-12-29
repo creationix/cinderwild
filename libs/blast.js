@@ -486,7 +486,7 @@ export function makeBlast (world, sound = () => {}) {
     if (camera) {
       // Find the surface under the cursor, then cast again from the player's
       // eyes. A camera peeking around a corner cannot reach through the wall.
-      const target = aim(camera, direction, solid, spell ? spell.range+8 : 24)
+      const target = spell ? aim(camera, direction, volley.sight, spell.range+8) : aim(camera, direction, solid)
       const body = (mine || use) && mobs.target(camera, direction, target, 24, slack)
       const creature = body && (mine || tapped(body.nearest)) ? body : null
       let range = spell ? spell.range+8 : 24

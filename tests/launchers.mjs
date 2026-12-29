@@ -50,7 +50,7 @@ const names = new Set(choices.map(r=>r.name))
 for (const spell of launchers) {
   assert.ok(names.has(spell.name) && held(spell.id)===spell)
   assert.ok(Object.keys(spell.cost).every(k=>k in sources),spell.id+' costs something that can be gathered')
-  assert.ok(spell.range>0 && spell.range<=112)
+  assert.ok(spell.range>0 && spell.range<=336)
   const pack = makeGear({},()=>{})
   for (const [k,n] of Object.entries(spell.cost)) pack.stats[k]=n
   assert.ok(pack.craft(choices.findIndex(r=>r.id===spell.id),0),spell.id)
@@ -67,7 +67,7 @@ assert.equal(held('star'),undefined)
 // Wands and staffs outreach the rest, and an arc still gets there.
 for (const id of ['lavastaff','waterstaff','treewand','fireball','blizzard']) {
   const { range,speed,drop } = held(id)
-  assert.ok(range>=80 && speed*speed/drop>range,id)
+  assert.ok(range>=240 && speed*speed/drop>range,id)
 }
 
 // Shots take time, and stop at their range instead of crossing the world.
@@ -75,11 +75,11 @@ for (const spell of launchers) {
   const stage = arena(), path = shoot(stage,spell.id,[1,.02,0],1,.4)
   assert.ok(path.length>12,spell.id+' flies visibly')
   const far = path[10][0]-path[0][0]
-  assert.ok(far>1.5 && far<9,spell.id+' moved '+far)
+  assert.ok(far>1.5 && far<15,spell.id+' moved '+far)
   const drop = path[10][1]-path[0][1]-far*.02
   if (!spell.drop) assert.ok(Math.abs(drop)<.12,spell.id+' ignores gravity')
   else assert.ok(drop<-.02,spell.id+' arcs')
-  const sky = arena(), up = shoot(sky,spell.id,[1,3,0],1,8)
+  const sky = arena(), up = shoot(sky,spell.id,[1,3,0],1,14)
   if (!spell.drop) {
     const flown = Math.hypot(...up[up.length-1].map((n,i)=>n-eye[i]))
     assert.ok(flown<=spell.range+1.5 && sky.world.edits.length===0,spell.id+' fades out')
@@ -197,6 +197,31 @@ s.game.now = 1
 s.game.volley.launch(...flown[0])
 shoot(s,undefined,[1,0,0],0)
 assert.equal(s.world.edits.length,0)
+
+// Shots go on past the live ground to land that's only drawn, and to far hills.
+for (const [id,drawn] of [['treewand',200],['treewand',50],['waterstaff',200],['missile',50]]) {
+  const far = arena(), way = [1,.03,0], home = far.world.kindAt
+  let near = 96
+  far.world.loaded = x => x<near
+  far.world.kindAt = (x,y,z) => x<drawn ? home(x,y,z) : undefined
+  // Past what is drawn everything counts as solid.
+  const solid = far.world.solid
+  far.world.solid = (x,y,z) => x>=drawn || solid(x,y,z)
+  far.game.ground = x => x>150 ? 40 : 8
+  far.set(150,9,0,stone)
+  for (let y=9;y<41;y++) far.set(151,y,0,stone)
+  if (drawn<96) near = drawn
+  shoot(far,id,launcher(id).drop ? [1,.22,0] : way,1,7)
+  const does = launcher(id).does, edits = far.world.edits
+  if (does==='rock') { assert.ok(edits.some(e=>e[4]==='rough' && e[0]>140),'a far hill takes a blast'); continue }
+  if (does==='tree' && drawn===200) { assert.ok(edits.some(e=>e[0]>96),'a tree grows on drawn ground'); continue }
+  assert.equal(edits.length+far.game.liquids.cells.size,0,id+' waits')
+  near = Infinity
+  far.world.kindAt = home
+  far.world.solid = solid
+  shoot(far,undefined,way,0,.1)
+  assert.ok(edits.length+far.game.liquids.cells.size>0,id+' lands once somebody is near')
+}
 
 // The treasure survives, nothing is built outside the world or on a player.
 s = arena(set=>set(14,8,0,blocks.treasure))

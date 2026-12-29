@@ -9,7 +9,9 @@ export const levels = {
 }
 // Graphics chips that run hot on anything more, however many cores sit beside them.
 const small = /Mali-(T|G[35]\d\b|G6[18]\b)|Adreno\D*([345]\d\d|6[01]\d)\b|PowerVR/
-const order = ['classic','beautiful','cinematic'], key = 'craft.graphics', pixelsKey = 'craft.pixels', leanKey = 'craft.lean'
+const order = ['classic','beautiful','cinematic'], key = 'craft.graphics', pixelsKey = 'craft.pixels', leanKey = 'craft.lean', slowKey = 'craft.slow1080'
+// A television that needed 720p starts there for a week, then tries 1080p again.
+const week = 6048e5
 
 export function chosen (requested, saved, { tv, xr, cores, memory, gpu }) {
   if (levels[requested]) return requested
@@ -34,8 +36,8 @@ export function rate (gl) {
 }
 export function graphics () {
   if (current) return current
-  let saved, pixels, plain
-  try { saved = localStorage.getItem(key); pixels = localStorage.getItem(pixelsKey); plain = localStorage.getItem(leanKey) } catch {}
+  let saved, pixels, plain, slow
+  try { saved = localStorage.getItem(key); pixels = localStorage.getItem(pixelsKey); plain = localStorage.getItem(leanKey); slow = Date.now()-localStorage.getItem(slowKey)<week } catch {}
   const params = new URLSearchParams(location.search), requested = params.get('graphics')
   // `?lean` shows what a slow television sees, on any device.
   const shown = params.has('lean')
@@ -44,16 +46,16 @@ export function graphics () {
   // The chips in most televisions draw simpler ground, unless the player chooses otherwise.
   const lean = shown || (plain==='true' ? true : plain==='false' ? false : document.body.classList.contains('tv') && small.test(gpu))
   // Such a television starts at 1080p. If that is still too many pixels for one,
-  // it draws 720p for the visit, and no fewer, unless the player has chosen.
+  // it draws 720p, and no fewer, unless the player has chosen.
   const choice = pixels==='1080p' || pixels==='720p' ? pixels : 'auto'
-  return current = { level, automatic:!levels[requested] && !levels[saved], lean, pixels:choice, sharp:choice==='720p' ? 2/3 : 1, ...levels[level] }
+  return current = { level, automatic:!levels[requested] && !levels[saved], lean, pixels:choice, sharp:choice==='720p' || choice==='auto' && lean && slow ? 2/3 : 1, ...levels[level] }
 }
 
 // The picture on a television goes round its own choice, 1080p and 720p.
 export function nextPicture () {
   const next = { auto:'1080p', '1080p':'720p', '720p':'auto' }[graphics().pixels]
   Object.assign(current,{ pixels:next, sharp:next==='720p' ? 2/3 : 1 })
-  try { next==='auto' ? localStorage.removeItem(pixelsKey) : localStorage.setItem(pixelsKey,next) } catch {}
+  try { localStorage.removeItem(slowKey); next==='auto' ? localStorage.removeItem(pixelsKey) : localStorage.setItem(pixelsKey,next) } catch {}
   globalThis.dispatchEvent?.(new Event('resize'))
 }
 // The plain picture is built into every shader, so choosing it loads the page again.
@@ -126,11 +128,12 @@ export function stepDown (ms) {
     return
   }
   // A television with a small chip goes no lower than Classic. If 1080p is
-  // too many pixels for it, it draws 720p for the visit, and no fewer, unless
-  // the player has chosen the picture.
+  // too many pixels for it, it draws 720p, and no fewer, unless the player has
+  // chosen the picture.
   if (lean) {
     if (current.sharp>2/3) {
       current.sharp = 2/3
+      try { localStorage.setItem(slowKey,Date.now()) } catch {}
       globalThis.dispatchEvent?.(new Event('resize'))
     }
     return

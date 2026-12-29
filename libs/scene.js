@@ -71,6 +71,7 @@ export default async function makeScene (gl, observer) {
   if (morning) blast.gear.keepsake=morning.open
   blast.realm=gen.realm
   blast.land=gen.land
+  blast.ground=gen.height
   blast.dream=dreams(blast,gen)
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{land:gen.land,sound:audio?.play,ambience:audio?.ambience,

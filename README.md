@@ -838,30 +838,32 @@ still talks to people and pets animals.
 
 | Launcher | Survival cost | Shots | Range | Effect |
 |---|---|---|---|---|
-| Bow | 2 cords + 3 wood | 48 | 48 | Arrows arc far and break glass, ice and leaves |
-| Fire crossbow | 2 cords + 1 handle + 1 copper | 32 | 44 | Burning bolts set what they hit on fire |
-| Hand cannon | 1 handle + 4 copper + 2 sand | 20 | 40 | Heavy balls blast rock and dirt apart |
-| Rocket launcher | 1 coil + 5 copper + 4 sand + 1 gem | 10 | 60 | A huge fiery blast. Stand well back |
-| Mud mortar | 2 copper + 3 wood + 2 sand | 24 | 32 | Lobs a mound of dirt for walls and bridges |
-| Drill gun | 1 handle + 1 coil + 4 copper | 24 | 36 | Bores a tunnel ten blocks deep |
-| Fireball wand | 1 handle + 2 crystals + 1 gem | 24 | 96 | Bursts into flames and burns what is near |
-| Magic missile | 1 handle + 2 crystals + 2 gems | 32 | 96 | Flies straight and chases monsters |
-| Frost wand | 1 handle + 3 crystals | 32 | 96 | Freezes water, lava, fire and monsters |
-| Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 96 | A big ice blast that leaves a frozen crater |
-| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 80 | Pours three blocks of lava that creep downhill and cool to rock |
-| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 80 | Drops three blocks of water where it lands |
-| Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 75 | Throws monsters. Aim at your feet to leap |
-| Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 96 | Paints the world in stripes of color |
-| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 80 | Grows a tree that suits the land where it lands, or a branch from a wall, trunk or ceiling |
-| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 112 | Calls a meteor down from the sky on what it touches, or on whatever is above that |
+| Bow | 2 cords + 3 wood | 48 | 144 | Arrows arc far and break glass, ice and leaves |
+| Fire crossbow | 2 cords + 1 handle + 1 copper | 32 | 132 | Burning bolts set what they hit on fire |
+| Hand cannon | 1 handle + 4 copper + 2 sand | 20 | 120 | Heavy balls blast rock and dirt apart |
+| Rocket launcher | 1 coil + 5 copper + 4 sand + 1 gem | 10 | 180 | A huge fiery blast. Stand well back |
+| Mud mortar | 2 copper + 3 wood + 2 sand | 24 | 96 | Lobs a mound of dirt for walls and bridges |
+| Drill gun | 1 handle + 1 coil + 4 copper | 24 | 108 | Bores a tunnel ten blocks deep |
+| Fireball wand | 1 handle + 2 crystals + 1 gem | 24 | 288 | Bursts into flames and burns what is near |
+| Magic missile | 1 handle + 2 crystals + 2 gems | 32 | 288 | Flies straight and chases monsters |
+| Frost wand | 1 handle + 3 crystals | 32 | 288 | Freezes water, lava, fire and monsters |
+| Blizzard staff | 1 handle + 1 coil + 3 crystals + 1 gem | 14 | 288 | A big ice blast that leaves a frozen crater |
+| Lava staff | 1 handle + 1 coil + 2 copper + 4 stone | 12 | 240 | Pours three blocks of lava that creep downhill and cool to rock |
+| Water staff | 1 handle + 2 crystals + 3 fiber | 16 | 240 | Drops three blocks of water where it lands |
+| Gust wand | 1 handle + 6 fiber + 1 gem | 32 | 225 | Throws monsters. Aim at your feet to leap |
+| Rainbow wand | 1 handle + 1 crystal + 2 gems | 40 | 288 | Paints the world in stripes of color |
+| Tree wand | 1 handle + 4 fiber + 4 wood | 16 | 240 | Grows a tree that suits the land where it lands, or a branch from a wall, trunk or ceiling |
+| Meteor staff | 1 handle + 2 coils + 3 crystals + 4 gems | 6 | 336 | Calls a meteor down from the sky on what it touches, or on whatever is above that |
 
 Cannonballs, arrows and thrown liquids arc. Pure magic flies straight. Wands and
 staffs reach much further than cannons. Shots fade at the end of their range, in blocks. They count against guardian
 shells: fire as Fire, water and ice as Water, drills and rock as Pickaxe.
 
 In a shared world the shooter's device decides what a shot hits and the
-host applies it, so everyone sees the same change. More than about 96
-blocks from the host only the explosions change the ground. Add a launcher
+host applies it, so everyone sees the same change. Explosions change the
+ground at any distance. Far hills show the crater once you come closer. Water,
+lava, fire and frost that land more than about 96 blocks from the host wait
+until the host comes near. Other magic only waits on ground that isn't drawn yet. Add a launcher
 as one row in `libs/launchers.js`. `libs/volley.js` flies them and
 `libs/volley-view.js` draws them. Run `node tests/launchers.mjs`.
 

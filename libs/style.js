@@ -160,3 +160,48 @@ export function useSpecks (gl, program, uniform) {
   gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.activeTexture(gl.TEXTURE0)
 }
+
+// Light on the world's blocks, standing or in flight, so that one doesn't
+// change its shade as it breaks loose. Goes after `air`, which it draws on.
+export const daylight = `
+uniform vec3 tint;
+uniform float lamp;
+uniform highp vec3 light1Pos;
+uniform highp vec3 light2Pos;
+// The last number is how much of the sun something else hides.
+vec3 daylight (vec3 normal, highp vec3 position, highp float elevation, float shade) {
+  float hemi = normal.y * 0.5 + 0.5;
+  vec3 ambient = mix(vec3(0.31, 0.26, 0.29), vec3(0.53, 0.57, 0.68), hemi);
+#ifdef LEAN
+  // Two point lights are more than a television can spare a pixel.
+  const float light1 = 0., light2 = 0.;
+#else
+  float light1 = max(dot(normal, normalize(light1Pos - position)), 0.0) * 0.32;
+  float light2 = max(dot(normal, normalize(light2Pos - position)), 0.0) * 0.34;
+#endif
+  float light = max(0.,dot(normal,sun));
+  vec3 illumination = (ambient+light1+light2)*mix(vec3(1.),vec3(.57,.56,.80),shade);
+  // Gold from a low sun, and a little of its sky on every wall facing it.
+  vec3 key = vec3(.50,.43,.30)*smoothstep(.0,.4,sun.y)+gold()*1.15*smoothstep(-.10,.10,sun.y);
+  illumination += key*light*(1.-shade);
+  illumination += gold()*.30*(1.-.6*shade)*max(0.,dot(normal.xz,sun.xz));
+  float nearby = 1. - smoothstep(1., 7.+lamp*9., length(position));
+  illumination *= mix(tint,vec3(1.,.89,.73),nearby * (1.-tint.g)*.67);
+  if (elevation < 8.) {
+    float depth = 1.-smoothstep(3.,8.,elevation);
+    illumination *= mix(vec3(1.),vec3(.39,.29,.32)+nearby*vec3(.72,.6,.46),depth);
+  }
+  return illumination;
+}
+// Tiles that light themselves, and how much each one glows.
+float selfLit (float layer, vec3 tile, inout vec3 color) {
+  if (layer < 20.) return 0.;
+  if (layer == 37. && tile.g > .46) { color = tile; return .55; }
+  if ((layer == 71. || layer == 72. || layer == 73.) && tile.b > tile.r + .3 && tile.g > .5) { color = tile; return .5; }
+  if (layer >= 74. && layer <= 77.) { color = max(color,tile*.86); return .22; }
+  if (layer == 90. && tile.r > .5) { color = tile*1.1; return .5*tile.r; }
+  if (layer >= 38. && layer <= 39.) color = max(color,tile*.96);
+  if (layer == 52. || layer == 53.) { color = max(color,tile*.96); return .28; }
+  if (layer == 20. && tile.r > .7 && tile.b < .5) { color = tile; return .6; }
+  return 0.;
+}`
