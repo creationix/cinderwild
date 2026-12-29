@@ -18,6 +18,9 @@ const brittle = new Set(['glass','ice',...foliage.split(' '),'glowLeaves','pumpk
 const soil = new Set((turf+' dirt sand redSand snow ash').split(' ').map(n => blocks[n].index))
 const loose = new Set([...foliage.split(' '),'glowLeaves','hay','thatch','snow'].map(n => blocks[n].index))
 
+const blasts = new Set(['fire','rock','ice','bomb','pierce'])
+const flows = new Set(['water','lava','ignite','frost'])
+
 // Every cell within r of the center, nearest layer first.
 function ball ([x,y,z],r,visit) {
   const n = Math.ceil(r)
@@ -28,13 +31,19 @@ function ball ([x,y,z],r,visit) {
 }
 
 export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt,apply,sound }) {
-  const shots = []
+  const shots = [], later = []
   let ready = 0, told = 0, feet, eye, sprouted
-  const solid = (x,y,z) => occupied(x,y,z)
+  // Only the nearest columns are live. More are drawn, and past those the
+  // generator knows how high the ground is.
+  const known = (x,z) => world.loaded(x,z) || kindAt(x,floorY,z)!==undefined
+  const solid = (x,y,z) => known(x,z) ? occupied(x,y,z) : y<=game.ground?.(x,z)
   solid.step = world.solid.step
   // Ice shots stop on the surface of water and lava instead of the bottom.
-  const surface = (x,y,z) => !!liquids.get(x,y,z) || occupied(x,y,z)
+  const surface = (x,y,z) => !!liquids.get(x,y,z) || solid(x,y,z)
   surface.step = world.solid.step
+  // Aiming skips the far hills. They cost too much to search all at once.
+  const sight = (x,y,z) => known(x,z) && occupied(x,y,z)
+  sight.step = world.solid.step
 
   function launch (id,origin,direction,mine) {
     const spell = launcher(id)
@@ -59,7 +68,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     if (reach && Math.hypot(...origin.map((n,i)=>n-reach[i]))<.05) {
       const flat = Math.hypot(way[0],way[2]) || 1
       const hand = [origin[0]+way[0]*.4-way[2]/flat*.26,origin[1]+way[1]*.4-.24,origin[2]+way[2]*.4+way[0]/flat*.26]
-      const seen = aim(origin,way,solid,spell.range)
+      const seen = aim(origin,way,sight,spell.range)
       const far = seen ? Math.hypot(...seen.p.map((n,i)=>n+.5-origin[i])) : spell.range
       if (far>2.5 && !occupied(...hand.map(Math.floor))) {
         const line = hand.map((n,i)=>origin[i]+way[i]*far-n)
@@ -113,7 +122,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       }
       const speed = Math.hypot(...v), length = speed*tick
       const way = v.map(n=>n/speed)
-      if (!world.loaded(Math.floor(p[0]),Math.floor(p[2]))) { shot.done = now; return }
+      if (!game.ground && !known(Math.floor(p[0]),Math.floor(p[2]))) { shot.done = now; return }
       const hit = aim(p,way,spell.wet || shot.dream ? surface : solid,length)
       const body = mobs.target(p,way,hit,length,.2,m=>m.hostile)
       const boss = shot.mine && guardian(shot,now)
@@ -204,7 +213,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       y<m.p[1]+m.height && y+1>m.p[1])
   }
   const kindAt = (x,y,z) => world.kindAt?.(x,y,z)
-  const safe = (x,y,z) => world.loaded(x,z) && kindAt(x,y,z)!==blocks.treasure.index && !chargeAt([x,y,z])
+  const safe = (x,y,z) => known(x,z) && kindAt(x,y,z)!==blocks.treasure.index && !chargeAt([x,y,z])
   // Only a fall may move a chest, which then lands with the rest.
   function clear (x,y,z,chest) {
     if (!(chest || safe(x,y,z)) || !world.solid(x,y,z)) return
@@ -273,6 +282,17 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         m.nextBurn = now+650
       }
     }
+    work(spell,p,near,m)
+  }
+  // Blasts change the ground anywhere. The rest waits for somebody to come
+  // near enough: water, lava, fire and frost for live ground, others until it's drawn.
+  const early = ({ does },[x,,z]) => !blasts.has(does) && !(flows.has(does) ? world.loaded(x,z) : known(x,z))
+  function work (spell,p,near,m) {
+    if (early(spell,near)) {
+      if (later.push([spell,p,near])>64) later.shift()
+      return
+    }
+    const now = game.now
     const center = [p[0],Math.max(floorY+1,Math.min(ceiling,p[1])),p[2]]
     switch (spell.does) {
       case 'fire': case 'rock': case 'ice':
@@ -327,6 +347,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   function update (now,body,head) {
     feet = body
     eye = head
+    for (let i=later.length-1;i>=0;i--) if (!early(later[i][0],later[i][2])) work(...later.splice(i,1)[0])
     // Landing can launch another shot, so walk the list from the end.
     for (let i=shots.length-1;i>=0;i--) {
       const shot = shots[i]
@@ -334,5 +355,5 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       else if (now-shot.done>fade) shots.splice(i,1)
     }
   }
-  return { toss, shots,shoot,launch,strike,update,fade,set,clear,safe,tree, reset () { shots.length = 0; ready = 0 } }
+  return { toss, sight, shots,shoot,launch,strike,update,fade,set,clear,safe,tree, reset () { shots.length = later.length = 0; ready = 0 } }
 }
