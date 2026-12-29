@@ -80,10 +80,10 @@ for (const [name,lean] of [['Mali-G31',true],['Mali-G52',true],['NVIDIA Tegra',f
     }
     assert.ok(Date.now()-store['craft.slow1080']<5000)
     assert.deepEqual([await again(6),await again(8)],[2/3,1])
-    // It keeps 1080p while frames come at about thirty a second, and asks for 720p below that.
+    // It keeps 1080p only while frames come at close to sixty a second.
     const run = (ms,seconds) => { const pace = tv.makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
-    assert.equal(run(30,12),0)
-    assert.ok(run(34,12)>=1)
+    assert.equal(run(18,12),0)
+    assert.ok(run(28,12)>=1)
     // The menu picks the picture instead: 1080p, 720p, or the television's own choice, which alone steps down.
     tv.nextPicture()
     assert.equal(store['craft.slow1080'],undefined)

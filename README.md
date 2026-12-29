@@ -57,9 +57,9 @@ nothing is lit by fire or by a point, water is the sky's color with the sun
 laid across it, flowers are pixels, and the sky keeps the sun and the weather
 but has no stars, moon or aurora. On the chips in televisions each of those
 cost several milliseconds a frame at 1080p. Such a television starts at
-1080p and keeps it while frames come at about thirty a second. If two slow
-stretches in a row say that is too many pixels, it draws 720p for the visit,
-and never fewer. The Pause menu decides both: on any television, Picture goes
+1080p and keeps it while frames come at close to sixty a second. If two slow
+stretches in a row say that is too many pixels, it draws 720p, and never
+fewer. It starts there for a week, then tries 1080p again. The Pause menu decides both: on any television, Picture goes
 round that choice, 1080p and 720p, and whichever is chosen stays; everywhere,
 Plain picture turns the plain ground, water, flowers and sky on or off, which
 loads the world again. Measure it with the bench app: a WebView with debugging on

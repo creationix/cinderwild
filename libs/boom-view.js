@@ -27,6 +27,15 @@ out vec3 above;
 flat out float heat;
 flat out float life;
 flat out float number;
+#ifdef LEAN
+// A television works out the light and the haze once for each piece.
+uniform vec3 tint;
+${air}
+flat out vec3 dark;
+flat out vec3 pale;
+flat out vec3 sunward;
+flat out vec4 veil;
+#endif
 float rand (float k) { return fract(sin(float(gl_InstanceID)*12.9898+k*78.233+seed)*43758.5453); }
 void main () {
   int corner = int[6](0,1,2,2,1,3)[gl_VertexID];
@@ -90,9 +99,22 @@ void main () {
     life = clamp(1.-age/.16,0.,1.);
   }
   vec3 look1 = normalize(p);
+#ifdef LEAN
+  vec3 filter1 = mix(tint,vec3(1.),.2);
+  dark = (look==2 ? vec3(.46,.62,.80) : part==1 || look==1 ? vec3(.42,.31,.27) : vec3(.14,.12,.17))*filter1;
+  pale = (look==2 ? vec3(.93,.98,1.) : part==1 || look==1 ? vec3(.84,.68,.53) : vec3(.55,.49,.52))*filter1+ember.r*vec3(.5,.25,.11);
+  // The fire lights its own smoke.
+  if (part==5) { dark += heat*vec3(.57,.22,.05); pale += heat*vec3(.40,.15,.03); }
+  float far = length(p);
+  veil = vec4(mist(p),clamp(smoothstep(horizon*.45,horizon,length(p.xz))+far*thick,0.,1.));
+#endif
   across = normalize(vec3(-look1.z,0.,look1.x)+vec3(.0001,0.,0.));
   above = cross(across,look1);
   if (above.y<0.) above = -above;
+#ifdef LEAN
+  vec3 lamp = normalize(sun+vec3(0.,.4,0.));
+  sunward = vec3(dot(across,lamp),dot(above,lamp),-dot(look1,lamp));
+#endif
   if (part==2) {
     // Stretched along its own flight.
     vec3 run = fall*.035;
@@ -116,16 +138,46 @@ flat in highp float number;
 uniform highp int look;
 uniform highp int part;
 uniform highp float age;
-uniform vec3 tint;
+uniform highp vec3 tint;
 uniform highp float eyeY;
 uniform bool mark;
 uniform float calm;
+#ifndef LEAN
 ${air}
+#endif
 out vec4 color;
 ${noise}
+#ifdef LEAN
+flat in vec3 dark;
+flat in vec3 pale;
+flat in vec3 sunward;
+flat in vec4 veil;
+#endif
 void main () {
   float r = length(at), a = 0., shine = 0.;
   vec3 c = vec3(1.);
+#ifdef LEAN
+  // The same lumpy balls from one read of the noise.
+  if (part==0 || part==1 || part==5) {
+    if (r>1.) discard;
+    float z = sqrt(1.-r*r), thin = .12+(1.-life)*(part==5 ? .45 : .75);
+    highp vec3 ball = vec3(at,z);
+    float lump = dab(ball*2.2+number-vec3(0.,age*.9,age*.5));
+    float edge = part==5 ? z*.9-.32+(lump-.5)*1.9 : z*.95+(lump-.5)*1.05;
+    a = smoothstep(0.,.34,edge-thin)*smoothstep(0.,.25,life)*(part==1 ? .62 : part==5 ? .72 : 1.);
+    if (a<.004) discard;
+    c = mix(dark,pale,smoothstep(.25,.85,.325+.325*dot(ball,sunward)+lump*.5));
+    if (part==0 && look!=1) {
+      float hot = clamp(heat*1.25+(lump-.55)*1.1-(1.-z)*.35,0.,1.);
+      vec3 fire = look==2 ? mix(vec3(.20,.50,1.),vec3(.92,1.,1.),hot) :
+        mix(mix(vec3(.45,.07,.03),vec3(1.,.40,.05),min(1.,hot*2.6)),vec3(1.,.92,.52),smoothstep(.38,.95,hot));
+      c = mix(c,fire,smoothstep(.05,.40,hot));
+    }
+    c = mix(c,veil.rgb,veil.a);
+    color = vec4(c*a,a);
+    return;
+  }
+#else
   if (part==0 || part==1 || part==5) {
     if (r>1.) discard;
     // A lumpy ball: the noise rolls outward, so it boils.
@@ -159,7 +211,9 @@ void main () {
     }
     c = air(c,position,position.y+eyeY);
     a *= smoothstep(.3,1.8,length(position));
-  } else if (part==2) {
+  } else
+#endif
+  if (part==2) {
     a = smoothstep(1.,.2,abs(at.x))*smoothstep(1.,.5,abs(at.y));
     c = look==2 ? mix(vec3(.35,.65,1.),vec3(1.),heat) : look==1 ? vec3(.62,.48,.38) : mix(vec3(1.,.28,.03),vec3(1.,.93,.60),heat);
     shine = look==1 ? 0. : 1.;
@@ -181,15 +235,16 @@ void main () {
 
 export function makeBoomView (gl,game) {
   // Made as the world loads: the first blast is no time to stop for it.
-  const made = createProgram(gl,vertex,styled(fragment))
+  const made = createProgram(gl,styled(vertex),styled(fragment))
   const smoke = makeSmoke()
   function draw (vp,{ eyePos },sky,calm) {
     const list = game.booms?.list ?? []
     smoke.update(game.now,game.flames)
-    const fires = smoke.near(eyePos)
+    // Puffs over puffs are what a television draws slowest.
+    const fires = smoke.near(eyePos).slice(graphics().lean ? -7 : 0)
     if (!list.length && !fires.length) return
     const { program,uniforms } = made, now = game.now
-    const share = Math.min(1,.45+graphics().plants*.6)
+    const { lean,plants } = graphics(), share = lean ? .48 : Math.min(1,.45+plants*.6)
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
     gl.uniform3fv(uniforms.tint,sky.tint)
@@ -210,7 +265,7 @@ export function makeBoomView (gl,game) {
       gl.uniform1f(uniforms.age,(now-born)/1000)
       gl.uniform1f(uniforms.ended,Math.min(1e6,(ended-born)/1000))
       gl.uniform1f(uniforms.seed,seed)
-      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.round(Math.min(30,12+4*Math.sqrt(n))*share))
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.round(Math.min(graphics().lean ? 20 : 30,12+4*Math.sqrt(n))*share))
     }
     // On Classic a blast among others starts with fewer puffs, and keeps to it.
     const crowd = graphics().glow ? 1 : list.filter(b => now-b.born<2500).length
