@@ -9,7 +9,7 @@ export const levels = {
 }
 // Graphics chips that run hot on anything more, however many cores sit beside them.
 const small = /Mali-(T|G[35]\d\b|G6[18]\b)|Adreno\D*([345]\d\d|6[01]\d)\b|PowerVR/
-const order = ['classic','beautiful','cinematic'], key = 'craft.graphics'
+const order = ['classic','beautiful','cinematic'], key = 'craft.graphics', pixelsKey = 'craft.pixels', leanKey = 'craft.lean'
 
 export function chosen (requested, saved, { tv, xr, cores, memory, gpu }) {
   if (levels[requested]) return requested
@@ -34,17 +34,34 @@ export function rate (gl) {
 }
 export function graphics () {
   if (current) return current
-  let saved
-  try { saved = localStorage.getItem(key) } catch {}
+  let saved, pixels, plain
+  try { saved = localStorage.getItem(key); pixels = localStorage.getItem(pixelsKey); plain = localStorage.getItem(leanKey) } catch {}
   const params = new URLSearchParams(location.search), requested = params.get('graphics')
   // `?lean` shows what a slow television sees, on any device.
   const shown = params.has('lean')
   const level = shown ? levels[requested] ? requested : 'classic' : chosen(requested,saved,{
     tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
-  // The chips in most televisions draw simpler ground. If 1080p is still too
-  // many pixels for one, it draws 720p for the visit, and no fewer.
-  const lean = shown || document.body.classList.contains('tv') && small.test(gpu)
-  return current = { level, automatic:!levels[requested] && !levels[saved], lean, sharp:1, ...levels[level] }
+  // The chips in most televisions draw simpler ground, unless the player chooses otherwise.
+  const lean = shown || (plain==='true' ? true : plain==='false' ? false : document.body.classList.contains('tv') && small.test(gpu))
+  // Such a television starts at 1080p. If that is still too many pixels for one,
+  // it draws 720p for the visit, and no fewer, unless the player has chosen.
+  const choice = pixels==='1080p' || pixels==='720p' ? pixels : 'auto'
+  return current = { level, automatic:!levels[requested] && !levels[saved], lean, pixels:choice, sharp:choice==='720p' ? 2/3 : 1, ...levels[level] }
+}
+
+// The picture on a television goes round its own choice, 1080p and 720p.
+export function nextPicture () {
+  const next = { auto:'1080p', '1080p':'720p', '720p':'auto' }[graphics().pixels]
+  Object.assign(current,{ pixels:next, sharp:next==='720p' ? 2/3 : 1 })
+  try { next==='auto' ? localStorage.removeItem(pixelsKey) : localStorage.setItem(pixelsKey,next) } catch {}
+  globalThis.dispatchEvent?.(new Event('resize'))
+}
+// The plain picture is built into every shader, so choosing it loads the page again.
+export function toggleLean () {
+  try { localStorage.setItem(leanKey,String(!graphics().lean)) } catch {}
+  const url = new URL(location.href)
+  url.searchParams.delete('lean')
+  location.href = url
 }
 
 // Phones pack two or three real pixels into each one a page counts. Above
@@ -62,7 +79,7 @@ export function nextGraphics () {
   const { level,automatic } = graphics()
   const next = automatic ? order[0] : order[order.indexOf(level)+1]
   before = undefined
-  current.sharp = 1
+  current.sharp = current.pixels==='720p' ? 2/3 : 1
   current.plain = false
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
   const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
@@ -97,6 +114,8 @@ export function makePace (slow = 24) {
 // doesn't make frames any quicker, pixels weren't the trouble: put them back.
 export function stepDown (ms) {
   const { level,automatic,dense,lean } = graphics(), next = order[order.indexOf(level)-1]
+  // Whoever chose the picture keeps it.
+  if (current.pixels!=='auto') return
   if (dense>1) {
     current.plain = true
     globalThis.dispatchEvent?.(new Event('resize'))
@@ -107,7 +126,8 @@ export function stepDown (ms) {
     return
   }
   // A television with a small chip goes no lower than Classic. If 1080p is
-  // too many pixels for it, it draws 720p for the visit, and no fewer.
+  // too many pixels for it, it draws 720p for the visit, and no fewer, unless
+  // the player has chosen the picture.
   if (lean) {
     if (current.sharp>2/3) {
       current.sharp = 2/3

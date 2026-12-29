@@ -6,7 +6,7 @@ import { touchControls } from './touch.js'
 import { makeGamepad } from './gamepad.js'
 import { makePlayer, moveSpeed, cruise, wakeHeat } from '../libs/player.js'
 import makeScene from '../libs/scene.js'
-import { graphics, nextGraphics, shapes, toggleShapes } from '../libs/graphics.js'
+import { graphics, nextGraphics, nextPicture, shapes, toggleShapes, toggleLean } from '../libs/graphics.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import * as vec3 from '../vendor/gl-matrix-3.3.0/vec3.js'
 import * as quat from '../vendor/gl-matrix-3.3.0/quat.js'
@@ -228,8 +228,25 @@ makeScene(gl).then(scene => {
   }
   rounded.onclick = () => { toggleShapes(); showShapes() }
   showShapes()
+  // On a television the picture is its own choice, 1080p or 720p.
+  const picture = document.getElementById('picture'), plain = document.getElementById('plain')
+  const showPicture = () => {
+    const { pixels, sharp } = graphics()
+    picture.hidden = !tv
+    picture.textContent = 'Picture · ' + (pixels==='auto' ? 'Automatic (' + (sharp>2/3 ? '1080p' : '720p') + ')' : pixels)
+    picture.ariaPressed = pixels!=='auto'
+  }
+  picture.onclick = () => { nextPicture(); showPicture() }
+  // The plain picture is built into every shader, so choosing it loads the page again.
+  const showPlain = () => {
+    plain.textContent = 'Plain picture · ' + (graphics().lean ? 'On' : 'Off')
+    plain.title = graphics().lean ? '' : 'Loads the world again'
+  }
+  plain.onclick = toggleLean
+  showPicture()
+  showPlain()
   look.onclick = () => { nextGraphics(); showGraphics() }
-  pause.addEventListener('toggle',showGraphics)
+  pause.addEventListener('toggle',() => { showGraphics(); showPicture() })
   showGraphics()
   // Clear the screen for a picture. F1 or Pause brings the controls back.
   let photo = false

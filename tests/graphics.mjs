@@ -61,6 +61,7 @@ assert.ok(run(22,12)>=1)
 for (const [name,lean] of [['Mali-G31',true],['Mali-G52',true],['NVIDIA Tegra',false]]) {
   const contains = document.body.classList.contains
   document.body.classList.contains = () => true
+  for (const k of ['craft.lean','craft.pixels','craft.graphics']) delete store[k]
   const tv = await import('../libs/graphics.js?'+name)
   tv.rate({ getExtension:() => ({}),getParameter:() => name })
   const { level } = tv.graphics()
@@ -74,8 +75,36 @@ for (const [name,lean] of [['Mali-G31',true],['Mali-G52',true],['NVIDIA Tegra',f
     const run = (ms,seconds) => { const pace = tv.makePace(); let hits = 0; for (let t=0;t<seconds*1000;t+=ms) hits += pace(t); return hits }
     assert.equal(run(30,12),0)
     assert.ok(run(34,12)>=1)
+    // The menu picks the picture instead: 1080p, 720p, or the television's own choice, which alone steps down.
+    tv.nextPicture()
+    assert.deepEqual([tv.graphics().pixels,tv.graphics().sharp,tv.graphics().level],['1080p',1,'classic'])
+    tv.stepDown(60)
+    assert.equal(tv.graphics().sharp,1)
+    tv.nextPicture()
+    assert.deepEqual([tv.graphics().pixels,tv.graphics().sharp],['720p',2/3])
+    tv.nextPicture()
+    assert.equal(tv.graphics().pixels,'auto')
+    tv.nextGraphics()
+    assert.equal(tv.graphics().sharp,1)
+    // The plain picture is a choice kept for the player, and choosing it loads the page again.
+    let loads = 0
+    const here = { search:'?lean', pathname:'/fly/' }
+    Object.defineProperty(here,'href',{ get:() => 'https://x/fly/?lean', set:() => loads++ })
+    globalThis.location = here
+    tv.toggleLean()
+    assert.equal(loads,1)
+    globalThis.location = { search:'', pathname:'/fly/' }
+  } else {
+    // A fast television chooses its picture too, and keeps it: no automatic step touches it.
+    tv.nextPicture()
+    assert.deepEqual([tv.graphics().pixels,tv.graphics().sharp],['1080p',1])
+    tv.nextPicture()
+    assert.deepEqual([tv.graphics().pixels,tv.graphics().sharp],['720p',2/3])
+    tv.stepDown(60)
+    assert.equal(tv.graphics().sharp,2/3)
   }
   document.body.classList.contains = contains
+  for (const k of ['craft.lean','craft.pixels','craft.graphics']) delete store[k]
 }
 // `?lean` shows a slow television's picture on any device, with any graphics level asked for.
 globalThis.location = { search:'?lean&graphics=cinematic', pathname:'/fly/' }
