@@ -27,6 +27,37 @@ flat out float kind;
 flat out float shade;
 out float swell;
 out float deep;
+#ifdef LEAN
+// A television's water is the sky's color by angle with the sun laid across
+// it, worked out at each block's corners instead of every pixel. Its lava
+// glows without a crust.
+uniform vec3 tint;
+uniform float glow;
+${air}
+out vec4 surface;
+out float foam;
+void paint () {
+  float far = length(way);
+  if (kind > 8.) { surface = vec4(air(vec3(.80,.93,1.)*tint+ember*.4,way,0.),.75); return; }
+  bool stream = kind > 3.5, lit = kind > 2.5 && !stream, rain = kind > 1.2 && kind < 1.8;
+  vec3 c;
+  float clear = 1.;
+  if (kind < 0.) c = mix(vec3(.93,.17,.02),vec3(1.,.66,.14),clamp((-kind-1.)/.75,0.,1.));
+  else {
+    // The corners tilt in turn, so the light moves.
+    vec2 slope = rain ? vec2(0.) : vec2(sin(uv.x*5.+time*1.3),sin(uv.y*6.+time*1.1))*.055;
+    vec3 look = way/far, r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
+    float mirror = .10+.72*pow(1.-abs(look.y),3.);
+    c = mix(vec3(.04,.45,.85)*tint,mist(r),mirror);
+    if (!rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
+    if (lit) c = mix(c,vec3(.35,.66,.90),glow);
+    c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55))*shade;
+    clear = lit ? mix(.68,.86,glow) : .68+.24*mirror;
+    foam = lit || rain ? 0. : .62*(1.-smoothstep(horizon*.3,horizon*.8,far));
+  }
+  surface = vec4(air(c,way,0.),clear);
+}
+#endif
 // Rings from splashes: middle, how far the crest has come, and its height.
 uniform int ripples;
 uniform vec4 rings[${mostRings}];
@@ -46,6 +77,9 @@ void main() {
   swell = 0.;
   deep = 1.;
   dry = 0.;
+#ifdef LEAN
+  foam = 0.;
+#endif
   shore = int(cell.w) >> 3;
   if (face == 6) {
     // A drop of spray hops up from the foot of a fall and sinks again.
@@ -58,6 +92,9 @@ void main() {
     uv = vec2(0.);
     kind = 9.;
     shade = 1.;
+#ifdef LEAN
+    paint();
+#endif
     gl_Position = molten ? vec4(2.,2.,2.,1.) : vp * vec4(at,1.);
     return;
   }
@@ -88,10 +125,41 @@ void main() {
   kind = shape.z;
   shade = face == 4 ? 1.0 : face >= 2 ? .77 : .86;
   uv += (face >= 4 ? cell.xz+origin : vec2(face >= 2 ? cell.z+origin.y : cell.x+origin.x, cell.y));
+#ifdef LEAN
+  paint();
+#endif
 }`
 
 const fragment = `#version 300 es
 precision highp float;
+#ifdef LEAN
+in vec2 uv;
+flat in float kind;
+flat in int shore;
+in float deep;
+in vec4 surface;
+in float foam;
+uniform vec3 tint;
+uniform vec3 ember;
+out vec4 color;
+void main() {
+  color = surface;
+  if (kind > 1.2 && kind < 1.8) {
+    // Standing rain is thin, and its edge fades.
+    color.a = kind < 1.5 ? .45*smoothstep(-.1,.1,deep) : .61*smoothstep(.02,.13,deep);
+    if (color.a < .01) discard;
+    return;
+  }
+  if (foam <= 0. || (shore&15)==0) return;
+  // A pale line where water meets land.
+  vec2 at = fract(uv)+.03125;
+  float near = (shore&1)!=0 && at.y>.5 ? 1.-at.y : 1.;
+  if ((shore&2)!=0) near = min(near,at.y);
+  if ((shore&4)!=0 && at.x>.5) near = min(near,1.-at.x);
+  if ((shore&8)!=0) near = min(near,at.x);
+  if (near<.10) color.rgb = mix(color.rgb,vec3(.86,.95,1.)*tint+ember*.25,foam);
+}
+#else
 in vec2 uv;
 in vec3 way;
 flat in float kind;
@@ -141,32 +209,6 @@ void main() {
     color = vec4(air(vec3(.80,.93,1.)*tint+ember*.4,way,way.y+eye.y),.75);
     return;
   }
-#ifdef LEAN
-  // A television's water is the sky's color by angle with the sun laid
-  // across it and a pale line at the shore. Two ripples turn the reflection
-  // a little, so the light moves. Its lava glows without a crust.
-  {
-  bool lava = kind < 0., stream = kind > 3.5;
-  bool lit = kind > 2.5 && !stream, rain = kind > 1.2 && kind < 1.8;
-  vec2 slope = lava || rain ? vec2(0.) : vec2(sin(uv.x*5.+time*1.3),sin(uv.y*6.+time*1.1))*.055;
-  vec3 look = normalize(way), r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
-  float mirror = lava ? 0. : .10+.72*pow(1.-abs(look.y),3.);
-  vec3 c = lava ? mix(vec3(.93,.17,.02),vec3(1.,.66,.14),clamp((-kind-1.)/.75,0.,1.)) : mix(vec3(.04,.45,.85)*tint, mist(r), mirror);
-  if (!lava && !rain) c += gold()*1.1*smoothstep(.975,.999,dot(r,sun));
-  vec2 at = fract(uv)+.03125;
-  float near = (shore&1)!=0 ? (at.y>.5 ? 1.-at.y : 1.) : 1.;
-  if ((shore&2)!=0) near = min(near,at.y);
-  if ((shore&4)!=0) near = min(near,at.x>.5 ? 1.-at.x : 1.);
-  if ((shore&8)!=0) near = min(near,at.x);
-  if (near<.10 && !lit) c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62);
-  if (lit) c = mix(c, vec3(.35,.66,.90), glow);
-  c = mix(c, vec3(.80,.93,1.)*tint, clamp(swell*1.5,0.,.55));
-  float clear = lava ? 1. : rain ? (kind < 1.5 ? .45*smoothstep(-.1,.1,deep) : .61*smoothstep(.02,.13,deep)) : lit ? mix(.68,.86,glow) : .68+.24*mirror;
-  if (clear < .01) discard;
-  color = vec4(air(c*(lava ? 1. : shade),way,way.y+eye.y), clear);
-  return;
-  }
-#endif
   bool lava = kind < 0.;
   // 4 to 7 is a stream running along +X, -X, +Z or -Z.
   bool stream = kind > 3.5;
@@ -257,7 +299,8 @@ void main() {
     if (clear < .01) discard;
   }
   color = vec4(air(c*(lava ? mix(shade,1.,shine) : shade),way,way.y+eye.y), lava ? 1.-.5*gleam*shine : lit ? mix(.68,.86,glow) : clear);
-}`
+}
+#endif`
 
 export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), styled(fragment))
