@@ -8,7 +8,7 @@ import { resumeCharacter } from './character-save.js'
 import { checkpoint } from './checkpoint.js'
 import { saveStore } from './save-store.js'
 import { buildPrefix, buildSave } from './build-save.js'
-import { makeDay } from './day.js'
+import { makeDay, airAt } from './day.js'
 import { makeFeedback } from './feedback.js'
 import { playLog } from './play-log.js'
 import { maxHearts } from './mobs.js'
@@ -203,6 +203,16 @@ export default async function makeScene (gl, observer) {
     const [x,y,z]=gen.home.wake
     return [x+.5+[0,1,-1][seat%3],y,z+.5-Math.floor(seat/3)]
   })
+  // Whether the ground closes over the eye. It changes over a second, so
+  // stepping in and out of an open shaft doesn't blink.
+  let roof = 1, roofAt = 0
+  function overhead ([x,y,z]) {
+    const now = performance.now(), goal = y<2 && !weather.exposed(x,y,z) ? 1 : 0
+    const step = Math.min(1,(now-roofAt)/1000)
+    roofAt = now
+    return roof += Math.max(-step,Math.min(step,goal-roof))
+  }
+
   return {
     wake, blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
@@ -308,10 +318,15 @@ export default async function makeScene (gl, observer) {
       day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
-      let seen = day
+      let seen = airAt(day,positions.eyePos[1],overhead(positions.eyePos))
+      // No sky shows through the far side of a deep cavern, only its dusk.
+      const hidden = sunk || seen.deep===1
       if (sunk) {
-        const fog = [.03,.24,.42].map((n,i) => n*day.tint[i])
-        seen = { ...day,fog,ember:[0,0,0],damp:0,thick:.018 }
+        const fog = [.03,.24,.42].map((n,i) => n*day.tint[i]*(1-.7*(seen.deep || 0)))
+        seen = { ...seen,fog,ember:[0,0,0],damp:0,thick:.018 }
+      }
+      if (hidden) {
+        const { fog } = seen
         // Each eye clears only its own half.
         gl.enable(gl.SCISSOR_TEST)
         gl.scissor(...gl.getParameter(gl.VIEWPORT))
@@ -321,13 +336,13 @@ export default async function makeScene (gl, observer) {
         gl.disable(gl.SCISSOR_TEST)
       }
       world.draw(viewProjection, positions, seen)
-      if (!sunk) sky.draw(viewProjection, seen, still.matches)
+      if (!hidden) sky.draw(viewProjection, seen, still.matches)
       mobs.draw(viewProjection, positions, seen)
       view.draw(viewProjection, positions, seen)
       liquids.draw(viewProjection, positions, seen)
       twister.draw(viewProjection, positions, seen, still.matches)
       booms.draw(viewProjection, positions, seen, still.matches)
-      if (glowing) glow.draw(day.shafts && viewProjection,day)
+      if (glowing) glow.draw(!hidden && day.shafts && viewProjection,day)
       if (positions.dialogue) return
       if (feedback) feedback.draw(positions.projection)
       if (combat && !positions.hideHud) combat.draw(positions)

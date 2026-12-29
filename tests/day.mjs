@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { maskSize, bit, word } from '../libs/height.js'
-import { makeDay, dayLength } from '../libs/day.js'
+import { makeDay, airAt, dayLength } from '../libs/day.js'
 import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
 import terrain, { index } from '../libs/chunk-data.js'
@@ -186,3 +186,14 @@ guest.update(1,7*24+24)
 near(guest.hour,0,'Host hour')
 near(guest.moon,.75,'Host moon')
 console.log('Moving shadows, roof edits, fire sources, sunlight damage and the moon passed')
+
+// Deep underground the haze is dark at noon, and nothing of the weather gets there.
+const noon = makeDay(12)
+noon.update(0)
+noon.thick = .02
+assert.equal(airAt(noon,10),noon)
+assert.equal(airAt(noon,-70,0),noon,'the sky shows from the bottom of an open pit')
+const half = airAt(noon,-6), cavern = airAt(noon,-70)
+assert.ok(half.fog[2]<noon.fog[2] && half.fog[2]>cavern.fog[2])
+assert.ok(Math.max(...cavern.fog)<.2 && cavern.thick===0 && cavern.damp===0 && cavern.deep===1)
+assert.equal(cavern.tint,noon.tint)
