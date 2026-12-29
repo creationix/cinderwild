@@ -179,7 +179,7 @@ function stage (height,top=blocks.stone) {
     let seen = 0, high = 0, wet = 0, start, told = new Set()
     for (let h=0;h<22;h+=.05) { v.update(s.now,h,feet); if (/🌋/.test(s.game.gear.message)) { start ??= h; told.add(s.game.gear.message) } }
     assert.ok(told.size===2 && heard.includes('rumble'),[...told].join())
-    if (guest) { assert.equal(s.game.volley.shots.length+s.units,0); continue }
+    if (guest) { assert.ok(s.game.volley.shots.every(q=>!q.mine && q.spell.quiet) && !s.units,'a guest only looks'); continue }
     s.game.volley.shots.length = 0
     v.struck(2,3,s.now)
     s.game.ground = cone
@@ -197,9 +197,9 @@ function stage (height,top=blocks.stone) {
     assert.ok(seen>1 && high>40 && wet>60,JSON.stringify({ seen,high,wet }))
     far.sort((a,b)=>a-b)
     if (process.env.SHOW) console.log({ out:out.size,most:seen,median:far[far.length>>1],far:far[Math.floor(far.length*.95)],high,big,column })
-    // About ten a second, far out over the land, after one enormous blast.
-    assert.ok(out.size>200 && seen<=128,'thrown '+[out.size,seen])
-    assert.ok(far[far.length>>1]>70 && far[Math.floor(far.length*.95)]>120,'they fly far')
+    // About forty a second, far out over the land, after one enormous blast.
+    assert.ok(out.size>1000 && seen<=625,'thrown '+[out.size,seen])
+    assert.ok(far[far.length>>1]>210 && far[Math.floor(far.length*.95)]>310,'they fly far')
     assert.ok(big>20 && column>10,'a great blast and a column of smoke')
     assert.ok(s.game.booms.list.length<=8)
     s.run(150,()=>v.update(s.now,start-1,feet),feet)

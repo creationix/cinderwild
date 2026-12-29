@@ -5,7 +5,7 @@ import { crater, craterFloor } from './lands.js'
 // throws the bombs and pours the lava. TNT in the crater wakes it at once.
 // It opens with one enormous blast, whose ring runs out over the land.
 const cycle = 22, warning = .5, lasts = .9
-const early = 26000, opening = 2500, seen = 320, near = 200
+const early = 26000, opening = 2500, seen = 440, near = 370
 
 export function makeVolcano (game,world,find,sound=()=>{}) {
   let next = 0, nextBoom = 0, nextFlow = 0, said = '', forced = 0, vent, ready = 0, wave, plume, first = 0
@@ -58,12 +58,12 @@ export function makeVolcano (game,world,find,sound=()=>{}) {
       nextBoom = now+900+Math.random()*700
       game.booms.add([at.x,y+2,at.z],7,now,'fire')
     }
+    // About forty a second, and far more in the first moments.
+    next = Math.max(next,now-150)
+    for (;now>=next;next += now<first ? 10 : 12+Math.random()*24) game.volley.toss([at.x+.5,y+2,at.z+.5],Math.random()<.06 && !game.guest ? 'bomb' : 'clot')
     if (game.guest) return
     // Lava flies even when the crater is too far off to be live ground.
     if (!vent && world.loaded(at.x,at.z)) { open(at); game.liquids.lava.stoke() }
-    // About ten a second, and far more in the first moments.
-    next = Math.max(next,now-150)
-    for (;now>=next;next += now<first ? 40 : 60+Math.random()*70) game.volley.toss([at.x+.5,y+2,at.z+.5],Math.random()<.14 ? 'bomb' : 'clot')
     if (vent && now>=nextFlow) {
       nextFlow = now+300
       const [x,y,z] = vent

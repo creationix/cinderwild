@@ -9,7 +9,7 @@ import { growBranch, growTree } from './trees.js'
 // Shots in flight. The device that fired one decides where it lands and asks
 // the host to change the world there, so a slow connection never moves a hit.
 // Everyone else flies a copy that only looks and sounds the part.
-export const shotLimit = 144
+export const shotLimit = 640
 const tick = 1/60
 const fade = 420
 const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
@@ -38,6 +38,10 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   const known = (x,z) => world.loaded(x,z) || kindAt(x,floorY,z)!==undefined
   const solid = (x,y,z) => known(x,z) ? occupied(x,y,z) : y<=game.ground?.(x,z)
   solid.step = world.solid.step
+  // Working out the height of new land is slow, and a volcano throws hundreds.
+  // Out there they only drop from sight.
+  const plain = (x,y,z) => known(x,z) ? occupied(x,y,z) : y<6
+  plain.step = world.solid.step
   // Ice shots stop on the surface of water and lava instead of the bottom.
   const surface = (x,y,z) => !!liquids.get(x,y,z) || solid(x,y,z)
   surface.step = world.solid.step
@@ -53,7 +57,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     // Beyond the lakes only the bow does its job. The rest cast harmless magic.
     shot.dream = spell.does!=='pierce' && inRealm(origin[0])
     shots.push(shot)
-    if (mine) game.coop?.shot?.(id,shot.p,[...direction])
+    if (mine && !spell.quiet) game.coop?.shot?.(id,shot.p,[...direction])
     if (!spell.quiet) sound(shot.dream ? 'cast' : spell.sound)
     return shot
   }
@@ -123,8 +127,8 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
       const speed = Math.hypot(...v), length = speed*tick
       const way = v.map(n=>n/speed)
       if (!game.ground && !known(Math.floor(p[0]),Math.floor(p[2]))) { shot.done = now; return }
-      const hit = aim(p,way,spell.wet || shot.dream ? surface : solid,length)
-      const body = mobs.target(p,way,hit,length,.2,m=>m.hostile)
+      const hit = aim(p,way,spell.does==='bomb' ? plain : spell.wet || shot.dream ? surface : solid,length)
+      const body = !spell.quiet && mobs.target(p,way,hit,length,.2,m=>m.hostile)
       const boss = shot.mine && guardian(shot,now)
       shot.trail.unshift([...p])
       if (shot.trail.length>9) shot.trail.pop()
@@ -200,7 +204,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
   function toss (p,id = 'spatter') {
     if (shots.length>shotLimit-16) return
     const a = Math.random()*Math.PI*2, up = 1.02+Math.random()*(id==='clot' ? .5 : .35)
-    launch(id,p,[Math.sin(a)*Math.cos(up),Math.sin(up),Math.cos(a)*Math.cos(up)],true)
+    launch(id,p,[Math.sin(a)*Math.cos(up),Math.sin(up),Math.cos(a)*Math.cos(up)],!game.guest)
   }
   function cast (order) {
     if (game.guest) game.coop.cast?.(order)
@@ -273,7 +277,7 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
     const spell = launcher(id), now = game.now
     if (!spell) return
     // Nobody is to blame for what a volcano throws.
-    game.town?.homes.deed(p,owner,spell.does==='bomb')
+    if (spell.does!=='bomb' || world.loaded(p[0],p[2])) game.town?.homes.deed(p,owner,spell.does==='bomb')
     if (spell.does!=='pierce' && inRealm(p[0])) return void mobs.charm(near,2.5+(spell.r || 1)*.4,now)
     const m = home!==undefined && mobs.animals.find(a=>a.home===home && a.hostile && !a.dead)
     if (m) {
@@ -319,9 +323,10 @@ export function makeVolley (game,world,{ liquids,fire,mobs,gear,occupied,explode
         break
       case 'bomb': {
         // It digs itself in and leaves lava there. Into lava it only falls.
+        if (!world.loaded(near[0],near[2])) break
         const wet = liquids.get(...near), lava = wet?.type==='lava' || liquids.get(...p)?.type==='lava'
         if (spell.r && !lava) explode(center,now,spell.r,true,undefined,'fire')
-        if (!world.loaded(near[0],near[2]) || wet?.type==='water') { if (wet) liquids.lava.hiss(...near); break }
+        if (wet?.type==='water') { liquids.lava.hiss(...near); break }
         liquids.lava.add(...(spell.r && !lava ? center : near),spell.r ? 6 : 3)
         break
       }

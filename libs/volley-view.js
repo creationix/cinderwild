@@ -2,8 +2,9 @@ import { launchers } from './launchers.js'
 import { koi } from './wonders.js'
 
 const rainbow = [0xf0483e,0xff9a2e,0xffe14a,0x62cf52,0x3f9cf0,0x8f5be8]
-// Shots share the animals' batch. Up to 24 boxes each, self-lit unless solid.
-export const boxesPerShot = 24
+// Shots share the animals' batch, self-lit unless solid. This is the
+// most that one takes.
+export const boxesPerShot = 14
 export function volleyView (box,volley,now) {
   for (const { spell,p,v,trail,gone,done,seed,dream } of volley.shots) {
     const { color,core,form,size=.3 } = spell
@@ -27,7 +28,7 @@ export function volleyView (box,volley,now) {
     if (done) {
       // A ring of sparks where it landed.
       const t = Math.min(1,(now-done)/volley.fade), reach = .35+(spell.r || 1)*t
-      for (let i=0;i<14;i++) {
+      for (let i=spell.quiet ? 8 : 0;i<14;i++) {
         const a = i*2.4+seed, up = Math.sin(i*1.7), w = .2*(1-t)
         box(p[0]+Math.cos(a)*reach*Math.cos(up),p[1]+Math.sin(up)*reach*.8+.2,p[2]+Math.sin(a)*reach*Math.cos(up),
           w,-w,w,form==='rainbow' ? rainbow[i%6] : i%2 ? color : core,a+spin,spin)
@@ -36,7 +37,7 @@ export function volleyView (box,volley,now) {
     }
     // Leave the view clear for the first step out of the hand.
     if (gone<.9) continue
-    for (let i=1;i<trail.length;i++) {
+    for (let i=1;i<trail.length;i+=spell.quiet ? 2 : 1) {
       if (gone<1.2+i*speed/60) break
       const q = trail[i], w = (form==='arrow' ? .07 : size*.62)*(1-i/trail.length)
       box(q[0],q[1],q[2],w,-w,w,form==='rainbow' ? rainbow[i%6] : i<4 ? core : color,spin+i,spin)

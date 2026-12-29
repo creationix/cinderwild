@@ -234,7 +234,7 @@ for (const spell of launchers) s.game.volley.strike({id:spell.id,p:[4,ceiling-1,
 assert.ok(s.world.edits.every(e=>e[1]<=ceiling))
 
 let boxes = 0
-for (const spell of [...launchers,launcher('star')]) {
+for (const spell of [...launchers,...['star','bomb','clot'].map(launcher)]) {
   const stage = arena()
   stage.game.volley.launch(spell.id,eye,[1,0,0])
   for (const t of [100,300,5000,5100]) {
@@ -242,6 +242,7 @@ for (const spell of [...launchers,launcher('star')]) {
     let n = 0
     volleyView((...b)=>{ n++; assert.ok(b.every(Number.isFinite),spell.id) },stage.game.volley,t)
     boxes = Math.max(boxes,n)
+    if (spell.quiet) assert.ok(n<=6,'cheap by the hundred')
   }
 }
 assert.ok(boxes>5 && boxes<=boxesPerShot,boxes)
