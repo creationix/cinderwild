@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import terrain from '../libs/chunk-data.js'
 import { lands } from '../libs/lands.js'
 import { blocks } from '../libs/blocks.js'
-import { index, slotY, floorY } from '../libs/height.js'
+import { index, slotY, floorY, word, bit } from '../libs/height.js'
 import { makeLiquids, liquidLimit } from '../libs/liquids.js'
+import { createWorld } from '../libs/world.js'
 import { street } from '../libs/underworld.js'
 
 // Seas, high country, rivers of lava and the cities below, in worlds 256 tall.
@@ -99,5 +100,17 @@ for (const seed of ['craft','valley']) {
   for (let y=bed;y>bed-4;y--) assert.equal(flow.get(X,y,Z)?.type,'water','flooded at '+y)
   assert.ok(flow.cells.size<liquidLimit*.9)
   assert.ok(![...flow.cells.values()].some(c => c.still),'the sea is not kept block by block')
+
+  // The sea sinks into a crater in its bed, and is still there after a reload.
+  const saved = new Map(), eye = [X,20,Z], middle = [X,bed-1,Z,4]
+  const wet = (c,y) => !c.kinds[index(X,y,Z)] && !!(c.still[word(index(X,y,Z))] & bit(index(X,y,Z)))
+  const live = createWorld(seed,() => new Uint32Array(),saved,tall), before = live(eye,[],0)
+  assert.ok(wet(before,bed+1) && !wet(before,bed))
+  let after
+  for (let i=0;i<20 && !after;i++) { const c = live(eye,i ? [] : [middle],0); if (c?.x===X>>4 && c.z===Z>>4) after = c }
+  for (const c of [after,createWorld(seed,() => new Uint32Array(),saved,tall)(eye,[],0)]) {
+    for (let y=bed;y>bed-4;y--) assert.ok(wet(c,y),'the crater holds sea at '+y)
+    assert.ok(!wet(c,bed-9))
+  }
 }
 console.log('Seas, high country, lava rivers and underground cities hold together')

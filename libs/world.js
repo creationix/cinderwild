@@ -59,6 +59,27 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
   const dirty = new Set()
   let cx, cz, queue, radius, hurry = false, lead
 
+  // Under each stretch of sea: its bed, and how far down the ground goes from there.
+  function beds ({ still,data }) {
+    if (!still.length) return
+    const low = new Int16Array(256).fill(ceiling), list = []
+    for (const slot of still) low[slot&255] = Math.min(low[slot&255],slotY(slot))
+    low.forEach((y,i) => {
+      let to = y
+      while (to>floorY+1 && data[index(i&15,to-1,i>>4)]) to--
+      if (to<y) list.push([i&15,y,i>>4,to])
+    })
+    return list
+  }
+  // The sea, one bit a voxel. It sinks into whatever has been dug out beneath it.
+  function seaMask ({ still,data,beds }) {
+    if (!still.length) return
+    const mask = new Uint32Array(maskSize), wet = slot => { mask[word(slot)] |= bit(slot) }
+    still.forEach(wet)
+    for (const [x,top,z,to] of beds) for (let y=top-1;y>=to && !data[index(x,y,z)];y--) wet(index(x,y,z))
+    return mask
+  }
+
   function column (x, z) {
     const id = key(x, z)
     let entry = columns.get(id)
@@ -67,6 +88,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       const flowers = [], river = []
       const lava = [], still = []
       entry = { id, x, z, data: generate(x, z, pond, flowers, lava, river, still), still, flowers, pond, river, lava, drawn: false }
+      entry.beds = beds(entry)
       if (history.has(id)) for (const op of history.get(id)) {
         if (Array.isArray(op)) restoreImpact(entry.data,x,z,op)
         else for (const [slot,value] of op) entry.data[slot]=value
@@ -366,9 +388,7 @@ export function createWorld (seed, mesh, changes = new Map(), open = false) {
       const roll = random(c.x*16+(slot&15),c.z*16+((slot>>4)&15),760)
       if (roll<kind[1]) growth.push(slot,kind[0]===5 && roll<.09 ? 6 : kind[0])
     }
-    // The sea, one bit a voxel.
-    const still = !c.drawn && c.still.length ? new Uint32Array(maskSize) : undefined
-    if (still) for (const slot of c.still) still[word(slot)] |= bit(slot)
+    const still = seaMask(c)
     c.drawn = true
     // One bit per voxel, shared lifetime with the matching rendered column.
     const occupancy = new Uint32Array(maskSize)
