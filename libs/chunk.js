@@ -7,7 +7,7 @@ import { viewDistance } from './view-distance.js'
 import { graphics, shapes } from './graphics.js'
 import { makeFar } from './far.js'
 import { waterLayer } from './tiles.js'
-import { soft, styled, paint, daylight } from './style.js'
+import { styled, paint, daylight } from './style.js'
 import { stride, pushScale } from './round.js'
 import { panes } from './mesh.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
@@ -19,7 +19,7 @@ const vert = `#version 300 es
 
   uniform mat4 viewProjection;
   uniform vec3 offset;
-  uniform float cameraY;
+  uniform float eyeY;
   uniform highp vec3 whole;
   out highp vec3 world;
 
@@ -50,7 +50,7 @@ const vert = `#version 300 es
     uv = vec3((meta >> 11) & 31, (meta >> 6) & 31, (meta & 63) | ((meta >> 15) & 64));
     if ((meta & 4194304) != 0) uv.xy *= 0.5;
     normal = (ni&4)==4 ? vec3(0,0,ns) : (ni&2)==2 ? vec3(0,ns,0) : vec3(ns,0,0);
-    elevation = at.y + offset.y + cameraY;
+    elevation = at.y + offset.y + eyeY;
     position = at + offset;
     world = position + whole;
     ao = 0.35 + 0.65 * float((meta >> 19) & 3) / 3.0;
@@ -67,7 +67,7 @@ const roundVert = `#version 300 es
   precision highp float;
   uniform mat4 viewProjection;
   uniform vec3 offset;
-  uniform float cameraY;
+  uniform float eyeY;
   uniform highp vec3 whole;
   uniform float reach;
   in vec3 spot;
@@ -102,7 +102,7 @@ const roundVert = `#version 300 es
     if ((marks&16)!=0) { tuft.z = 2.+face.w/127.; hard = 0.; }
     uv = vec3(skinAt,skin.x);
     world = position+whole;
-    elevation = position.y+cameraY;
+    elevation = position.y+eyeY;
     ao = .35+.65*skin.y/255.;
     gl_Position = viewProjection*vec4(position,1.);
   }
@@ -142,6 +142,7 @@ const frag = `#version 300 es
   uniform highp float wideTexel;
 #endif
 #endif
+  ${paint}
   ${daylight}
 
   in highp vec3 uv;
@@ -161,7 +162,6 @@ const frag = `#version 300 es
   in vec4 rim;
   flat in int glassEdges;
 #endif
-  ${paint}
 
   out vec4 outColor;
 
@@ -204,12 +204,12 @@ const frag = `#version 300 es
       lie = normal;
     }
 #endif
-#if defined(SOFT) && !defined(ROUND)
+#ifndef ROUND
     vec3 normal = normal;
     if (facets) normal = lying(normal);
     vec3 lie = normal;
 #endif
-#if defined(SOFT) && !defined(LEAN)
+#ifndef LEAN
 #ifdef ROUND
     // Where two kinds of ground meet, the line between them wanders.
     float over = meet.y<=0. ? 0. : meet.y>=1. ? 1. : smoothstep(.45,.55,meet.y+.55*(dab(world*1.1+3.)-.5)+.25*(dab(world*4.3)-.5));
@@ -287,7 +287,9 @@ export default async function makeWorld (gl, seed, open = false) {
   const source = styled(shadows ? having(shadows.wide ? having(frag,'WIDE') : frag,'SHADOWS') : frag), define = word => having(source,word)
   const { program, attributes, uniforms } = createProgram(gl, vert, source)
   const glass = createProgram(gl, vert, define('PANES'))
-  const worn = soft && createProgram(gl,roundVert,define('ROUND'))
+  // Made only once someone asks for rounded shapes.
+  let worn
+  const rounds = () => worn ??= createProgram(gl,roundVert,define('ROUND'))
   const blocks = createArrayTexture(gl, 16, 16, 32, await img)
   const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' })
   const range = viewDistance(document.body.classList.contains('tv') ? '5' : new URLSearchParams(location.search).get('view'),
@@ -347,8 +349,6 @@ export default async function makeWorld (gl, seed, open = false) {
     looked = now
   }
   const offset = new Float32Array(3)
-  const light1Pos = new Float32Array(3)
-  const light2Pos = new Float32Array(3)
   let cx, cz, busy = false, more = true
   const uploads = []
   let prediction, expires=0
@@ -384,8 +384,10 @@ export default async function makeWorld (gl, seed, open = false) {
   // Each buffer comes with its vertex array, so a draw is a bind and a draw.
   // Every program that reads a flat mesh declares `data` first, so they agree on where it lies.
   const flatLayout = [[attributes.data,4,gl.FLOAT,0,0]]
-  const { spot,skin,push,face,blend } = worn?.attributes || {}
-  const roundLayout = [[spot,3,gl.SHORT,stride,0],[skin,2,gl.UNSIGNED_BYTE,stride,6],[push,4,gl.BYTE,stride,8],[face,4,gl.BYTE,stride,12],[blend,2,gl.UNSIGNED_BYTE,stride,16]].filter(([at]) => at!==undefined)
+  function roundLayout () {
+    const { spot,skin,push,face,blend } = rounds().attributes
+    return [[spot,3,gl.SHORT,stride,0],[skin,2,gl.UNSIGNED_BYTE,stride,6],[push,4,gl.BYTE,stride,8],[face,4,gl.BYTE,stride,12],[blend,2,gl.UNSIGNED_BYTE,stride,16]].filter(([at]) => at!==undefined)
+  }
   function store (data,count,layout = flatLayout) {
     const buffer = gl.createBuffer(), vao = gl.createVertexArray()
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
@@ -407,7 +409,7 @@ export default async function makeWorld (gl, seed, open = false) {
   function smooth (column,made) {
     discard(column.round)
     discard(column.flat)
-    column.round = made?.round ? store(made.round,made.round.length/stride,roundLayout) : null
+    column.round = made?.round ? store(made.round,made.round.length/stride,roundLayout()) : null
     column.flat = made?.flat ? store(made.flat,made.flat.length/4) : null
   }
   function release (column) {
@@ -511,7 +513,7 @@ export default async function makeWorld (gl, seed, open = false) {
       prediction=null
       expires=0
     }
-    const near = soft && !shapes.cubes ? graphics().round : 0
+    const near = !shapes.cubes ? graphics().round : 0
     if (!more && !edits.length && prediction===undefined && near===rounding) return
     rounding = near
     busy = true
@@ -526,44 +528,43 @@ export default async function makeWorld (gl, seed, open = false) {
 
   function draw (viewProjection, positions, sky) {
     const { eyePos } = positions
-    const { tint, lamp } = sky
-    for (let i = 0; i < 3; i++) {
-      light1Pos[i] = positions.light1Pos[i] - eyePos[i]
-      light2Pos[i] = positions.light2Pos[i] - eyePos[i]
-    }
     const ready = ({ program,uniforms }) => {
-    gl.useProgram(program)
-    gl.uniform1f(uniforms.lamp,lamp ? 1 : 0)
-    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
-    setAir(gl,uniforms,sky,api.horizon)
-    gl.uniform1f(uniforms.cameraY, eyePos[1])
-    gl.uniform1i(uniforms.blocks, 0)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, blocks)
-    gl.uniformMatrix4fv(uniforms.viewProjection, false, viewProjection)
-    gl.uniform3fv(uniforms.light1Pos, light1Pos)
-    gl.uniform3fv(uniforms.light2Pos, light2Pos)
-    gl.uniform3fv(uniforms.tint, tint)
-    gl.uniform3f(uniforms.whole,...eyePos.map(v => ((v%512)+512)%512))
-    shadows?.bind(uniforms,eyePos,graphics().shadows)
+      gl.useProgram(program)
+      setAir(gl,uniforms,sky,api.horizon,positions)
+      gl.uniform1i(uniforms.blocks, 0)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, blocks)
+      gl.uniformMatrix4fv(uniforms.viewProjection, false, viewProjection)
+      gl.uniform3f(uniforms.whole,...eyePos.map(v => ((v%512)+512)%512))
+      shadows?.bind(uniforms,eyePos,graphics().shadows)
     }
     // The nearest ground first, so what it hides is never painted.
-    if (worn && !shapes.cubes) {
-      ready(worn)
+    if (!shapes.cubes) {
+      ready(rounds())
       gl.uniform1f(worn.uniforms.reach,graphics().round*16-14)
       rounded(viewProjection,eyePos,worn.uniforms.offset)
     }
     ready({ program,uniforms })
-    terrain(viewProjection,eyePos,uniforms.offset,Infinity,'solid')
-    if (soft) gl.uniform1i(uniforms.facets,1)
-    far?.draw(viewProjection,eyePos,uniforms.offset,columns)
-    if (soft) gl.uniform1i(uniforms.facets,0)
-    ready(glass)
-    terrain(viewProjection,eyePos,glass.uniforms.offset,Infinity,'glass')
+    glassy.length = 0
+    terrain(viewProjection,eyePos,uniforms.offset,Infinity,true,undefined,glassy)
+    if (far) {
+      gl.uniform1i(uniforms.facets,1)
+      far.draw(viewProjection,eyePos,uniforms.offset,columns)
+      gl.uniform1i(uniforms.facets,0)
+    }
+    if (glassy.length) {
+      ready(glass)
+      for (const { at,vao,from,count } of glassy) {
+        gl.uniform3fv(glass.uniforms.offset,at)
+        gl.bindVertexArray(vao)
+        gl.drawArrays(gl.TRIANGLES,from,count)
+      }
+      gl.bindVertexArray(null)
+    }
     fields.draw(viewProjection, eyePos, sky, api.horizon, cx, cz)
   }
 
-  const ordered = []
+  const ordered = [], glassy = []
   function rounded (viewProjection,eyePos,offsetLocation,reach=Infinity) {
     ordered.length = 0
     for (const c of columns.values()) if (c.round?.count) {
@@ -585,9 +586,10 @@ export default async function makeWorld (gl, seed, open = false) {
     }
     gl.bindVertexArray(null)
   }
-  // `only` picks solid ground or glass, and leaves out what the rounded pass
-  // draws. Shadows need it all, or one `share` of it in each of several frames.
-  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,only,share) {
+  // `worn` leaves out what the rounded pass draws. Glass in view goes into
+  // `panes`, if there is one, for its own shader to draw after the rest. Shadows
+  // need it all, or one `share` of it in each of several frames.
+  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,worn,share,panes) {
     ordered.length = 0
     for (const c of columns.values()) {
       if (share>=0 && (c.x+c.z*3&shares-1)!==share) continue
@@ -600,9 +602,10 @@ export default async function makeWorld (gl, seed, open = false) {
       offset[0] = x * 16 - eyePos[0]
       offset[2] = z * 16 - eyePos[2]
       if (Math.abs(offset[0]+8)>reach+8 || Math.abs(offset[2]+8)>reach+8) continue
-      if (only && round && !shapes.cubes) {
+      if (worn && round && !shapes.cubes) {
         offset[1] = floorY-eyePos[1]
-        if (!flat || only==='solid') continue
+        if (!flat) continue
+        if (panes) { panes.push({ at:offset.slice(),vao:flat.vao,from:0,count:flat.count }); continue }
         gl.uniform3fv(offsetLocation,offset)
         gl.bindVertexArray(flat.vao)
         gl.drawArrays(gl.TRIANGLES,0,flat.count)
@@ -612,11 +615,13 @@ export default async function makeWorld (gl, seed, open = false) {
       for (let k = 0; k <= 2*parts.length+2*Math.abs(level); k++) {
         const i = level+(k&1 ? -(k+1)/2 : k/2), part = parts[i]
         offset[1] = floorY + i * 16 - eyePos[1]
-        if (!part || only==='glass' && part.solid===part.count || !visible(viewProjection, offset[0], offset[1], offset[2])) continue
+        if (!part || !visible(viewProjection, offset[0], offset[1], offset[2])) continue
+        const { vao,solid } = part, count = panes ? solid : part.count
+        if (count<part.count) panes.push({ at:offset.slice(),vao,from:solid,count:part.count-solid })
+        if (!count) continue
         gl.uniform3fv(offsetLocation, offset)
-        gl.bindVertexArray(part.vao)
-        const from = only==='glass' ? part.solid : 0, count = (only==='solid' ? part.solid : part.count)-from
-        if (count) gl.drawArrays(gl.TRIANGLES, from, count)
+        gl.bindVertexArray(vao)
+        gl.drawArrays(gl.TRIANGLES, 0, count)
       }
     }
     // Later draws that need no buffers start from no vertex state.
@@ -628,7 +633,7 @@ export default async function makeWorld (gl, seed, open = false) {
     if (!graphics().shadows && !xr) return
     const [x,,z] = body.feet, column = at(Math.floor(x),Math.floor(z))
     const land = column ? surface(column.occupancy,(Math.floor(x)&15)+(Math.floor(z)&15)*16) : 13
-    shadows.update(now,day,body,[x,Math.max(land,0),z],framebuffer,{ terrain,rounded:worn && !shapes.cubes && rounded,
+    shadows.update(now,day,body,[x,Math.max(land,0),z],framebuffer,{ terrain,rounded:!shapes.cubes && rounded,
       distant:(vp,eye,at,share) => far?.draw(vp,eye,at,columns,tile => (tile.x+tile.z*3&shares-1)===share) },mobs)
   }
 

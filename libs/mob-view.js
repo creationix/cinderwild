@@ -21,9 +21,7 @@ import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl
 import { mobLimit, hostileLimit, enemyHealth, furious } from './mobs.js'
 
 import { graphics } from './graphics.js'
-import { fireFloats } from './firelight.js'
-import { soft, styled } from './style.js'
-const noFires = new Float32Array(fireFloats)
+import { styled } from './style.js'
 const chips = { wood:0xc78c51, soil:0x916240, metal:0xcedce2, dust:0xffffff, glass:0xbceffe, cloth:0xecc376 }
 
 // One instanced batch for every animal, including feet, faces and hearts.
@@ -43,14 +41,9 @@ ${cubeCorner}
 // Turn by a unit quaternion.
 vec3 turned (vec3 v) { return v+2.*cross(turn.xyz,cross(turn.xyz,v)+turn.w*v); }
 void main() {
-#ifdef SOFT
   int face = gl_VertexID / (plain ? 6 : 54);
-#else
-  int face = gl_VertexID / 6;
-#endif
   float side = (face & 1) == 0 ? 1. : -1.;
   vec2 uv;
-#ifdef SOFT
   // Three by three patches a side. The outer ones bend round the corners.
   int patchAt = (gl_VertexID%54)/6;
   vec3 v = cubeCorner(face,gl_VertexID%6,uv), middle = v;
@@ -66,21 +59,11 @@ void main() {
   v = sign(t)*(big-r)+soft*r;
   if (plain) v = middle*2.*big;
   v = turned(v);
-#else
-  vec3 v = cubeCorner(face, gl_VertexID % 6, uv);
-  v = turned(v*abs(size));
-#endif
   // The box's own normal, turned like its corners, catches a low sun.
   vec3 normal = face >= 4 ? vec3(0.,side,0.) : face >= 2 ? vec3(side,0.,0.) : vec3(0.,0.,side);
-#ifdef SOFT
   if (!plain) normal = soft;
-#endif
   normal = turned(normal);
-#ifdef SOFT
   float light = .80+.10*normal.z*normal.z+.20*normal.y-.12*max(0.,-normal.y);
-#else
-  float light = mix(face >= 4 ? .8 : face >= 2 ? .74 : .91, normal.y > 0. ? 1. : .53, abs(normal.y));
-#endif
   vec3 warm = ember.r*vec3(.86,.60,.34)*max(0.,dot(normal,sun)+.18);
   bool own = size.y < 0.;
   vec3 lit = own ? paint*(.82+.18*light) : paint * (light * mix(tint,vec3(1.),.45) + warm + .7*warmth(center+v,normal));
@@ -753,13 +736,10 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
     if (!n) return
     gl.useProgram(program)
     batch.upload(n)
-    gl.uniform3fv(uniforms.tint, sky.tint)
-    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
-    setAir(gl,uniforms,{ damp:0,fires:noFires,...sky },game.horizon ?? 46)
-    gl.uniform1f(uniforms.eyeY,eyePos[1])
+    setAir(gl,uniforms,sky,game.horizon,{ eyePos })
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     // Rounded edges take nine times the corners.
-    const plain = !soft || graphics().level==='classic'
+    const plain = graphics().level==='classic'
     gl.uniform1i(uniforms.plain,plain)
     batch.draw(n,plain ? 36 : 324)
   }

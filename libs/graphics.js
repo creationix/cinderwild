@@ -36,15 +36,15 @@ export function rate (gl) {
 }
 export function graphics () {
   if (current) return current
-  let saved, pixels, plain, slow
-  try { saved = localStorage.getItem(key); pixels = localStorage.getItem(pixelsKey); plain = localStorage.getItem(leanKey); slow = Date.now()-localStorage.getItem(slowKey)<week } catch {}
+  let saved, pixels, plainer, slow
+  try { saved = localStorage.getItem(key); pixels = localStorage.getItem(pixelsKey); plainer = localStorage.getItem(leanKey); slow = Date.now()-localStorage.getItem(slowKey)<week } catch {}
   const params = new URLSearchParams(location.search), requested = params.get('graphics')
   // `?lean` shows what a slow television sees, on any device.
   const shown = params.has('lean')
   const level = shown ? levels[requested] ? requested : 'classic' : chosen(requested,saved,{
     tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
   // The chips in most televisions draw simpler ground, unless the player chooses otherwise.
-  const lean = shown || (plain==='true' ? true : plain==='false' ? false : document.body.classList.contains('tv') && small.test(gpu))
+  const lean = shown || (plainer==='true' ? true : plainer==='false' ? false : document.body.classList.contains('tv') && small.test(gpu))
   // Such a television starts at 1080p. If that is still too many pixels for one,
   // it draws 720p, and no fewer, unless the player has chosen.
   const choice = pixels==='1080p' || pixels==='720p' ? pixels : 'auto'
@@ -71,8 +71,8 @@ export function toggleLean () {
 // proves too slow. On a large screen it would hardly show.
 const most = 1.5e6
 export function density (width, height, ratio = 1) {
-  const { level,plain } = graphics(), scale = Math.min(ratio,Math.sqrt(most/(width*height)))
-  return current.dense = level==='classic' || plain || scale<1.25 ? 1 : scale
+  const { level,coarse } = graphics(), scale = Math.min(ratio,Math.sqrt(most/(width*height)))
+  return current.dense = level==='classic' || coarse || scale<1.25 ? 1 : scale
 }
 
 // The menu goes round Automatic and each level. Everything that draws reads
@@ -82,7 +82,7 @@ export function nextGraphics () {
   const next = automatic ? order[0] : order[order.indexOf(level)+1]
   before = undefined
   current.sharp = current.pixels==='720p' ? 2/3 : 1
-  current.plain = false
+  current.coarse = false
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
   const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
     cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
@@ -119,7 +119,7 @@ export function stepDown (ms) {
   // Whoever chose the picture keeps it.
   if (current.pixels!=='auto') return
   if (dense>1) {
-    current.plain = true
+    current.coarse = true
     globalThis.dispatchEvent?.(new Event('resize'))
     return
   }

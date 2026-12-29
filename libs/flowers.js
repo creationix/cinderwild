@@ -46,7 +46,7 @@ void main () {
   vec3 petals[5] = vec3[5](vec3(1.,.22,.2),vec3(1.,.76,.05),vec3(.99,.97,.91),
     vec3(.64,.39,1.),vec3(1.,.39,.68));
   vec3 c;
-#if defined(SOFT) && !defined(LEAN)
+#ifndef LEAN
   // A television shows the pixel flowers beside its pixel blocks.
   vec2 q = uv-vec2(.5,.70);
   float r = length(q), turn = atan(q.y,q.x)+seed*6.;
@@ -125,9 +125,8 @@ export function makeFlowers (gl, columns) {
     if (!count) return
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
-    gl.uniform3fv(uniforms.tint,sky.tint)
     gl.uniform1f(uniforms.time,still ? 0 : performance.now()/1000%3600)
-    setAir(gl,uniforms,sky,horizon)
+    setAir(gl,uniforms,sky,horizon,{ eyePos:eye })
     gl.uniform3f(uniforms.eye,eye[0]-cx*16,eye[1],eye[2]-cz*16)
     batch.draw(count,4,gl.TRIANGLE_STRIP)
   }

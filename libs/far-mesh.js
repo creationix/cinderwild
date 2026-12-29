@@ -12,11 +12,11 @@ const grass = blocks.grass[2], dirt = blocks.dirt[0], stone = blocks.stone[0], s
 const log = blocks.oakLog[0], leaf = blocks.leaves[0], fir = blocks.fir[0]
 const skins = blockNames.map(name => blocks[name])
 // A land says what lies on top of a place and what shows where it is steep.
-const surface = c => c.layer ?? (c.top ? skins[(c.top>>5)-1][2] : c.h>=24 ? snow : c.h>=18 ? stone : grass)
+const surface = c => c.top ? skins[(c.top>>5)-1][2] : c.h>=24 ? snow : c.h>=18 ? stone : grass
 const cliff = c => c.side && skins[(c.side>>5)-1][0]
 
 // `edits` maps a column's "x,z" to its remembered { tops, kinds }.
-export function farTile (generate,tx,tz,step,edits,soft = false) {
+export function farTile (generate,tx,tz,step,edits) {
   const left = tx*tileSize, back = tz*tileSize
   const out = [], ranges = []
   const area = new Map()
@@ -115,15 +115,14 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
   for (let cz=0;cz<4;cz++) for (let cx=0;cx<4;cx++) {
     const start = out.length/4
     for (let j=cz*per;j<(cz+1)*per;j++) for (let i=cx*per;i<(cx+1)*per;) {
-      if (soft && !cell(i,j).layer) { slope(i++,j); continue }
-      const c = cell(i,j), layer = c.wet ? waterLayer : surface(c)
-      const top = c.h+(c.wet ? -.1 : 1)
+      // What was built stands in blocks. The land slopes.
+      const c = cell(i,j), { layer } = c, top = c.h+1
+      if (!layer) { slope(i++,j); continue }
       // One quad for a level run of the same ground.
       let end = i+1
       while (end<(cx+1)*per) {
         const d = cell(end,j)
-        if (soft && !d.layer) break
-        if (d.h!==c.h || !d.wet!==!c.wet || surface(d)!==surface(c)) break
+        if (d.h!==c.h || d.layer!==layer) break
         end++
       }
       const z0 = j*step, z1 = z0+step
@@ -132,7 +131,7 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
         const next = cell(k,m).h+1
         // Real ground may sit a little lower than its sample next door.
         const low = seam ? Math.min(next,top)-4 : next
-        if (low<top) quad(side,[x0,low,za],[x1,top,zb],c.wet ? cell(k,m).wet ? waterLayer : stone : top-next>3 ? cliff(c) || (layer===snow ? stone : layer===grass ? dirt : layer) : layer,2)
+        if (low<top) quad(side,[x0,low,za],[x1,top,zb],top-next<=3 ? layer : layer===snow ? stone : layer===grass ? dirt : layer,2)
       }
       const seam = (k,edge) => k%edge===0
       const edge = step===4 ? per : n
@@ -153,10 +152,9 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
         if (step>4 && ((x*7+z*13)%16)*4>=(step===8 ? 40 : 18)) continue
         const found = tree(X+x,Z+z)
         if (!found) continue
-        const a = cx*16+x+.5, b = cz*16+z+.5, up = soft ? seat(a,b,found.h) : 0
+        const a = cx*16+x+.5, b = cz*16+z+.5, up = seat(a,b,found.h)
         const t = { ...found,h:found.h+up,top:found.top+up }
         const layer = t.leaf ? skins[(t.leaf>>5)-1][0] : t.fir ? fir : leaf, stout = step>4 ? 1.35 : 1
-        const tier = (r,low,high) => block(a-r*stout,low,b-r*stout,a+r*stout,high,b+r*stout,layer)
         const skirt = (r,low,s,high) => ring(a,b,r*stout,low,s*stout,high,layer)
         // A round crown swells from its foot and closes over at the top.
         const crown = (r,low,high,wide = .4) => {
@@ -169,39 +167,27 @@ export function farTile (generate,tx,tz,step,edits,soft = false) {
           const bark = skins[(t.log>>5)-1][0], r = t.shape==='cactus' ? .6 : .5
           if (!t.leaf) { if (step<16) block(a-r,t.h,b-r,a+r,t.top,b+r,bark); continue }
           if (step===4) block(a-r,t.h,b-r,a+r,t.top-1,b+r,bark)
-          if (soft) {
-            if (t.shape==='umbrella') crown(4.2,t.top-2.2,t.top+.3,.35)
-            else if (t.shape==='palm') crown(2.8,t.top-1,t.top+1,.3)
-            else if (t.shape==='birch') crown(2,t.h+3.5,t.top+.5)
-            else crown(3.7,t.top-3.4,t.top+1)
-          } else if (t.shape==='umbrella') { tier(4,t.top-2,t.top-1); tier(2.8,t.top-1,t.top) }
-          else if (t.shape==='palm') { tier(2.6,t.top-1,t.top); tier(1.2,t.top,t.top+1) }
-          else if (t.shape==='birch') tier(1.9,t.h+4,t.top)
-          else { tier(3.6,t.top-3,t.top-1); tier(2.4,t.top-1,t.top+1) }
+          if (t.shape==='umbrella') crown(4.2,t.top-2.2,t.top+.3,.35)
+          else if (t.shape==='palm') crown(2.8,t.top-1,t.top+1,.3)
+          else if (t.shape==='birch') crown(2,t.h+3.5,t.top+.5)
+          else crown(3.7,t.top-3.4,t.top+1)
           continue
         }
         // Close enough to see daylight under the crown, a tree has a trunk.
         const trunk = step===4 || t.giant
         if (trunk) { const r = t.giant ? 1.5 : .5; block(a-r,t.h,b-r,a+r,t.h+(t.giant ? 9 : 3),b+r,log) }
         const from = t.h+(t.giant ? 9 : trunk ? 3 : 1), tall = t.top+1-from
-        if (soft) {
-          // Needles hang in skirts, each tucked under the one above.
-          const parts = t.giant ? [[6.4,0,2.6,.42],[4.7,.34,1.6,.74],[2.9,.66,0,1]] : [[3,0,1.1,.6],[2.1,.45,0,1.05]]
-          if (t.giant || t.fir) for (const [r,low,s,high] of step===16 && !t.giant ? [[2.8,0,0,1.05]] : parts) skirt(r,from+tall*low,s,from+tall*high)
-          else crown(2.5,from,t.top+1)
-        } else if (t.giant) {
-          tier(5.5,from,from+tall*.4)
-          tier(3.6,from+tall*.4,from+tall*.75)
-          tier(1.6,from+tall*.75,t.top+1)
-        } else if (t.fir && step<16) {
-          tier(2.5,from,from+tall*.55)
-          tier(1.3,from+tall*.55,t.top+1)
-        } else tier(t.fir ? 1.9 : 2.2,from,t.top+1)
+        // Needles hang in skirts, each tucked under the one above.
+        const parts = t.giant ? [[6.4,0,2.6,.42],[4.7,.34,1.6,.74],[2.9,.66,0,1]] : [[3,0,1.1,.6],[2.1,.45,0,1.05]]
+        if (t.giant || t.fir) for (const [r,low,s,high] of step===16 && !t.giant ? [[2.8,0,0,1.05]] : parts) skirt(r,from+tall*low,s,from+tall*high)
+        else crown(2.5,from,t.top+1)
       }
     }
     ranges.push(start,out.length/4-start)
   }
   // How high the ground is, for what lands out there.
   const tops = Int16Array.from({ length:n*n },(_,k) => cell(k%n,Math.floor(k/n)).h)
-  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges), tops }
+  let high = 0
+  for (let i=1;i<out.length;i+=4) if (out[i]>high) high = out[i]
+  return { vertices:new Float32Array(out), ranges:new Uint32Array(ranges), tops, high }
 }

@@ -34,14 +34,19 @@ for (const step of [4,8,16]) {
   const { vertices,ranges } = farTile(generate,4,4,step)
   assert.equal(ranges.length,32)
   assert.equal(ranges.at(-2)+ranges.at(-1),vertices.length/4)
-  let tops = 0, water = 0
-  for (let i=0;i<vertices.length;i+=24) {
+  // Each corner takes the height between the four samples around it. Skirts
+  // hang below, marked by a darker foot.
+  let tops = 0
+  for (let i=0;i<vertices.length;i+=4) {
     const meta = vertices[i+3], layer = meta&63|meta>>15&64
-    if ((meta>>16&7)!==2) continue
-    if (layer===waterLayer) { water++; continue }
+    if ((meta>>16&7)!==2 || (meta>>19&3)!==3) continue
     if (![blocks.grass[2],blocks.stone[0],blocks.snow[0]].includes(layer)) continue
-    const x = 4*tileSize+vertices[i]-inset+step/2, z = 4*tileSize+vertices[i+2]+step/2
-    assert.equal(vertices[i+1],generate.height(x,z)+1)
+    const x = vertices[i]-inset, z = vertices[i+2]
+    if (x%step || z%step || x<0 || x>tileSize) continue
+    const near = [[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b]) => [4*tileSize+x+a*step/2,4*tileSize+z+b*step/2])
+    const samples = near.map(([a,b]) => generate.distant(a>>4<<4,b>>4<<4).ground(a,b))
+    if (samples.some(c => c.wet)) continue
+    assert.equal(vertices[i+1],samples.reduce((sum,c) => sum+c.h+1,0)/4)
     tops++
   }
   assert.ok(tops>8)

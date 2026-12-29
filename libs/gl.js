@@ -4,14 +4,14 @@ import { useSpecks } from './style.js'
 import { graphics, density } from './graphics.js'
 
 // Test a cube against each clip plane using its most positive corner.
-export function visible (m, x, y, z, size = 16) {
+export function visible (m, x, y, z, size = 16, tall = size) {
   for (let axis = 0; axis < 3; axis++) {
     for (let sign = -1; sign <= 1; sign += 2) {
       const a = m[3] + sign * m[axis]
       const b = m[7] + sign * m[axis + 4]
       const c = m[11] + sign * m[axis + 8]
       if (a * x + b * y + c * z + m[15] + sign * m[axis + 12] +
-          size * (Math.max(a, 0) + Math.max(b, 0) + Math.max(c, 0)) < 0) return false
+          size * (Math.max(a, 0) + Math.max(c, 0)) + tall * Math.max(b, 0) < 0) return false
     }
   }
   return true
@@ -65,9 +65,18 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
   return mix(color, end, smoothstep(horizon*.6,horizon,far));
 #endif
 }`
-export function setAir (gl, uniforms, { fog, ember, sun, damp, thick = 0, fires, lamps }, horizon) {
+// Everything about the light and air that the shaders share. A shader without
+// one of these has no place for it, and WebGL lets that pass.
+export function setAir (gl, uniforms, { fog, ember, sun, tint, damp = 0, thick = 0, gleam = 0, lamp, fires, lamps }, horizon = 46, { eyePos, light1Pos, light2Pos }) {
   setLamps(gl,uniforms,lamps)
-  if (uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)
+  if (fires && uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)
+  for (const [uniform,at] of [[uniforms.light1Pos,light1Pos],[uniforms.light2Pos,light2Pos]]) {
+    if (uniform && at) gl.uniform3f(uniform,at[0]-eyePos[0],at[1]-eyePos[1],at[2]-eyePos[2])
+  }
+  gl.uniform1f(uniforms.eyeY,eyePos[1])
+  gl.uniform3fv(uniforms.tint,tint)
+  gl.uniform1f(uniforms.gleam,gleam)
+  gl.uniform1f(uniforms.lamp,lamp ? 1 : 0)
   gl.uniform3fv(uniforms.haze,fog)
   gl.uniform3fv(uniforms.ember,ember)
   gl.uniform3fv(uniforms.sun,sun)

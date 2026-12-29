@@ -8,12 +8,16 @@ export const month = 28
 // The color of air full of snow, dust or ash by day, then what each does to
 // the light.
 const airs = { snow:[.80,.84,.92,1.15,1.2,1.28],dust:[.80,.56,.33,1.12,.94,.72],ash:[.33,.27,.29,.94,.84,.82] }
+// Where being underground begins to show, and where it is complete, by height.
+// `rock` shades the ground itself, near the surface. `dusk` takes the sky's light
+// out of the air and off the water. Lamps count by day from the end of `rock`.
+export const depths = { rock:[8,3],dusk:[2,-14] }
 // The air for an eye at height `y`. Down in the ground the day's bright haze and
 // its weather give way to a dim blue dusk, just light enough to show outlines.
 // `roof` is 0 in a hole that is open to the sky and 1 under the ground.
 const gloomy = [.085,.10,.18]
 export function airAt (day,y,roof = 1) {
-  const deep = day.realm ? 0 : roof*Math.max(0,Math.min(1,(2-y)/16)), up = 1-deep
+  const deep = day.realm ? 0 : roof*Math.max(0,Math.min(1,(depths.dusk[0]-y)/(depths.dusk[0]-depths.dusk[1]))), up = 1-deep
   if (!deep) return day
   return { ...day,deep,fog:gloomy.map((n,i) => day.fog[i]*up+n*deep),ember:Array.from(day.ember,n => n*up),damp:day.damp*up,thick:(day.thick || 0)*up }
 }

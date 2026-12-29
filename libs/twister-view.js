@@ -115,8 +115,6 @@ export function makeTwisterView (gl,game) {
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
     gl.uniform3f(uniforms.foot,f.p[0]-eyePos[0],f.p[1]-eyePos[1],f.p[2]-eyePos[2])
-    gl.uniform3fv(uniforms.tint,sky.tint)
-    gl.uniform1f(uniforms.eyeY,eyePos[1])
     // Keeps the numbers small on phones. Each step back is one jump an hour.
     gl.uniform1f(uniforms.time,t%3600)
     gl.uniform1f(uniforms.grow,f.grow)
@@ -126,7 +124,7 @@ export function makeTwisterView (gl,game) {
     gl.uniform1f(uniforms.pulse,calm ? .12 : .12+.75*Math.max(0,Math.sin(t*.9)*Math.sin(t*.37+1))**2)
     // The haze never hides it, however far off: a green sky has a funnel in it.
     const off = Math.hypot(f.p[0]-eyePos[0],f.p[2]-eyePos[2])
-    setAir(gl,uniforms,{ ...sky,damp:0,thick:0 },Math.max(140,game.horizon ?? 46,off*2.6))
+    setAir(gl,uniforms,{ ...sky,damp:0,thick:0 },Math.max(140,game.horizon ?? 0,off*2.6),{ eyePos })
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE)
     gl.depthMask(false)

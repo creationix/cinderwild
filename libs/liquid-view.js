@@ -1,14 +1,15 @@
 import { above, bit, ceiling, floorY, index, slotY, word } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
-import { soft, styled } from './style.js'
+import { styled } from './style.js'
+import { depths } from './day.js'
 import { mostRings } from './splash.js'
 import { mostPuddles } from './puddles.js'
 
 const mostSpray = 600
 // No sky shines on water far below ground.
 const buried = `
-vec3 buried (highp float height) { return mix(vec3(.26,.36,.44),vec3(1.),smoothstep(-14.,-1.,height)); }`
+vec3 buried (highp float height) { return mix(vec3(.26,.36,.44),vec3(1.),smoothstep(${depths.dusk[1].toFixed(1)},${depths.dusk[0].toFixed(1)},height)); }`
 
 // Each instance describes one exposed quad. Neighbors share the height of the
 // corner between them, so a surface is one smooth sheet and never needs walls
@@ -32,7 +33,7 @@ out float swell;
 out float deep;
 #ifdef LEAN
 // A television's water is the sky's color by angle with the sun laid across
-// it, worked out at each block's corners instead of every pixel. Its lava
+// it, worked out at each block's corners instead of every uv. Its lava
 // glows without a crust.
 uniform vec3 tint;
 uniform float glow;
@@ -114,13 +115,11 @@ void main() {
   deep = p.y;
   // How much land meets at this corner. Water runs on under a worn shore.
   dry = float((shore>>(5+3*((p.x<.5 ? 0 : 1)+(p.z<.5 ? 0 : 2))))&7)*.25;
-#ifdef SOFT
   if (face == 4 && lip < .999) {
     if (p.x>.5 ? (shore&4)!=0 : (shore&8)!=0) p.x += p.x>.5 ? .3 : -.3;
     if (p.z>.5 ? (shore&1)!=0 : (shore&2)!=0) p.z += p.z>.5 ? .3 : -.3;
     uv = p.xz;
   }
-#endif
   if (upper && ripples > 0 && shape.z > 0. && lip < .999) {
     swell = lift(cell.xyz+p);
     p.y = max(.03,lip+swell);
@@ -220,46 +219,30 @@ void main() {
   bool lava = kind < 0.;
   // 4 to 7 is a stream running along +X, -X, +Z or -Z.
   bool stream = kind > 3.5;
-#ifdef SOFT
-  vec2 pixel = uv;
-#else
-  vec2 pixel = floor(uv * 16.) / 16.;
-#endif
   float t = time * (lava ? .65 : 1.6);
-  float wave = shade < .9
-    ? sin(pixel.x*14. + sin(pixel.y*4. + t*4.)) + sin(pixel.y*7. + t*5.)
-    : sin(pixel.x*8. + t + sin(pixel.y*12. - t)) + sin(pixel.y*17. - t*1.6);
-  if (stream && shade > .9) {
-    vec2 way = kind < 4.5 ? vec2(1.,0.) : kind < 5.5 ? vec2(-1.,0.) : kind < 6.5 ? vec2(0.,1.) : vec2(0.,-1.);
-    float along = dot(pixel,way), across = dot(pixel,abs(way.yx));
-    wave = sin(across*9. + sin(along*2. - t*2.5)) + sin(along*3.5 - t*7. + 1.6*sin(across*7.));
-  }
-#ifdef SOFT
+  float wave = 0.;
   if (!lava) {
     if (shade < .9) {
       // Long threads of water, breaking up as they drop.
-      float thread = grain(vec2(pixel.x*7.,pixel.y*.9+t*2.2)), fine = grain(vec2(pixel.x*17.+3.,pixel.y*2.2+t*3.6));
+      float thread = grain(vec2(uv.x*7.,uv.y*.9+t*2.2)), fine = grain(vec2(uv.x*17.+3.,uv.y*2.2+t*3.6));
       wave = (thread*.6+fine*.4)*4.2-1.75;
     } else {
       // Slow broad ripples with a few bright crests, never in rows.
       vec2 run = !stream ? vec2(t*.10,t*.07) : kind < 4.5 ? vec2(-t*.8,0.) : kind < 5.5 ? vec2(t*.8,0.) : kind < 6.5 ? vec2(0.,-t*.8) : vec2(0.,t*.8);
-      float a = grain(pixel*1.3+run), b = grain(pixel*2.9+run*1.6+a*2.);
+      float a = grain(uv*1.3+run), b = grain(uv*2.9+run*1.6+a*2.);
       wave = 1.62-abs(a*.45+b*.55-.5)*(22.+14.*a);
       wave = max(wave,(a+b-1.)*1.5);
     }
   }
-#endif
   vec3 c = mix(vec3(.015, .33, .81), vec3(.06, .79, 1.), wave*.2+.5);
   float shine = 1.;
   if (lava) {
-    vec4 m = melt(pixel,clamp((-kind-1.)/.75,0.,1.),shade < .9);
+    vec4 m = melt(uv,clamp((-kind-1.)/.75,0.,1.),shade < .9);
     c = m.rgb;
     shine = m.a;
   } else if (wave > 1.55) c = vec3(.55, .96, 1.);
-  vec2 d = abs(fract(pixel) - .5);
   bool lit = kind > 2.5 && !stream;
   bool rain = kind > 1.2 && kind < 1.8;
-  if (kind > 1. && !rain && !lit && !stream && max(d.x, d.y) == .3125) c = mix(c, vec3(1.), .58);
   float depth = length(way.xz);
   vec3 far = mist(way);
   if (!lava) c *= tint;
@@ -268,7 +251,7 @@ void main() {
     // The surface mirrors the sky, more so from low down, and its ripples
     // break a low sun into squares of light.
     vec3 look = normalize(way);
-    vec2 slope = vec2(sin(pixel.x*5.+t*1.3+sin(pixel.y*3.1)),sin(pixel.y*6.+t*1.1+sin(pixel.x*2.7)))*.055*exp(-depth*.02);
+    vec2 slope = vec2(sin(uv.x*5.+t*1.3+sin(uv.y*3.1)),sin(uv.y*6.+t*1.1+sin(uv.x*2.7)))*.055*exp(-depth*.02);
     vec3 r = reflect(look,normalize(vec3(slope.x,1.,slope.y)));
     float mirror = .10+.72*pow(1.-abs(look.y),3.);
     c = mix(c, mix(mist(r),haze*vec3(.46,.58,.98),smoothstep(.05,.8,r.y)), mirror);
@@ -277,18 +260,9 @@ void main() {
     // The bed of a sea isn't there to see from far away.
     if (kind < 1.) clear = mix(clear,1.,smoothstep(10.,45.,depth));
     // Foam where water meets land, and a churning patch below a fall.
-    vec2 at = fract(pixel)+.03125;
-    float near = 1.;
-    if ((shore&1)!=0) near = min(near,at.y > .5 ? 1.-at.y : 1.);
-    if ((shore&2)!=0) near = min(near,at.y);
-    if ((shore&4)!=0) near = min(near,at.x > .5 ? 1.-at.x : 1.);
-    if ((shore&8)!=0) near = min(near,at.x);
-    float lap = .10+.07*sin(t*1.1+pixel.x*2.3+pixel.y*1.9);
-    if ((shore&16)!=0 && fract(sin(dot(pixel+floor(t*5.)*.37,vec2(12.99,78.23)))*43758.5)>.45) near = 0.;
-#ifdef SOFT
+    float lap = .10+.07*sin(t*1.1+uv.x*2.3+uv.y*1.9);
     // The land's own line, not the edges of blocks.
-    near = (shore&16)!=0 && grain(pixel*7.+t*1.7)>.52 ? 0. : (.5-dry)*1.1+.10*(grain(pixel*3.+t*.3)-.5);
-#endif
+    float near = (shore&16)!=0 && grain(uv*7.+t*1.7)>.52 ? 0. : (.5-dry)*1.1+.10*(grain(uv*3.+t*.3)-.5);
     if (near<lap && !lit) { c = mix(c,vec3(.86,.95,1.)*tint+ember*.25,.62); clear = .84; }
     c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55));
   } else if (!lava && wave > .9) c = mix(c,vec3(.86,.95,1.)*tint,.4);
@@ -296,22 +270,53 @@ void main() {
   if (!lava) c += vec3(.55,.62,.60)*warmth(way,vec3(0.,1.,0.));
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.
-    float band = .5+.5*sin(pixel.x*.7 + pixel.y*.5 + time*.7 + wave*.4);
+    float band = .5+.5*sin(uv.x*.7 + uv.y*.5 + time*.7 + wave*.4);
     vec3 lamp = mix(vec3(.10,.95,.80), vec3(.60,.38,1.), band)*(.82+.09*wave);
     c = mix(c, lamp, glow);
   }
   if (rain) {
     // Standing rain is thin: the ground shows through it, and its edge fades.
     float edge = deep;
-#ifdef SOFT
-    edge += .09*(grain(pixel*2.3)-.5);
-#endif
+    edge += .09*(grain(uv*2.3)-.5);
     clear = kind < 1.5 ? .45*smoothstep(-.1,.1,edge) : (.30+clear*.45)*smoothstep(.02,.13,edge);
     if (clear < .01) discard;
   }
   color = vec4(air(c*(lava ? mix(shade,1.,shine) : shade),way,way.y+eye.y), lava ? 1.-.5*gleam*shine : lit ? mix(.68,.86,glow) : clear);
 }
 #endif`
+
+// The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
+const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+// The top of the sea in a column, as x, y, z, size and shore. Whole squares
+// of open water go in one piece, larger where they are farther off.
+export function seaTop (c, kindAt, far) {
+  const list = [], bits = c.still, open = new Uint8Array(256)
+  for (let y=floorY;y<ceiling;y++) {
+    // A layer's blocks share one bit, in words that follow each other.
+    const row = index(0,y,0), at = word(row), here = bit(row)
+    const over = y+1<ceiling ? index(0,y+1,0) : -1, up = over<0 ? 0 : word(over), next = over<0 ? 0 : bit(over)
+    let any = 0
+    for (let i=0;i<256;i++) {
+      if (!(bits[at+i]&here) || bits[up+i]&next && !c.kinds[over+i] || c.kinds[row+i]) continue
+      const x = c.x*16+(i&15), z = c.z*16+(i>>4)
+      let shore = 0
+      for (let k=0;k<4;k++) if (kindAt(x+sides[k][0],y,z+sides[k][1])>=0) shore |= 1<<k
+      open[i] = 1+shore
+      any++
+    }
+    // Every square found is taken again below, which leaves `open` clear.
+    for (const size of any ? any===256 && far ? [16,4,1] : [4,1] : []) for (let z=0;z<16;z+=size) for (let x=0;x<16;x+=size) {
+      const first = open[x+z*16]
+      if (!first) continue
+      let whole = size===1 || first===1
+      for (let i=0;whole && i<size*size;i++) whole = open[x+i%size+(z+Math.floor(i/size))*16]===first
+      if (!whole) continue
+      for (let i=0;i<size*size;i++) open[x+i%size+(z+Math.floor(i/size))*16] = 0
+      list.push(c.x*16+x,y,c.z*16+z,size,first-1)
+    }
+  }
+  return list
+}
 
 export function makeLiquidView (gl, game, world) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), styled(fragment))
@@ -321,8 +326,6 @@ export function makeLiquidView (gl, game, world) {
   const rainy = instances(gl,attributes,[['cell',4],['shape',3],['rim',4]],mostPuddles)
   let rained = -1, rainFloats = 0
   const flow = game.liquids
-  // The first four bits of `shore` follow this order: +Z, -Z, +X, -X.
-  const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]]
   let version = -1, waterVersion = -1, shown = 0, molten = false, due = 0, building, spent = 0
   const origin = [0, 0, 0], built = [0, 0]
   const height = flow.height
@@ -336,41 +339,14 @@ export function makeLiquidView (gl, game, world) {
     }
     return surfaces.get(pond)
   }
-  // The top of the sea in a column, as x, y, z, size and shore. Whole squares
-  // of open water go in one piece, larger where they are farther off.
   const sheets = new WeakMap()
   function sheet (c, far) {
-    const old = sheets.get(c.occupancy)
-    if (old?.far===far) return old
-    const list = [], bits = c.still, wet = (x,y,z) => !!(bits[word(index(x,y,z))] & bit(index(x,y,z)))
-    list.far = far
-    for (let y=floorY;y<ceiling;y++) {
-      const open = new Uint8Array(256)
-      let any = 0
-      for (let i=0;i<256;i++) {
-        const x = i&15, z = i>>4
-        if (!wet(x,y,z) || y+1<ceiling && wet(x,y+1,z) && !c.kinds[index(x,y+1,z)] || c.kinds[index(x,y,z)]) continue
-        let shore = 0
-        for (let k=0;k<4;k++) if (world.kindAt(c.x*16+x+sides[k][0],y,c.z*16+z+sides[k][1])>=0) shore |= 1<<k
-        open[i] = 1+shore
-        any++
-      }
-      for (const size of any ? any===256 && far ? [16,4,1] : [4,1] : []) for (let z=0;z<16;z+=size) for (let x=0;x<16;x+=size) {
-        const first = open[x+z*16]
-        if (!first) continue
-        let whole = size===1 || first===1
-        for (let i=0;whole && i<size*size;i++) whole = open[x+i%size+(z+Math.floor(i/size))*16]===first
-        if (!whole) continue
-        for (let i=0;i<size*size;i++) open[x+i%size+(z+Math.floor(i/size))*16] = 0
-        list.push(c.x*16+x,y,c.z*16+z,size,first-1)
-      }
-    }
-    sheets.set(c.occupancy,list)
+    let list = sheets.get(c.occupancy)
+    if (list?.far!==far) sheets.set(c.occupancy,list = Object.assign(seaTop(c,world.kindAt,far),{ far }))
     return list
   }
   // For each corner of a surface, how many of the four columns there are land.
   function land (x,y,z) {
-    if (!soft) return 0
     let solid = 0, bits = 0
     for (let i=0;i<9;i++) if (i!==4 && world.solid(x-1+i%3,y,z-1+Math.floor(i/3))) solid |= 1<<i
     if (solid) for (let i=0;i<4;i++) {
@@ -504,8 +480,8 @@ export function makeLiquidView (gl, game, world) {
     rainy.data.set([x-origin[0],y,z-origin[2],4+(shore+land(x,y,z))*8,0,1,pond ? game.dream?.glows(x,z) ? 3 : 1.4 : 1.6,...rim],placed)
     placed += 11
   }
-  function draw (vp, { eyePos }, sky) {
-    const now = performance.now(), [x,,z] = origin, far = Math.hypot(eyePos[0]-built[0],eyePos[2]-built[1])>48
+  function draw (vp, positions, sky) {
+    const { eyePos } = positions, now = performance.now(), [x,,z] = origin, far = Math.hypot(eyePos[0]-built[0],eyePos[2]-built[1])>48
     // New ground brings new water many times a second in fast flight. Where a
     // rebuild is slow, a few changes share one. A jump elsewhere can't wait.
     if ((waterVersion !== world.waterVersion || version !== flow.version) &&
@@ -528,9 +504,7 @@ export function makeLiquidView (gl, game, world) {
     gl.uniformMatrix4fv(uniforms.vp, false, vp)
     gl.uniform3f(uniforms.eye, eyePos[0]-origin[0], eyePos[1], eyePos[2]-origin[2])
     gl.uniform2f(uniforms.origin,origin[0]&1023,origin[2]&1023)
-    gl.uniform3fv(uniforms.tint, sky.tint)
-    setAir(gl,uniforms,sky,world.horizon)
-    gl.uniform1f(uniforms.gleam,sky.gleam || 0)
+    setAir(gl,uniforms,sky,world.horizon,positions)
     gl.uniform1f(uniforms.glow,Math.min(1,Math.max(0,(.12-sky.sun[1])*5)))
     gl.uniform1f(uniforms.time, (game.now % 60000) / 1000)
     ripple()
