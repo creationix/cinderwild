@@ -19,8 +19,8 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
   const clusters = new Map()
   const margin=region ? 78 : 32
   // A square needs dry, fairly level ground away from spawn and landmarks.
-  function level (x,z) {
-    if (Math.hypot(x-14,z-20)<100 || wet(x,z,20)) return
+  function level (x,z,riverbank) {
+    if (Math.hypot(x-14,z-20)<100 || wet(x,z,riverbank ? 14 : 20)) return
     const i=Math.round((x-8)/64), j=Math.round((z-8)/64)
     for (let u=i-1;u<=i+1;u++) for (let v=j-1;v<=j+1;v++) {
       if (grand(u,v) && Math.max(Math.abs(8+u*64-x),Math.abs(8+v*64-z))<88) return
@@ -29,18 +29,49 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     const y=Math.round(slopes[0])
     if (y-base(x,z)<=16 && Math.max(...slopes)-Math.min(...slopes)<=9) return y
   }
-  // One village always stands within a short walk of spawn.
+  function plan (x,y,z) {
+    const a=Math.floor(x/cell),b=Math.floor(z/cell)
+    const square={x,z,y,type:-2,turn:0,village:true,build:plaza}
+    let grade=y
+    const clear=(u,v,r)=>{
+      const p=u-a*cell,q=v-b*cell
+      if (Math.min(p,q,cell-1-p,cell-1-q)<r+5 || home.span(u,v)<r+14) return false
+      const i=Math.round((u-8)/64),j=Math.round((v-8)/64)
+      for (let m=i-1;m<=i+1;m++) for (let n=j-1;n<=j+1;n++)
+        if (grand(m,n) && Math.max(Math.abs(8+m*64-u),Math.abs(8+n*64-v))<r+44) return false
+      const dry=suitable(u,v,r,y)
+      if (dry===undefined) return false
+      grade=Math.max(grade,dry)
+      return true
+    }
+    const town=marketVillage(square,region(x,z),random,clear)
+    // Streets keep a level walking surface even over running water.
+    town.y=grade
+    for (const lot of town.lots) lot.y=grade
+    return town
+  }
+  // Try the entire street plan before committing to a starting point.
+  // A clearing big enough for the bell can leave no room for the houses.
   let nearest
   function first () {
     if (nearest!==undefined) return nearest
     nearest=null
-    for (let k=0;k<(region ? 1200 : home ? 400 : 40) && !nearest;k++) {
+    let trials=0
+    for (let k=0;k<(region ? 1200 : home ? 400 : 40);k++) {
       const angle=random(k,0,534)*Math.PI*2, r=112+random(k,0,535)*60
       const x=Math.round(14+Math.sin(angle)*r), z=Math.round(20+Math.cos(angle)*r)
       const u=x-Math.floor(x/cell)*cell, v=z-Math.floor(z/cell)*cell
-      const border=region && k>=160 ? 50 : margin
-      const y=Math.min(u,v)>=border && Math.max(u,v)<=cell-border ? level(x,z) : undefined
-      if (y!==undefined) nearest={x,z,y}
+      // In wet country keep the market dry and let bridges carry the lanes.
+      const riverbank=region && k>=160
+      const border=riverbank ? k<480 ? 64 : 50 : margin
+      if (Math.min(u,v)<border || Math.max(u,v)>cell-border) continue
+      const y=level(x,z,riverbank)
+      if (y===undefined) continue
+      if (!region) return nearest={x,z,y}
+      const candidate=plan(x,y,z)
+      if (!nearest || nearest.lots.length<candidate.lots.length) nearest=candidate
+      trials++
+      if (nearest.lots.length>=12 || trials>=4 && nearest.lots.length>=9 || trials>=12) break
     }
     return nearest
   }
@@ -51,35 +82,27 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     clusters.set(id,null)
     let x,z,y
     const start=first()
-    if (start && Math.floor(start.x/cell)===a && Math.floor(start.z/cell)===b) ({x,z,y}=start)
-    else if (random(a,b,532)<.88) for (let k=0;k<4 && y===undefined;k++) {
+    if (start && Math.floor(start.x/cell)===a && Math.floor(start.z/cell)===b) {
+      if (region) {
+        clusters.set(id,start)
+        return start
+      }
+      ;({x,z,y}=start)
+    } else if (random(a,b,532)<.88) for (let k=0;k<4 && y===undefined;k++) {
       x=a*cell+margin+Math.floor(random(a,b,530+8*k)*(cell-2*margin))
       z=b*cell+margin+Math.floor(random(a,b,531+8*k)*(cell-2*margin))
       y=level(x,z)
+      if (region && y!==undefined) {
+        const town=plan(x,y,z)
+        if (town.lots.length>=8) {
+          clusters.set(id,town)
+          return town
+        }
+        y=undefined
+      }
     }
     if (y===undefined) return null
     const square={x,z,y,type:-2,turn:0,village:true,build:plaza}
-    if (region) {
-      let grade=y
-      const clear=(u,v,r)=>{
-        const p=u-a*cell,q=v-b*cell
-        if (Math.min(p,q,cell-1-p,cell-1-q)<r+5 || home.span(u,v)<r+14) return false
-        const i=Math.round((u-8)/64),j=Math.round((v-8)/64)
-        for (let m=i-1;m<=i+1;m++) for (let n=j-1;n<=j+1;n++)
-          if (grand(m,n) && Math.max(Math.abs(8+m*64-u),Math.abs(8+n*64-v))<r+44) return false
-        const dry=suitable(u,v,r,y)
-        if (dry===undefined) return false
-        grade=Math.max(grade,dry)
-        return true
-      }
-      const town=marketVillage(square,region(x,z),random,clear)
-      if (town.lots.length<4 && (start?.x!==x || start.z!==z)) return null
-      // Streets keep a level walking surface even over running water.
-      town.y=grade
-      for (const lot of town.lots) lot.y=grade
-      clusters.set(id,town)
-      return town
-    }
     const lots=[square]
     const tracks=new Set()
     const homes=5+Math.floor(random(a,b,533)*4)

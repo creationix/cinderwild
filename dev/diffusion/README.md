@@ -11,7 +11,7 @@ Read [how the houses are made](../../blog/building-houses/index.html), [the floo
 
 ## From the workshop to a village
 
-Open [a meadow village](/fly/?village=meadow) or [the street plan of the moor](/fly/?village=moor&at=map) on a running checkout. The tour loads an ordinary seeded world in creative flight. It skips saves and hosting. Pause to switch views, visit the next land or invent another house. The workshop's **Invent a building** view links back to the village for the chosen land.
+Open [a meadow village](/fly/?village=meadow) or [the street plan of the moor](/fly/?village=moor&at=map) on a running checkout. The tour loads an ordinary seeded world in creative flight. It skips saves and hosting. Pause to switch views, cycle through four villages in the same land, visit the next land or invent another house. Add `&visit=2` to share a particular example. The workshop's **Invent a building** view links back to the village for the chosen land.
 
 The game uses the workshop's **roof diffusion** experiment. The heavier full-volume voxel models are still research. There are two stages.
 
@@ -28,7 +28,7 @@ node tests/villages.mjs
 node tests/villages.mjs 264
 ```
 
-The normal test covers every plan, the eleven tour worlds and specific regression seeds. It checks the final chunks, including water, entrances, bridges, lamps and resident movement. The number replaces the regression seeds with that many additional worlds. Check the live views too, especially junctions, the fronts of houses and transitions to hills.
+The normal test covers every plan, all 44 tour worlds and specific regression seeds. It checks the final chunks, including water, entrances, bridges, lamps and resident movement. The number replaces the regression seeds with that many additional worlds. Check the live views too, especially junctions, the fronts of houses and transitions to hills.
 
 ## Design houses from measured geometry
 

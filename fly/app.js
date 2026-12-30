@@ -71,26 +71,29 @@ makeScene(gl).then(scene => {
   })
   invite.onclick = hostByCode
   if (scene.tour) {
+    const {visit,visits,land,next}=scene.tour
     const nav=document.createElement('nav')
     nav.setAttribute('aria-label','Village tour')
-    nav.textContent='Village tour · Edits are temporary'
-    for (const [at,name] of [['street','At the market'],['air','Above the roofs'],['map','Street plan']]) {
-      const link=document.createElement('a')
-      link.textContent=name
-      const here=new URL(location.href)
-      here.searchParams.set('at',at)
-      link.href=here.href
-      nav.append(link)
+    nav.textContent='Village '+visit+' of '+visits+' · Edits are temporary'
+    function link (name,key,value) {
+      const a=document.createElement('a'),url=new URL(location.href)
+      url.searchParams.set(key,value)
+      a.textContent=name
+      a.href=url.href
+      return a
     }
-    const next=document.createElement('a')
-    next.textContent='Visit '+scene.tour.next.name.toLowerCase()+' →'
-    const here=new URL(location.href)
-    here.searchParams.set('village',scene.tour.next.id)
-    next.href=here.href
+    const views=document.createElement('div')
+    const at=new URL(location.href).searchParams.get('at') || 'air'
+    for (const [view,label] of [['street','Market'],['air','Rooftops'],['map','Street plan']]) {
+      const a=link(label,'at',view)
+      if (at===view) a.setAttribute('aria-current','page')
+      views.append(a)
+    }
     const invent=document.createElement('a')
     invent.textContent='Invent a house in the workshop'
-    invent.href='/schematics/?invent=local&land='+scene.tour.land.id
-    nav.append(next,invent)
+    invent.href='/schematics/?invent=local&land='+land.id
+    nav.append(views,link('Another village in this land →','visit',visit%visits+1),
+      link('Visit '+next.name.toLowerCase()+' →','village',next.id),invent)
     document.getElementById('resume').after(nav)
   }
   const resume = scene.state?.resume

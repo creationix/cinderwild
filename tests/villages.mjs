@@ -101,20 +101,30 @@ function commute (gen,square,chunks,at) {
 assert.equal(villageTour(new URLSearchParams('village=bogus')),undefined)
 assert.equal(villageTour(new URLSearchParams('village=meadow&coop=new')),undefined)
 let doors=0,placed=0,planks=0,roads=0
-const turns=new Set(), networks=new Set()
+const turns=new Set(), networks=new Map()
 // These worlds used to have a stand, cottage, cave entrance, underground
 // staircase or side wing in the road. Supply a number for a wider sweep.
 const extra=process.argv[2] ? Array.from({length:Number(process.argv[2])},(_,i)=>i) : [7,10,14,18,41,64]
-const samples=[...lands.map(({id})=>({id})),...extra.map(i=>({id:lands[i%lands.length].id,seed:'parcel'+i}))]
-for (const {id,seed} of samples) {
-  const tour=villageTour(new URLSearchParams({village:id}))
+const samples=[
+  ...lands.flatMap(({id})=>[1,2,3,4].map(visit=>({id,visit}))),
+  // Wet meadows and steep mesas used to yield zero and one home.
+  {id:'meadow',seed:'38f278a2'}, {id:'mesas',seed:'a9d1d941'},
+  ...extra.map(i=>({id:lands[i%lands.length].id,seed:'parcel'+i}))
+]
+for (const {id,seed,visit} of samples) {
+  const tour=villageTour(new URLSearchParams({village:id,visit}))
   const gen=terrain(seed || tour.seed,tour.open)
   tour.arrive(gen)
   const {x,y,z}=tour.square, lots=gen.homes(x,z)
   assert.equal(gen.land(x,z).id,id)
-  assert.ok(lots.length>(seed?0:8) && lots.length<=16,seed||id)
+  assert.ok(Math.hypot(x-14,z-20)<180,'nearby market in '+(seed||id))
+  assert.ok(lots.length>=(seed?6:10) && lots.length<=16,seed||id)
   assert.equal(new Set(lots.map(s=>s.plan.id)).size,lots.length)
-  networks.add(directions.map(([a,b])=>+!!gen.street(x+a*10,z+b*10)).join())
+  if (!seed) {
+    assert.equal(tour.visit,visit)
+    if (!networks.has(id)) networks.set(id,new Set())
+    networks.get(id).add(directions.map(([a,b])=>gen.street(x+a*10,z+b*10)).join())
+  }
   const chunks=new Map()
   function column (u,v) {
     const a=u>>4,b=v>>4,key=a+','+b
@@ -144,7 +154,7 @@ for (const {id,seed} of samples) {
     roads++
   }
   if (!seed) {
-    const street=villageTour(new URLSearchParams({village:id,at:'street'}))
+    const street=villageTour(new URLSearchParams({village:id,visit,at:'street'}))
     street.arrive(gen)
     assert.ok(seen.has(key(Math.floor(street.feet[0]),Math.floor(street.feet[2]))),id+' street camera')
     commute(gen,tour.square,chunks,at)
@@ -185,5 +195,6 @@ for (const {id,seed} of samples) {
   }
 }
 assert.equal(turns.size,4)
-assert.ok(planks>0 && networks.size>=3)
+assert.ok(planks>0)
+for (const [land,examples] of networks) assert.equal(examples.size,4,land+' different junctions')
 console.log(doors+' street routes from door to square, '+placed+' house blocks, '+roads+' street cells in '+samples.length+' real villages')
