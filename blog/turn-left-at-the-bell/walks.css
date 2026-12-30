@@ -1,26 +1,32 @@
 .opening img { object-position:center }
-#walks { --route:#ffda55 }
-#walks fieldset {
+fieldset.choices {
+  --route:#ffda55;
   min-width:0; margin:0; padding:0;
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem;
+  display:grid; grid-template-columns:repeat(var(--count,3),minmax(0,1fr)); gap:.6rem;
   border:0;
 }
-#walks legend {
+.choices legend {
   margin:0 auto .8rem; padding:0; color:#fffaf0; font-weight:800;
   text-align:center; line-height:1.4;
 }
-#walks input { position:absolute; opacity:0; height:1px; width:1px; margin:0 }
-#walks label {
+.choices input { position:absolute; opacity:0; height:1px; width:1px; margin:0 }
+.choices label {
+  grid-row:1;
   min-height:48px; padding:.5rem .15rem; border-radius:.5rem;
   display:flex; justify-content:center; align-items:center; gap:.15em .5em;
   font-weight:850; font-size:1rem; line-height:1.2;
   background:var(--panel); color:#fffaf0; border:1px solid #70609d;
   cursor:pointer; touch-action:manipulation;
 }
-#walks label span { font-size:.8em; font-weight:500 }
-#walks label:hover { border-color:var(--sun) }
-#walks input:checked+label { color:var(--ink); border-color:var(--route); background:var(--route) }
-#walks input:focus-visible+label { outline:3px solid white; outline-offset:3px }
+.choices label span { font-size:.8em; font-weight:500 }
+.choices label:hover { border-color:var(--sun) }
+.choices input:checked+label { color:var(--ink); border-color:var(--route); background:var(--route) }
+.choices input:focus-visible+label { outline:3px solid white; outline-offset:3px }
+#skyline { --count:4 }
+#skyline figure { grid-column:1/-1; grid-row:2; margin-top:.45rem }
+#skyline input:not(:checked)+label+figure { display:none }
+#skyline figure>a { display:block; border-radius:.6rem }
+#skyline figcaption a { font-weight:750; margin-right:.3em }
 .walk {
   grid-column:1/-1; display:grid; grid-template-columns:1.5fr 1fr; gap:1.15rem;
   align-items:center; margin-top:.45rem;
@@ -42,8 +48,8 @@
   @keyframes trace { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
 }
 @media (max-width:760px) {
-  #walks fieldset { gap:.45rem }
-  #walks label { flex-direction:column; font-size:.9rem }
+  fieldset.choices { gap:.45rem }
+  .choices label { flex-direction:column; font-size:.9rem }
   .walk { grid-template-columns:auto; gap:1rem }
   .stop { display:grid; grid-template-columns:1fr 1.2fr; gap:.85rem; align-items:center }
   .stop p { margin:0; font-size:.84rem }

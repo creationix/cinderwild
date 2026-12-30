@@ -43,7 +43,7 @@
         <div>
           <small>Workshop notes · Part 2 of 3</small>
           <h1 id="title">Why our model put windows <span>every six blocks</span></h1>
-          <p>We built every storey six blocks high. Our voxel model could put windows in the right place without ever finding the floor.</p>
+          <p>We trained a voxel model on houses where every storey was six blocks high. It could put windows in the right place without ever finding the floor.</p>
           <p>We varied floor heights in training. On houses with uneven storeys, the edit score jumped from <strong>44.7% to 71.5%</strong>. Tripling the model size didn’t improve it.</p>
           <div class="links"><a href="#checkpoints">What we scored ↓</a> <a href="#scale">10M vs 30M</a></div>
         </div>
@@ -149,7 +149,8 @@
       <aside class="story onward">
         <small>Next · Part 3</small>
         <h2><a href="/blog/turn-left-at-the-bell/">Turn left at the bell →</a></h2>
-        <p>In <a href="/fly/?village=meadow&amp;at=street">the village of Heronstead</a>, the weaver’s upstairs floor is five blocks up. The shepherd’s is seven. Follow both paths and see how the game builds their houses.</p>
+        <p>In Heronstead, the weaver’s upstairs floor is five blocks up. The shepherd’s is seven. <a href="/blog/turn-left-at-the-bell/#walks">Follow their paths home</a> or <a href="/fly/?village=meadow&amp;at=street">start at the market</a>.</p>
+        <p>For a taller example, look across the square in <a href="/fly/?village=underground&amp;at=roofs&amp;visit=4&amp;view=8">the city on the ice</a>. The house behind the ice pillar has storeys of five, four and six blocks. The game reads those heights from the plan to place the windows and fit the stairs.</p>
         <h3>Inside the runs</h3>
         <p>Open a comparison below, <a href="../building-houses/runs.md">read the checkpoint log</a> or <a href="../building-houses/methods.md#full-lot">repeat the experiments</a>. The workshop loads recorded blocks for the large models. You can run the smaller ones on your device.</p>
       </aside>
@@ -267,7 +268,7 @@
       <details class="story extra">
         <summary>Custom roofs · Learning from houses the workshop invented</summary>
         <h2 id="custom-floors">Can it learn from our inventions?</h2>
-        <p>We compared two 397k models trained on 100,000 examples each. In one, we replaced half the generated house plans with Custom inventions. That’s 42,319 houses from tag combinations like the ones you can pick in the workshop. We kept the votes out of training.</p>
+        <p>We trained two 397k models on 100,000 examples each. Of those, 84,637 paired a bare shell with a finished house. The first model saw pairs from plans alone. For the second we replaced half those pairs with 42,319 houses invented from tags like the ones you can pick in the workshop. We kept the votes out of training.</p>
         <p>We asked both networks to predict the edits for 384 other inventions with varied floors. In a single prediction at 5k the mix already led, 57.8% to 47.3%. At 50k it reached <strong>72.4% against 58.0%</strong>. The advantage reversed on ordinary plans. There the mix trailed by five points. <a href="./?study=custom&amp;step=50000#learning">Follow the scores</a> or <a href="../building-houses/methods.md#custom-roofs-with-varied-floors">read the test results</a>.</p>
         <figure class="spread" id="custom-progress">
           <div role="group" aria-label="Training updates and sampling" hidden>
@@ -317,7 +318,8 @@
         </table>
         <p class="note">These are wall times on a shared machine. They exclude gathering the input data and rendering the test pictures. The 397k control and the roof model each used four CPU threads. The run with inventions used three. The 10M runs used seven threads for even floors and six for varied floors. The 20M and 30M models each used seven. Some runs overlapped. CPU time was shared unevenly, so the shorter 30M run doesn’t establish a speed advantage.</p>
         <h3>How fast is it in a browser?</h3>
-        <p>The workshop runs the trained networks in WebAssembly workers, leaving the browser’s main thread free to respond when you turn the house. The <a href="/schematics/house-model.js">plan model</a> weighs 212 KiB, about 76 KiB compressed with gzip. You don’t need training software or an inference server. The interactive 3D view uses WebGL 2.</p>
+        <p>These timings are for the workshop. In the <a href="/blog/turn-left-at-the-bell/#plans">game</a>, we’ve already drawn the roof maps. Your browser builds from saved plans without downloading weights.</p>
+        <p>The workshop runs its live models in WebAssembly workers, leaving the browser’s main thread free to respond when you turn the house. The <a href="/schematics/house-model.js">plan model</a> weighs 212 KiB, about 76 KiB compressed with gzip. You don’t need training software or an inference server. The interactive 3D view uses WebGL 2.</p>
         <p>Even the original JavaScript version could plan a house and place its blocks in <strong>1.56 milliseconds</strong> on this machine. That’s the median across 25 batches of 24 houses in a warm Chrome tab, before drawing them.</p>
         <p>The older voxel model has about 1 MiB of weights. Each pass needs the last one’s answer, so a single cottage gets one worker. Two cottages can run at once. In Chrome, two 32-pass cottages took 1.07 seconds in sequence and <strong>0.54 seconds in parallel</strong> with both workers warm.</p>
         <table>
@@ -344,6 +346,6 @@
       </section>
     </article>
   </main>
-  <footer><a href="/">Cinderwild</a><a href="/blog/building-houses/">← Part 1 · Building houses</a><a href="/blog/turn-left-at-the-bell/">Part 3 · The villages →</a><a href="/schematics/">Schematic Workshop</a><a href="../building-houses/agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
+  <footer><a href="/">Cinderwild</a><a href="/blog/building-houses/">← Part 1 · Building houses</a><a href="/blog/turn-left-at-the-bell/">Part 3 · Turn left at the bell →</a><a href="/schematics/">Schematic Workshop</a><a href="../building-houses/agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
 </body>
 </html>

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e0b26">
-  <title>Turn left at the bell · How Cinderwild builds a village</title>
-  <meta name="description" content="What made it from the diffusion experiments into Cinderwild? Follow three villagers home and see how 176 roof plans became walkable villages.">
+  <title>Turn left at the bell · Cinderwild’s villages and underground cities</title>
+  <meta name="description" content="What made it from our roof experiments into Cinderwild? Follow three villagers home in Heronstead, then compare the same view across four underground cities.">
   <meta property="og:title" content="Turn left at the bell">
-  <meta property="og:description" content="How 176 house plans made it from our diffusion experiments into the villages of Cinderwild. Follow three paths through Heronstead.">
+  <meta property="og:description" content="How Cinderwild builds a village you can give directions in. Follow three paths through Heronstead and explore four cities under the ground.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://cinderwild.com/blog/turn-left-at-the-bell/">
   <meta property="og:image" content="https://cinderwild.com/blog/turn-left-at-the-bell/market.webp">
@@ -29,7 +29,7 @@
     <nav aria-label="In this post">
       <a href="#plans">What shipped</a>
       <a href="#walks">Three walks</a>
-      <a href="#visit">Other villages</a>
+      <a href="#cities">Four cities</a>
     </nav>
     <a class="play" href="/fly/?village=meadow&amp;at=street">Visit the market ↗</a>
   </header>
@@ -41,7 +41,7 @@
           <h1 id="title">Turn left <span>at the bell</span></h1>
           <p>Take the stone road between the striped stalls. Turn left under the bell, keep the well on your left and look for a low gable tucked under a much taller roof. That’s Fen the shepherd’s house.</p>
           <p>When we <a href="/blog/building-houses/#experiment">started this experiment</a>, I wanted to give directions like that. Now you can try them in Heronstead.</p>
-          <div class="links"><a href="/fly/?village=meadow&amp;at=street">Start on the stone road ↗</a> <a href="#walks">Trace Fen’s walk ↓</a></div>
+          <div class="links"><a href="/fly/?village=meadow&amp;at=street">Start on the stone road ↗</a> <a href="#walks">Trace Fen’s walk ↓</a> <a href="#cities">Go underground ↓</a></div>
         </div>
         <figure>
           <a href="/fly/?village=meadow&amp;at=street"><img src="market.webp" width="1300" height="810" fetchpriority="high" alt="The bell hangs over the road between blue and red striped stalls. A villager stands beneath it."></a>
@@ -52,10 +52,10 @@
       <section class="story" id="plans">
         <small>What shipped</small>
         <h2>The model drew the roofs</h2>
-        <p>Our 30-million-parameter voxel model still struggled to build a house from scratch. A smaller diffusion model did well at drawing roofs from above. Each square on its 24 × 24 grid records a height.</p>
-        <p>Before release we generated <strong>704 roof maps</strong>, running 32 passes on each. We fitted straight ridges and overlapping wings to them, then built test houses. Could you get in, reach the workbench and climb the stairs without hitting your head?</p>
-        <p>Votes helped us settle on local styles. We wrote code to pick 16 distinct silhouettes for each of eleven lands, favouring wings and hipped roofs. <strong>All 176 plans fit in 50 kB.</strong></p>
-        <p>As you explore, the <a href="/schematics/?invent=local&amp;land=meadow">workshop’s builder</a> turns those plans into ordinary blocks. It measures window positions from <a href="/blog/moving-the-floor/">each floor</a>, even when the storeys vary in height. Your browser never downloads a model to build a village.</p>
+        <p>Our 30-million-parameter voxel model still struggled to build a house from scratch. A smaller diffusion model did well at <a href="/blog/building-houses/#invention">drawing roofs from above</a>. Each square on its 24 × 24 map gives us the distance to the edge, the height of the roof and its slope in two directions.</p>
+        <p>For the surface villages we generated <strong>704 roof maps</strong>, running 32 passes on each. We fitted straight ridges and overlapping wings to them, then built test houses. Could you get in, reach the workbench and climb the stairs without hitting your head?</p>
+        <p>Votes helped us settle on local styles. We wrote code to pick 16 distinct silhouettes for each of eleven lands, favouring wings and hipped roofs. <strong>All 176 village plans fit in 50 kB.</strong></p>
+        <p>As you explore, the <a href="/schematics/?invent=local&amp;land=meadow">workshop’s builder</a> turns those plans into ordinary blocks. It measures window positions from <a href="/blog/moving-the-floor/">each floor</a>, even when the storeys vary in height. We ran the model before release, so your browser only needs the plans and the builder.</p>
       </section>
 
       <section class="story" id="streets">
@@ -64,7 +64,7 @@
         <p>The old villages had at most eight houses. Heronstead has fourteen, each with a different plan. There’s room for sixteen if the ground stays dry.</p>
         <p>Fen’s door sits five blocks off centre. Aim for the middle and you walk into a stone wall. So the game lays out looping streets, then works back from each porch to the nearest lane.</p>
         <figure class="spread" id="walks">
-          <fieldset>
+          <fieldset class="choices">
             <legend>Whose walk will you follow?</legend>
             <input type="radio" id="fen" name="walk" checked aria-describedby="fen-walk">
             <label for="fen">Fen <span>Shepherd</span></label>
@@ -118,8 +118,43 @@
           <a href="/fly/?village=moor"><img src="moor.webp" width="1240" height="805" loading="lazy" alt="A wooden crossing and a winding lane connect the market to steep thatched houses on the purple moor."></a>
           <figcaption><a href="/fly/?village=moor">Cross the moor ↗</a> or try <a href="/fly/?village=dunes">the sandstone terraces of the dunes</a> and <a href="/fly/?village=blossom">the jade roofs of the blossom hills</a>. Pause to visit another village in the same land.</figcaption>
         </figure>
-        <p class="note">We’ve since taken the roof model underground. From the <a href="/fly/?village=underground&amp;at=roofs&amp;visit=1&amp;view=8">roofs of the City of Lamps</a>, look for the lower wings where the towers step back. Pause to visit the other three cities. Each has 40 plans from the model and four hand-designed landmarks.</p>
-        <div class="links"><a href="https://github.com/creationix/cinderwild/blob/ce5fd9d92f6b33d15ef6a0980deafd000683f909/dev/diffusion/village-plans.mjs">Plan selection</a> <a href="https://github.com/creationix/cinderwild/blob/ce5fd9d92f6b33d15ef6a0980deafd000683f909/tests/villages.mjs">Walking test</a> <a href="/blog/building-houses/#sources">Roof data and credits</a></div>
+      </section>
+
+      <section class="story" id="cities">
+        <small>Four cities under the ground</small>
+        <h2>Leave a gap for the lava</h2>
+        <p>Look past the little turquoise roof in the City of Lamps. There’s a tall timber hall behind it. Switch to <b>Kilns</b> and keep your eye on that spot.</p>
+        <fieldset class="spread choices" id="skyline">
+          <legend>Choose a city</legend>
+          <input type="radio" name="city" id="lamps" checked aria-describedby="lamps-caption">
+          <label for="lamps">Lamps</label>
+          <figure>
+            <a href="/fly/?village=underground&amp;visit=1&amp;at=roofs&amp;view=8"><img src="lamps.webp" width="1240" height="805" loading="lazy" alt="A little turquoise roof sits in front of a taller timber gable beyond a glowing crystal in the square."></a>
+            <figcaption id="lamps-caption"><a href="/fly/?village=underground&amp;visit=1&amp;at=roofs&amp;view=8">Visit the City of Lamps ↗</a> The two-storey house in front came from the roof model. The four-storey hall behind it is one of our hand-drawn plans.</figcaption>
+          </figure>
+          <input type="radio" name="city" id="kilns" aria-describedby="kilns-caption">
+          <label for="kilns">Kilns</label>
+          <figure>
+            <a href="/fly/?village=underground&amp;visit=3&amp;at=roofs&amp;view=8"><img src="kilns.webp" width="1240" height="805" loading="lazy" alt="A bright column of lava falls from the cavern ceiling behind a low brick forge, between copper-banded chimneys."></a>
+            <figcaption id="kilns-caption"><a href="/fly/?village=underground&amp;visit=3&amp;at=roofs&amp;view=8">Visit the City of Kilns ↗</a> We leave that plot empty for the lava basin. The two chimneys on either side frame the fall.</figcaption>
+          </figure>
+          <input type="radio" name="city" id="roots" aria-describedby="roots-caption">
+          <label for="roots">Roots</label>
+          <figure>
+            <a href="/fly/?village=underground&amp;visit=2&amp;at=roofs&amp;view=8"><img src="roots.webp" width="1240" height="805" loading="lazy" alt="Leaves trail from the green tiled eaves of a tall timber lodge on the left. A thatched roof rises behind the square."></a>
+            <figcaption id="roots-caption"><a href="/fly/?village=underground&amp;visit=2&amp;at=roofs&amp;view=8">Visit the city in the roots ↗</a> The low thatch on the left gives you a view of the five-storey lodge behind it. Look for the leaves hanging from its eaves.</figcaption>
+          </figure>
+          <input type="radio" name="city" id="ice" aria-describedby="ice-caption">
+          <label for="ice">Ice</label>
+          <figure>
+            <a href="/fly/?village=underground&amp;visit=4&amp;at=roofs&amp;view=8"><img src="ice.webp" width="1240" height="805" loading="lazy" alt="Three steep gables rise one behind another above the entrance to the house across the frozen square."></a>
+            <figcaption id="ice-caption"><a href="/fly/?village=underground&amp;visit=4&amp;at=roofs&amp;view=8">Visit the city on the ice ↗</a> Count the gables above the door across the square. The smallest shelters the porch.</figcaption>
+          </figure>
+        </fieldset>
+        <p>That little house in the City of Lamps started out <a href="/schematics/?invent=free&amp;land=underground&amp;seed=lamps-158&amp;prompt=irregular+tiered+broad&amp;heights=varied&amp;roofs=survey&amp;passes=32&amp;guidance=1.5&amp;compare=surface">four storeys tall and 41 blocks from wall to wall</a>. The plot is only 17 blocks wide. We kept the high middle and the lower wings, brought the walls in to 13 blocks and gave it two storeys. Now you can see the hall behind it.</p>
+        <p>For each city we drew 256 roof maps, kept eight plans for each height from one to five storeys and added four hand-designed landmarks. That gives us <strong>176 more plans</strong>. Our walking test started at each front door and reached all 369 upper floors in both colour schemes.</p>
+        <p>Pick a building, then tap the picture to fly there. Pause the game and choose <b>Square</b>. Can you find the same building from the street?</p>
+        <div class="links"><a href="/blog/building-houses/methods.md#plans-in-the-game">How to reproduce the plans</a> <a href="/blog/building-houses/#sources">Roof data and credits</a></div>
       </section>
     </article>
   </main>

@@ -4,6 +4,7 @@ You can [build a house](/schematics/?geometry=bramble&compare=structure), [run v
 
 ## Which generator am I looking at?
 
+- The [**game tours**](#plans-in-the-game) use a collection of fitted roof plans. The game picks a different plan for each plot in a settlement.
 - [**Invent a building**](/schematics/?invent=7&compare=surface) starts with noise. A model draws a roof map, then a builder fits intersecting planes and supplies the walls and details.
 - **Design a house** uses the masked plan model trained on Dutch roof geometry. Choose a preset, edit the words or lock dimensions. The builder supplies the individual blocks.
 - [**Compare training runs**](/schematics/?checkpoints=latest) opens recorded EMA samples. Choose any of six fixed seeds, four tasks, a checkpoint and a comparison. Drag one view to rotate both. Each side has its own JSON export. Save PNG captures the current view.
@@ -234,13 +235,45 @@ Each row uses the same 192 seeds cycling through six prompts. We measure fitted 
 
 ## Local materials and terrain
 
-In the [land gallery](./#lands) the land chooses a default tag combination, a roof network and a set of construction rules. You can change the prompt or the roof model. The 11 surface lands come from the game. The underground city is an extra workshop setting. Terrain uses the game’s materials, noise, plants and block renderer with a levelled clearing for inspection. The cavern is an illustration. These scenes do not identify a location in a saved world.
+In the [land gallery](./#lands) the land chooses a default tag combination, a roof network and a set of construction rules. You can change the prompt or the roof model. The workshop offers eleven surface lands and one underground setting. Its level clearing and illustrated cavern use the game’s materials, noise, plants and renderer. The [game tours](/blog/turn-left-at-the-bell/#cities) take you to four different cities in generated worlds.
 
 Each region test produces 32 pairs of different seeds for the same local brief. It checks 768 completed buildings, the shape and height constraints, grounded blocks, a clear threshold, air enclosure, a path to each inhabited floor and vote encoding. The walking test uses a two-block-high visitor who can step up or down one block. It requires a reachable floor tile on each level. It does not prove every room is reachable. To test hand-picked extremes run `node dev/diffusion/region-study.mjs work/extremes.json 32 --extremes`. The two buildings in each pair share a height choice. No test ballots are sent. To regenerate the contact sheet and article thumbnails with a running workshop use `node dev/diffusion/post-lands.mjs https://your-preview.example/ work/gallery gallery`.
 
 ### From a new roof map to a voxel finish
 
 [Run both networks in the blossom hills](/schematics/?invent=78&land=blossom&seed=78&prompt=irregular+tiered+hipped&heights=8-4-6-4-6&compare=learned&network=varied-50000&passes=16&detail=8&temperature=0.45&protect=1&stairs=1&floor=1). The first model spends 16 passes drawing the roof map. We fit one shell with the chosen floor rises. The left view is the builder’s finish. A second model predicts a new finish for the right view from that same bare shell. The detail pass count, temperature, sampling order and air bias only affect the right side. Turn off shell protection to inspect failures. With protection on, fitted stairs are optional. The progress meter counts both parts of the run. You can save the right-hand schematic independently, with its biome and source credit. A direct rating under the prompt applies to the left side.
+
+## Plans in the game
+
+The [surface villages](/blog/turn-left-at-the-bell/#walks) and [four underground cities](/blog/turn-left-at-the-bell/#cities) use roof maps sampled before release. Both samplers run 32 passes on a 24 × 24 grid with the workshop’s WebAssembly networks and guidance set to 1.5. We ship the fitted plans and use the builder to place blocks as terrain loads. Playing a tour requires no model weights.
+
+| Script | Roof maps | Plans |
+| --- | --- | --- |
+| [11 lands](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/dev/diffusion/village-plans.mjs) | 64 × 11 = 704 | 16 × 11 = 176 |
+| [4 cities](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/dev/diffusion/city-plans.mjs) | 256 × 4 = 1,024 | 44 × 4 = 176 |
+
+Each city keeps eight model plans for each height from one to five storeys, plus four hand-designed landmarks. Lamps and kilns use the survey model. The city in the roots uses the guild mix and the city on the ice uses the historic model.
+
+To trace the little house across the square in the [City of Lamps](/fly/?village=underground&visit=1&at=roofs&view=8), [replay its roof map in the workshop](/schematics/?invent=free&land=underground&seed=lamps-158&prompt=irregular+tiered+broad&heights=varied&roofs=survey&passes=32&guidance=1.5&compare=surface). We used seed `lamps-158` and the words *irregular, tiered, broad*. The first fit spans 41 blocks from wall to wall, with storeys of 5, 7, 5 and 4 blocks. The workshop’s overall dimensions include the overhangs.
+
+The [game plan for that house](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/schematics/city-plans.js#L23) keeps all four roof sections. We fitted them to a 17 × 17 plot with walls spanning 13 blocks. The heights `[0,5,11]` give the ground floor, the upstairs floor and the ceiling above it. The [hall behind it](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/schematics/city-plans.js#L47) has ID `-2`. Negative IDs refer to the hand-designed plans.
+
+To reproduce these results, use a scratch checkout of commit `bf66864`. From its root, run the following commands. They sample new maps from the same seeds into a temporary directory. Each `cmp` should finish silently. The tests use the checked-in plans.
+
+```sh
+out=$(mktemp -d)
+node dev/diffusion/village-plans.mjs "$out/village-plans.js"
+cmp "$out/village-plans.js" schematics/village-plans.js
+node dev/diffusion/city-plans.mjs "$out/city-plans.js"
+cmp "$out/city-plans.js" schematics/city-plans.js
+node tests/village-walks.mjs
+node tests/villages.mjs
+node tests/towers.mjs
+node tests/city-tour.mjs
+node tests/cities.mjs
+```
+
+The [village test](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/tests/villages.mjs) checks the streets in generated terrain. A [separate test](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/tests/village-walks.mjs) checks the three routes drawn on the map of Heronstead. The [tower test](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/tests/towers.mjs) starts at each doorway and checks the route to every usable upstairs floor tile. The 176 underground plans have 369 upper floors between them. Building each in both palettes gives 738 floor checks. The [city test](https://github.com/creationix/cinderwild/blob/bf668640b9b498f37c50c76809eb4de1ffea2890/tests/cities.mjs) also checks access from outside after the game has placed the caverns, pillars and houses.
 
 ## Full lot
 

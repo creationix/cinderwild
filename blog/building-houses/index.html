@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e0b26">
   <title>Teaching Cinderwild to build a house</title>
-  <meta name="description" content="Follow three Cinderwild houses from a roof survey to a pile of ordinary blocks. Compare voxel diffusion, a tiny plan model and the rules that keep the rain out.">
+  <meta name="description" content="Our first voxel model struggled to draw a straight roof. See how roof maps and a block builder gave Cinderwild its villages and underground cities.">
   <meta property="og:title" content="Teaching Cinderwild to build a house">
   <meta property="og:description" content="What worked, what came out crooked, and how to vote on the next house.">
   <meta property="og:image" content="https://cinderwild.com/blog/building-houses/images/street.jpg">
+  <meta property="og:image:width" content="1560">
+  <meta property="og:image:height" content="886">
   <meta property="og:image:alt" content="Three houses with slate, clay and jade roofs on a shared path in Cinderwild.">
   <meta property="og:url" content="https://cinderwild.com/blog/building-houses/">
   <meta property="og:type" content="article">
@@ -39,7 +41,7 @@
         <div>
           <small>Workshop notes · Part 1 of 3</small>
           <h1 id="title">Teaching Cinderwild to <span>build a house</span></h1>
-          <p>Our first model had 24,576 places to put a block and a hard time drawing a straight roof. We got better houses by asking a model for the plan and letting code lay the tiles.</p>
+          <p>Our first model had 24,576 places to put a block and a hard time drawing a straight roof. In the <a href="/blog/turn-left-at-the-bell/#plans">villages</a> and <a href="/blog/turn-left-at-the-bell/#cities">underground cities</a> we shipped, a model sketched the roofs from above and code laid the tiles.</p>
           <div class="links"><a href="#build">Watch a house go up ↓</a> <a href="#invention">Try three words</a></div>
           <a class="companion" href="/blog/moving-the-floor/">Part 2 · The six-block shortcut →</a>
         </div>
@@ -168,7 +170,7 @@
             <tr class="highlight"><th scope="row">Workshop, one field at a time</th><td>81.7%</td><td>61.8%</td></tr>
           </tbody>
         </table>
-        <p class="note">Three seeds per building. Full captions covered 591 buildings. Eleven short captions came out empty, leaving 580. <a href="./methods.md#what-the-scores-measure">How we scored the runs</a></p>
+        <p class="note">Three seeds per building. Full captions covered 591 buildings. The search found no match for eleven short captions, so we compared all four methods on the remaining 580. <a href="./methods.md#what-the-scores-measure">How we scored the runs</a></p>
         <p>With the full descriptions, a simple text classifier edged out the workshop. With shorter ones, the workshop led by a point. I wouldn’t call that a clear win for either. And both were reading captions we wrote from the answers. That tells us very little about what someone means by “a cosy house by the river.”</p>
         <h3>Does it keep the rain out?</h3>
         <p>For that we wrote a different test. Temporarily plug the front door, start inside and follow empty space in all six directions. If that search reaches the street or the sky, there’s a hole somewhere. This caught gaps under the eaves that looked fine from above.</p>
@@ -214,7 +216,7 @@
         <h2><a href="/blog/moving-the-floor/">Why did the windows come every six blocks? →</a></h2>
         <p>We moved one floor without changing the walls or the roof. See what the voxel model did with the glass.</p>
         <div class="links"><a href="/schematics/?view=votes&amp;family=field">Vote on inventions ↗</a> <a href="./agent-voting.md">Agent voting guide</a> <a href="/blog/moving-the-floor/#compute">Compute and timings</a></div>
-        <p><a href="/blog/turn-left-at-the-bell/">Part 3 · Turn left at the bell →</a> See which ideas made it into the game, or <a href="/fly/?village=meadow&amp;at=street">start at the market in Heronstead</a>.</p>
+        <p><a href="/blog/turn-left-at-the-bell/">Part 3 · Turn left at the bell →</a> See what made it into the game. Start a tour at <a href="/fly/?village=meadow&amp;at=street">Heronstead’s market</a> or above <a href="/fly/?village=underground&amp;at=roofs&amp;visit=1&amp;view=8">the City of Lamps</a>.</p>
       </aside>
 
       <details class="story extra">
@@ -248,7 +250,7 @@
             <a href="/schematics/?invent=free&amp;land=cinder&amp;seed=7&amp;heights=varied"><img src="images/land-cinder.jpg" width="600" height="444" loading="lazy" alt="Copper rings mark a forge’s two tall chimneys near glowing lava."><b>Cinder land ↗</b></a>
             <a href="/schematics/?invent=free&amp;land=underground&amp;seed=10&amp;heights=varied"><img src="images/land-underground.jpg" width="600" height="444" loading="lazy" alt="A tower with glowing blue lamps and a bright roof beacon in a cavern."><b>Underground city ↗</b></a>
           </div>
-          <figcaption>Twelve picks from 24 trials, rendered in the workshop with the game’s block renderer. Open any picture to try that seed. Toggle the scenery to inspect the blocks. The terrain stays out of the saved schematic and the training pairs.</figcaption>
+          <figcaption>Twelve picks from 24 trials in the workshop. Open any picture to try that seed. Scenery stays out of the saved schematic and the training pairs. The workshop uses one cavern for comparisons. The game has <a href="/blog/turn-left-at-the-bell/#cities">four kinds of underground city</a>.</figcaption>
         </figure>
         <figure class="spread">
           <a href="/schematics/?invent=free&amp;land=underground&amp;heights=9-7-6-6-6&amp;seed=25&amp;compare=heights&amp;againstHeights=5-4-4-5-6&amp;passes=16"><img src="images/ab-land.jpg" width="1094" height="511" loading="lazy" alt="Two dark towers with copper cornices and blue lamps. The left has four tall storeys and the right has five shorter ones."></a>
@@ -292,6 +294,6 @@
       </section>
     </article>
   </main>
-  <footer><a href="/">Cinderwild</a><a href="/blog/moving-the-floor/">Part 2 · Moving the floor →</a><a href="/blog/turn-left-at-the-bell/">Part 3 · The villages →</a><a href="/schematics/">Schematic Workshop</a><a href="./agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
+  <footer><a href="/">Cinderwild</a><a href="/blog/moving-the-floor/">Part 2 · Moving the floor →</a><a href="/blog/turn-left-at-the-bell/">Part 3 · Turn left at the bell →</a><a href="/schematics/">Schematic Workshop</a><a href="./agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
 </body>
 </html>
