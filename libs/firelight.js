@@ -118,6 +118,13 @@ export function gatherFires (game,avatar,eye,now,list,{ columns,dark = 1,count =
   return list
 }
 
+// How brightly the gathered lights fall on the eye itself, from 0 to 1.
+export function lampAtEye (list) {
+  let sum = 0
+  for (let i=0;i<most*4 && list[i+3];i+=4) sum += list[i+most*4]*Math.max(0,1-Math.hypot(list[i],list[i+1],list[i+2])/list[i+3])**2
+  return Math.min(1,sum*1.5)
+}
+
 // Every light near the eye, nearest first, measured from the eye.
 function nearest (game,avatar,eye,now,columns,dark) {
   const near = []

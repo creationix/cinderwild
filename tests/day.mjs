@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { maskSize, bit, word } from '../libs/height.js'
-import { makeDay, airAt, dayLength } from '../libs/day.js'
+import { makeDay, makeEyes, airAt, dayLength } from '../libs/day.js'
 import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
 import terrain, { index } from '../libs/chunk-data.js'
@@ -197,3 +197,22 @@ const half = airAt(noon,-6), cavern = airAt(noon,-70)
 assert.ok(half.fog[2]<noon.fog[2] && half.fog[2]>cavern.fog[2])
 assert.ok(Math.max(...cavern.fog)<.2 && cavern.thick===0 && cavern.damp===0 && cavern.deep===1)
 assert.equal(cavern.tint,noon.tint)
+
+// Eyes open over a few seconds underground, less by a lamp, and close at once in
+// the light. Dark colors come up and white stays white.
+const eyes = makeEyes()
+assert.equal(eyes.update(0,0,0),0)
+assert.deepEqual(eyes.see([.2,.5,1]),[.2,.5,1],'nothing changes above ground')
+const soon = eyes.update(500,1,0)
+let open = 0
+for (let t=600;t<9000;t+=16) open = eyes.update(t,1,0)
+assert.ok(soon>0 && soon<open*.5 && open>1.5)
+const [dim,mid] = eyes.see([.1,.05,0]), lamp = eyes.see([1,.7,.3])
+assert.ok(dim>.2 && Math.abs(dim/mid-2)<1e-9,'darkness lifts and keeps its hue')
+assert.ok(Math.max(...lamp.map((n,i) => Math.abs(n-[1,.7,.3][i])))<1e-9,'a lamp stays as it was')
+assert.equal(eyes.update(9000,1,0),eyes.update(9000,1,1),'both eyes of a headset see alike')
+for (let t=9016;t<17000;t+=16) eyes.update(t,1,1)
+const lit = eyes.update(17000,1,1)
+assert.ok(lit<open*.7 && lit>.5)
+for (let t=17016;t<18000;t+=16) eyes.update(t,0,0)
+assert.ok(eyes.update(18000,0,0)<.3)

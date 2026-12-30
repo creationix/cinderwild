@@ -182,7 +182,7 @@ const frag = `#version 300 es
 #endif
       sky = mix(sky, fog*(1.-.42*horizon+lump*.5*horizon), min(1.,gloom*1.05));
     }
-    fragColor = vec4(sky,1.-gleam*shine);
+    fragColor = vec4(see(sky),1.-gleam*shine);
   }
 `
 
@@ -207,7 +207,7 @@ export default async function makeSky (gl, url) {
     gl.uniform4f(uniforms.meteor,...at(age),Math.sin(Math.PI*age))
     gl.uniform3f(uniforms.wake,...at(age-.32))
   }
-  function draw (viewProjection, { sun, fog, ember, restored, moonAt, ahead, realm, gloom = 0, gleam = 0, shafts = 0 }, still) {
+  function draw (viewProjection, { sun, fog, ember, restored, moonAt, ahead, realm, gloom = 0, gleam = 0, pupil = 0, shafts = 0 }, still) {
     const { program, uniforms } = sky(graphics().clouds)
     gl.useProgram(program)
     gl.activeTexture(gl.TEXTURE0)
@@ -222,6 +222,7 @@ export default async function makeSky (gl, url) {
     gl.uniform4fv(uniforms.front, (!realm && ahead) || [0,0,0,0])
     gl.uniform3fv(uniforms.wall, ahead?.wall || [1,1,1])
     gl.uniform1f(uniforms.gleam, gleam)
+    gl.uniform1f(uniforms.pupil, pupil)
     gl.uniform1f(uniforms.drift, still ? 0 : performance.now()*.00035 % 4096)
     // Faint most nights. Restoring the sky sets it ablaze, even by day.
     const light = Math.min(1,Math.max(0,(sun[1]+.26)/.52))

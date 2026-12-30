@@ -38,7 +38,12 @@ vec3 mist (highp vec3 way) {
   float a = max(0., dot(way.xz,sun.xz)/(length(way)+.001));
   a *= a*a;
   return haze + ember*a*a;
-}`
+}
+// What eyes make of a color once they have opened wide in the dark. What is dim
+// comes up a lot and what is bright hardly at all, with its hue kept. See
+// makeEyes in day.js.
+uniform float pupil;
+vec3 see (vec3 color) { return color*(1.+pupil)/(1.+pupil*max(color.r,max(color.g,color.b))); }`
 
 // What the air does to a color on its way to the eye. Hills fade through
 // cooler, violet layers before they reach the horizon's own color, and
@@ -53,7 +58,7 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
 #ifdef LEAN
   // A television's air: one fade to the mist, thick weather included.
   highp float far = length(way);
-  return mix(color, mist(way), clamp(smoothstep(horizon*.45,horizon,length(way.xz))+far*thick,0.,1.));
+  return see(mix(color, mist(way), clamp(smoothstep(horizon*.45,horizon,length(way.xz))+far*thick,0.,1.)));
 #else
   highp float far = length(way.xz);
   vec3 end = mist(way);
@@ -62,12 +67,12 @@ vec3 air (vec3 color, highp vec3 way, highp float height) {
   if (far>22.) color = mix(color, end*1.04, damp*exp(-max(0.,height-9.)*.16)*.8*(1.-exp((22.-far)*.009)));
   // Snow, dust or ash in the air hides everything a little way off.
   if (thick>0.) color = mix(color, end, 1.-exp(-length(way)*thick));
-  return mix(color, end, smoothstep(horizon*.6,horizon,far));
+  return see(mix(color, end, smoothstep(horizon*.6,horizon,far)));
 #endif
 }`
 // Everything about the light and air that the shaders share. A shader without
 // one of these has no place for it, and WebGL lets that pass.
-export function setAir (gl, uniforms, { fog, ember, sun, tint, damp = 0, thick = 0, gleam = 0, lamp, fires, lamps }, horizon = 46, { eyePos, light1Pos, light2Pos }) {
+export function setAir (gl, uniforms, { fog, ember, sun, tint, damp = 0, thick = 0, gleam = 0, pupil = 0, lamp, fires, lamps }, horizon = 46, { eyePos, light1Pos, light2Pos }) {
   setLamps(gl,uniforms,lamps)
   if (fires && uniforms['fires[0]']) gl.uniform4fv(uniforms['fires[0]'],fires)
   for (const [uniform,at] of [[uniforms.light1Pos,light1Pos],[uniforms.light2Pos,light2Pos]]) {
@@ -76,6 +81,7 @@ export function setAir (gl, uniforms, { fog, ember, sun, tint, damp = 0, thick =
   gl.uniform1f(uniforms.eyeY,eyePos[1])
   gl.uniform3fv(uniforms.tint,tint)
   gl.uniform1f(uniforms.gleam,gleam)
+  gl.uniform1f(uniforms.pupil,pupil)
   gl.uniform1f(uniforms.lamp,lamp ? 1 : 0)
   gl.uniform3fv(uniforms.haze,fog)
   gl.uniform3fv(uniforms.ember,ember)

@@ -8,7 +8,7 @@ import { resumeCharacter } from './character-save.js'
 import { checkpoint } from './checkpoint.js'
 import { saveStore } from './save-store.js'
 import { buildPrefix, buildSave } from './build-save.js'
-import { makeDay, airAt, depths } from './day.js'
+import { makeDay, makeEyes, airAt, depths } from './day.js'
 import { makeFeedback } from './feedback.js'
 import { playLog } from './play-log.js'
 import { maxHearts } from './mobs.js'
@@ -32,7 +32,7 @@ import { graphics, makePace, stepDown, rate } from './graphics.js'
 import { makeGlow } from './glow.js'
 import { makeTwisterView } from './twister-view.js'
 import { makeBoomView } from './boom-view.js'
-import { gatherFires, fireFloats, makeLampField } from './firelight.js'
+import { gatherFires, lampAtEye, fireFloats, makeLampField } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -203,6 +203,7 @@ export default async function makeScene (gl, observer) {
     const [x,y,z]=gen.home.wake
     return [x+.5+[0,1,-1][seat%3],y,z+.5-Math.floor(seat/3)]
   })
+  const eyes = makeEyes()
   // Whether the ground closes over the eye. It changes over a second, so
   // stepping in and out of an open shaft doesn't blink.
   let roof = 1, roofAt = 0
@@ -319,6 +320,8 @@ export default async function makeScene (gl, observer) {
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
       let seen = airAt(day,positions.eyePos[1],overhead(positions.eyePos))
+      // A television keeps no list of lamps, so its eyes take a middling one.
+      seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0,level.lean ? .4 : lampAtEye(fires)) }
       // No sky shows through the far side of a deep cavern, only its dusk.
       const hidden = sunk || seen.deep===1
       if (sunk) {
@@ -326,7 +329,7 @@ export default async function makeScene (gl, observer) {
         seen = { ...seen,fog,ember:[0,0,0],damp:0,thick:.018 }
       }
       if (hidden) {
-        const { fog } = seen
+        const fog = eyes.see(seen.fog)
         // Each eye clears only its own half.
         gl.enable(gl.SCISSOR_TEST)
         gl.scissor(...gl.getParameter(gl.VIEWPORT))
