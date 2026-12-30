@@ -173,13 +173,12 @@ func face_ao(side: u32#6, front: u32, a: u32, b: u32) -> u32 {
 }
 
 // Where nothing stands beside a block, its face ends in an edge that catches light.
-func open_sides(side: u32#6, slice: u32, a: u32, b: u32) -> u32 {
-  let open = 0:u32
+func open_sides(side: u32#6, slice: u32, a: u32, b: u32) -> (open: u32) {
+  open = 0
   if voxel_at(side, slice, a + back, b) == 0 { open |= near_a }
   if voxel_at(side, slice, a + 1, b) == 0 { open |= far_a_side }
   if voxel_at(side, slice, a, b + back) == 0 { open |= near_b }
   if voxel_at(side, slice, a, b + 1) == 0 { open |= far_b_side }
-  return open
 }
 
 // Frame bits: u near 0, u near 1, v near 0, v near 1. A set bit means more glass.
@@ -288,9 +287,7 @@ func stair_face(side: u32#6, slice: u32, a: u32, b: u32, dir: u32, open: bool) {
       }
     }
   }
-  if side == 3 {
-    if open { push_quad((side, s, j, k, 2, 2, wood)) }
-  }
+  if side == 3 && open { push_quad((side, s, j, k, 2, 2, wood)) }
   let vertical = side < 2 || side >= 4
   if vertical && (side < 2) == along_x {
     if (side & 1) == (dir & 1) {
@@ -324,26 +321,22 @@ func draw_slice(side: u32#6, slice: u32) {
     for a in size {
       let self = voxel_at(side, slice, a, b)
       continue when self == 0
+      let kind = kind_of(self)
+      let pane = kind == glass
       let next = voxel_at(side, front, a, b)
       let partial = next != 0 && kind_of(next) == stair
-      if kind_of(self) == stair {
+      if kind == stair {
         stair_face(side, slice, a, b, (self & 3) as u32, next == 0 || partial || is_glass(next))
         continue
       }
-      continue when next != 0 && !partial && (is_glass(self) || !is_glass(next))
+      continue when next != 0 && !partial && (pane || !is_glass(next))
       // 24 is the original terrain orientation. Glass edges use world UVs.
       let rotation = (self & 31) as u32
-      let face = side as u32
-      let flags = 0:u32
-      if rotation < 24 && !is_glass(self) {
-        let mapping = faces[rotation][side] as u32
-        face = mapping & 7
-        flags = mapping >> 3
-      }
+      let mapping = if rotation < 24 && !pane { faces[rotation][side] as u32 } else { side }
+      let (face, flags) = (mapping & 7, mapping >> 3)
       assert face < 6
-      let texture = textures[kind_of(self)][face] as u32
-      let edges = 0:u32
-      if !is_glass(self) { edges = open_sides(side, slice, a, b) }
+      let texture = textures[kind][face] as u32
+      let edges = if pane { 0:u32 } else { open_sides(side, slice, a, b) }
       cells[b][a] = edges | flags << 16 | face_ao(side, front, a, b) << 8 | texture + 1
     }
   }
@@ -355,12 +348,13 @@ func draw_slice(side: u32#6, slice: u32) {
       let a1 = a + 1
       let b1 = b + 1
       if cell & 255 != 17 {
+        let last = cell
         while a1 < size {
-          break when (cells[b][a1] ^ cell) & (0xffffff | near_b | far_b_side) != 0
+          let next = cells[b][a1]
+          break when (next ^ cell) & (0xffffff | near_b | far_b_side) != 0
+          last = next
           a1 += 1
         }
-        assert a1 - 1 < size
-        let last = cells[b][a1 - 1]
         let row = cell
         while b1 < size && row_same(b1, a, a1, cell, last, row) {
           row = cells[b1][a]
@@ -383,9 +377,9 @@ export func generate_mesh() -> u32 {
   return mesh_len * 4
 }
 
-func clear() {
-  chunk.u16[..] = 0
-}
+def stone = 17 << 5 | 24
+
+func clear() { chunk.u16[..] = 0 }
 
 test "an empty chunk has no vertices" {
   clear()
@@ -394,27 +388,28 @@ test "an empty chunk has no vertices" {
 
 test "one stone block makes six quads" {
   clear()
-  chunk[1][1][1] = 17 << 5 | 24
+  chunk[1][1][1] = stone
   assert generate_mesh() == 144
 }
 
 test "a solid stone chunk still merges to six quads" {
   clear()
   for z in size {
-    for y in size { chunk[z + 1][y + 1][1..17] = 17 << 5 | 24 }
+    for y in size { chunk[z + 1][y + 1][1..17] = stone }
   }
   assert generate_mesh() == 144
 }
+
 test "the open sides of a face are marked on every corner" {
   clear()
-  chunk[1][1][1] = 17 << 5 | 24
+  chunk[1][1][1] = stone
   generate_mesh()
   // The +X face: its near corner has every side open and is one block square.
   assert mesh[0].x == 1.0 + 128.0 * 15360.0
 }
 
 test "solid neighbors hide every boundary face" {
-  chunk.u16[..] = 17 << 5 | 24
+  chunk.u16[..] = stone
   assert generate_mesh() == 0
 }
 
