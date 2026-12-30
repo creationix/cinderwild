@@ -1,10 +1,13 @@
 import { stairRotation } from './orientation.js'
+import { street } from './cities.js'
 
 // The home a new world starts from. A star fell where the gate now stands, a
 // fox dug it out, and the two of them made a home beside the crater. Each has
 // ground of its own around the gate, a room, and one thing to do on the first
 // morning. `u` and `v` run from the gate, and +V is the way out of the door.
 export const gate = [11,18]
+// A home in a city faces the lake. Its square lies this far from the gate.
+export const square = [30,-5]
 const { abs, max, min, hypot, sin, cos, round } = Math
 const smooth = t => { const n = max(0,min(1,t)); return n*n*(3-2*n) }
 // The home is a room under a hill, so the ground rises over it.
@@ -51,6 +54,9 @@ const stones = Array.from({ length:12 },(_,k) => [round(9*sin((k+.5)*Math.PI/6))
 const piles = [[6,5],[-7,3],[8,-4],[-4,10]], orchard = [[-10,-4],[10,-4],[-11,6],[11,6],[-6,13],[6,13]]
 // The one dry way over the marsh, by how far it has come.
 export const causeway = v => 4*sin(v/4)
+
+// A roof in steps, over a room in a city.
+const steps = (block,list) => list.map(([w,back,front],k) => [-w,w,street+6+k,street+6+k,back,front,block])
 
 // `build` runs for every column within `reach` once its ground is there, and
 // before the room is put in. `h` is the height of that ground, and `pool(y)`
@@ -170,6 +176,29 @@ const homes = {
       const d = hypot(u,v-4)
       if (d<9 && (u*7+v*5&7)<3) put(h,d<6 ? t.basalt : t.magma)
     }
+  },
+  // Under the ground, one in each kind of city.
+  lamps:{
+    below:true,
+    room:{ up:street-base,half:4,back:-17,front:-10,wall:'limestone',post:'slateBrick',floor:'oakPlanks',roof:'slateBrick',blanket:'teal',lamps:2,
+      extra:steps('patina',[[5,-18,-9],[4,-17,-10],[2,-15,-12]]) }
+  },
+  roots:{
+    below:true,
+    room:{ up:street-base,half:4,back:-17,front:-10,wall:'strippedOak',post:'oakLog',floor:'mossBrick',roof:'oakPlanks',blanket:'lime',
+      extra:[...steps('thatch',[[6,-19,-8],[5,-18,-9],[3,-16,-11],[1,-14,-13]]),[-5,-5,street+3,street+5,-9,-9,'leaves'],[5,5,street+3,street+5,-9,-9,'leaves']] }
+  },
+  kiln:{
+    below:true,
+    room:{ up:street-base,half:4,back:-17,front:-10,wall:'redBrick',post:'copper',floor:'slateBrick',roof:'gabbro',blanket:'tangerine',
+      extra:[...steps('slateTile',[[5,-18,-9],[3,-16,-11]]),[3,4,street+6,street+12,-17,-16,'copper'],[3,3,street+13,street+13,-17,-17,'magma']] },
+    // The ash heap where the glassmakers empty their ovens.
+    build (u,v,put,t) { boxes(u,v,put,t,[[5,8,street,street,1,5,'ash'],[7,8,street+1,street+1,1,4,'ash'],[8,8,street+2,street+2,2,3,'ash']]) }
+  },
+  rime:{
+    below:true,
+    room:{ up:street-base,half:4,back:-17,front:-10,wall:'marble',post:'spruce',floor:'spruce',roof:'spruce',blanket:'blue',lamps:2,
+      extra:steps('snow',[[5,-18,-9],[4,-17,-10],[3,-16,-11],[2,-15,-12],[1,-14,-13]]) }
   }
 }
 
@@ -177,10 +206,10 @@ export const hearths = Object.keys(homes)
 // How far the ground around the gate belongs to the home.
 export const reach = 25, fade = 30
 export function hearth (id) {
-  const { room:k,rise,build,dry } = homes[id], [X,Z] = gate, F = base+(k.up ?? 0), parts = room(k)
+  const { room:k,rise = () => 0,build,dry,below } = homes[id], [X,Z] = gate, F = base+(k.up ?? 0), parts = room(k)
   const at = (u,y,v) => [X+u,y,Z+v]
   return {
-    id, x:X, z:Z, dry, rise,
+    id, x:X, z:Z, dry:dry || below, below, rise,
     // In the room: where people wake, where the fox sleeps and what's locked away.
     wake:at(0,F+1,k.front-1), nest:at(1,k.chair ? F+2 : F+1,k.back+2), chest:at(1-k.half,F+1,k.back), spring:id==='snows' && at(3,F+1,-15),
     middle:at(0,F+1,(k.back+k.front)/2), door:at(0,F+1,k.front+4),
@@ -188,7 +217,8 @@ export function hearth (id) {
     safe:p => hypot(p[0]-X-.5,p[2]-Z-(k.back+k.front)/2)<10 && abs(p[1]-F)<9,
     inside:p => abs(p[0]-X-.5)<k.half+1.5 && p[2]>Z+k.back-1 && p[2]<Z+k.front+2 && p[1]>F && p[1]<F+6,
     // The hill is behind the gate, so the ground gives way sooner on the other sides.
-    span:(x,z) => hypot((x-X)*1.45,max((z-Z)*1.45,Z-z))-reach,
+    // One in a city takes up no ground at all.
+    span:(x,z) => below ? Infinity : hypot((x-X)*1.45,max((z-Z)*1.45,Z-z))-reach,
     build (x,z,h,put,t,pool) {
       const u = x-X, v = z-Z
       if (hypot(u,v)>=reach) return

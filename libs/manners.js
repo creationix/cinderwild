@@ -146,7 +146,46 @@ const lines = {
     Shut the gates behind you, and tell me everything when you get back.
     Somebody left a gate open. We have a fair idea who.
     Whenever suits you! I’m only dying to know.`,
-  city:`
+  roots:`
+    Mind the roots. They were here first, and they remember feet.
+    You smell of open air! Stand still, I want to remember it.
+    Come in, come in. Duck under the ferns.
+    Nobody planted the tree. Nobody has seen the top of it, either.
+    We don’t cut roots. We ask, and we build where the answer is yes.
+    My roof is growing. I had to move the door again.
+    Put your ear to the big root. That’s rain, a long way up.
+    One root grew right around our bell. It rings when a storm is coming.
+    A leaf fell down here once. A green one. We kept it in a box and it kept growing.
+    Follow the roots and you can’t get lost. They all go somewhere.
+    It’s quiet. You can hear the moss thinking.
+    Sleep on it. Things look greener afterwards.`,
+  kiln:`
+    Hot day! They’re all hot days. Stand back from the fall.
+    A visitor, and not even singed! Welcome to the kilns.
+    Speak up! We’re all a bit deaf from the hammers.
+    We sell glass to the lamp people. They have never once said it was too bright.
+    My bread bakes on the windowsill. So does the windowsill.
+    You can tell a smith from a glassmaker by which eyebrow is missing.
+    The lava has faces in it. The old ones nod back.
+    A bird flew out of my oven last winter. We don’t have birds. We don’t have winter.
+    The fall stopped for one breath when I was small. Nobody breathed until it started again.
+    Keep to the dark stones. The bright ones aren’t stones yet.
+    Listen. The big kiln is cooling. It ticks like that when it’s pleased.
+    Good glass takes its time. So can you.`,
+  rime:`
+    Shut the door! Oh. We don’t have one there. Come in anyway.
+    You’re warm! Can I just hold your sleeve for a moment?
+    Welcome to the ice. Walk like a penguin and you’ll be fine.
+    We don’t say cold here. We say Tuesday.
+    I’ve skated to work every day of my life. I have never once stopped gracefully.
+    The boats have runners. Nobody remembers when the lake had waves.
+    There’s a ship frozen under the far end. Its lamp is still lit.
+    The ice sings at night. We all know the words, and nobody taught us.
+    My grandfather saw something blue swim past, under his feet. It waved.
+    Stay off the thin blue ice. The thick blue ice is lovely.
+    The falls froze in the middle of a word. We’re still waiting to hear the end of it.
+    No hurry. Nothing here has moved for a thousand years.`,
+  lamps:`
     Lower your lamp. You’re dazzling half the street.
     A surfacer! Is it true that nothing holds up your sky?
     Welcome below. Sound carries here, so only say what you’d like repeated.

@@ -1,5 +1,6 @@
 import { friendId } from './friend.js'
 import { causeway } from './hearths.js'
+import { street } from './cities.js'
 
 // The first morning at home, and what it leaves behind. Each has a few lines
 // to open with, one small thing to do, and a keepsake in the chest by the bed,
@@ -76,6 +77,34 @@ const stories = {
     keep:['❄️','A snowflake that won’t melt','Not even in your hands'], gifts:[['Log',4],lanterns],
     said:'It isn’t melting. You’re holding it, and it isn’t melting! Come in, come in. Aren’t you cold?'
   },
+  lamps:{
+    open:['One night something fell through the roof of the world and into the lake. It was you.','Nobody here has ever seen a star. They thought you were a lamp that had come loose.','They pulled you out, and a violet fox moved in with you. Down here, that’s how you get a family.','Lately the great lamps are going out, one by one. You’re the only light that’s getting brighter.'],
+    task:'Follow the fox to the end of the pier', reach:[6,28],
+    done:['Another lamp goes out, far across the water. The fox looks up, not out.','That’s where you came from. Somebody in the square must know a way.'],
+    keep:['🏮','A lamp that was never lit','It fell with you, and it has never gone out'], gifts:[['Log',8],['Leaves',6],lanterns],
+    said:'That lamp! I was on the pier the night you fell. The long stair goes up to where you came from. None of us ever dared to look.'
+  },
+  roots:{
+    open:['The great root shook one night, and something bright came sliding down it. It was you.','A mossy fox found you curled up in a hollow, with new leaves all around you.','Things grow where you sleep. The people here noticed, and they gave you a house.','But the oldest root has begun to wither, from the top down.'],
+    task:'Catch the fox · It has your breakfast', run:[[0,-5],[6,1],[-5,3],[-9,-5]], food:true,
+    done:['The fox drops your breakfast beside the root. A shoot comes up between the crumbs.','Whatever is hurting the tree is up there. Ask in the square how to climb.'],
+    keep:['🌱','A leaf from the top of the tree','Nobody here has ever seen one so green'], gifts:[['Log',4],['Pumpkin',2],lanterns],
+    said:'A leaf from the top! We only know the tree by its feet. Take the long stair, and tell us what it looks like.'
+  },
+  kiln:{
+    open:['One night the great oven cracked, and there you were in the coals, fast asleep.','You weren’t burned. You weren’t even warm. The glassmakers wrote it down as a very odd batch.','A fox the color of embers sits by you and won’t let anyone sweep you up.','The fall of lava gets thinner every week. Without it the kilns go cold.'],
+    task:'Dig in the ash heap where the fox is waiting', dig:[6,street,3,4,3],
+    done:['Something round and clear, with a tiny blue sky inside. Nobody here makes blue.','Show it to somebody in the square.'],
+    keep:['🔵','A bead with a sky in it','There’s a cloud in it, and the cloud moves'], gifts:[['Log',8],['Leaves',6],lanterns],
+    said:'Blue! We’ve tried to make blue for two hundred years. There’s more of it at the top of the long stair, so they say.'
+  },
+  rime:{
+    open:['One night a light came down and melted a hole in the lake. You climbed out of it.','It was the first open water in a thousand years. People brought their children to see it.','A pale blue fox came up behind you, shook itself, and stayed.','The hole froze over again. Since then the ice has been creeping up the streets.'],
+    task:'Cross the ice with the fox · Find where you came up', reach:[14,32],
+    done:['The ice is thinner here, and warm under your hand. It remembers you.','If one of you made a hole that big, what’s up there where the rest are?'],
+    keep:['💧','A drop that never froze','It has been in this chest for years, and it’s still warm'], gifts:[['Log',8],['Leaves',6],lanterns],
+    said:'It’s wet! It’s really wet! You have to take the long stair. Whatever thawed the lake came down from there.'
+  },
   cinder:{
     open:['The year you fell, everything here burned. The village blames the mountain.','You were in the middle of it without a mark on you. So was a black fox with ember ears.','You’ve never told anyone. The rock closed over your door last night.'],
     task:'Wait for the mountain', quake:[-8,-7],
@@ -84,6 +113,8 @@ const stories = {
     said:'Put that down, it’s burning! It isn’t? Not you, anyway. You’d better sit and tell me everything.'
   }
 }
+// What a city start says once the player first comes out under the sky.
+const outside = ['There’s no roof. It just keeps going up.','So this is where you fell from. It was a long way.','The fox has already picked a direction.']
 const lineTime = 5200, off = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2])
 
 export function makeMorning (game,world,home) {
@@ -122,8 +153,8 @@ export function makeMorning (game,world,home) {
       return holes.length
     },
     reach ([u,v],feet) {
-      api.goal = at(u,v,9)
-      api.errand = { p:at(u,v,9) }
+      api.goal = at(u,v,home.below ? floor : 9)
+      api.errand = { p:api.goal }
       return off(feet,api.goal)<2.6
     },
     chest () {
@@ -149,6 +180,11 @@ export function makeMorning (game,world,home) {
       puff = now+4200
       game.booms.add(home.spring,.3,now,'steam')
     }
+    if (home.below && !record.sky && record.morning===2 && feet[1]>0) {
+      record.sky = true
+      say(outside,now)
+      gear.save()
+    }
     if (!record.morning) {
       if (!world.loaded(feet[0],feet[2])) return
       if (home.inside(feet)) say(story.open,now)
@@ -168,9 +204,13 @@ export function makeMorning (game,world,home) {
   }
   // Until the chest is open, it's the next thing to do.
   function lead () {
-    if (!gear.survival || !here || off(here,[home.x,0,home.z])>40) return
+    if (!gear.survival || !here || off(here,[home.x,0,home.z])>(home.below ? 90 : 40)) return
     if (record.morning===1) return { title:story.task,p:api.goal }
     if (!record.keepsake && !game.guest && solid(home.chest)) return { title:'Open the chest by your bed',p:home.chest }
+    // Somebody in the city knows the way up. Then it's a long climb.
+    if (!home.below || record.sky || here[1]>0) return
+    const { x,z,stair } = home.city()
+    return record.shown ? { title:'Climb the long stair · See where you came from',p:[stair.x+.5,floor,stair.z+.5] } : { title:'Talk to somebody in the square',p:[x+.5,floor,z-2.5] }
   }
   function open (p,now) {
     if (!p || home.chest.some((n,i) => n!==p[i])) return false

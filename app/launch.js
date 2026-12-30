@@ -11,6 +11,8 @@ const words = {
   giants:'Inside the tallest tree in the forest', amber:'A lean-to where the leaves never fall', blossom:'An orchard hut that somebody left behind',
   moor:'A stone hut in the middle of a marsh', pillars:'A ledge above a ring of old stones', steppe:'A round tent on burned ground',
   mesas:'A cliff house, and nobody else home', cinder:'A lava tube below a volcano. The hardest start',
+  lamps:'Under the ground, in a city that has never seen the sky', roots:'Under the ground, in a green city among the roots of a giant tree',
+  kiln:'Under the ground, with glassmakers and a fall of lava', rime:'Under the ground, beside a frozen lake',
   meadow:'A warm hole in a flowery crater. The easiest start', snows:'A snow burrow around a hot spring', dunes:'A cave by a bowl of glass. There’s little wood around, but some in the chest'
 }
 for (const { id,name,icon } of [...beginnings].reverse()) {

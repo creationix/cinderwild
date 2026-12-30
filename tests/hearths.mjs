@@ -10,7 +10,9 @@ import { makeMorning } from '../libs/morning.js'
 import { coats } from '../libs/friend.js'
 
 const seeds = ['valley','ember','q7','maple']
-for (const id of hearths) for (const seed of seeds) {
+// Homes in a city have a test of their own, cities.mjs.
+for (const { id } of lands) for (const seed of seeds) {
+  assert.ok(hearths.includes(id))
   const make = terrain(seed,5+lands.length+lands.findIndex(l => l.id===id)), { home } = make, name = id+' '+seed, columns = new Map(), wet = new Set()
   assert.equal(home.id,id)
   assert.ok(coats[id],name+' has a fox')

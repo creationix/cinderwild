@@ -532,7 +532,8 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
     ready({ program,uniforms })
     glassy.length = 0
     terrain(viewProjection,eyePos,uniforms.offset,Infinity,undefined,glassy)
-    if (far) {
+    // Nobody deep under the ground can see the hills.
+    if (far && sky.deep!==1) {
       gl.uniform1i(uniforms.facets,1)
       far.draw(viewProjection,eyePos,uniforms.offset,columns)
       gl.uniform1i(uniforms.facets,0)

@@ -1,79 +1,58 @@
 import { simplex2 } from './noise.js'
-import { index } from './height.js'
-import { smooth } from './relief.js'
+import { cities, makeCities, middle, span, street } from './cities.js'
 
-// Everything under the old caves: passages, rivers of lava, and cities in
-// caverns up to fifty blocks high, each with a lake, docks and a stair to the
-// surface. The street of a city lies at `street`, and its lake is level with it.
-export const street = -86
-const cell = 448, size = 62, block = 15
-// Great pillars hold up the roof, clear of the streets and the lake.
-const pillars = [[-37,-30],[37,-30],[-46,6],[46,6]]
+// Everything under the old caves: passages, rivers of lava, and where the
+// cities lie. `start` puts one of them under the start, for people who live there.
+const cell = 640
 
-export function underworld ({ random,dx,dz,t,relief,height,clear,cottage }) {
-  const cities = new Map()
-  const kits = [
-    { ...t,oakPlanks:t.stoneBrick,strippedOak:t.limestone,oakLog:t.slateBrick,cobblestone:t.slateBrick,roof:t.patina,wall:t.stoneBrick,trim:t.slateBrick },
-    { ...t,oakPlanks:t.sandstone,strippedOak:t.redBrick,oakLog:t.copper,cobblestone:t.stoneBrick,roof:t.slateTile,wall:t.sandstone,trim:t.copper },
-    { ...t,oakPlanks:t.mossBrick,strippedOak:t.stoneBrick,oakLog:t.spruce,cobblestone:t.cobblestone,roof:t.jadeTile,wall:t.mossBrick,trim:t.spruce },
-    { ...t,oakPlanks:t.quartz,strippedOak:t.marble,oakLog:t.slateBrick,cobblestone:t.stoneBrick,roof:t.roseTile,wall:t.marble,trim:t.patina }
-  ]
-  function found (x,z,id) {
-    if (relief.at(x,z).shore<-60) return
-    // The stair needs dry, open, level ground above it.
+export function underworld ({ random,dx,dz,t,relief,height,clear,cottage,start }) {
+  const known = new Map(), { cavern,lots,soil } = makeCities({ random,t,cottage })
+  // The stair needs dry, open, level ground above it. `slack` lets it go.
+  function found (x,z,n,slack = 0) {
+    // The lake hall runs under the coast, but not under the deep sea.
+    if (!slack && [[0,-50],[0,middle],[70,90],[-70,90],[0,165]].some(([a,b]) => relief.at(x+a,z+b).shore<-80)) return
     for (let k=0;k<24;k++) {
       const a = (random(x,z,841)+k/24)*2*Math.PI, X = Math.round(x+52*Math.sin(a)), Z = Math.round(z+52*Math.cos(a))
-      // Not in the lake.
-      if (Z>z+6 || pillars.some(([p,q]) => Math.hypot(X-x-p,Z-z-q)<13) || !clear(X,Z,9)) continue
+      // Not in the lake, nor in a pillar or the lava.
+      if (Z>z+6 || Z<z-44 || [[-37,-30],[37,-30],[-46,6],[46,6]].some(([p,q]) => Math.hypot(X-x-p,Z-z-q)<13) || slack<9 && !clear(X,Z,9)) continue
       const y = height(X,Z)
-      if ([[7,0],[-7,0],[0,7],[0,-7]].some(([p,q]) => Math.abs(height(X+p,Z+q)-y)>3)) continue
-      return { x,z,y:street,id,kit:Math.floor(random(x,z,842)*kits.length),stair:{ x:X,y,z:Z } }
+      if ([[7,0],[-7,0],[0,7],[0,-7]].some(([p,q]) => Math.abs(height(X+p,Z+q)-y)>3+slack)) continue
+      return { x,z,y:street,kind:cities[n].id,stair:{ x:X,y,z:Z } }
     }
   }
   function first () {
+    if (start) for (const slack of [0,3,9,99]) {
+      const c = found(start.x,start.z,start.n,slack)
+      if (c) return { ...c,home:true }
+    }
     // There is always one within a few minutes of the start.
+    const n = Math.floor(random(0,0,857)*4)
     for (let k=0;k<60;k++) {
-      const a = random(k,0,843)*2*Math.PI, r = 150+k*2, c = found(Math.round(12+r*Math.sin(a)),Math.round(15+r*Math.cos(a)),'first')
+      const a = random(k,0,843)*2*Math.PI, r = 150+k*2, c = found(Math.round(12+r*Math.sin(a)),Math.round(15+r*Math.cos(a)),n)
       if (c) return c
     }
   }
   function city (i,j) {
     const id = i+','+j
-    if (!cities.has(id)) {
-      if (cities.size>200) cities.clear()
-      cities.set(id,undefined)
-      if (random(i,j,844)<.75) {
-        const x = i*cell+Math.floor((random(i,j,845)-.5)*250), z = j*cell+Math.floor((random(i,j,846)-.5)*250)
-        if (Math.hypot(x-12,z-15)>420) cities.set(id,found(x,z,id))
+    if (!known.has(id)) {
+      if (known.size>200) known.clear()
+      known.set(id,undefined)
+      for (let k=0;k<6 && !known.get(id);k++) {
+        const x = i*cell+Math.floor((random(i,j,845+k*20)-.5)*300), z = j*cell-middle+Math.floor((random(i,j,846+k*20)-.5)*300)
+        // Neighbors are never of the same kind.
+        if (Math.hypot(x-12,z-15)>530) known.set(id,found(x,z,i+2*j&3))
       }
     }
-    return cities.get(id)
+    return known.get(id)
   }
-  let start
-  // The city whose cavern or stair could reach this place.
-  function near (x,z,reach = 80) {
-    start ??= first() || null
-    if (start && Math.hypot(x-start.x,z-start.z)<reach) return start
+  let nearest
+  // The city whose cave or stair could reach this place.
+  function near (x,z,reach = span+4) {
+    nearest ??= first() || null
+    const by = c => c && Math.hypot(x-c.x,z-c.z-middle)<reach
+    if (by(nearest)) return nearest
     const c = city(Math.round(x/cell),Math.round(z/cell))
-    if (c && Math.hypot(x-c.x,z-c.z)<reach) return c
-  }
-  // Which lot of a city a place is on: its middle, what stands there and which way it faces.
-  function lot (c,u,v) {
-    const a = Math.round(u/block), b = Math.round((v+8)/block), x = a*block, z = b*block-8
-    if (b>0 || Math.hypot(x,z)>47 || !a && !b || pillars.some(([p,q]) => Math.hypot(x-p,z-q)<12) ||
-      Math.hypot(c.x+x-c.stair.x,c.z+z-c.stair.z)<15) return
-    const pick = random(c.x+x,c.z+z,847)
-    return { x,z,tall:pick<.55 ? 2+Math.floor(random(c.x+x,c.z+z,848)*4) : 0,turn:Math.floor(random(c.x+x,c.z+z,849)*4),
-      variant:Math.floor(pick*97)%4,kit:kits[(c.kit+Math.floor(pick*31)%2)%kits.length] }
-  }
-  // The cottages and houses of a city, for its people.
-  function lots (c) {
-    const list = []
-    for (let a=-3;a<=3;a++) for (let b=-3;b<=0;b++) {
-      const s = lot(c,a*block,b*block-8)
-      if (s) list.push({ x:c.x+s.x,y:street,z:c.z+s.z,turn:s.turn,type:0,village:true })
-    }
-    return list
+    if (by(c)) return c
   }
 
   // Roughly how far away a field's zero line is.
@@ -86,11 +65,14 @@ export function underworld ({ random,dx,dz,t,relief,height,clear,cottage }) {
     const X = x+dx, Z = z+dz, d = line(X,Z,150,k*70+11,.2)
     if (d>2.4) return
     const up = Math.max(0,Math.min(1,.5+.62*simplex2(X/430+k*50,Z/430)))
-    const y = Math.round(-82+(relief.at(x,z).base+92)*up)
+    const y = Math.round(street+(relief.at(x,z).base+92)*up)
     // Round the start there are lairs and caves already.
     if (y>h+1 || y>-36 && Math.hypot(x-12,z-15)<240 || y+7>h && !clear(x,z,4)) return
     const top = y+(d<1.3 ? 5 : 4)
     for (let b=y+1;b<=top;b++) put(x,b,z,0)
+    // What grows in a city spreads down the tunnels around it.
+    const c = near(x,z,span+110)
+    if (c && y<h && y<0 && random(x,z,858)<.6) put(x,y,z,soil(c.kind)[random(x,z,859)<.7 ? 0 : 1])
     if (y<h && random(x,z,850)<.012) put(x,y,z,random(x,z,851)<.5 ? t.crystal : t.copper)
   }
   function lavaRiver (x,z,put,pool) {
@@ -111,92 +93,6 @@ export function underworld ({ random,dx,dz,t,relief,height,clear,cottage }) {
     for (let y=level;y<=bank;y++) { put(x,y,z,0); pool?.(x,y,z) }
   }
 
-  function cavern (c,x,z,put,water,still) {
-    const u = x-c.x, v = z-c.z, d = Math.hypot(u,v)+4*simplex2(x/19,z/19), stair = Math.hypot(x-c.stair.x,z-c.stair.z)
-    if (d>=size) return
-    const roof = Math.min(-36,street+7+Math.round(42*Math.sqrt(1-(d/size)**2)+3*simplex2(x/9,z/9)))
-    const wet = Math.min((v-16-3*simplex2(u/17,c.x))/2.4,(54-d)/1.5)
-    const lake = wet>0, bed = lake ? street-Math.min(7,1+Math.floor(wet)) : street+(stair<9 ? 0 : Math.round(7*smooth((d-49)/12)))
-    for (let y=bed+1;y<=roof;y++) put(x,y,z,0)
-    const pillar = Math.min(...pillars.map(([p,q]) => Math.hypot(u-p,v-q)))
-    if (pillar<8) for (let y=bed;y<=roof;y++) {
-      const flare = Math.max(0,3-(y-street)*.6,4-(roof-y)*.5)
-      if (pillar<3.2+flare) put(x,y,z,random(x,z,y)<.06 ? t.crystal : (y+c.x)%11<2 ? t.limestone : t.granite)
-    }
-    // Lights hang from the roof like stars, some at the end of a long stone.
-    const drip = random(x,z,854)
-    if (drip<.03 && roof>street+22 && pillar>8) {
-      const long = 1+Math.floor(drip*230)
-      for (let y=roof;y>roof-long;y--) put(x,y,z,t.limestone)
-      put(x,roof-long,z,drip<.013 ? t.aquaLamp : t.crystal)
-    }
-    if (lake) {
-      put(x,bed,z,random(x,z,855)<.05 ? t.crystal : t.sand)
-      for (let y=bed+1;y<=street;y++) still?.push(index(x,y,z))
-      if (u===30 && v===27 && roof<-36) { put(x,roof+1,z,0); water?.push(index(x,roof+1,z)) }
-    } else put(x,bed,z,d>50 ? t.shale : t.cobblestone)
-    docks(u,v,bed,(y,value) => put(x,y,z,value))
-    if (lake || d>50 || pillar<8 || stair<9) return
-    town(c,u,v,(y,value) => put(x,street+y,z,value))
-  }
-  function docks (u,v,bed,place) {
-    if (Math.abs(u)<=38 && v>=12 && v<=14) return place(street,t.oakPlanks)
-    const p = Math.round(u/24)*24, a = Math.abs(u-p)
-    if (Math.abs(p)>24 || v<15) return
-    const pier = a<=1 && v<=34 || a<=4 && v>=33 && v<=35
-    if (pier) return place(street,t.oakPlanks)
-    if (a===2 && v<=32 && v%6===2) {
-      for (let y=bed+1;y<=street+1;y++) place(y,t.oakLog)
-      return place(street+2,t.lantern)
-    }
-    // A boat lies beside every pier, with its bow to the open water.
-    const b = u-p-6, l = v-25, beam = l>3 ? 1 : 2
-    if (Math.abs(b)>beam || Math.abs(l)>5 || l===5 && b) return
-    const side = Math.abs(b)===beam || l===-5 || l>=4
-    place(street,t.spruce)
-    if (side) place(street+1,p ? t.redBrick : t.oakPlanks)
-    if (!b && !l) for (let y=1;y<=7;y++) place(street+y,t.oakLog)
-    if (!b && (l===1 || l===-1)) for (let y=4;y<=6;y++) place(street+y,p ? t.sandstone : t.quartz)
-    if (!b && l===-4) place(street+2,t.lantern)
-  }
-  function town (c,u,v,place) {
-    // The square, with a pool and a crystal.
-    if (Math.abs(u)<=7 && v>=-15 && v<=-1) {
-      const r = Math.hypot(u,v+8)
-      place(0,r<3.6 ? t.aquaLamp : (Math.abs(u)+Math.abs(v+8))%4 ? t.stoneBrick : t.starTile)
-      if (r>=2.6 && r<3.6) place(1,t.quartz)
-      if (r<1.5) for (let y=1;y<=(r<1 ? 8 : 4);y++) place(y,y>5 ? t.crystal : t.slateBrick)
-      if (Math.abs(u)===6 && (v===-14 || v===-2)) { for (let y=1;y<=3;y++) place(y,t.slateBrick); place(4,t.lantern) }
-      return
-    }
-    const s = lot(c,u,v)
-    if (!s) return
-    const a = u-s.x, b = v-s.z
-    if (a===7 && b===7) { for (let y=1;y<=3;y++) place(y,t.slateBrick); return place(4,t.lantern) }
-    const p = s.turn===1 ? -b : s.turn===2 ? -a : s.turn===3 ? b : a, q = s.turn===1 ? a : s.turn===2 ? -b : s.turn===3 ? -a : b
-    if (s.tall) return house(p,q,s,place)
-    cottage(p,q,place,s.kit,s.variant)
-  }
-  // A town house: a room on every floor, with steps along the back wall.
-  function house (u,v,{ tall,kit },place) {
-    const a = Math.abs(u), b = Math.abs(v), top = tall*5
-    if (a>5 || b>5) return
-    const wall = a===5 || b===5
-    for (let y=0;y<=top;y++) {
-      const floor = y%5===0, up = y%5
-      if (wall) {
-        const door = v===5 && !u && (y===1 || y===2), pane = (up===2 || up===3) && (a===5 ? b===2 : a===2)
-        if (!door) place(y,a===5 && b===5 || floor ? kit.trim : pane ? t.glass : kit.wall)
-      } else if (floor) {
-        // Leave the way up open.
-        if (!y || y===top || v!==-4 || u<-2) place(y,y===top ? kit.roof : t.oakPlanks)
-        if (y && !u && !v) place(y-1,t.lantern)
-      }
-    }
-    if (!wall && v===-4) for (let n=0;n<tall-1;n++) if (u>=-3 && u<=1) for (let y=1;y<=u+4;y++) if (n*5+y<=n*5+5) place(n*5+y,t.stoneBrick)
-    if (wall) place(top+1,(a+b)%2 ? kit.trim : 0)
-    else if (a===4 && v===3) place(1,u>0 ? t.barrel : t.bookshelf)
-  }
   // A stair winds round a lit pillar, from the street up to daylight.
   function stairs (c,x,z,h,put) {
     const { stair } = c, a = x-stair.x, b = z-stair.z, r = Math.hypot(a,b)
@@ -221,14 +117,14 @@ export function underworld ({ random,dx,dz,t,relief,height,clear,cottage }) {
 
   // Dig out one column of the world, whose ground is at `h`.
   function carve (x,z,h,put,water,lava,still) {
-    const c = near(x,z), far = c ? Math.hypot(x-c.x,z-c.z) : Infinity
-    if (far>72) {
+    const c = near(x,z)
+    if (!c || Math.min(Math.hypot(x-c.x,z-c.z)-62,(Math.hypot((x-c.x)/78,(z-c.z-92)/80)-1)*78)>4) {
       passage(x,z,h,put,0)
       passage(x,z,h,put,1)
-      lavaRiver(x,z,put,lava)
+      if (!c) lavaRiver(x,z,put,lava)
     }
     if (!c) return
-    cavern(c,x,z,put,water,still)
+    cavern(c,x,z,h,put,water,lava,still)
     stairs(c,x,z,h,put)
   }
   // Whether a stair comes up within `r` of here, for trees to keep away from.

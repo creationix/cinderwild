@@ -17,7 +17,8 @@ import { shapePond } from './waters.js'
 import { lands as every, plant, shapeTop, crater } from './lands.js'
 import { realmTerrain } from './realm.js'
 import { inRealm } from './realm-place.js'
-import { hearth, reach } from './hearths.js'
+import { hearth, reach, square } from './hearths.js'
+import { cities } from './cities.js'
 
 const tile = {}
 for (const [name, block] of Object.entries(blocks)) tile[name] = ((block.index + 1) << 5) | 24
@@ -47,8 +48,10 @@ export default function terrain (seed, open = false) {
   const tall = isTall(open), random = seededRandom(seed), shaped = open>=4
   // From the fifth layout on, the number says which land a world starts in.
   // It counts through the lands once more for worlds with trails to the lairs.
-  const start = open>=5 ? (open-5)%every.length : undefined, home = start===undefined ? undefined : hearth(every[start].id)
-  const fromHome = (x,z) => home ? Math.hypot(x-home.x,z-home.z) : Infinity
+  const start = open>=5 ? (open-5)%every.length : undefined, below = cities[Math.floor((open-5)/every.length)-3]
+  // Once more through the lands for every kind of city, for homes under them.
+  const home = start===undefined ? undefined : hearth((below || every[start]).id)
+  const fromHome = (x,z) => home && !below ? Math.hypot(x-home.x,z-home.z) : Infinity
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
   const { lands, relief, ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,open>=3 && open,grandNear,start)
@@ -180,12 +183,13 @@ export default function terrain (seed, open = false) {
     if (reserved?.(x,z,10) || fromHome(x,z)<48 || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
     return height(x,z)<=15 && !banks(x,z,8) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
-  const deep = relief && underworld({ random,dx,dz,t:tile,relief,height,cottage,clear:(x,z,r) => {
+  const deep = relief && underworld({ start:below && { x:home.x+square[0],z:home.z+square[1],n:cities.indexOf(below) },random,dx,dz,t:tile,relief,height,cottage,clear:(x,z,r) => {
     const site = landmark(x,z)
     return !reserved?.(x,z,r+4) && fromHome(x,z)>60+r && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))>(site.type>=3 ? 22 : 12)+r &&
       !banks(x,z,r) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<14+r)
   } })
   generate.city = deep ? (x,z) => inRealm(x) ? undefined : deep.near(x,z) : () => undefined
+  if (below) home.city = () => deep.near(home.x+square[0],home.z+square[1])
   generate.cave = (x,z) => inRealm(x) ? undefined : cavesNear(x,z)
   generate.site = (x,z) => inRealm(x) ? undefined : landmark(x,z)
   const realm = realmTerrain(random,tile,dx,dz)

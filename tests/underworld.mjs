@@ -5,8 +5,6 @@ import { blocks } from '../libs/blocks.js'
 import { index, slotY, floorY, word, bit } from '../libs/height.js'
 import { makeLiquids, liquidLimit } from '../libs/liquids.js'
 import { createWorld } from '../libs/world.js'
-import { street } from '../libs/underworld.js'
-import { makeTopple } from '../libs/topple.js'
 
 // Seas, high country, rivers of lava and the cities below, in worlds 256 tall.
 const tall = 5+2*lands.length
@@ -42,52 +40,11 @@ for (const seed of ['craft','valley']) {
   let city
   for (let r=0;r<330 && !city;r+=15) for (let a=0;a<40 && !city;a++) city = gen.city(Math.round(12+r*Math.sin(a*.157)),Math.round(15+r*Math.cos(a*.157)))
   assert.ok(city && Math.hypot(city.x-12,city.z-15)<300,'a city near the start')
-  const roof = (x,z) => { let y = street+1; while (!solid(x,y,z)) y++; return y-street-1 }
-  let tallest = 0, lake = 0, floor = 0
-  for (let u=-60;u<=60;u+=3) for (let v=-60;v<=60;v+=3) {
-    const x = city.x+u, z = city.z+v
-    if (!solid(x,street+1,z)) tallest = Math.max(tallest,roof(x,z))
-    if (sea(x,street,z)) lake++
-    if (solid(x,street,z)) floor++
-    assert.ok(solid(x,floorY,z),'the floor of the world holds')
-  }
-  assert.ok(tallest>=30 && tallest<=50,'a mega cavern: '+tallest)
-  assert.ok(lake>250 && floor>500,'a lake and streets: '+[lake,floor])
   assert.ok(gen.homes(city.x,city.z).length>=6,'homes for its people')
-
-  // Nothing in it hangs in the air, and the boats float on the lake.
-  const kindAt = (x,y,z) => (column(x,z).kinds[index(x,y,z)]>>5)-1
-  const water = (x,y,z) => sea(x,y,z) ? { type:'water',level:8 } : undefined
-  const hanging = lake => {
-    const { adrift } = makeTopple({ liquids:{ get:lake } },{ edits:[],loaded:()=>true,solid,kindAt,roof:()=>street+90 })
-    const found = []
-    for (let u=-66;u<=66;u++) for (let v=-66;v<=66;v++) for (let y=street-6;y<street+48;y++) {
-      const x = city.x+u, z = city.z+v
-      if (solid(x,y,z) && !solid(x,y-1,z) && adrift(x,y,z)) found.push([u,y-street,v,kindAt(x,y,z)].join())
-    }
-    return found
-  }
-  assert.deepEqual(hanging(water),[])
-  assert.ok(hanging(()=>{}).length>40,'only the lake holds the boat at the middle pier')
-
-  // Somebody on foot can climb from the square to daylight, a block at a time.
-  const stand = (x,y,z) => solid(x,y-1,z) && !solid(x,y,z) && !solid(x,y+1,z)
-  const from = [city.x+7,street+1,city.z-1], seen = new Set([from.join()]), queue = [from]
-  assert.ok(stand(...from))
-  let out
-  while (queue.length && !out) {
-    const [x,y,z] = queue.shift()
-    if (y>city.stair.y && Math.hypot(x-city.stair.x,z-city.stair.z)>7) out = [x,y,z]
-    for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) for (const c of [0,1,-1,-2]) {
-      const p = [x+a,y+c,z+b]
-      if (Math.hypot(p[0]-city.x,p[2]-city.z)>85 || seen.has(p.join()) || !stand(...p)) continue
-      if (c>0 && solid(x,y+2,z) || c<0 && solid(p[0],y+1,p[2])) continue
-      seen.add(p.join())
-      queue.push(p)
-      break
-    }
-  }
-  assert.ok(out,'the stair leads out')
+  // All four kinds lie about, and neighbors differ.
+  const kinds = new Set()
+  for (let x=-1600;x<=1600;x+=80) for (let z=-1600;z<=1600;z+=80) { const c = gen.city(x,z); if (c) kinds.add(c.kind) }
+  assert.equal(kinds.size,4,[...kinds].join())
 
   // Lava runs deep down, and rests on something.
   let lava = 0, holes = 0

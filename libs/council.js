@@ -88,7 +88,7 @@ export function conversation (game,view,life) {
     // The land someone lives in shapes how they talk, and nobody under the
     // ground talks like the people above.
     const city=t?.y<0
-    const way=manners[city ? 'city' : game.land?.(x,z)?.id], turn=(slot ?? who)%3
+    const way=manners[city ? game.city?.(x,z)?.kind ?? 'lamps' : game.land?.(x,z)?.id], turn=(slot ?? who)%3
     const [friend,memory,habit,myth,loss=losses[who]]=city ? cityFolk(slot) : villagers[who].slice(3)
     const current=session={actor,name,role,history:[]}
     const person=place ? place.key : t.key+'/'+slot

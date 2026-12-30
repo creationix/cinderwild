@@ -73,6 +73,7 @@ export default async function makeScene (gl, observer) {
   if (morning) blast.gear.keepsake=morning.open
   blast.realm=gen.realm
   blast.land=gen.land
+  blast.city=gen.city
   blast.ground=gen.height
   blast.snowAt=gen.snow
   blast.dream=dreams(blast,gen)

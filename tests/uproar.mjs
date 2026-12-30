@@ -5,6 +5,7 @@ import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
 import { settlementLife } from '../libs/town.js'
 import { adventure } from '../libs/quest.js'
+import { cities } from '../libs/cities.js'
 import { hearth } from '../libs/hearths.js'
 import { friendId } from '../libs/friend.js'
 import { furious } from '../libs/mobs.js'
@@ -70,14 +71,14 @@ for (const survival of [true,false]) {
   assert.equal(t.game.mobs.stats.hearts,5)
 }
 // Every land has its own way of talking, and so do the cities below.
-for (const id of [...lands.map(l => l.id),'city']) {
+for (const id of [...lands,...cities].map(l => l.id)) {
   const w = manners[id], all = [...w.hello,...w.life,...w.strange,w.road,w.quiet,w.wait]
   assert.ok(all.length===12 && all.every(s => s.length>5 && s.length<130 && !s.includes("'")),id)
 }
-assert.equal(new Set(Object.values(manners).flatMap(w => [...w.hello,...w.life,...w.strange,w.road,w.quiet,w.wait])).size,12*12)
+assert.equal(new Set(Object.values(manners).flatMap(w => [...w.hello,...w.life,...w.strange,w.road,w.quiet,w.wait])).size,12*15)
 for (let i=0;i<6;i++) assert.equal(cityFolk(i).length,5)
 // The same person says other things in the dunes than under them.
-for (const [y,way] of [[9,manners.dunes],[-85,manners.city]]) {
+for (const [y,way] of [[9,manners.dunes],[-81,manners.lamps]]) {
   const t = scene(), [v] = t.town.towns, { chat } = t.town
   t.game.land = () => ({ id:'dunes' })
   v.y = y

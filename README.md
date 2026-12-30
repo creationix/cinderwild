@@ -96,10 +96,16 @@ saved per seed (`libs/world-seed.js`), so every older world keeps its ground.
 
 New worlds since then start at a home, and stand 256 blocks tall, from Y=−96
 to Y=159. `libs/relief.js` lifts the country by up to 64 blocks and lays the
-seas, `libs/underworld.js` digs the passages, lava rivers and underground
-cities, and `libs/height.js` says how tall a world is. The sea is not kept
+seas, `libs/underworld.js` digs the passages and lava rivers and says where the
+cities lie, `libs/cities.js` builds them, and `libs/height.js` says how tall a world is. The sea is not kept
 cell by cell: `world.still` says where it stands, and it floods any hole that
 opens into it. Run `node tests/underworld.mjs`.
+
+There are four kinds of underground city, each in a cavern with its own rock,
+plants, light and building style, beside a lake hall about 150 blocks across:
+the city of lamps, the city in the roots, the city of kilns with its fall of
+lava, and the city on the ice. Neighboring cities always differ. Run
+`node tests/cities.mjs`, or name one kind to test only that.
 
 Run `node tests/lands.mjs` and `node tests/rivers.mjs`. `node dev/flight.mjs <preview> <folder>` flies out and back,
 and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`
@@ -111,7 +117,8 @@ weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 ## The Shattered Sky
 
 In Survival, open Quests from Craft or press J. In XR press Y then X.
-A new world starts at home, in any of the eleven lands: pick one, or have one
+A new world starts at home, in any of the eleven lands or the four kinds of
+underground city: pick one, or have one
 picked for you (`libs/hearths.js`). You are a star that fell there. The fox that dug you out follows you, naps at home and
 growls when something hunts nearby, and nothing can hurt it (`libs/friend.js`).
 Pet it with a pumpkin or a gem in your pack and it fights monsters beside you for
@@ -763,8 +770,8 @@ a lonely mill, tower, lodge or lookout. Name tags show each person’s name
 and trade. The delver stays in the cave at night. Aim at a villager
 and use Mine or Use to talk and recover up to half a heart. Villagers share a
 one-minute healing cooldown.
-How they talk depends on the land they live in, and the cities underground have
-ways of their own (`libs/manners.js`).
+How they talk depends on the land they live in, and each kind of underground
+city has ways of its own (`libs/manners.js`).
 
 Wreck three homes in one village and its people come after you with swords and
 bows, in Creative too. They have 30 health, hit for two hearts, and leave other
