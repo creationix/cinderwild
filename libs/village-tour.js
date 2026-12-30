@@ -4,19 +4,34 @@ import { lands } from './lands.js'
 // The tour uses the same town as a player walking out from home.
 // Four different junctions per land. Link to a particular one with
 // ?village=meadow&visit=2. The regular game uses the player's world seed.
+const underground={id:'underground',name:'The underground city'}
 const examples={
   dunes:[22,6,5,4], mesas:[9,4,7,6], steppe:[1,5,7,6], pillars:[12,6,4,1],
   blossom:[11,0,1,7], snows:[21,1,3,7], moor:[20,0,1,4], giants:[18,1,0,6],
-  amber:[4,6,1,2], cinder:[27,18,11,21], meadow:[6,5,4,1]
+  amber:[4,6,1,2], cinder:[27,18,11,21], meadow:[6,5,4,1],
+  underground:[6,24,8,9]
 }
 export function villageTour (params) {
-  const i=lands.findIndex(l=>l.id===params.get('village'))
+  const id=params.get('village'), city=id===underground.id
+  const i=lands.findIndex(l=>l.id===(city ? 'meadow' : id))
   if (i<0 || params.has('coop')) return
-  const land=lands[i], choices=examples[land.id], n=Number(params.get('visit'))
+  const land=city ? underground : lands[i], choices=examples[land.id], n=Number(params.get('visit'))
   const visit=Number.isInteger(n) && n>=1 && n<=choices.length ? n : 1
   const seed='hamlet-'+choices[visit-1], open=5+2*lands.length+i
   const at=params.get('at')
-  const tour={land,seed,open,visit,visits:choices.length,next:lands[(i+1)%lands.length],arrive(gen) {
+  const next=city ? lands[i] : lands[(i+1)%lands.length]
+  const tour={land,city,seed,open,visit,visits:choices.length,next,arrive(gen) {
+    if (city) {
+      // The first city is within 300 blocks of spawn. Its roof is well
+      // below sea level, so look in from the lake instead of from above.
+      const c=tour.square=gen.city(12,15,300)
+      tour.count=gen.homes(c.x,c.z).length
+      const [u,h,v,pitch]=at==='street' ? [0,1,30,7] : at==='map' ? [2,1,5,10] : [13,18,39,-13]
+      tour.yaw=Math.atan2(u,v+8)*180/Math.PI
+      tour.pitch=pitch
+      tour.feet=[c.x+u+.5,c.y+h,c.z+v+.5]
+      return
+    }
     const squares=[]
     for (let a=-3;a<=3;a++) for (let b=-3;b<=3;b++) {
       for (const s of gen.sites(a,b)) if (s.type===-2 && gen.land(s.x,s.z).id===land.id)

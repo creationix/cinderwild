@@ -185,7 +185,7 @@ export default function terrain (seed, open = false) {
     return !reserved?.(x,z,r+4) && fromHome(x,z)>60+r && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))>(site.type>=3 ? 22 : 12)+r &&
       !banks(x,z,r) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<14+r)
   } })
-  generate.city = deep ? (x,z) => inRealm(x) ? undefined : deep.near(x,z) : () => undefined
+  generate.city = deep ? (x,z,reach) => inRealm(x) ? undefined : deep.near(x,z,reach) : () => undefined
   generate.cave = (x,z) => inRealm(x) ? undefined : cavesNear(x,z)
   generate.site = (x,z) => inRealm(x) ? undefined : landmark(x,z)
   const realm = realmTerrain(random,tile,dx,dz)

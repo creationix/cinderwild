@@ -154,8 +154,11 @@ export function generationControls (model,generate,fresh) {
       const region=regions[land.value], roofs=localModel()
       local.hidden=local.disabled=!region
       const visit=get('visit')
-      visit.hidden=!region || land.value==='underground'
-      if (!visit.hidden) visit.href='/fly/?village='+land.value
+      visit.hidden=!region
+      if (region) {
+        visit.textContent=land.value==='underground' ? 'Fly through an underground city ↗' : 'Fly through a village in this land ↗'
+        visit.href='/fly/?village='+land.value
+      }
       get('hall').hidden=region?.form!=='house'
       storeyCount=floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form || 'survey']
       style.options[0].text=region ? 'Local materials' : 'Let the seed choose'
