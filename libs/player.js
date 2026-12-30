@@ -168,16 +168,26 @@ export function makePlayer (solid, x, y, z, initialVelocity = 0) {
         velocity=Math.min(10,12*b/gap)
       }
     }
-    // A throw: one push upward, then the same sideways speed until landing.
+    // A throw by a tornado or a blast: one push upward, then the same sideways speed until landing.
     if (gear?.toss) {
       const t=gear.toss
-      if (flight!==null || swimming) gear.toss=null
+      // A blast, marked by a fourth entry, also shoves flyers and swimmers,
+      // who soon come to rest. They get out of a tornado's throw.
+      const drifts=flight!==null || swimming
+      if (drifts && !t[3]) gear.toss=null
       else {
-        if (t[1]) velocity=t[1]
-        t[1]=0
-        flung=true
         dx+=t[0]*seconds
         dz+=t[2]*seconds
+        if (flight!==null) flight+=t[1]*seconds
+        else {
+          if (t[1]) velocity=Math.max(velocity,t[1])
+          t[1]=0
+          flung=true
+        }
+        if (drifts) {
+          for (let j=0;j<3;j++) t[j]*=Math.exp(-2.5*seconds)
+          if (Math.hypot(t[0],t[1],t[2])<1) gear.toss=null
+        }
       }
     }
     // Wading through lava is slow, and so is sinking into it or climbing out.

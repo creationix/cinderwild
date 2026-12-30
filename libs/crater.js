@@ -8,6 +8,18 @@ export function blastHarm (distance,radius,most,reach) {
   return most*Math.max(0,1-distance*blastRadius/radius/reach)*Math.max(.6,Math.min(1.6,Math.sqrt(radius/blastRadius)))
 }
 
+// How a blast throws somebody whose feet are at `feet`, as a push east, up and
+// south in blocks a second, or nothing when they are too far off. It always
+// lifts, and one right underneath mostly lifts. Even the biggest stays slower
+// than what counts as a crash.
+export function blastThrow (feet,[x,y,z],radius) {
+  const way = [feet[0]-x-.5,feet[1]+.4-y,feet[2]-z-.5], d = Math.hypot(...way) || 1
+  const force = 27*Math.max(0,1-d*blastRadius/radius/8)*Math.max(.6,Math.min(1.4,Math.sqrt(radius/blastRadius)))
+  if (force<2) return
+  const side = Math.min(25,force)/d
+  return [way[0]*side,Math.min(30,force*(.5+.5*Math.max(0,way[1]/d))),way[2]*side]
+}
+
 const cracked = new Map([
   [blocks.grass.index,blocks.dirt.index], [blocks.moonGrass.index,blocks.dirt.index],
   [blocks.goldGrass.index,blocks.dirt.index], [blocks.heather.index,blocks.dirt.index], [blocks.redRock.index,blocks.redSand.index], [blocks.magma.index,blocks.basalt.index],

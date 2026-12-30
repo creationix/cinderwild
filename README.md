@@ -457,6 +457,10 @@ X −122, Y 164, Z −58 to take out the observatory.
 A blast hurts by how close and how big it is. TNT costs five hearts beside
 it, one and a half at four blocks and nothing past five. A bigger one reaches further and
 hits harder, and creatures take more of it, but villagers only run.
+A blast also throws you away from it, from up to eight blocks off for TNT and
+farther for a bigger one, in Creative and behind a shield too. One underfoot
+throws you up. Flyers and swimmers are shoved and drift to rest. Landing from
+a throw costs a heart at most. Run `node tests/thrown.mjs`.
 Landing blasts hurt monsters and nearby players, ignite wood and set off
 TNT. The jumper takes fall damage only. Water cushions falls. A ready shield or
 temporary immunity can save your hearts while the ground still explodes.

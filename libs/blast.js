@@ -3,7 +3,7 @@ import { makeBooms } from './booms.js'
 import { makeWonders } from './wonders.js'
 import { inRealm } from './realm-place.js'
 import { aim } from './ray.js'
-import { blastEdit, blastHarm, blastRadius, maxFragments } from './crater.js'
+import { blastEdit, blastHarm, blastThrow, blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
 import { editable, slotY, floorY } from './height.js'
 import { powderStores } from './powder.js'
@@ -425,6 +425,15 @@ export function makeBlast (world, sound = () => {}) {
       }
       const hearts = Math.round(worst*2)/2
       if (hearts) mobs.hurtPlayer(now,hearts,'blast')
+      // Everyone is thrown, in Creative and behind a shield too. Blasts at once,
+      // or while still in the air, add up to no more than one big one.
+      const pushes = mobs.stats.respawn ? [] : detonations.map(d=>blastThrow(feet,d.p,d.radius)).filter(Boolean)
+      if (pushes.length) {
+        const sum = [0,1,2].map(k=>pushes.reduce((n,push)=>n+push[k],gear.toss?.[k] ?? 0))
+        const slow = Math.min(1,25/Math.hypot(sum[0],sum[2]))
+        gear.pull = null
+        gear.toss = [sum[0]*slow,Math.min(30,sum[1]),sum[2]*slow,true]
+      }
     }
     detonations.length = 0
     // Nobody burns beyond the lakes.
