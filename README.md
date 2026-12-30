@@ -353,7 +353,8 @@ the roof. Some cottages store it inside. The library treasure is at the far
 end of the blue carpet. Face uphill to place a Step block in your own build.
 Each block has two half-height treads you can climb without jumping.
 
-Some cottages outside the village give way to local buildings with treasure.
+Lone buildings stand in loose groups, with open country between them. Some
+cottages outside the village give way to local buildings with treasure.
 On seed `craft` visit the windmill at (127, 21), the copper observatory at
 (−122, −58), the snow-roofed chalet at (102, −41) or the raised forest
 lodge at (−109, 5). Look for the entrance on the downhill side. Observatories

@@ -99,8 +99,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
   // The village of the patch of land around a point. Every cell in the patch
   // asks for the same one, so it doesn't matter which comes first. It stands as
   // near the middle as the ground allows, well inside the border.
-  function villageOf (at) {
-    const {of}=at
+  function villageOf ({of}) {
     start??=[[-1,-1],[-1,0],[0,-1],[0,0]].map(p=>scattered(...p)).filter(Boolean).sort((p,q)=>far(p)-far(q))[0] || null
     if (!of.id || start && patch(start.x,start.z).of.id===of.id) return start
     if (clusters.has(of.id)) return clusters.get(of.id)
@@ -206,7 +205,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
       return lots
     }
     const density = simplex2(X/165+shift,Z/165)
-    const attempts = Math.floor(Math.max(0,1.6+3*density+random(i,j,517)*1.6))
+    const attempts = Math.floor((region ? .4 : 1.6)+3*density+random(i,j,517)*1.6)
     for (let k=0;k<attempts;k++) {
       const x=X-32+Math.floor(random(i,j,520+k*2)*64)
       const z=Z-32+Math.floor(random(i,j,521+k*2)*64)

@@ -548,8 +548,8 @@ export function settlementLife (game,world,gen) {
   function resettle () {
     if (!gen.squares) return
     const there=key=>{
-      const {x,z}=byKey(key), s=gen.market(x,z)
-      return !key.startsWith('village') || s?.x===x && s.z===z
+      const {x,z}=byKey(key)
+      return key.startsWith('city') || places.near([x,0,z],1).some(p=>p.key===key)
     }
     const [first,...rest]=towns
     towns=rest.filter(t=>there(t.key))
