@@ -90,7 +90,7 @@ export function makeCities ({ random,t }) {
     const edge = max(size-d,(1-e)*hall.a)
     if (edge<=-3) return
     const mix = ([p,q],y = 0) => simplex2(x/7+y/9,z/7-y/9)>.25 ? q : p
-    const lining = y => random(x,z,y+900)<.035 ? look.vein : mix(look.rock,y)
+    const lining = y => random(x,z,y+900)<.012 ? look.vein : mix(look.rock,y)
     const dome = max(42*sqrt(max(0,1-(d/size)**2)),32*sqrt(max(0,1-e*e)))
     // Reserve the entire lot, including the eaves at the rim of the dome.
     const lot = v<=0 && v>=-50 && abs(u)<=59 && layout(c).get(round(u/block)+7*round((v+8)/block))
@@ -114,11 +114,12 @@ export function makeCities ({ random,t }) {
     } else if (!town && stair>9 && !basin) wilds(x,z,bed,look,put)
     const pillar = min(...pillars.map(([p,q]) => hypot(u-p,v-q)))
     if (pillar<11) hold(c,u,v,bed,roof,look,(y,value) => put(x,y,z,value),x,z)
-    // Lights hang from the roof like stars, some at the end of a long stem.
+    // Stems hang from the roof, and a few of the longest hold a light. The
+    // streets light themselves, so the roof stays dim.
     const drip = random(x,z,854), long = 1+floor(drip*230)
     if (drip<.03 && roof>street+22 && roof-long>street+clear && pillar>8) {
       for (let y=roof;y>roof-long;y--) put(x,y,z,look.drip[0])
-      put(x,roof-long,z,look.drip[drip<.016 ? 1 : 0])
+      put(x,roof-long,z,look.drip[drip>.0265 ? 1 : 0])
     }
     if (kind==='rime') {
       // Falls that froze on their way down.

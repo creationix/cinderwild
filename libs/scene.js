@@ -33,7 +33,7 @@ import { graphics, makePace, stepDown, rate } from './graphics.js'
 import { makeGlow } from './glow.js'
 import { makeTwisterView } from './twister-view.js'
 import { makeBoomView } from './boom-view.js'
-import { gatherFires, lampAtEye, fireFloats, makeLampField } from './firelight.js'
+import { gatherFires, fireFloats, makeLampField } from './firelight.js'
 
 // Ctrl is sprint. Keep modified wheel input in the game on both pages.
 window.addEventListener('wheel', event => {
@@ -326,7 +326,7 @@ export default async function makeScene (gl, observer) {
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
       let seen = airAt(day,positions.eyePos[1],overhead(positions.eyePos))
-      seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0,Math.min(1,lampAtEye(fires)+lampField.at(day.lamps))) }
+      seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0) }
       // No sky shows through the far side of a deep cavern, only its dusk.
       const hidden = sunk || seen.deep===1
       if (sunk) {

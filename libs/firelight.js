@@ -10,7 +10,7 @@ export const most = 8, fireFloats = most*8
 
 // The lamplight around the eye: how many cells across, up and deep, and how
 // many blocks wide each is. See makeLampField.
-const field = [64,40,64], step = 2, lampUnit = 6, mostLamps = 500, fewLamps = 90
+const field = [80,40,80], step = 3, lampUnit = 6, mostLamps = 700, fewLamps = 250
 
 export const firelight = `
 // Lamps stand still, so what they do to each place is worked out ahead. A
@@ -20,9 +20,9 @@ uniform highp vec3 lampAt;
 uniform bool lampOn;
 vec3 lamplight (highp vec3 at, vec3 normal) {
   if (!lampOn) return vec3(0.);
-  // It fades before the field ends.
-  float ends = (1.-smoothstep(46.,59.,length(at.xz)))*(1.-smoothstep(28.,36.,abs(at.y)));
-  return textureLod(lampField,(at+normal*1.2+lampAt)/vec3(${field.map(n => (n*step).toFixed(1))}),0.).rgb*2.*ends;
+  // It fades before the field ends, which is further up than any cavern is tall.
+  float ends = (1.-smoothstep(88.,112.,length(at.xz)))*(1.-smoothstep(50.,54.,abs(at.y)));
+  return textureLod(lampField,(at+normal*1.5+lampAt)/vec3(${field.map(n => (n*step).toFixed(1))}),0.).rgb*2.*ends;
 }
 #ifdef LEAN
 // A television has no time to warm each pixel by its nearest fires, so those
@@ -86,13 +86,11 @@ function glowing (liquids,now) {
 
 // Each column keeps a list of the lamps in it, until something in it changes
 // (`relight`, set in chunk.js). A few without one are read each frame, nearest first.
-const around = Array.from({ length:81 },(_,k) => [k%9-4,Math.floor(k/9)-4]).sort((a,b) => Math.hypot(...a)-Math.hypot(...b))
 function findLamps (columns,eye) {
-  let left = 3
-  for (const [i,k] of around) {
-    const x = Math.floor(eye[0]/16)+i, z = Math.floor(eye[2]/16)+k, column = columns.get(x+','+z)
-    if (!column?.kinds || column.lamps && !column.relight) continue
-    const near = cluster(), { kinds } = column
+  const unread = []
+  for (const c of columns.values()) if (c.kinds && (!c.lamps || c.relight)) unread.push([Math.hypot(c.x*16+8-eye[0],c.z*16+8-eye[2]),c])
+  for (const [,column] of unread.sort((a,b) => a[0]-b[0]).slice(0,3)) {
+    const near = cluster(), { x,z,kinds } = column
     for (let i=0;i<layers*256;i++) {
       const kind = kinds[i]
       // Something buried lights nothing.
@@ -100,7 +98,6 @@ function findLamps (columns,eye) {
     }
     column.lamps = near.list()
     column.relight = false
-    if (!--left) return
   }
 }
 
@@ -118,13 +115,6 @@ export function gatherFires (game,avatar,eye,now,list,{ dark = 1,count = most } 
     list.set(hue.map(c => c*k),(most+i)*4)
   })
   return list
-}
-
-// How brightly the gathered lights fall on the eye itself. 1 is plenty.
-export function lampAtEye (list) {
-  let sum = 0
-  for (let i=0;i<most*4 && list[i+3];i+=4) sum += list[i+most*4]*Math.max(0,1-Math.hypot(list[i],list[i+1],list[i+2])/list[i+3])**2
-  return sum*1.5
 }
 
 // Everything that burns near the eye, nearest first, measured from the eye.
@@ -213,9 +203,8 @@ export function makeLampField (gl) {
     const middle = base.map((n,i) => n+field[i]*step/2), list = []
     if (burning) for (const [,x,y,z,...rest] of nearest(game,avatar,middle,0,dark)) list.push([x+middle[0]-base[0],y+middle[1]-base[1],z+middle[2]-base[2],...rest])
     // By day a lamp hardly shows.
-    if (dark>.2) for (const [i,k] of around) {
-      const column = columns.get(Math.floor(middle[0]/16)+i+','+(Math.floor(middle[2]/16)+k))
-      for (const { x,y,z,n,kind } of column?.lamps ?? []) {
+    if (dark>.2) for (const column of columns.values()) {
+      for (const { x,y,z,n,kind } of column.lamps ?? []) {
         const { reach,hue } = lamps[kind], at = [x-base[0],y-base[1],z-base[2]]
         if (at.every((v,i) => v>-reach && v<field[i]*step+reach)) list.push([...at,reach+Math.min(5,Math.sqrt(n-1)),hue,dark])
       }
@@ -230,7 +219,7 @@ export function makeLampField (gl) {
       if (view.dark>.2) findLamps(view.columns,eye)
       if (now>=due || now<due-1000) {
         due = now+200
-        field.forEach((n,i) => { base[i] = Math.round(eye[i]/8)*8-n*step/2 })
+        field.forEach((n,i) => { base[i] = Math.round(eye[i]/12)*12-n*step/2 })
         lights = gather(game,avatar,view)
         // Half a block or a tenth of the light is too little to notice.
         const id = base+';'+lights.map(([x,y,z,reach,hue,power]) => [x,y,z,reach,hue[2]*8].map(n => Math.round(n*2))+','+Math.round(power*10)).sort().join(';')
@@ -247,8 +236,6 @@ export function makeLampField (gl) {
       }
       return lights.length ? eye.map((n,i) => n-base[i]) : null
     },
-    // How brightly the field's lights fall on a place in it, as in lampAtEye.
-    at:place => place ? lights.reduce((sum,[x,y,z,reach,hue,power]) => sum+hue[0]*power*Math.max(0,1-Math.hypot(x-place[0],y-place[1],z-place[2])/reach)**2,0)*1.5 : 0,
     dispose () { gl.deleteTexture(texture) }
   }
 }

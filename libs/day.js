@@ -22,14 +22,14 @@ export function airAt (day,y,roof = 1) {
   return { ...day,deep,fog:gloomy.map((n,i) => day.fog[i]*up+n*deep),ember:Array.from(day.ember,n => n*up),damp:day.damp*up,thick:(day.thick || 0)*up }
 }
 // Eyes open slowly in the dark and close quickly in the light. `deep` is how far
-// underground they are and `lit` how much lamplight falls on them, both 0 to 1.
-// `see` does to a color what the shaders do.
-const widest = 1.5
+// underground they are, from 0 to 1. Lamps don't count, or the whole screen
+// would change with every step. `see` does to a color what the shaders do.
+const widest = 1.2
 export function makeEyes () {
   let wide = 0, last = -Infinity
   return {
-    update (now,deep,lit) {
-      const goal = widest*deep*(1-.45*lit), seconds = Math.max(0,now-last)/1000
+    update (now,deep) {
+      const goal = widest*deep, seconds = Math.max(0,now-last)/1000
       last = now
       wide += (goal-wide)*(1-Math.exp(-seconds/(goal>wide ? 1.6 : .45)))
       return wide
