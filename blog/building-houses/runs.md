@@ -35,18 +35,18 @@ Each cell is edit F1 on the same 384 houses with varied heights. Open a score to
 
 These models use the same sequence of training houses. The three large models differ in their attention layers. The small model also changes the local convolution layers and was resumed after a longer validation at 5k, so its later random masks differ.
 
-| Updates | 397k | 10M | 20M |
-| --- | ---: | ---: | ---: |
-| 5,000 | [48.0%](/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=original) | [50.4%](/schematics/?checkpoints=10v&test=floors&step=5000&task=details&seed=lot-1&against=varied) | [51.9%](/schematics/?checkpoints=20v&test=floors&step=5000&task=details&seed=lot-1&against=10v) |
-| 10,000 | [55.1%](/schematics/?checkpoints=varied&test=floors&step=10000&task=details&seed=lot-1&against=original) | [59.2%](/schematics/?checkpoints=10v&test=floors&step=10000&task=details&seed=lot-1&against=varied) | [59.4%](/schematics/?checkpoints=20v&test=floors&step=10000&task=details&seed=lot-1&against=10v) |
-| 15,000 | [58.3%](/schematics/?checkpoints=varied&test=floors&step=15000&task=details&seed=lot-1&against=original) | [62.7%](/schematics/?checkpoints=10v&test=floors&step=15000&task=details&seed=lot-1&against=varied) | [62.0%](/schematics/?checkpoints=20v&test=floors&step=15000&task=details&seed=lot-1&against=10v) |
-| 20,000 | [60.9%](/schematics/?checkpoints=varied&test=floors&step=20000&task=details&seed=lot-1&against=original) | [65.7%](/schematics/?checkpoints=10v&test=floors&step=20000&task=details&seed=lot-1&against=varied) | [65.6%](/schematics/?checkpoints=20v&test=floors&step=20000&task=details&seed=lot-1&against=10v) |
-| 25,000 | [63.0%](/schematics/?checkpoints=varied&test=floors&step=25000&task=details&seed=lot-1&against=original) | [67.6%](/schematics/?checkpoints=10v&test=floors&step=25000&task=details&seed=lot-1&against=varied) | [67.0%](/schematics/?checkpoints=20v&test=floors&step=25000&task=details&seed=lot-1&against=10v) |
-| 30,000 | [64.1%](/schematics/?checkpoints=varied&test=floors&step=30000&task=details&seed=lot-1&against=original) | [68.7%](/schematics/?checkpoints=10v&test=floors&step=30000&task=details&seed=lot-1&against=varied) | [67.7%](/schematics/?checkpoints=20v&test=floors&step=30000&task=details&seed=lot-1&against=10v) |
-| 35,000 | [65.0%](/schematics/?checkpoints=varied&test=floors&step=35000&task=details&seed=lot-1&against=original) | [69.8%](/schematics/?checkpoints=10v&test=floors&step=35000&task=details&seed=lot-1&against=varied) | [68.9%](/schematics/?checkpoints=20v&test=floors&step=35000&task=details&seed=lot-1&against=10v) |
-| 40,000 | [65.6%](/schematics/?checkpoints=varied&test=floors&step=40000&task=details&seed=lot-1&against=original) | [70.1%](/schematics/?checkpoints=10v&test=floors&step=40000&task=details&seed=lot-1&against=varied) | [69.6%](/schematics/?checkpoints=20v&test=floors&step=40000&task=details&seed=lot-1&against=10v) |
-| 45,000 | [66.3%](/schematics/?checkpoints=varied&test=floors&step=45000&task=details&seed=lot-1&against=original) | [71.2%](/schematics/?checkpoints=10v&test=floors&step=45000&task=details&seed=lot-1&against=varied) | [70.1%](/schematics/?checkpoints=20v&test=floors&step=45000&task=details&seed=lot-1&against=10v) |
-| 50,000 | [66.5%](/schematics/?checkpoints=varied&test=floors&step=50000&task=details&seed=lot-1&against=original) | [71.5%](/schematics/?checkpoints=10v&test=floors&step=50000&task=details&seed=lot-1&against=varied) | [70.9%](/schematics/?checkpoints=20v&test=floors&step=50000&task=details&seed=lot-1&against=10v) |
+| Updates | 397k | 10M | 20M | 30M |
+| --- | ---: | ---: | ---: | ---: |
+| 5,000 | [48.0%](/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=original) | [50.4%](/schematics/?checkpoints=10v&test=floors&step=5000&task=details&seed=lot-1&against=varied) | [51.9%](/schematics/?checkpoints=20v&test=floors&step=5000&task=details&seed=lot-1&against=10v) | [51.2%](/schematics/?checkpoints=30v&test=floors&step=5000&task=details&seed=lot-1&against=20v) |
+| 10,000 | [55.1%](/schematics/?checkpoints=varied&test=floors&step=10000&task=details&seed=lot-1&against=original) | [59.2%](/schematics/?checkpoints=10v&test=floors&step=10000&task=details&seed=lot-1&against=varied) | [59.4%](/schematics/?checkpoints=20v&test=floors&step=10000&task=details&seed=lot-1&against=10v) | — |
+| 15,000 | [58.3%](/schematics/?checkpoints=varied&test=floors&step=15000&task=details&seed=lot-1&against=original) | [62.7%](/schematics/?checkpoints=10v&test=floors&step=15000&task=details&seed=lot-1&against=varied) | [62.0%](/schematics/?checkpoints=20v&test=floors&step=15000&task=details&seed=lot-1&against=10v) | — |
+| 20,000 | [60.9%](/schematics/?checkpoints=varied&test=floors&step=20000&task=details&seed=lot-1&against=original) | [65.7%](/schematics/?checkpoints=10v&test=floors&step=20000&task=details&seed=lot-1&against=varied) | [65.6%](/schematics/?checkpoints=20v&test=floors&step=20000&task=details&seed=lot-1&against=10v) | — |
+| 25,000 | [63.0%](/schematics/?checkpoints=varied&test=floors&step=25000&task=details&seed=lot-1&against=original) | [67.6%](/schematics/?checkpoints=10v&test=floors&step=25000&task=details&seed=lot-1&against=varied) | [67.0%](/schematics/?checkpoints=20v&test=floors&step=25000&task=details&seed=lot-1&against=10v) | — |
+| 30,000 | [64.1%](/schematics/?checkpoints=varied&test=floors&step=30000&task=details&seed=lot-1&against=original) | [68.7%](/schematics/?checkpoints=10v&test=floors&step=30000&task=details&seed=lot-1&against=varied) | [67.7%](/schematics/?checkpoints=20v&test=floors&step=30000&task=details&seed=lot-1&against=10v) | — |
+| 35,000 | [65.0%](/schematics/?checkpoints=varied&test=floors&step=35000&task=details&seed=lot-1&against=original) | [69.8%](/schematics/?checkpoints=10v&test=floors&step=35000&task=details&seed=lot-1&against=varied) | [68.9%](/schematics/?checkpoints=20v&test=floors&step=35000&task=details&seed=lot-1&against=10v) | — |
+| 40,000 | [65.6%](/schematics/?checkpoints=varied&test=floors&step=40000&task=details&seed=lot-1&against=original) | [70.1%](/schematics/?checkpoints=10v&test=floors&step=40000&task=details&seed=lot-1&against=varied) | [69.6%](/schematics/?checkpoints=20v&test=floors&step=40000&task=details&seed=lot-1&against=10v) | — |
+| 45,000 | [66.3%](/schematics/?checkpoints=varied&test=floors&step=45000&task=details&seed=lot-1&against=original) | [71.2%](/schematics/?checkpoints=10v&test=floors&step=45000&task=details&seed=lot-1&against=varied) | [70.1%](/schematics/?checkpoints=20v&test=floors&step=45000&task=details&seed=lot-1&against=10v) | — |
+| 50,000 | [66.5%](/schematics/?checkpoints=varied&test=floors&step=50000&task=details&seed=lot-1&against=original) | [71.5%](/schematics/?checkpoints=10v&test=floors&step=50000&task=details&seed=lot-1&against=varied) | [70.9%](/schematics/?checkpoints=20v&test=floors&step=50000&task=details&seed=lot-1&against=10v) | — |
 
 ## Does training on Custom roofs help?
 
@@ -485,6 +485,46 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 ### What changed in the pictures
 
 - [5k](/schematics/?checkpoints=mixedv&step=5000&task=details&seed=lot-4&against=original) — The long red roof on lot 0 survives both guided tasks, but a missing wing leaves a bare patch of floor. Blank lot 4 has virtually no walls. Even with the full outline, the entrance to lot 3 is hard to find.
+
+## 30M with varied floors
+
+30,006,162 trainable parameters. Two fresh examples per update, 10,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
+
+### Moving the floors
+
+Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The scores cover the whole test set.
+
+| Step | Even floors | Varied floors |
+| --- | ---: | ---: |
+| [5k](/schematics/?checkpoints=30v&step=5000&task=details&seed=lot-1&against=original&test=floors) | 50.7% | 51.2% |
+
+### Given a bare shell
+
+| Step | Edit F1 | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=30v&step=5000&task=details&seed=lot-4&against=original) | 50.7% | 281 | 54.8% | 4/6 | 1/6 |
+
+### From an empty lot
+
+| Step | Removed | Mirror | Entry |
+| --- | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=30v&step=5000&task=whole&seed=lot-4&against=original) | 2,779 | 19.4% | 0/6 |
+
+### Redraw the roof
+
+| Step | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=30v&step=5000&task=roof&seed=lot-4&against=original) | 1,000 | 35.0% | 6/6 | 1/6 |
+
+### Redraw one side
+
+| Step | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=30v&step=5000&task=wing&seed=lot-4&against=original) | 758 | 36.7% | 2/6 | 0/6 |
+
+### What changed in the pictures
+
+- [5k](/schematics/?checkpoints=30v&step=5000&task=details&seed=lot-4&against=original) — The tall slate shell on lot 1 keeps its silhouette, with timber spilling over the roof. On lot 3 a mass of thatch blocks the entrance. Starting from noise leaves holes clear through all six buildings.
 
 ## The smaller controls
 

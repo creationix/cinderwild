@@ -497,6 +497,21 @@ These are 12-pass samples before shell protection or stair fitting. The window a
 
 We kept the stream of 100,000 examples, seed, batches of two, augmentation and 50,000-update schedule. The 10M, 20M and 30M configurations use the same local layers. We widened the attention layers and their feed-forward networks. The 397k reference uses smaller local layers as well. [Every step, with links to rotate each pair](./runs.md#does-a-larger-network-follow-moved-floors).
 
+#### First comparison at 5k
+
+[Try the 30M model beside the 20M one](/schematics/?checkpoints=30v&step=5000&task=details&seed=lot-1&against=20v&test=floors). All four networks saw the same first 10,000 training examples. The table uses 384 held-out plans with varied heights. Only the first score comes from one forward pass. The other columns measure the 12-pass houses. For changed glass positions we count the 244 multi-storey cases.
+
+| Network | Edit F1 | New glass | Obsolete glass ↓ | Removed | Entry | Room |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 397k | 47.96% | 76.6% | 6.2% | 35,503 | 236 | 22 |
+| 10M | 50.38% | 78.6% | 7.7% | 22,116 | 181 | 29 |
+| 20M | 51.89% | 77.1% | 8.0% | 24,440 | 173 | 35 |
+| 30M | 51.16% | 76.5% | 8.4% | 22,725 | 187 | 49 |
+
+[See all four models at 5k](./images/sizes-5k.png). With the shell, all four knew where to put the long clay ridge. After we removed the top of the slate roof, none finished it cleanly. On a blank lot, the 397k model left a patch of floor and the three larger ones raised disconnected walls. No blank lot passed the entrance check in the six-seed picture set. The 30M model trailed 20M by 0.73 edit points (paired 95% interval −0.87 to −0.59), while enclosing 14 more rooms.
+
+#### After 50k updates
+
 | Parameters | Even plans | Other poses | Varied plans | Varied Custom | First slab | Upper slab |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 396,882 | 66.71% | 66.70% | 66.55% | 58.00% | 92.9% | 92.5% |

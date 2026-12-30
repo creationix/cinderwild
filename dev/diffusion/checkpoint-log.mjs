@@ -121,6 +121,35 @@ if (groups.has('mixedv')) {
   lines.push('## Does training on Custom roofs help?', '',
     'Four 397k runs at 5k. The mix replaces 3,910 plans with tag-driven inventions. Open the edit scores to inspect the same held-out roofs on even or varied floors. Here the sampled counts cover all 384 inventions on varied floors. Each sample gets 12 passes.', '')
   table(['Training','Even test','Varied test','Removed','Entry','Room'],rows)
+  const transfer=[]
+  for (const pair of groups.get('mixedv').slice().sort((a,b)=>a.report.step-b.report.step)) {
+    const {step}=pair.report
+    const plan=groups.get('varied').find(s=>s.report.step===step)
+    if (!plan) continue
+    const row=[num(step)]
+    for (const test of ['floors','custom','invent']) {
+      let order
+      for (const {report} of [plan,pair]) {
+        const {network,data,parameters}=report
+        const score=await json('scale-'+network,test+'-scores-'+step+'.json')
+        assert.deepEqual([score.parameters,score.step,score.fresh],[parameters,step,data])
+        order??=score.seeds
+        assert.deepEqual(score.seeds,order)
+        assert.equal(order.length,384)
+        if (test!=='floors') assert.deepEqual(order,seeds)
+        const seed=test==='floors' ? 'lot-1' : 'hold-2'
+        const against=network==='mixedv' ? 'varied' : 'original'
+        row.push('['+pct(score.scores.details.f1)+'](/schematics/?checkpoints='+network+
+          '&test='+test+'&step='+step+'&task=details&seed='+seed+'&against='+against+')')
+      }
+    }
+    transfer.push(row)
+  }
+  if (transfer.length>1) {
+    lines.push('### Is the mix helping as training continues?', '',
+      'Both 397k networks train on varied floors. The mix replaces half the house plans with tag-driven inventions. For each test set the first score is plan training and the second is the mix. The last set keeps six-block storeys. A mix score opens both predictions at the same step.', '')
+    table(['Updates','Plans','Mix','Custom','Mix','Even Custom','Mix'],transfer)
+  }
   const finals=[]
   for (const [id,name,against] of [['varied','397k plans','original'],['mixedv','397k mix','varied'],
     ['10','10M even','original'],['10v','10M varied','10'],['20v','20M varied','10v'],['30v','30M varied','20v']]) {
