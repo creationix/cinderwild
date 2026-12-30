@@ -1,12 +1,15 @@
 import { heldTool } from './held-tool.js'
-import { colors, skinColors, isBen } from './profile.js'
+import { colors, skinColors, isBen, isNora } from './profile.js'
 
 // Draw the explorer in the same instanced box batch as the creatures.
 // Body coordinates are in blocks, with +Z forward and +X to the left.
+const purple = 0x7a35c9, orange = 0xff7a1c
 const navy = 0x21344a, boot = 0x182433, cream = 0xffefbf
 
 export function explorer (box, body, time, first, stride) {
-  const look = body.look
+  const nora = isNora(body.look)
+  // Scales instead of clothes: a blue body with purple bands.
+  const look = nora ? { ...body.look,coat:4,trim:2,outfit:5,pack:2,skin:0 } : body.look
   const coat = colors[look?.coat ?? body.seat % 7]
   const gold = colors[look?.trim] ?? 0xffb737
   // What the body is doing in the air: flying, falling or just landed.
@@ -20,7 +23,8 @@ export function explorer (box, body, time, first, stride) {
   const shoulder = 1.29*h + bob
   const chest = (hip+shoulder)/2
   const outfit = look?.outfit || 0
-  const skin = skinColors[look?.skin]
+  const skin = nora ? coat : skinColors[look?.skin]
+  const dark = nora ? purple : navy
   const steel = 0x91a7bf
   if (body.armOnly) {
     arm(-1,0)
@@ -54,7 +58,27 @@ export function explorer (box, body, time, first, stride) {
       box(0,shoulder+.036,back,.52,.1,.38,gold)
       box(0,shoulder+.02,.16,.4,.13,.13,gold)
     }
-    if (look?.pack===3) {
+    if (nora) {
+      // Wings beat slowly on the ground and hard in the air.
+      const lift = .5+(.16+.4*fly)*Math.sin(time*(.003+.009*fly))
+      for (const side of [-1,1]) {
+        const reach = (r,z) => [side*r*Math.cos(lift),shoulder-.08+r*Math.sin(lift),z]
+        limb(box,...reach(.1,-.2),...reach(1.08,-.36),.085,purple)
+        for (let i=0;i<5;i++) {
+          const [a,b,d] = reach(.24+.19*i,-.24-.03*i), long = .78-.13*i
+          box(a,b-long/2,d,.19,long+(i%2)*.09,.045,i%2 ? orange : 0xff9d3c,side*.16)
+        }
+      }
+      // The tail sways, thins out and ends in an orange spade.
+      let from = [0,hip,-.12]
+      for (let i=1;i<7;i++) {
+        const to = [.05*i*Math.sin(time*.0025-i*.5),hip-.42*Math.sin(i*.5),-.12-.17*i]
+        limb(box,...from,...to,.26-.032*i,i%2 ? coat : purple)
+        box(to[0],to[1]+.15-.016*i,to[2]+.08,.05,.12,.09,orange)
+        from = to
+      }
+      box(...from,.25,.09,.25,orange,Math.PI/4)
+    } else if (look?.pack===3) {
       box(0,chest-.17,-.24,.56,.96,.086,gold)
       box(0,chest-.17,-.29,.4,.95,.04,coat)
     } else if (look?.pack===4) {
@@ -93,7 +117,7 @@ export function explorer (box, body, time, first, stride) {
     const knee = (hip+ankle)*.5
     const bend = (first ? .03 : 0) + .12*step + .105*Math.abs(step) + Math.max(0,1-h)*.3
     limb(box,x,hip,back,x,knee,bend,.212,pants)
-    limb(box,x,knee,bend,x,ankle,z,.198,navy)
+    limb(box,x,knee,bend,x,ankle,z,.198,dark)
     box(x,ankle,z+.04,.235,.185,.34,boot)
     box(x,ankle+.085,z+.012,.23,.05,.29,coat)
     arm(side,step)
@@ -150,7 +174,7 @@ export function explorer (box, body, time, first, stride) {
     const ey = (shoulder+ay)*.5 - flex*.64
     const ez = (back+az)*.5 - flex*.6
     limb(box,side*.32,shoulder,back,ex,ey,ez,.168,coat)
-    limb(box,ex,ey,ez,ax,ay,az,.139,outfit===2 ? steel : navy)
+    limb(box,ex,ey,ez,ax,ay,az,.139,outfit===2 ? steel : dark)
     box(ax,ay,az,.148,.15,.195,look?.skin ? skin : coat,yaw,tilt)
     box(ax,ay,az,.156,.064,.209,gold,yaw,tilt)
     box(ax-side*.073*Math.cos(yaw),ay+.018,az+side*.073*Math.sin(yaw),.067,.079,.11,look?.skin ? skin : cream,yaw,tilt)
@@ -193,14 +217,27 @@ function limb (box, x,y,z, a,b,d, width, color) {
 }
 
 function head (box,look,y,coat,trim,skin) {
-  const ben = isBen(look), hair = !ben && look?.hair, hat = ben ? 3 : look?.hat || 0
+  const ben = isBen(look), nora = isNora(look), bare = ben || nora, hair = !bare && look?.hair, hat = bare ? 3 : look?.hat || 0
   const dye = colors[look?.dye] ?? 0x48291f
   const pair = (x,dy,z,w,h,d,c) => {
     box(-x,y+dy,z,w,h,d,c)
     box(x,y+dy,z,w,h,d,c)
   }
   box(0,y,0,.51,.45,.47,skin ?? navy)
-  if (look?.skin) {
+  if (nora) {
+    // A long snout, bright eyes, swept horns and a crest down the back.
+    box(0,y-.07,.34,.37,.2,.3,coat)
+    box(0,y-.19,.31,.32,.07,.3,purple)
+    pair(.09,-.01,.48,.06,.05,.04,navy)
+    pair(.165,.09,.235,.13,.14,.03,0xffe26b)
+    pair(.155,.09,.253,.045,.12,.02,0x201727)
+    for (const d of [-1,1]) {
+      limb(box,d*.17,y+.2,-.05,d*.24,y+.42,-.2,.1,orange)
+      limb(box,d*.24,y+.42,-.2,d*.23,y+.57,-.24,.06,0xffc27a)
+      box(d*.31,y+.02,-.1,.14,.2,.05,purple,d*.6)
+    }
+    for (let i=0;i<3;i++) box(0,y+.26-.1*i,.1-.17*i,.07,.16,.14,purple)
+  } else if (look?.skin) {
     pair(.11,-.008,.241,.079,.093,.022,cream)
     pair(.1,-.01,.258,.051,.091,.018,0x201727)
     box(0,y-.128,.24,.106,.029,.021,0x8e3a38)

@@ -2,7 +2,7 @@ import { updateWhenIdle } from './update.js'
 import { showVersion } from './phone.js'
 import { feedbackForm, answers, heard } from './libs/player-notes.js'
 import { sharingSwitch, askToShare, explain } from './libs/sharing.js'
-import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, isBen, benTall } from './libs/profile.js'
+import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, isBen, benTall, special } from './libs/profile.js'
 import { fireworks } from './app/fireworks.js'
 
 updateWhenIdle()
@@ -91,9 +91,9 @@ async function preview () {
   }
   paint()
   animatePortrait(portrait,pose=>render(draft,turn,pose))
-  // Hair of fire never holds still.
+  // Hair of fire and dragon wings never hold still.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
-    if (isBen(draft) && !document.hidden && !location.pathname.startsWith('/xr/')) render(draft,turn,latest)
+    if (special(draft) && !document.hidden && !location.pathname.startsWith('/xr/')) render(draft,turn,latest)
   },1000/20)
 }
 colors.forEach((color,i)=>{
@@ -252,7 +252,7 @@ $('#look').onsubmit = async e => {
 
 // Only a new player gets fireworks for the name, not one who is renamed.
 function celebrate (before,after) {
-  if (creating && isBen(after) && !isBen(before)) fireworks()
+  if (creating && special(after) && !special(before)) fireworks()
 }
 function addRename (line, title, value, limit, save) {
   const rename = document.createElement('button')

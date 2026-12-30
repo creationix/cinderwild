@@ -16,7 +16,7 @@ import { friendId, coats } from './friend.js'
 import { kins, drawKin } from './land-mobs.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
-import { isBen, benTall } from './profile.js'
+import { isBen, benTall, isNora } from './profile.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
 import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth, furious } from './mobs.js'
@@ -480,7 +480,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         if (down) within([0,.16,-.1],-Math.PI/2*topple(now-stride.fell),0,0,act)
         else if (still || pose.pitch<.02) act()
         else within([0,.95,0],pose.pitch,0,pose.roll,act)
-        if (!still && !down && !casting && !body.look?.outfit) {
+        if (!still && !down && !casting && !body.look?.outfit && !isNora(body.look)) {
           // The neck, wherever the lean has carried it.
           const up = body.eye[1]-feet[1]-.33-.95, sway = up*Math.sin(pose.pitch)
           const neck = [feet[0]+s*sway,feet[1]+.95+up*Math.cos(pose.pitch),feet[2]+c*sway]
