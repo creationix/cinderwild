@@ -136,6 +136,12 @@ export function checkpointControls (start,show) {
     for (const [id,label] of Object.entries(names)) {
       if (id!==task.value && (id!=='bare' || task.value==='details')) against.add(new Option(label,id))
     }
+    if (steps().length>1) {
+      const group=document.createElement('optgroup')
+      group.label='Hold the right side at'
+      for (const step of steps()) group.append(new Option(step.toLocaleString()+' updates','step-'+step))
+      against.append(group)
+    }
     for (const id of Object.keys(runs)) {
       if (id!==model.value && runs[id].includes(point)) against.add(new Option(models[id],id))
     }
@@ -154,9 +160,10 @@ export function checkpointControls (start,show) {
     note.textContent='Opening samples…'
     try {
       const id=model.value, point=selected(), choice=against.value, mode=task.value, i=seed.selectedIndex
-      const other=Object.hasOwn(runs,choice), previous=choice==='previous'
-      const second=other ? choice : id, time=previous ? steps()[+slider.value-1] : point
-      const compare=previous || other ? mode : choice
+      const other=Object.hasOwn(runs,choice)
+      const pinned=choice==='previous' ? steps()[+slider.value-1] : steps().find(n=>choice==='step-'+n)
+      const second=other ? choice : id, time=pinned ?? point
+      const compare=pinned || other ? mode : choice
       const test=tests.value
       const [left,right]=await Promise.all([load(id,point,test),choice==='off' ? null : load(second,time,test)])
       if (!current.current()) return
@@ -165,7 +172,7 @@ export function checkpointControls (start,show) {
       const seedName=records[i].seed
       if (b && b.meta.records[i].seed!==seedName) throw Error('Mismatched comparison seeds.')
       const label=key=>test==='floors' && ['10','20','30'].includes(key) ? key+'M even' : short[key]
-      const labels=other || previous
+      const labels=other || pinned
         ? [label(id)+' · '+formatStep(point),label(second)+' · '+formatStep(time)]
         : [names[mode],names[compare]]
       const title=short[id]+' · '+formatStep(point)+' · '+names[mode]+' · '+seedName

@@ -22,6 +22,7 @@ The 10M runs share the same plans and sequence of rotations and mirrors. Only th
 | [10k](/schematics/?checkpoints=10v&step=10000&task=details&seed=lot-1&against=10&test=plan) | 62.2% | 58.5% | [10k](/schematics/?checkpoints=10v&step=10000&task=details&seed=lot-1&against=10&test=floors) | 40.8% | 59.2% |
 | [15k](/schematics/?checkpoints=10v&step=15000&task=details&seed=lot-1&against=10&test=plan) | 66.1% | 62.7% | [15k](/schematics/?checkpoints=10v&step=15000&task=details&seed=lot-1&against=10&test=floors) | 44.1% | 62.7% |
 | [20k](/schematics/?checkpoints=10v&step=20000&task=details&seed=lot-1&against=10&test=plan) | 68.7% | 65.8% | [20k](/schematics/?checkpoints=10v&step=20000&task=details&seed=lot-1&against=10&test=floors) | 44.6% | 65.7% |
+| [25k](/schematics/?checkpoints=10v&step=25000&task=details&seed=lot-1&against=10&test=plan) | 70.3% | 67.6% | [25k](/schematics/?checkpoints=10v&step=25000&task=details&seed=lot-1&against=10&test=floors) | 45.2% | 67.6% |
 
 ## Does a larger network follow moved floors?
 
@@ -32,13 +33,15 @@ These models use the same sequence of training houses. The three large models di
 | Updates | 397k | 10M | 20M |
 | --- | ---: | ---: | ---: |
 | 5,000 | [48.0%](/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=original) | [50.4%](/schematics/?checkpoints=10v&test=floors&step=5000&task=details&seed=lot-1&against=varied) | [51.9%](/schematics/?checkpoints=20v&test=floors&step=5000&task=details&seed=lot-1&against=10v) |
-| 10,000 | [55.1%](/schematics/?checkpoints=varied&test=floors&step=10000&task=details&seed=lot-1&against=original) | [59.2%](/schematics/?checkpoints=10v&test=floors&step=10000&task=details&seed=lot-1&against=varied) | — |
+| 10,000 | [55.1%](/schematics/?checkpoints=varied&test=floors&step=10000&task=details&seed=lot-1&against=original) | [59.2%](/schematics/?checkpoints=10v&test=floors&step=10000&task=details&seed=lot-1&against=varied) | [59.4%](/schematics/?checkpoints=20v&test=floors&step=10000&task=details&seed=lot-1&against=10v) |
 | 15,000 | [58.3%](/schematics/?checkpoints=varied&test=floors&step=15000&task=details&seed=lot-1&against=original) | [62.7%](/schematics/?checkpoints=10v&test=floors&step=15000&task=details&seed=lot-1&against=varied) | — |
 | 20,000 | [60.9%](/schematics/?checkpoints=varied&test=floors&step=20000&task=details&seed=lot-1&against=original) | [65.7%](/schematics/?checkpoints=10v&test=floors&step=20000&task=details&seed=lot-1&against=varied) | — |
-| 25,000 | [63.0%](/schematics/?checkpoints=varied&test=floors&step=25000&task=details&seed=lot-1&against=original) | — | — |
+| 25,000 | [63.0%](/schematics/?checkpoints=varied&test=floors&step=25000&task=details&seed=lot-1&against=original) | [67.6%](/schematics/?checkpoints=10v&test=floors&step=25000&task=details&seed=lot-1&against=varied) | — |
 | 30,000 | [64.1%](/schematics/?checkpoints=varied&test=floors&step=30000&task=details&seed=lot-1&against=original) | — | — |
 | 35,000 | [65.0%](/schematics/?checkpoints=varied&test=floors&step=35000&task=details&seed=lot-1&against=original) | — | — |
 | 40,000 | [65.6%](/schematics/?checkpoints=varied&test=floors&step=40000&task=details&seed=lot-1&against=original) | — | — |
+| 45,000 | [66.3%](/schematics/?checkpoints=varied&test=floors&step=45000&task=details&seed=lot-1&against=original) | — | — |
+| 50,000 | [66.5%](/schematics/?checkpoints=varied&test=floors&step=50000&task=details&seed=lot-1&against=original) | — | — |
 
 ## 10M run
 
@@ -136,7 +139,7 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 
 ## 397k with varied floors
 
-396,882 trainable parameters. Two fresh examples per update, 80,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
+396,882 trainable parameters. Two fresh examples per update, 100,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
 
 ### Moving the floors
 
@@ -152,6 +155,8 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [30k](/schematics/?checkpoints=varied&step=30000&task=details&seed=lot-1&against=previous&test=floors) | 64.2% | 64.1% |
 | [35k](/schematics/?checkpoints=varied&step=35000&task=details&seed=lot-1&against=previous&test=floors) | 65.1% | 65.0% |
 | [40k](/schematics/?checkpoints=varied&step=40000&task=details&seed=lot-1&against=previous&test=floors) | 65.8% | 65.6% |
+| [45k](/schematics/?checkpoints=varied&step=45000&task=details&seed=lot-1&against=previous&test=floors) | 66.6% | 66.3% |
+| [50k](/schematics/?checkpoints=varied&step=50000&task=details&seed=lot-1&against=previous&test=floors) | 66.7% | 66.5% |
 
 ### Given a bare shell
 
@@ -165,6 +170,8 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [30k](/schematics/?checkpoints=varied&step=30000&task=details&seed=lot-4&against=previous) | 64.2% | 102 | 73.7% | 5/6 | 1/6 |
 | [35k](/schematics/?checkpoints=varied&step=35000&task=details&seed=lot-4&against=previous) | 65.1% | 69 | 74.9% | 5/6 | 2/6 |
 | [40k](/schematics/?checkpoints=varied&step=40000&task=details&seed=lot-4&against=previous) | 65.8% | 68 | 73.6% | 5/6 | 1/6 |
+| [45k](/schematics/?checkpoints=varied&step=45000&task=details&seed=lot-4&against=previous) | 66.6% | 71 | 76.4% | 6/6 | 1/6 |
+| [50k](/schematics/?checkpoints=varied&step=50000&task=details&seed=lot-4&against=previous) | 66.7% | 75 | 75.6% | 5/6 | 1/6 |
 
 ### From an empty lot
 
@@ -178,6 +185,8 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [30k](/schematics/?checkpoints=varied&step=30000&task=whole&seed=lot-4&against=previous) | 1,448 | 13.2% | 0/6 |
 | [35k](/schematics/?checkpoints=varied&step=35000&task=whole&seed=lot-4&against=previous) | 1,462 | 15.4% | 2/6 |
 | [40k](/schematics/?checkpoints=varied&step=40000&task=whole&seed=lot-4&against=previous) | 1,417 | 15.4% | 1/6 |
+| [45k](/schematics/?checkpoints=varied&step=45000&task=whole&seed=lot-4&against=previous) | 1,549 | 16.0% | 1/6 |
+| [50k](/schematics/?checkpoints=varied&step=50000&task=whole&seed=lot-4&against=previous) | 1,455 | 15.4% | 0/6 |
 
 ### Redraw the roof
 
@@ -191,6 +200,8 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [30k](/schematics/?checkpoints=varied&step=30000&task=roof&seed=lot-4&against=previous) | 246 | 51.2% | 6/6 | 1/6 |
 | [35k](/schematics/?checkpoints=varied&step=35000&task=roof&seed=lot-4&against=previous) | 258 | 51.6% | 6/6 | 1/6 |
 | [40k](/schematics/?checkpoints=varied&step=40000&task=roof&seed=lot-4&against=previous) | 302 | 47.0% | 6/6 | 1/6 |
+| [45k](/schematics/?checkpoints=varied&step=45000&task=roof&seed=lot-4&against=previous) | 283 | 52.8% | 6/6 | 1/6 |
+| [50k](/schematics/?checkpoints=varied&step=50000&task=roof&seed=lot-4&against=previous) | 390 | 48.3% | 6/6 | 1/6 |
 
 ### Redraw one side
 
@@ -204,6 +215,8 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [30k](/schematics/?checkpoints=varied&step=30000&task=wing&seed=lot-4&against=previous) | 348 | 35.9% | 4/6 | 0/6 |
 | [35k](/schematics/?checkpoints=varied&step=35000&task=wing&seed=lot-4&against=previous) | 348 | 37.8% | 3/6 | 0/6 |
 | [40k](/schematics/?checkpoints=varied&step=40000&task=wing&seed=lot-4&against=previous) | 341 | 36.2% | 4/6 | 0/6 |
+| [45k](/schematics/?checkpoints=varied&step=45000&task=wing&seed=lot-4&against=previous) | 299 | 37.1% | 4/6 | 0/6 |
+| [50k](/schematics/?checkpoints=varied&step=50000&task=wing&seed=lot-4&against=previous) | 244 | 40.7% | 4/6 | 0/6 |
 
 ### What changed in the pictures
 
@@ -215,10 +228,12 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 - [30k](/schematics/?checkpoints=varied&step=30000&task=details&seed=lot-4&against=previous) — The red roof on lot 4 comes back with two loose blocks removed, but the same test flattens the steep ridge on lot 1. The guided lot 5 has a convincing corner roof and a blocked entrance. All six free draws still lack a usable door.
 - [35k](/schematics/?checkpoints=varied&step=35000&task=details&seed=lot-4&against=previous) — On lot 0 the red roof redraw restores the ridge and even its overhang. The green roof on lot 2 comes back in broken ridges. Two free draws trigger the entry detector, but on lot 3 I see a rough tower with no clear street side.
 - [40k](/schematics/?checkpoints=varied&step=40000&task=details&seed=lot-4&against=previous) — Lot 2’s green roof now wraps around the corner well on a shell. With the roof removed it returns as a ragged green patch. The low slate house on lot 5 again loses its doorway, and its free version is an open cage.
+- [45k](/schematics/?checkpoints=varied&step=45000&task=details&seed=lot-4&against=previous) — The long red ridge on lot 0 returns even when the roof is hidden. On lot 1 a bare shell gives a clean gable but hiding the roof leaves a jagged hollow. Blank lots still look like piles of rubble.
+- [50k](/schematics/?checkpoints=varied&step=50000&task=details&seed=lot-4&against=previous) — Lot 4 keeps a continuous red roof from the shell. The porch on lot 3 spreads into a crowded double awning, and lot 5 loses its entry. From scratch even the tall blue lot 1 is a porous block.
 
 ## 10M with varied floors
 
-9,995,490 trainable parameters. Two fresh examples per update, 40,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
+9,995,490 trainable parameters. Two fresh examples per update, 50,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
 
 ### Moving the floors
 
@@ -230,6 +245,7 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [10k](/schematics/?checkpoints=10v&step=10000&task=details&seed=lot-1&against=previous&test=floors) | 58.5% | 59.2% |
 | [15k](/schematics/?checkpoints=10v&step=15000&task=details&seed=lot-1&against=previous&test=floors) | 62.7% | 62.7% |
 | [20k](/schematics/?checkpoints=10v&step=20000&task=details&seed=lot-1&against=previous&test=floors) | 65.8% | 65.7% |
+| [25k](/schematics/?checkpoints=10v&step=25000&task=details&seed=lot-1&against=previous&test=floors) | 67.6% | 67.6% |
 
 ### Given a bare shell
 
@@ -239,6 +255,7 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [10k](/schematics/?checkpoints=10v&step=10000&task=details&seed=lot-4&against=previous) | 58.5% | 114 | 76.4% | 6/6 | 0/6 |
 | [15k](/schematics/?checkpoints=10v&step=15000&task=details&seed=lot-4&against=previous) | 62.7% | 83 | 71.9% | 6/6 | 0/6 |
 | [20k](/schematics/?checkpoints=10v&step=20000&task=details&seed=lot-4&against=previous) | 65.8% | 66 | 73.5% | 6/6 | 2/6 |
+| [25k](/schematics/?checkpoints=10v&step=25000&task=details&seed=lot-4&against=previous) | 67.6% | 66 | 75.1% | 6/6 | 2/6 |
 
 ### From an empty lot
 
@@ -248,6 +265,7 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [10k](/schematics/?checkpoints=10v&step=10000&task=whole&seed=lot-4&against=previous) | 1,641 | 14.2% | 1/6 |
 | [15k](/schematics/?checkpoints=10v&step=15000&task=whole&seed=lot-4&against=previous) | 1,687 | 14.5% | 0/6 |
 | [20k](/schematics/?checkpoints=10v&step=20000&task=whole&seed=lot-4&against=previous) | 1,470 | 14.4% | 0/6 |
+| [25k](/schematics/?checkpoints=10v&step=25000&task=whole&seed=lot-4&against=previous) | 1,335 | 11.7% | 2/6 |
 
 ### Redraw the roof
 
@@ -257,6 +275,7 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [10k](/schematics/?checkpoints=10v&step=10000&task=roof&seed=lot-4&against=previous) | 656 | 48.5% | 6/6 | 1/6 |
 | [15k](/schematics/?checkpoints=10v&step=15000&task=roof&seed=lot-4&against=previous) | 434 | 46.6% | 6/6 | 1/6 |
 | [20k](/schematics/?checkpoints=10v&step=20000&task=roof&seed=lot-4&against=previous) | 341 | 48.4% | 6/6 | 1/6 |
+| [25k](/schematics/?checkpoints=10v&step=25000&task=roof&seed=lot-4&against=previous) | 259 | 47.9% | 6/6 | 2/6 |
 
 ### Redraw one side
 
@@ -266,6 +285,7 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | [10k](/schematics/?checkpoints=10v&step=10000&task=wing&seed=lot-4&against=previous) | 449 | 30.9% | 2/6 | 0/6 |
 | [15k](/schematics/?checkpoints=10v&step=15000&task=wing&seed=lot-4&against=previous) | 547 | 28.5% | 3/6 | 0/6 |
 | [20k](/schematics/?checkpoints=10v&step=20000&task=wing&seed=lot-4&against=previous) | 506 | 26.9% | 3/6 | 0/6 |
+| [25k](/schematics/?checkpoints=10v&step=25000&task=wing&seed=lot-4&against=previous) | 525 | 28.3% | 4/6 | 0/6 |
 
 ### What changed in the pictures
 
@@ -273,10 +293,11 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 - [10k](/schematics/?checkpoints=10v&step=10000&task=details&seed=lot-4&against=previous) — The shell gives lot 1 the full height of its slate roof again. Lot 2 has a green lump where the front porch belongs. Every guided entrance passes on these even floors. The detector finds a door on blank lot 3, but I see gaps through its walls and roof.
 - [15k](/schematics/?checkpoints=10v&step=15000&task=details&seed=lot-4&against=previous) — Lot 1 keeps its steep roof and regular timber bands from the bare shell. Rebuilding the whole roof leaves the ridge open. The six empty lots still give heaps with no usable front door.
 - [20k](/schematics/?checkpoints=10v&step=20000&task=details&seed=lot-4&against=previous) — From a shell, lot 0 has a long straight ridge and just two loose blocks. The ochre tower on lot 3 keeps its stepped roof but grows a solid skirt around the porch. The unguided green house is still a scattered clump.
+- [25k](/schematics/?checkpoints=10v&step=25000&task=details&seed=lot-4&against=previous) — The bent ridge on lot 4 survives a roof redraw. The steep gable on lot 1 needs the shell. Even on the guided tower in lot 3 the awning spills across the doorway. The blank tower has no clear floors.
 
 ## 20M with varied floors
 
-20,005,602 trainable parameters. Two fresh examples per update, 10,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
+20,005,602 trainable parameters. Two fresh examples per update, 20,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
 
 ### Moving the floors
 
@@ -285,34 +306,40 @@ Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The 
 | Step | Even floors | Varied floors |
 | --- | ---: | ---: |
 | [5k](/schematics/?checkpoints=20v&step=5000&task=details&seed=lot-1&against=original&test=floors) | 52.0% | 51.9% |
+| [10k](/schematics/?checkpoints=20v&step=10000&task=details&seed=lot-1&against=previous&test=floors) | 59.3% | 59.4% |
 
 ### Given a bare shell
 
 | Step | Edit F1 | Removed | Mirror | Entry | Room |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [5k](/schematics/?checkpoints=20v&step=5000&task=details&seed=lot-4&against=original) | 52.0% | 324 | 61.9% | 4/6 | 1/6 |
+| [10k](/schematics/?checkpoints=20v&step=10000&task=details&seed=lot-4&against=previous) | 59.3% | 118 | 73.6% | 5/6 | 0/6 |
 
 ### From an empty lot
 
 | Step | Removed | Mirror | Entry |
 | --- | ---: | ---: | ---: |
 | [5k](/schematics/?checkpoints=20v&step=5000&task=whole&seed=lot-4&against=original) | 4,071 | 20.7% | 0/6 |
+| [10k](/schematics/?checkpoints=20v&step=10000&task=whole&seed=lot-4&against=previous) | 1,553 | 16.5% | 0/6 |
 
 ### Redraw the roof
 
 | Step | Removed | Mirror | Entry | Room |
 | --- | ---: | ---: | ---: | ---: |
 | [5k](/schematics/?checkpoints=20v&step=5000&task=roof&seed=lot-4&against=original) | 1,573 | 45.5% | 6/6 | 1/6 |
+| [10k](/schematics/?checkpoints=20v&step=10000&task=roof&seed=lot-4&against=previous) | 428 | 48.9% | 6/6 | 1/6 |
 
 ### Redraw one side
 
 | Step | Removed | Mirror | Entry | Room |
 | --- | ---: | ---: | ---: | ---: |
 | [5k](/schematics/?checkpoints=20v&step=5000&task=wing&seed=lot-4&against=original) | 803 | 26.3% | 2/6 | 0/6 |
+| [10k](/schematics/?checkpoints=20v&step=10000&task=wing&seed=lot-4&against=previous) | 744 | 28.3% | 2/6 | 0/6 |
 
 ### What changed in the pictures
 
 - [5k](/schematics/?checkpoints=20v&step=5000&task=details&seed=lot-4&against=original) — The steep roof on lot 1 survives with a shell, but the side redraw leaves half a house and a strip of roof hanging over open ground. The green house on lot 2 collapses to a mound in a free draw. No free entrance passes.
+- [10k](/schematics/?checkpoints=20v&step=10000&task=details&seed=lot-4&against=previous) — The guided lot 5 keeps both blue roof runs. A red awning blocks lot 0, and a missing side on lot 1 turns into a spray of loose blocks. None of the six blank sites has a usable entrance.
 
 ## The smaller controls
 

@@ -21,5 +21,9 @@
   "varied-35000": "On lot 0 the red roof redraw restores the ridge and even its overhang. The green roof on lot 2 comes back in broken ridges. Two free draws trigger the entry detector, but on lot 3 I see a rough tower with no clear street side.",
   "20v-5000": "The steep roof on lot 1 survives with a shell, but the side redraw leaves half a house and a strip of roof hanging over open ground. The green house on lot 2 collapses to a mound in a free draw. No free entrance passes.",
   "10v-20000": "From a shell, lot 0 has a long straight ridge and just two loose blocks. The ochre tower on lot 3 keeps its stepped roof but grows a solid skirt around the porch. The unguided green house is still a scattered clump.",
-  "varied-40000": "Lot 2’s green roof now wraps around the corner well on a shell. With the roof removed it returns as a ragged green patch. The low slate house on lot 5 again loses its doorway, and its free version is an open cage."
+  "varied-40000": "Lot 2’s green roof now wraps around the corner well on a shell. With the roof removed it returns as a ragged green patch. The low slate house on lot 5 again loses its doorway, and its free version is an open cage.",
+  "varied-45000": "The long red ridge on lot 0 returns even when the roof is hidden. On lot 1 a bare shell gives a clean gable but hiding the roof leaves a jagged hollow. Blank lots still look like piles of rubble.",
+  "10v-25000": "The bent ridge on lot 4 survives a roof redraw. The steep gable on lot 1 needs the shell. Even on the guided tower in lot 3 the awning spills across the doorway. The blank tower has no clear floors.",
+  "20v-10000": "The guided lot 5 keeps both blue roof runs. A red awning blocks lot 0, and a missing side on lot 1 turns into a spray of loose blocks. None of the six blank sites has a usable entrance.",
+  "varied-50000": "Lot 4 keeps a continuous red roof from the shell. The porch on lot 3 spreads into a crowded double awning, and lot 5 loses its entry. From scratch even the tall blue lot 1 is a porous block."
 }
