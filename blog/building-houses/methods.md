@@ -563,12 +563,17 @@ We kept the stream of 100,000 examples, seed, batches of two, augmentation and 5
 | 396,882 | 66.71% | 66.70% | 66.55% | 58.00% | 92.9% | 92.5% |
 | 9,995,490 | 71.75% | 72.10% | 71.49% | 57.91% | 94.8% | 90.5% |
 | 20,005,602 | 70.69% | 70.89% | 70.85% | 59.19% | 93.8% | 91.8% |
+| 30,006,162 | 69.85% | 70.30% | 70.44% | 59.13% | 94.1% | 90.7% |
 
 All columns use one prediction per cell. The first four report edit F1 on 384 plans and the separate 384 Custom buildings. The other poses column uses the seven remaining orientations of each even plan. The final two columns check whether glass follows a single moved slab in matched pairs, described below. [Plan comparison at 50k](/schematics/?checkpoints=20v&step=50000&test=floors&task=details&seed=lot-1&against=10v) and [Custom comparison](/schematics/?checkpoints=20v&step=50000&test=custom&task=details&seed=hold-2&against=10v).
 
 Going from 10M to 20M cost 0.63 points on the varied plans (paired 95% interval −0.79 to −0.47) and gained 1.28 points on the new roofs (+1.05 to +1.51). The 20M run took 13,339.35 seconds with seven threads, peaking at 1,337,364 KiB. Its FP32 file is 80,025,884 bytes. The largest WebAssembly logit difference from PyTorch was 0.000058 or less, with zero changes to the winning class across the three test grids.
 
 With 12 passes on the varied plans, the 20M model found 88.1% of the new glass and kept 1.6% of the obsolete glass. It found 99.4% of the new beams and kept 8.6% of the obsolete ones. The complete sample discarded 3,973 unsupported blocks. After sampling, [the entry and enclosure counts](#finishing-the-same-houses-twice) moved in opposite directions on the Custom buildings.
+
+The [30M model](./images/sizes-50k.png) scored 0.41 points below 20M on the varied plans (−0.55 to −0.28). On Custom roofs the difference was −0.06 points (−0.30 to +0.19). These paired bootstrap intervals measure variation across the held-out buildings. We trained one network of each size, so they don’t account for variation between training runs. [Compare 10M and 30M at the same step](/schematics/?checkpoints=30v&step=50000&test=floors&task=details&seed=lot-1&against=10v).
+
+With 12 passes on the varied plans, 30M placed 87.2% of new glass and retained 1.0% of obsolete glass. For beams the rates were 99.3% and 8.9%. We discarded 3,320 unsupported blocks. The 30M training run took 10,071.47 seconds with seven threads and peaked at 1,561,844 KiB. The 120,028,124-byte FP32 export gave the same winning class as PyTorch everywhere on the three test grids. Its largest absolute logit difference was 0.00006104.
 
 ### Windows at each storey height
 
@@ -612,6 +617,8 @@ We hide every target block. Each network makes one most-likely prediction per ce
 | 397k, varied | 92.9% | 89.2% | 68.4% | 92.7% |
 | 10M, even | 19.9% | 36.0% | 66.3% | 62.1% |
 | 10M, varied | 94.8% | 92.8% | 74.2% | 94.0% |
+| 20M, varied | 93.8% | 90.7% | 73.7% | 93.1% |
+| 30M, varied | 94.1% | 90.7% | 73.6% | 93.0% |
 
 ```sh
 node dev/diffusion/floor-corpus.mjs work/lot-pairs work/slabs-probe slabs
@@ -625,7 +632,7 @@ do
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-5000.pt" "$d/slabs-5000.json"
 done
 node dev/diffusion/post-slabs.mjs work/slabs.png work/scale-10/slabs-5000.json work/scale-10v/slabs-5000.json
-for m in varied 10 10v 20v
+for m in varied 10 10v 20v 30v
 do
   d="work/scale-$m"
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-50000.pt" "$d/slabs-50000.json"
@@ -656,7 +663,7 @@ for stream in fresh fresh-varied
 do
   node dev/diffusion/audit-lot.mjs work/lot-pairs "work/$stream" work/upper-slabs
 done
-for m in 10 10v
+for m in 10 10v 20v 30v
 do
   d="work/scale-$m"
   for step in 5000 15000 50000
@@ -716,16 +723,18 @@ We replayed the two workshop switches on the exact same 12-pass samples at 50k. 
 | 10M even | Plans | 341 | 120 | 2/244 | 37 |
 | 10M varied | Plans | 384 | 134 | 0/244 | 48 |
 | 20M varied | Plans | 376 | 121 | 1/244 | 51 |
+| 30M varied | Plans | 373 | 134 | 0/244 | 51 |
 | 397k varied | Custom | 365 | 223 | 0/272 | 70 |
 | 10M even | Custom | 328 | 201 | 0/272 | 65 |
 | 10M varied | Custom | 365 | 197 | 0/272 | 39 |
 | 20M varied | Custom | 315 | 249 | 0/272 | 61 |
+| 30M varied | Custom | 333 | 269 | 0/272 | 64 |
 
 The table shows each model **before either switch**, on 384 buildings per row. With the first switch on, all 384 had reachable entrances and enclosed rooms in every row. Only the single-storey homes passed all three checks. With both switches on, all 384 passed in every row. A pass requires a way in, an enclosed room and at least four reachable tiles on each inhabited floor. A house can still have an awkward staircase, a blocked side room or ugly windows.
 
 ```sh
 # Use the streamed fixtures from the window and Custom roof tests.
-for m in varied 10 10v 20v
+for m in varied 10 10v 20v 30v
 do
   model="work/scale-$m/lot-50000.pt"
   out="work/reports/final-$m-floors"
@@ -735,8 +744,8 @@ do
   python dev/diffusion/sample-lot.py work/lot-pairs work/custom-all "$model" "$out" --holdout work/invent-varied --tasks details
   node dev/diffusion/report-lot.mjs "$out"
 done
-node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors work/reports/final-20v-floors
-node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom work/reports/final-20v-custom
+node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors work/reports/final-20v-floors work/reports/final-30v-floors
+node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom work/reports/final-20v-custom work/reports/final-30v-custom
 ```
 
 ### The 397k browser checkpoint at 50k
