@@ -2,8 +2,8 @@ import { updateWhenIdle } from './update.js'
 import { showVersion } from './phone.js'
 import { feedbackForm, answers, heard } from './libs/player-notes.js'
 import { sharingSwitch, askToShare, explain } from './libs/sharing.js'
-import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, isHarrison, tallness, tallest, special } from './libs/profile.js'
-import { fireworks } from './app/fireworks.js'
+import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, tallness, tallest, special } from './libs/profile.js'
+import { fireworks, hearts } from './app/fireworks.js'
 import { watchers } from './app/watchers.js'
 
 updateWhenIdle()
@@ -252,8 +252,9 @@ $('#look').onsubmit = async e => {
 }
 
 // Only a new player gets fireworks for the name, not one who is renamed.
+const parties = { harrison:watchers,molly:hearts }
 function celebrate (before,after) {
-  if (creating && special(after) && !special(before)) (isHarrison(after) ? watchers : fireworks)()
+  if (creating && special(after) && !special(before)) (parties[special(after)] ?? fireworks)()
 }
 function addRename (line, title, value, limit, save) {
   const rename = document.createElement('button')

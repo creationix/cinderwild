@@ -1,5 +1,5 @@
 // A few seconds of fireworks over the whole page, for somebody special.
-const colors = ['#ffe26b','#ffa526','#ff5a14','#ff6fae','#7dffe0','#a99bff']
+const festive = ['#ffe26b','#ffa526','#ff5a14','#ff6fae','#7dffe0','#a99bff']
 const lasts = 5200, rockets = 13
 
 // A canvas over the whole page that lets every touch through.
@@ -19,14 +19,22 @@ export function overlay (canvas) {
   return canvas.getContext('2d')
 }
 
-export function fireworks (canvas = document.createElement('canvas')) {
+// One spark of a burst, as a direction and how far it goes.
+const round = k => { const r = .35+.65*Math.sqrt(Math.random()); return [Math.sin(k*2.4)*r,Math.cos(k*2.4)*r] }
+const heart = k => {
+  const a = k/46*Math.PI*2, r = (k%4 ? 1 : .6)/15
+  return [16*Math.sin(a)**3*r,-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*r]
+}
+export const hearts = canvas => fireworks(canvas,['#ff6fae','#ffa9cf','#ff8fa3','#ffd1e3','#c79bff'],heart)
+
+export function fireworks (canvas = document.createElement('canvas'),colors = festive,spark = round) {
   const ctx = overlay(canvas)
   if (!ctx) return
   const { width:w,height:h } = canvas
   const shells = Array.from({ length:rockets },(_,i) => ({
     at:i<3 ? i*140 : 300+Math.random()*(lasts-2300), x:w*(.12+.76*Math.random()), top:h*(.14+.36*Math.random()),
     size:Math.min(w,h)*(.2+.16*Math.random()), color:colors[i%colors.length],
-    sparks:Array.from({ length:46 },(_,k) => [k*2.4,.35+.65*Math.sqrt(Math.random())])
+    sparks:Array.from({ length:46 },(_,k) => spark(k))
   }))
   const began = performance.now()
   function frame (now) {
@@ -47,10 +55,10 @@ export function fireworks (canvas = document.createElement('canvas')) {
         continue
       }
       const far = size*(1-(1-out)**3), s = 3+7*(1-out)
-      sparks.forEach(([a,reach],k) => {
+      sparks.forEach(([across,down],k) => {
         ctx.fillStyle = k%5 ? color : '#fff'
         ctx.globalAlpha = (1-out)*(out>.55 && (k+Math.floor(t/60))%2 ? .3 : 1)
-        ctx.fillRect(x+Math.sin(a)*far*reach-s/2,top+Math.cos(a)*far*reach+size*.45*out*out-s/2,s,s)
+        ctx.fillRect(x+across*far-s/2,top+down*far+size*.45*out*out-s/2,s,s)
       })
     }
     requestAnimationFrame(frame)
