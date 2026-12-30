@@ -8,7 +8,7 @@ import { diffusionExplorer } from './diffusion.js'
 import { planHouse,planLandmark } from './model-client.js'
 import { houseSteps } from './build-house.js'
 import { houseControls } from './house-controls.js'
-import { floorMenu } from './storeys.js'
+import { floorMenu,rises } from './storeys.js'
 import { houseSource,layoutHouse } from './house-geometry.js'
 import { customInvention,fieldBallot,fieldCue,lotBallot,readBallot,repairedBallot,voteFormat,voxelBallot,voxelDesigns } from './ballot.js'
 import { liveControls,voxelRunner } from './live-diffusion.js'
@@ -407,7 +407,7 @@ async function generateVoxels (requests,compare,done,model='voxel') {
       },
       async finish ([a,b]) {
         if (!a.blocks.length || (b && !b.blocks.length)) throw Error('No grounded blocks. Try another seed or temperature.')
-        const other=b ? b.blocks : { source:a.source,raw:a.raw,repair:a.draft,surface:a.raw,structure:a.source,original:a.original,learned:a.learned,builder:a.alternate }[compare]
+        const other=b ? b.blocks : { source:a.source,raw:a.raw,repair:a.draft,surface:a.raw,structure:a.source,original:a.original,learned:a.learned,builder:a.alternate,heights:a.alternate }[compare]
         const modelNames={survey:'Survey',historic:'Old towns',guild:'Historic mix'}
         const left=compare==='training' ? modelNames[a.roofs] : compare==='passes' ? 'A · '+requests[0].passes : b ? 'A' : model==='field' ? 'Built' :
           a.stairs ? 'Model + stairs' : model==='lot' ? 'Voxel model' : compare==='repair' ? 'Repaired' : compare==='raw' ? 'Finished' : 'Redrawn'
@@ -415,7 +415,8 @@ async function generateVoxels (requests,compare,done,model='voxel') {
           compare==='passes' ? 'B · '+requests[1].passes : { source:requests[0].mode==='details' ? 'Bare shell' : 'Original',
           raw:'Raw',seed:'B',repair:'First draft',surface:'Roof map',structure:'Bare shell',original:'Procedural',learned:requests[0].stairs ? 'Voxel + stairs' : 'Voxel finish' }[compare]
         pilotSource=other ? map(other) : undefined
-        previewSplit(!!other,left,right)
+        if (compare==='heights') previewSplit(true,rises(a.levels).join(' / '),rises(b?.levels || a.otherLevels).join(' / '))
+        else previewSplit(!!other,left,right)
         present(model==='voxel' ? a.name+' · Voxel diffusion' : a.name,map(a.blocks),false,a.provenance,clearing(a.land,a.blocks,other))
         viewport.fit(other ? [...a.blocks,...other] : a.blocks)
         if (compare!=='surface') floorViews(a.levels,b?.levels || a.otherLevels)
@@ -424,13 +425,16 @@ async function generateVoxels (requests,compare,done,model='voxel') {
     },model)
     if (run!==activity || !results) return
     const [a,b]=results
-    const message=b ? 'A '+a.blocks.length.toLocaleString()+' blocks · B '+b.blocks.length.toLocaleString()+' blocks. Save JSON exports A.' :
+    const heights=levels=>rises(levels).join(' / ')
+    const message=compare==='heights' ? (b ? 'Same plan, model and seed.' : 'Same roof map, fitted twice.')+
+      ' Heights from the ground up in blocks. A · '+heights(a.levels)+' and B · '+heights(b?.levels || a.otherLevels)+'. Save JSON exports A.' :
+      b ? 'A '+a.blocks.length.toLocaleString()+' blocks · B '+b.blocks.length.toLocaleString()+' blocks. Save JSON exports A.' :
       a.caption || (a.reference ? 'Started from '+a.reference+'.' : 'Generated from scratch on this device.')
     setWorking(false)
     const edits=a.changes
     const summary=edits ? edits.added+' added, '+edits.removed+' removed, '+edits.replaced+' replaced.' : ''
     const label=model==='lot' ? 'Edits' : 'Repairs'
-    done(message+(summary ? ' '+label+(b ? ' to A' : '')+' · '+summary : ''),a.chosenSeed)
+    done(message+(summary ? ' '+label+(b ? ' to A' : '')+' · '+summary : ''),a.chosenSeed,a.levels)
     if (state.floors) shareFloor(get((requests[0].locks ? 'house' : model)+'-link'))
     if (model==='field' && !b) offerRating(a,{...requests[0],seed:a.chosenSeed})
     tell(summary && !b ? label+' · '+summary : model==='field' ? 'Built from a generated roof map.' :

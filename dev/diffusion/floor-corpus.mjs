@@ -5,7 +5,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {designHouse} from '../../schematics/house-geometry.js'
+import {designHouse,layoutHouse} from '../../schematics/house-geometry.js'
 import {housePair} from '../../schematics/lot-sampler.js'
 import {lotTokens,lotSize,lotMaterials} from '../../schematics/lot-roles.js'
 import {readBlocks} from '../../schematics/format.js'
@@ -16,7 +16,7 @@ const [reference,out,pattern='varied']=process.argv.slice(2)
 if (!out) throw Error('Usage: node dev/diffusion/floor-corpus.mjs <pairs> <out> [pattern]')
 const meta=JSON.parse(await readFile(join(reference,'lot.json')))
 const original=JSON.parse(await readFile(join(reference,'validation.json')))
-const isolate=pattern==='slabs'
+const upper=pattern==='upper-slabs', isolate=pattern==='slabs' || upper
 const bytes=Buffer.alloc((lotSize+1)*original.length*(isolate ? 2 : 1))
 const rows=[],profiles={},stats={grounded:0,closed:0,clear:0,step:0}
 function pack (plan,{seed,prompt,wing}) {
@@ -42,26 +42,33 @@ for (const row of original) {
     continue
   }
   // A lower wing ending on this floor would give its location away in
-  // the roofline. Exclude those roofs and the single-storey houses.
-  if (plan.levels.length<3 || plan.volumes.some(v=>v.eave===7)) continue
-  const [low,high]=[5,8].map(y=>pack({...plan,levels:[0,y,...plan.levels.slice(2)]},row))
+  // the roofline. For the upper test hold both the ground storey and
+  // the attic still. Repeating a seven-block rise never occurs in the
+  // varied training stream.
+  const index=upper ? 2 : 1
+  if (plan.levels.length<index+2 || plan.volumes.some(v=>v.eave===plan.levels[index]+1)) continue
+  const [bottom,top]=upper ? [12,14] : [5,8]
+  const [low,high]=upper
+    ? ['7-5-6','7-7-4'].map(h=>pack(layoutHouse(plan.plan,seed,h),row))
+    : [bottom,top].map(y=>pack({...plan,levels:[0,y,...plan.levels.slice(2)]},row))
+  const delta=(top-bottom)*4096
   let moved=0
   for (let j=0;j<lotSize;j++) {
     if (low[j]===high[j]) continue
     const y=j>>12
-    assert.ok(y===5 || y===8,'Change outside the moved floor for '+seed)
-    assert.equal(low[j],y===5 ? plank : 0,seed)
-    assert.equal(high[j],y===8 ? plank : 0,seed)
-    if (y===5) {
-      assert.equal(high[j+3*4096],plank,seed)
+    assert.ok(y===bottom || y===top,'Change outside the moved floor for '+seed)
+    assert.equal(low[j],y===bottom ? plank : 0,seed)
+    assert.equal(high[j],y===top ? plank : 0,seed)
+    if (y===bottom) {
+      assert.equal(high[j+delta],plank,seed)
       moved++
-    } else assert.equal(low[j-3*4096],plank,seed)
+    } else assert.equal(low[j-delta],plank,seed)
   }
   assert.ok(moved>0,seed)
 }
 console.log(rows.length,'houses',Object.keys(profiles).length,'floor profiles',stats)
 for (const [k,n] of Object.entries(stats)) assert.equal(n,rows.length,k)
-meta.generator=isolate ? 'slabs' : 'floors'
+meta.generator=isolate ? pattern : 'floors'
 meta.heights=pattern
 meta.splits.validation={total:rows.length,counts:[0,0,0,rows.length]}
 await mkdir(out,{recursive:true})

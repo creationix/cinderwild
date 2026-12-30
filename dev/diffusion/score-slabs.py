@@ -16,13 +16,13 @@ def outcomes(a, b, x, y, at):
             (changed & x & y).sum().item(), (changed & ~x & ~y).sum().item()]
 
 
-def measure(hint, target, prediction, wall, glass, beam):
+def measure(hint, target, prediction, wall, glass, beam, bottom, top):
     common = (hint[0] == wall) & (hint[1] == wall)
     a, b = target
     x, y = prediction
     windows = outcomes(a == glass, b == glass, x == glass, y == glass, common)
     rows = torch.zeros_like(common)
-    rows[[5, 8]] = True
+    rows[[bottom, top]] = True
     beams = outcomes(a == beam, b == beam, x == beam, y == beam, common & rows)
     # A continuous band of glass at the right height can score well on
     # movement alone. Count all glass on these walls in both shell versions.
@@ -53,26 +53,33 @@ def evaluate(args):
     net.to(memory_format=torch.channels_last_3d)
     labels, data = test_data(args.data, checkpoint["meta"])
     cases = json.loads((args.data / "validation.json").read_text())
+    pattern = json.loads((args.data / "lot.json").read_text())["generator"]
+    assert pattern in ("slabs", "upper-slabs")
+    upper = pattern == "upper-slabs"
+    bottom, top = (12, 14) if upper else (5, 8)
     roles = checkpoint["meta"]["materials"]
     wall, glass, beam, plank = [roles.index(r) for r in ("quartz", "glass", "oakLog", "oakPlanks")]
     assert len(cases) == len(labels) and not len(cases) % 2 and (labels == HOUSE).all()
     rows, examples = [], []
     for i in range(0, len(cases), 2):
         low, high = cases[i:i+2]
-        assert low["seed"] == high["seed"] and low["levels"][:3] == [0, 5, 12]
-        assert high["levels"] == [0, 8, *low["levels"][2:]]
+        assert low["seed"] == high["seed"]
+        if upper:
+            assert low["levels"] == [0, 7, 12, 18] and high["levels"] == [0, 7, 14, 18]
+        else:
+            assert low["levels"][:3] == [0, 5, 12] and high["levels"] == [0, 8, *low["levels"][2:]]
         noisy, hint, kind, target = corrupt(labels[i:i+2], data[i:i+2], "details")
         assert (noisy == MASK).all() and kind[0] == kind[1]
         # Verify the exact intervention using the model's input tensor.
         shell = voxels(hint)
-        shift = shell[0, 5] == plank
+        shift = shell[0, bottom] == plank
         shifted = shell[0].clone()
-        assert shift.any() and (shifted[8][shift] == 0).all()
-        shifted[5][shift], shifted[8][shift] = 0, plank
+        assert shift.any() and (shifted[top][shift] == 0).all()
+        shifted[bottom][shift], shifted[top][shift] = 0, plank
         assert torch.equal(shifted, shell[1])
         prediction = voxels(net(noisy, hint, kind).argmax(-1))
         actual = voxels(target)
-        rows.append(dict(seed=low["seed"], **measure(shell, actual, prediction, wall, glass, beam)))
+        rows.append(dict(seed=low["seed"], **measure(shell, actual, prediction, wall, glass, beam, bottom, top)))
         if i == 0:
             # Extract both rear elevations from the real grids, without cleanup.
             z, x = torch.where(shell[0, 1] == wall)

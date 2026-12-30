@@ -39,6 +39,32 @@ export function storeys (seed,count,pattern='fixed',building='house') {
 }
 
 export const rises=levels=>levels.slice(1).map((y,i)=>y-levels[i])
+
+// Keep the two sets of controls independent. In automatic mode the
+// second side provides an even reference for any custom first side.
+export function heightControls (get,regional=false) {
+  const left=get('heights'),right=get('against')
+  const first=floorMenu(left,regional),second=floorMenu(right,regional)
+  return {
+    read (query,initial) {
+      first(query.get('heights') || initial)
+      second(query.get('againstHeights'))
+    },
+    update (compare,count) {
+      right.parentElement.hidden=compare!=='heights'
+      left.labels[0].textContent=compare==='heights' ? 'A · Floor heights' : 'Floor heights'
+      first(undefined,count)
+      second(undefined,count)
+      const even=left.value==='fixed'
+      right.options[0].textContent=even ? 'Automatic · Varied floors' : 'Automatic · Even floors'
+      return right.value || (even ? 'varied' : 'fixed')
+    },
+    save (link,compare) {
+      if (compare==='heights' && right.value) link.searchParams.set('againstHeights',right.value)
+    }
+  }
+}
+
 export function floorMenu (element,regional=false) {
   for (const [id,name] of Object.entries(floorPatterns)) element.add(new Option(name,id))
   const option=new Option('Set each floor…',regional ? '8-4-6-5-4' : '8-4-6')

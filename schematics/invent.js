@@ -49,6 +49,12 @@ export function invent (net,options,progress) {
     result.alternate=surfaceSchematic(other,seed,style).blocks
     result.otherLevels=other.levels
   }
+  if (options.compare==='heights') {
+    if (!land) throw Error('Select a land to compare floor heights.')
+    const other=surfaceLayout(prediction.field,building,land,{seed,heights:options.againstHeights})
+    result.alternate=surfaceSchematic(other,seed,style).blocks
+    result.otherLevels=other.levels
+  }
   if (options.compare==='learned') {
     const shell=surfaceSchematic(layout,seed,'slate',4)
     result.pair={bare:shell.blocks,entry:shell.entry,style:surfaceStyle(seed,style),treads:()=>surfaceTreads(layout,new Set(),false),

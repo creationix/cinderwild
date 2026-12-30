@@ -44,6 +44,15 @@ for (const [land,region] of Object.entries(regions)) {
   assert.equal(data.land,land)
   assert.deepEqual(actual.blocks,data.blocks)
   const layout=surfaceLayout(diffuseField(net,options).field,options.building,land,options)
+  // Changing the second set of floor heights refits a single predicted
+  // map. The two finishes must match their independent one-side views.
+  const againstHeights='9-4-6-4-6'
+  const pair=invent(net,{...options,compare:'heights',againstHeights})
+  const ref=invent(net,{...options,compare:'none',heights:againstHeights})
+  assert.deepEqual(pair.blocks,actual.blocks)
+  assert.deepEqual(pair.levels,actual.levels)
+  assert.deepEqual(pair.alternate,ref.blocks)
+  assert.deepEqual(pair.otherLevels,ref.levels)
   for (const y of layout.levels.slice(1,-1)) {
     let inside=0
     for (let j=y*4096;j<(y+1)*4096;j++) if (hint[j]===3 && guarded[j] && reached[j+4096]) inside++

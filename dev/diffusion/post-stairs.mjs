@@ -10,9 +10,10 @@ import {lotTokens} from '../../schematics/lot-roles.js'
 import {groundAccess} from './lot-metrics.mjs'
 
 const [preview,path,output,index='1']=process.argv.slice(2)
-if (!output) throw Error('Usage: node dev/diffusion/post-stairs.mjs <preview> <report folder> <folder> [index]')
+if (!output) throw Error('Usage: node dev/diffusion/post-stairs.mjs <preview> <report folder> <folder> [index or seed]')
 const {cells,meta}=await loadReport(path)
-const i=Number(index)
+const i=index.startsWith('lot-') ? meta.records.findIndex(row=>row.seed===index) : Number(index)
+assert.ok(Number.isInteger(i) && meta.records[i],'Unknown stair example')
 assert.equal(meta.generator,'floors')
 const {seed,prompt,wing,heights,levels}=meta.records[i]
 const layout=designHouse(prompt,seed,1.45,{wing},heights)

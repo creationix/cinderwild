@@ -343,6 +343,8 @@ Run the scorer with `--holdout work/invent-mix` and the sampler with that option
 
 Varied heights exclude the preceding rise. A hall, lodge, forge or shrine starts at 7–9. Snow houses use 5–7. The plan builder has switchback flights. In the regional builder the stairs wind up within a small interior space. The original survey builder and previously shared plan links without a height setting preserve the old six-block layout.
 
+Choose **Set each floor** to enter rises directly. [Live voxel comparisons](/schematics/?diffusion=live&grid=64&network=varied-15000&mode=details&seed=bramble&heights=5-7-6&againstHeights=8-4-6&compare=heights&protect=0&passes=8) hold the prompt, plan, network, pass count and sampling seed fixed. The builder reconstructs both shells. The worker starts each prediction from a fresh input grid. For [a regional invention](/schematics/?invent=free&land=underground&heights=9-7-6-6-6&seed=25&compare=heights&againstHeights=5-4-4-5-6&passes=16), we draw the roof map once, then refit its sections to each set of elevations. This can also change where the wings join or how many storeys fit. A link can carry three rises for each plan or five for each regional building. Unused upper rises are ignored. The cutaway shows the same storey on both sides by clipping at each side’s own ceiling.
+
 For the controlled experiment we rebuilt the 384 test plans with their original seed, prompt and wing. This produced 59 height sequences. Twenty single-storey controls happen to keep a rise of six. For training, each original plan passes the original acceptance checks before we change its elevations. We fingerprint the rebuilt bare and finished versions against both test sets. The 5k stream had 7,819 paired houses and 2,181 other buildings. The complete 100,000-example stream includes 84,637 paired houses with 82,804 distinct bare masks (up from 69,379), 60 height sequences and 100,000 distinct finished masks. No pair needed a fallback height. The family and seed sequences match. Generating the varied-height corpus took 15 minutes 14 seconds on the training machine. Independently verify both streams, including translated, rotated and mirrored shapes.
 
 ```sh
@@ -451,6 +453,36 @@ done
 node dev/diffusion/post-slabs.mjs work/slabs.png work/scale-10/slabs-5000.json work/scale-10v/slabs-5000.json
 ```
 
+### Two matching storeys
+
+We repeated the experiment higher up. We used all 107 three-storey plans whose lower wing would stay put. The first slab is always at 7 and the attic floor at 18. Only the second slab moves, from 12 to 14. The varied stream included 885 of the 7/5/6 profile across 100,000 training buildings. The generator never repeats a rise, so it contained no 7/7/4. Both training streams passed an eight-orientation shape audit against all 214 new shells and finishes. These are variants of held-out plans. The two tests share plans and their scores are not independent.
+
+[Move the upper slab in lot 3](/schematics/?geometry=sky&seed=lot-3&text=three%20floors&wing=none&variation=1.45&style=slate&heights=7-5-6&compare=heights&againstHeights=7-7-4&floor=2) or [see the 15k predictions](images/upper-10v-15000.png). Both columns below use the same 18,998 glass changes and 16,629 beam changes over the paired walls. Precision and F1 cover all glass on walls common to both versions. The movement score alone favours oversized windows. The 15k varied model got 17,316 changes right. At the other 1,682 locations it placed no glass in either version. From 5k to 15k, overall window F1 rose even as the movement score fell.
+
+| 10M training | Updates | Glass follows | Beams follow | Glass precision | Glass F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Even | 5k | 58.1% | 58.4% | 55.2% | 57.0% |
+| Varied | 5k | 96.1% | 87.6% | 55.2% | 70.0% |
+| Even | 15k | 60.6% | 64.7% | 62.6% | 60.0% |
+| Varied | 15k | 91.1% | 87.4% | 65.8% | 77.1% |
+
+```sh
+node dev/diffusion/floor-corpus.mjs work/lot-pairs work/upper-slabs upper-slabs
+for stream in fresh fresh-varied
+do
+  node dev/diffusion/audit-lot.mjs work/lot-pairs "work/$stream" work/upper-slabs
+done
+for m in 10 10v
+do
+  d="work/scale-$m"
+  for step in 5000 15000
+  do
+    python dev/diffusion/score-slabs.py work/upper-slabs "$d/lot-$step.pt" "$d/upper-$step.json"
+  done
+done
+node dev/diffusion/post-slabs.mjs work/upper.png work/scale-10/upper-15000.json work/scale-10v/upper-15000.json
+```
+
 ### Does the hard-coded position cue explain it?
 
 All four small runs use the same 396,882-parameter attention architecture. Each row shows the single-pass edit F1 on both sets of 384 houses, then the 12-pass results on the changed houses. The entrance and room tests count houses. The window columns count glass blocks on changed wall cells as above.
@@ -484,7 +516,10 @@ To reproduce the [three cutaways](./#stairs), keep only the rear five rows of th
 
 ```sh
 node dev/diffusion/post-stairs.mjs https://cinderwild.com work/reports/floors-varied-5000 work/cut 1
+node dev/diffusion/post-stairs.mjs https://cinderwild.com work/reports/all-10-floors work/climb lot-280
 ```
+
+The second command uses the full 12-pass experiment repeated with the 50k checkpoint. Of the 244 changed multi-storey houses, the 10M control yielded just two usable climbs before any guard or fitted stairs, on lots 250 and 280. The player can reach 339 and 133 upper floor tiles respectively. In both cases every intermediate height above the first step occurs only inside the footprint. Inspect [the cutaway for lot 280](./images/first-route.jpg). The walking test can pass on a jagged sequence of misplaced blocks. Restoring the original solid slabs closes both routes. The separate stair fitter opens them again.
 
 ## Browser models and passes
 

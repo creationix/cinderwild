@@ -4,7 +4,7 @@ import { shapeWords as tags,surfaceTags } from './field-sampler.js'
 import { regions,regionalOptions } from './regions.js'
 import { modelChoices,selectRelease } from './lot-weights.js'
 import { floors } from './field-layout.js'
-import { floorMenu } from './storeys.js'
+import { heightControls } from './storeys.js'
 
 const tiered='irregular tiered hipped'
 const picks=['78','103','25','66','56','101']
@@ -59,7 +59,8 @@ export function generationControls (model,generate,fresh) {
   }
   const localModel=()=>get('roofs').value==='local' ? regions[land.value]?.roofs || 'survey' : get('roofs').value
   let weightId,manualBias=false
-  const floorSizes=floorMenu(get('heights'),field)
+  const sizes=heightControls(get,field)
+  let storeyCount,against
   if (!field) {
     const file=get('file'), reset=get('reset'), info=get('model'), initial=info.textContent
     file.onchange=()=>{
@@ -100,6 +101,8 @@ export function generationControls (model,generate,fresh) {
   }
   const buttons=[]
   function update () {
+    comparison.querySelector('[value=heights]').disabled=field ? !land.value : get('mode').value==='whole'
+    if (comparison.selectedOptions[0].disabled) comparison.value='none'
     updateWeights()
     get('access').hidden=field ? comparison.value!=='learned' : get('mode').value!=='details' || !get('protect').checked
     get('value').value=Number(strength.value).toFixed(field ? 1 : 2)
@@ -110,7 +113,7 @@ export function generationControls (model,generate,fresh) {
       get('heights').labels[0].hidden=get('heights').hidden=!region
       local.hidden=local.disabled=!region
       get('hall').hidden=region?.form!=='house'
-      floorSizes(undefined,floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form])
+      storeyCount=floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form]
       style.options[0].text=region ? 'Local materials' : 'Let the seed choose'
       get('local').textContent=(region ? region.hint : 'Unrestricted survey roofs')+' · '+
         {survey:'Original surveys',guild:'Historic mix',historic:'Older towns'}[roofs]
@@ -137,6 +140,7 @@ export function generationControls (model,generate,fresh) {
       comparison.querySelector('[value=original]').disabled=mode!=='details'
       if (comparison.selectedOptions[0].disabled) comparison.value='none'
     }
+    against=sizes.update(comparison.value,storeyCount)
     get('pair').hidden=comparison.value!=='seed'
     get('link').hidden=true
   }
@@ -205,6 +209,7 @@ export function generationControls (model,generate,fresh) {
       if (name==='tall' && get('hall').hidden) continue
       link.searchParams.set(name,get(name).type==='checkbox' ? String(+get(name).checked) : get(name).value)
     }
+    sizes.save(link,compare)
     get('link').href=link
     get('link').hidden=!!weightId
     const requests=[options]
@@ -214,12 +219,22 @@ export function generationControls (model,generate,fresh) {
       get('link').href=link
     }
     if (compare==='seed') requests.push({...options,seed:second.value,sourceSeed:seed.value})
+    if (compare==='heights') {
+      // A field only needs one roof draw. Voxel details need a new pass
+      // through the network for each shell, with the same sampling seed.
+      if (field) options.againstHeights=against
+      else requests.push({...options,heights:against})
+    }
     if (compare==='training') requests.push({...options,roofs:options.roofs==='survey' ? 'historic' : 'survey'})
     get('summary').textContent='Generating on this device…'
     get('settings').disabled=true
     if (matchMedia('(max-width:720px)').matches) document.querySelector('.preview').scrollIntoView()
-    generate(requests,compare,(message,chosenSeed)=>{
+    generate(requests,compare,(message,chosenSeed,levels)=>{
       get('settings').disabled=false
+      if (!field && levels) {
+        storeyCount=levels.length-1
+        sizes.update(compare,storeyCount)
+      }
       if (options.candidates && chosenSeed) {
         seed.value=chosenSeed
         update()
@@ -234,7 +249,10 @@ export function generationControls (model,generate,fresh) {
   form.oninput=event=>{
     if (field && event.target===get('search')) return
     if (!field && event.target===get('air')) manualBias=true
-    if ([prompt,seed].includes(event.target)) example.value=''
+    if ([prompt,seed].includes(event.target)) {
+      example.value=''
+      storeyCount=undefined
+    }
     update()
   }
   form.onchange=event=>{
@@ -269,7 +287,7 @@ export function generationControls (model,generate,fresh) {
   update()
   return async query=>{
     const preset=field ? query.get('invent') : query.get('seed')
-    floorSizes(query.get('heights') || (!field && query.has('seed') ? 'fixed' : 'varied'))
+    sizes.read(query,!field && query.has('seed') ? 'fixed' : 'varied')
     manualBias=query.has('air')
     if (field) {
       // Existing shared seeds reproduce the original model and palette.
