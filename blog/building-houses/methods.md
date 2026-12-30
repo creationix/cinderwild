@@ -399,7 +399,7 @@ python dev/diffusion/lot.py work/lot-pairs work/scale-mixedv --small attention -
 
 #### What changed after 50k?
 
-[Compare the two finishes on Custom roofs](/schematics/?checkpoints=mixedv&step=50000&task=details&seed=hold-2&against=varied&test=custom) or [follow the two learning curves](./?study=custom&step=50000#learning). For the two 397k networks, the difference in edit F1 was **+14.43 points** on varied Custom roofs (paired 95% interval +13.83 to +15.05). On ordinary varied plans it was **−5.15 points** (−5.42 to −4.88). Both networks learned from 100,000 examples. Replacing half the house plans with inventions meant seeing half as many ordinary houses.
+[Compare the two finishes on Custom roofs](/schematics/?checkpoints=mixedv&step=50000&task=details&seed=hold-2&against=varied&test=custom) or [follow the two learning curves](/blog/moving-the-floor/?study=custom&step=50000#learning). For the two 397k networks, the difference in edit F1 was **+14.43 points** on varied Custom roofs (paired 95% interval +13.83 to +15.05). On ordinary varied plans it was **−5.15 points** (−5.42 to −4.88). Both networks learned from 100,000 examples. Replacing half the house plans with inventions meant seeing half as many ordinary houses.
 
 | Training | Test | One-pass edit F1 | 12-pass edit F1 | Glass F1 | Removed | Entries | Enclosed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -566,7 +566,7 @@ Both missed all 361 upper floors. The move to varied training improved alignment
 
 These are 12-pass samples before shell protection or stair fitting. The window and beam columns cover 244 multi-storey plans. The last three columns cover all 384 samples. The two raw models provided a route to all floors in two and zero multi-storey cases respectively. Stair fitting succeeded in all 244 with each model.
 
-[Explore the learning curves](./#learning). The chart and tables share one source. After rendering each checkpoint, inspecting its samples, recording a note and scoring the paired tests, run `node dev/diffusion/checkpoint-log.mjs work runs.md scores.json`. This checks the held-out case IDs and model metadata before writing the tables and chart data. The chart uses steps that have been reviewed for every network in the selected comparison. For model sizes, select a score to see that network on the left and the next smaller one on the right. The smallest compares with 10M.
+[Explore the learning curves](/blog/moving-the-floor/#learning). The chart and tables share one source. After rendering each checkpoint, inspecting its samples, recording a note and scoring the paired tests, run `node dev/diffusion/checkpoint-log.mjs work runs.md scores.json`. This checks the held-out case IDs and model metadata before writing the tables and chart data. The chart uses steps that have been reviewed for every network in the selected comparison. For model sizes, select a score to see that network on the left and the next smaller one on the right. The smallest compares with 10M.
 
 ### More attention capacity on varied floors
 
@@ -628,6 +628,8 @@ node dev/diffusion/finish-scores.mjs work/invent-varied work/sampled-custom.json
 
 ### Moving only the interior floor
 
+[Move the floor in the article](/blog/moving-the-floor/#move). The two floor settings show the original back wall predictions for lot 1. To regenerate both SVGs, pass the article directory as the last argument to the 50k plot command below.
+
 The taller roof and changed wing in a varied shell might hint at the storey heights. We isolated the effect of the floor itself. We kept 225 of the 244 multi-storey houses. The other 19 had a wing whose roof ended on the floor we needed to move. The two versions have first and second storeys of 5 and 7 blocks, then 8 and 4 blocks. An optional third storey stays at 6. The input grids match everywhere except for one interior plank surface lifted three blocks. Both the data generator and the scorer verify that. We checked both training streams against all 450 bare and finished shapes in all eight orientations. Neither training stream contained a match.
 
 We hide every target block. Each network makes one most-likely prediction per cell, with no sampling, structural repair or cleanup. We look at wall locations where the builder puts glass in exactly one version. A hit requires glass in the correct version and no glass at that location in the other. A beam hit uses the same rule at elevations 5 and 8. All 66,946 glass changes and 33,521 beam changes count equally. To reveal oversized windows, we separately measure **precision**, the share of all predicted glass on the common walls that belongs there, and **recall**, the share of target glass found. Both include positions that stay the same.
@@ -667,7 +669,8 @@ do
   d="work/scale-$m"
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-50000.pt" "$d/slabs-50000.json"
 done
-node dev/diffusion/post-slabs.mjs work/slabs-50k.png work/scale-10/slabs-50000.json work/scale-10v/slabs-50000.json
+node dev/diffusion/post-slabs.mjs work/slabs-50k.png work/scale-10/slabs-50000.json work/scale-10v/slabs-50000.json blog/moving-the-floor
+node dev/diffusion/post-windows.mjs blog/moving-the-floor/windows.png
 ```
 
 #### Run the same test with the browser sampler
@@ -760,7 +763,7 @@ We repeated the 397k varied-height run with `--emphasize-stairs`. A plank in the
 
 Replaying this step on the saved, grounded samples with shell protection gave 244 of 244 walkable houses for the varied model with the cue. The stair pass changed 21 to 125 cells per house. On the other three compact controls the first version passed on 238 to 243 houses. In three of the 10M varied-height houses, the stairs and doorway were individually clear but model-generated blocks cut off the approach. The fitter now searches the interior floor for a path from just inside the door to the bottom step. It charges one for each block it must remove, protects planned walls and treads, and leaves a clear path alone. Four extra edits across those three houses restored all three routes. We repeated the test on the same 244 houses for each of the seven 5k checkpoints (the four compact controls, stair weighting and both 10M models). All seven reached all 361 upper floors after fitting. These are repair results. The checkpoint scores and pictures always exclude the repair. **Raw** in the live viewer also shows unsupported blocks before cleanup.
 
-To reproduce the [three cutaways](./#stairs), keep only the rear five rows of the same test house up to its attic floor. The script counts reachable tiles on the complete samples before cutting away the front. It uses the game renderer for all three pictures.
+To reproduce the [three cutaways](/blog/moving-the-floor/#fitted-stairs), keep only the rear five rows of the same test house up to its attic floor. The script counts reachable tiles on the complete samples before cutting away the front. It uses the game renderer for all three pictures.
 
 ```sh
 node dev/diffusion/post-stairs.mjs https://cinderwild.com work/reports/floors-varied-5000 work/cut 1
@@ -968,7 +971,7 @@ For the warm JavaScript reference implementation, we discarded five batches and 
 
 In a separate Chrome worker benchmark the first 32-pass voxel cottage took 1.31 s including startup. A warm single run took about 0.59 s. Five alternating tests of two seeds gave a median 1.07 s in sequence and 0.54 s in parallel. Worker timings exclude the game renderer. The on-screen total includes the wait for the last mesh.
 
-For the [full-lot timings](./#compute) we used one WebAssembly worker in Chrome 159. It finished the same `bramble` shell with even floors, slate, random reveal, temperature 0.55, air bias +1.4 and shell protection. We selected a local FP32 file, ran eight passes to start the worker and load the weights, then kept the worker alive for nine timed runs. The table gives the median of three runs at each budget, measured from the request to the returned blocks. This includes communication with the worker. It excludes downloading the file, lighting, meshing and drawing the scene. Other work was running on the same CPU.
+For the [full-lot timings](/blog/moving-the-floor/#compute) we used one WebAssembly worker in Chrome 159. It finished the same `bramble` shell with even floors, slate, random reveal, temperature 0.55, air bias +1.4 and shell protection. We selected a local FP32 file, ran eight passes to start the worker and load the weights, then kept the worker alive for nine timed runs. The table gives the median of three runs at each budget, measured from the request to the returned blocks. This includes communication with the worker. It excludes downloading the file, lighting, meshing and drawing the scene. Other work was running on the same CPU.
 
 With Chrome installed, set `PLAYWRIGHT_CORE_MODULE` to the absolute path of Playwright Core’s `index.mjs` if it is outside the checkout. Use a deployment matching the source, or substitute your preview address below.
 

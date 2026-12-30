@@ -60,4 +60,4 @@ Use **Export votes** to get this browser’s history. Save it outside the served
 
 For an agreement study, arrange for agents and people to see the same builds with previous answers hidden. Ordinary visits draw fresh candidates. Two independent sessions cannot be assumed to contain matching pairs. Keep agent and human results separate when reporting agreement.
 
-[Read how the generator works](/blog/building-houses/) · [Vote format and storage](/blog/building-houses/methods.md) · [Privacy](/privacy)
+[Read how the generator works](/blog/building-houses/) · [See what the voxel model learned](/blog/moving-the-floor/) · [Vote format and storage](/blog/building-houses/methods.md) · [Privacy](/privacy)

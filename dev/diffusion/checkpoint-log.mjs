@@ -52,7 +52,7 @@ for (const [id,note] of Object.entries(notes)) {
 const lines=[
   '# Cinderwild voxel training log',
   '',
-  '[Inspect the recorded samples](/schematics/?checkpoints=latest) · [Read the experiment](/blog/building-houses/#full-lot) · [Reproduce the runs](./methods.md#full-lot)',
+  '[Inspect the recorded samples](/schematics/?checkpoints=latest) · [Read the floor experiment](/blog/moving-the-floor/) · [Reproduce the runs](./methods.md#full-lot)',
   '',
   'Every 5,000 updates we freeze the moving average of the weights and render the same six unseen lots. Each starts from the same random draws across models. Choose a time in the tables to turn the houses together. The first checkpoint opens against the procedural target. Later checkpoints open against the previous one.',
   '',

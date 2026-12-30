@@ -1,3 +1,25 @@
+// Keep one 50k figure without JavaScript. Compare checkpoints in place
+// so you can watch the same porch while the rest of the page stays put.
+const gallery = document.getElementById('custom-progress')
+const frame = gallery.querySelector('img')
+const caption = gallery.querySelector('[aria-live]')
+const choices = gallery.querySelectorAll('button')
+const notes = {
+  5000:'At 5k both networks cover the front path with loose blocks. Only one of the 64 houses from the mixed model has an enclosed room.',
+  15000:'At 15k we can see the posts between the upstairs windows. On the middle house the new jade canopy almost hides the front door.',
+  50000:caption.textContent,
+  'live-50000':'The same weights with a different sampler. The path clears and the windows line up, but the mixed model has lost most of the porch and the lights on the first house.'
+}
+for (const choice of choices) choice.onclick = () => {
+  const id = choice.dataset.picture
+  frame.src = new URL('./images/inventions-' + id + '.png', import.meta.url).href
+  frame.parentElement.href = frame.src
+  frame.alt = 'Shell, builder and two voxel finishes on three houses at ' + choice.textContent + '.'
+  caption.textContent = notes[id]
+  for (const button of choices) button.setAttribute('aria-pressed', String(button === choice))
+}
+gallery.querySelector('[role=group]').hidden = false
+
 // The same per-house scores feed the tables in runs.md and this chart.
 // A point is available only after every selected model was reviewed.
 const heightRuns=[['10','Even · 10M'],['10v','Varied · 10M']]
@@ -93,9 +115,15 @@ try {
     if (Object.hasOwn(studies,query.get('study'))) select.value=query.get('study')
     if (query.has('step')) find('output').dataset.step=query.get('step')
     select.onchange=()=>show(data)
+    // A shared link can land on the hidden chart or just below it. Keep an
+    // already-visible target in place when the scores finish loading.
+    const target=document.getElementById(location.hash.slice(1))
+    const top=target?.getBoundingClientRect().top
     show(data)
-    // The hash might have been resolved while this figure was hidden.
-    if (location.hash==='#learning' && window.scrollY===0) root.scrollIntoView({behavior:'instant'})
+    if (target && (root.contains(target) ? scrollY===0 :
+      top>=0 && top<innerHeight && target.getBoundingClientRect().top>top)) {
+      target.scrollIntoView({behavior:'instant'})
+    }
   }
 } catch {
   // A reader offline can still use the figures, text and run tables.

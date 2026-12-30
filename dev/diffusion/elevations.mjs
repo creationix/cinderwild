@@ -1,5 +1,5 @@
 // Draw paired rear elevations in a shared palette and at identical scale.
-const palette=['#112623','#f2dfb1','#8e9693','#a27853','#75472f','#697d89',
+export const palette=['#112623','#f2dfb1','#8e9693','#a27853','#75472f','#697d89',
   '#2ed5e8','#4b342b','#849d63','#ffb33d','#565d67','#ae885f']
 
 export async function elevations (path,{title,parameters,step,method,plots,scope,measures,note}) {

@@ -1,6 +1,6 @@
 # Cinderwild building experiments
 
-Read [the illustrated account](../../blog/building-houses/index.html), [reproduction commands](../../blog/building-houses/methods.md) and [measured checkpoint log](../../blog/building-houses/runs.md). Run large experiments on ryze in an isolated directory. Serve only the website and selected browser assets. Keep source data, checkpoints and private votes outside the served checkout.
+Read [how the houses are made](../../blog/building-houses/index.html), [the floor-height experiment](../../blog/moving-the-floor/index.html), [reproduction commands](../../blog/building-houses/methods.md) and [measured checkpoint log](../../blog/building-houses/runs.md). Run large experiments on ryze in an isolated directory. Serve only the website and selected browser assets. Keep source data, checkpoints and private votes outside the served checkout.
 
 ## Current experiments
 

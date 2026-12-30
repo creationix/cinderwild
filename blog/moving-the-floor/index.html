@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0b26">
+  <title>Why our model put windows every six blocks · Cinderwild</title>
+  <meta name="description" content="We lifted one floor and watched the windows. Varying the training houses raised edit F1 from 44.7% to 71.5%. Tripling the model size didn’t improve it.">
+  <meta property="og:title" content="Why our model put windows every six blocks">
+  <meta property="og:description" content="Two 10M voxel models learned from the same plans. Only one saw a nine-block entrance hall. Move the floor to see what each learned.">
+  <meta property="og:image" content="https://cinderwild.com/blog/moving-the-floor/windows.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The same wall predicted by two 10M models. The model trained on varied heights lines up the windows with the floor. On 384 unseen plans edit F1 rose from 44.7% to 71.5%.">
+  <meta property="og:url" content="https://cinderwild.com/blog/moving-the-floor/">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://cinderwild.com/blog/moving-the-floor/windows.png">
+  <link rel="canonical" href="https://cinderwild.com/blog/moving-the-floor/">
+  <link rel="prev" href="/blog/building-houses/">
+  <link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/landing/style.css">
+  <link rel="stylesheet" href="../building-houses/article.css">
+  <script type="module" src="../building-houses/learning.js"></script>
+</head>
+<body id="top">
+  <header>
+    <a class="brand" href="/"><img class="logo" src="/icons/logo.svg" width="40" height="40" alt="">Cinderwild</a>
+    <nav aria-label="In this post">
+      <a href="/blog/building-houses/">← Part 1</a>
+      <a href="#heights">Training</a>
+      <a href="#slab">Windows</a>
+      <a href="#scale">Model size</a>
+      <a href="#compute">Compute</a>
+    </nav>
+    <a class="play" href="/schematics/?checkpoints=10v&amp;step=50000&amp;task=details&amp;seed=lot-1&amp;against=10&amp;test=floors">Compare runs ↗</a>
+  </header>
+  <main>
+    <article>
+      <section class="opening" aria-labelledby="title">
+        <div>
+          <small>Workshop notes · Part 2 of 2</small>
+          <h1 id="title">Why our model put windows <span>every six blocks</span></h1>
+          <p>We built every storey six blocks high. Our voxel model could put windows in the right place without ever finding the floor.</p>
+          <p>We varied floor heights in training. On houses with uneven storeys, the edit score jumped from <strong>44.7% to 71.5%</strong>. Tripling the model size didn’t improve it.</p>
+          <div class="links"><a href="#checkpoints">What we scored ↓</a> <a href="#scale">10M vs 30M</a></div>
+        </div>
+        <figure id="move">
+          <fieldset>
+            <legend>Move the upstairs floor</legend>
+            <input type="radio" name="level" id="low" checked>
+            <label for="low">5 blocks up</label>
+            <input type="radio" name="level" id="high">
+            <label for="high">8 blocks up</label>
+            <div class="walls" aria-live="polite">
+              <b>Trained on 6‑block storeys</b><b>Trained on varied heights</b>
+              <img src="floor-5.svg" width="620" height="190" alt="At five blocks, the left model scatters individual glass blocks along the wall. The right model draws four windows on the ground floor and four above them.">
+              <img src="floor-8.svg" width="620" height="190" alt="At eight blocks, the left model breaks the tall windows in two. The right model makes them taller and shortens the row upstairs.">
+            </div>
+          </fieldset>
+          <figcaption>The <b>gold arrows</b> mark the floor. Watch the <strong>blue glass</strong> above them as you move it. These are the two 10M models’ first predictions for the same back wall. <a href="../building-houses/images/slabs-10v-50000.png">See both beside the builder’s answer ↗</a></figcaption>
+        </figure>
+      </section>
+
+      <section class="story" id="heights">
+        <small>01 · The shortcut</small>
+        <h2>A test you could pass by counting</h2>
+        <p id="full-lot">In <a href="/blog/building-houses/">part one</a>, we got straight roofs by letting a model draw a plan and writing code to build it. That gave us a way to train a voxel diffusion model. Run the builder twice, once for a bare shell and once for a finished house. Give the network the shell and ask it to predict the missing details, block by block.</p>
+        <p id="checkpoints">We scored each network’s first guess, before any repairs. <strong>Edit F1</strong> rewards exact changes and penalises both missed and extra edits. A wall copied from the shell earns nothing. A score of 71.5% says how closely the edits matched the builder’s choices. It can’t tell you how many houses are fit to live in.</p>
+        <p>After 50,000 training updates our 10-million-parameter model scored <strong>74.9%</strong> on 384 unseen houses. Even after rotating and mirroring them it scored 75.2%. We’d checked that no copy of a test house had slipped into training.</p>
+        <p>Then we rebuilt those 384 plans. One now had a nine-block entrance hall, a four-block room above it and a six-block loft. On this test the model peaked at 45.2% halfway through training. By the end it was down to <strong>44.7%</strong>.</p>
+        <p>We trained a second 10M model with the same plans in the same order. This time the builder varied the storey heights. On the rebuilt test it reached <strong>71.5%</strong>, a gain of 26.8 percentage points. On the old six-block houses it gave up 3.1 points.</p>
+        <figure class="spread learning" id="learning" hidden>
+          <label for="study">Which change helped?</label>
+          <select id="study" aria-describedby="study-note">
+            <option value="heights">Heights · Varied test</option>
+            <option value="even">Heights · Even test</option>
+            <option value="size">Network size</option>
+            <option value="custom">Mix · Custom test</option>
+            <option value="plans">Mix · Plan test</option>
+          </select>
+          <p id="study-note"></p>
+          <div class="plot" aria-hidden="true">
+            <span>80%</span><span>60%</span><span>40%</span><span>20%</span>
+            <svg viewBox="0 0 900 300" preserveAspectRatio="none"></svg>
+            <div class="cursor"></div>
+            <div class="ticks"></div>
+          </div>
+          <label class="point" for="updates">Training updates <output for="updates"></output></label>
+          <input id="updates" type="range" min="0" step="1">
+          <div class="results" aria-live="polite"></div>
+          <figcaption>Pick a test and drag through the checkpoints. Select a score to see the houses at that step. Each point uses a moving average of the weights. <a id="study-link" href="#learning">Link to this step</a> · <a href="../building-houses/runs.md">Training log</a></figcaption>
+        </figure>
+        <p class="note">The <a href="../building-houses/methods.md#two-10m-networks-at-50k">95% interval for the gain</a> was 25.5 to 28.1 points. We resampled the houses in pairs. We ran each training setup once, so the interval says nothing about variation between training runs.</p>
+      </section>
+
+      <section class="story" id="slab">
+        <small>02 · A controlled test</small>
+        <h2>Did it see the floor or just a taller roof?</h2>
+        <p>A taller hall can push up the roof. Maybe the model had found another shortcut. So we took 225 houses and moved just the planks between the first two storeys. Five blocks below and seven above became eight below and four above. Every block in the walls and roof stayed put.</p>
+        <p>Try it on <a href="#move">the wall at the top of this page</a>. Across the 225 pairs, 66,946 wall positions needed glass in exactly one version. We gave credit only if the network put glass in the right version <em>and</em> left it out of the other.</p>
+        <p>The six-block model got <strong>19.9%</strong> of those changes right. Its twin got <strong>94.8%</strong> and beat it on every house. Look closely at the top row on the right. Two windows still run together. Of all the glass the model placed, <a href="../building-houses/methods.md#moving-only-the-interior-floor">74.2% belonged there</a>.</p>
+        <p>We repeated the test with the workshop’s sampler, which builds up a house over several passes. After <a href="../building-houses/images/slabs-10m-browser.png">eight passes</a> the scores were 28.1% and 88.1%. The varied model won all 225 comparisons again.</p>
+        <figure class="spread">
+          <a href="/schematics/?diffusion=live&amp;grid=64&amp;network=varied-50000&amp;mode=details&amp;seed=bramble&amp;heights=5-7-6&amp;againstHeights=8-4-6&amp;compare=heights&amp;protect=0&amp;passes=8"><img src="../building-houses/images/ab-voxel.jpg" width="1094" height="511" loading="lazy" alt="Two clay roofs at the same height. On the right the first row of beams has risen three blocks and the upstairs windows are much shorter."></a>
+          <figcaption>Try it on Bramble with the smaller 397k model that runs in your browser. Follow the beam above the door to the long wall. On the right it’s three blocks higher. Same seed, eight passes, no shell protection. <a href="/schematics/?diffusion=live&amp;grid=64&amp;network=varied-50000&amp;mode=details&amp;seed=bramble&amp;heights=5-7-6&amp;againstHeights=8-4-6&amp;compare=heights&amp;protect=0&amp;passes=8&amp;floor=1">Look inside both houses ↗</a></figcaption>
+        </figure>
+        <h3>We’d even put six into the code</h3>
+        <p>We gave the network a position signal that repeated every six blocks. Was that the whole problem? In <a href="../building-houses/methods.md#does-the-hard-coded-position-cue-explain-it">four 5,000-update runs with a smaller model</a>, removing the signal improved edit F1 by less than a point. Varying the training houses gained nearly fifteen points either way. We kept the signal in both 10M runs.</p>
+      </section>
+
+      <section class="story" id="scale">
+        <small>03 · Model size</small>
+        <h2>What did another 20 million parameters buy?</h2>
+        <p>We trained four sizes of network on the same 100,000 examples with varied heights. The first big jump in size helped. After that, the three larger models <a href="./?study=size&amp;step=50000#learning">tracked each other closely</a>.</p>
+        <table>
+          <caption>Same 384 plans with varied heights, 50,000 updates</caption>
+          <thead><tr><th scope="col">Parameters</th><th scope="col">Edit F1</th><th scope="col">8 passes in Chrome</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">397k</th><td>66.5%</td><td>0.48 s</td></tr>
+            <tr class="highlight"><th scope="row">10M</th><td>71.5%</td><td>1.40 s</td></tr>
+            <tr><th scope="row">20M</th><td>70.9%</td><td>1.64 s</td></tr>
+            <tr><th scope="row">30M</th><td>70.4%</td><td>1.98 s</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Edit F1 uses one prediction per shell. We <a href="#compute">timed a separate job</a> on one Bramble house with the weights already loaded. <a href="/schematics/?checkpoints=30v&amp;step=50000&amp;test=floors&amp;task=details&amp;seed=lot-1&amp;against=10v">Compare 30M with 10M ↗</a></p>
+        <p>Change the test and the answer changes a little. On 384 <a href="/schematics/?checkpoints=30v&amp;step=50000&amp;test=custom&amp;task=details&amp;seed=hold-2&amp;against=10v">invented buildings</a>, 30M gained just over a point on 10M. After twelve passes it enclosed 72 more rooms and lost 32 usable entrances.</p>
+      </section>
+
+      <section class="story" id="stairs">
+        <small>04 · A walking test</small>
+        <h2>Can you get upstairs?</h2>
+        <p>We let the 10M model trained on varied heights finish the 384 rebuilt houses in twelve passes. You could walk in through every front door. Only 134 houses had an enclosed room. Of the 244 with more than one storey, <strong>zero had a way upstairs</strong>.</p>
+        <p>Oddly enough, the old six-block model managed two. We cut one open.</p>
+        <figure class="spread narrow">
+          <div class="pair">
+            <a href="../building-houses/images/first-route-target.jpg"><img src="../building-houses/images/first-route-target.jpg" width="768" height="640" alt="Two straight flights meet on a landing beside a stone chimney." loading="lazy"><b>Builder’s example</b></a>
+            <a href="../building-houses/images/first-route.jpg"><img src="../building-houses/images/first-route.jpg" width="768" height="640" alt="Scattered timber and masonry leave a crooked path up the inside of a wall." loading="lazy"><b>Network at 50k</b></a>
+          </div>
+          <figcaption>Lot 280, an eight-block ground floor. The walking test can reach 133 tiles upstairs in the model’s version, with no extra construction. That tells us a player can climb it. The picture tells us how awkward the climb would be.</figcaption>
+        </figure>
+        <p>In the workshop we let the builder cut a stairwell, fit the stairs and clear a path through the room. With shell protection and fitted stairs on, a player could reach every inhabited level in <a href="../building-houses/methods.md#finishing-the-same-houses-twice">all 516 multi-storey plans and inventions</a>. We leave both switches off when scoring the network.</p>
+        <p>We’d been careful to give the model houses it had never seen. But on every one of them, counting up six blocks and looking for the next floor gave the same answer. It took three blocks of extra headroom to tell those two strategies apart.</p>
+        <div class="links"><a href="/schematics/?diffusion=live&amp;grid=64&amp;mode=details&amp;network=varied-50000&amp;seed=bramble&amp;heights=grand&amp;stairs=1&amp;compare=raw&amp;passes=8&amp;floor=1">Inspect the stairwell ↗</a> <a href="/schematics/?view=votes&amp;family=heights">Vote on floor heights ↗</a> <a href="../building-houses/agent-voting.md">Agent guide</a></div>
+      </section>
+
+      <aside class="story onward">
+        <small>Lab notebook</small>
+        <h2>Inside the runs</h2>
+        <p>Open a comparison below, <a href="../building-houses/runs.md">read the checkpoint log</a> or <a href="../building-houses/methods.md#full-lot">repeat the experiments</a>. The workshop loads recorded blocks for the large models. You can run the smaller ones on your device.</p>
+      </aside>
+      <details class="story extra">
+        <summary>Windows · The same walls after twelve passes</summary>
+        <h2 id="windows">Where did the glass end up?</h2>
+        <p>Look at the narrow windows in the middle of the first house. They belong to a four-block storey above a nine-block hall.</p>
+        <figure class="spread">
+          <a href="../building-houses/images/floors-10m-50k.png"><img src="../building-houses/images/floors-10m-50k.png" width="1728" height="1380" loading="lazy" alt="Three rear walls with the target at left. The middle model leaves timber where the high windows should be. The model on the right recovers the rows of glass."></a>
+          <figcaption>After 12 passes on the same bare buildings, without repairs. The middle model missed the entire upper row in the first example. The right one found it, but left a stray pane of glass in the beam below. <a href="/schematics/?checkpoints=10v&amp;step=50000&amp;task=details&amp;seed=lot-1&amp;against=10&amp;test=floors">Rotate the two finishes ↗</a> · <a href="../building-houses/images/floors-10m-5k.png">See these walls at 5k</a></figcaption>
+        </figure>
+        <p>Across 244 multi-storey houses, glass at newly required positions went from 20% to 88%. Glass left behind at obsolete positions fell from 21% to 1%. The new network also put 99% of the new beam blocks in place.</p>
+        <p>We also <a href="../building-houses/methods.md#windows-at-each-storey-height">scored every height separately</a>, counting both missing and extra glass. On the four-block storeys the score climbed from 33% to 79%. On nine-block halls it climbed from 38% to 83%.</p>
+        <h3>What if two storeys match?</h3>
+        <p>When we asked the builder to vary the floors, we gave it another rule. Two neighbouring storeys always had to differ. That meant the network had never seen a house with rises of seven, seven and four. We took 107 three-storey houses and <a href="/schematics/?geometry=sky&amp;seed=lot-3&amp;text=three%20floors&amp;wing=none&amp;variation=1.45&amp;style=slate&amp;heights=7-5-6&amp;compare=heights&amp;againstHeights=7-7-4&amp;floor=2">lifted the second floor by two blocks</a> to make exactly that pattern. The ground floor, walls and roof stayed put.</p>
+        <p>At 50k, the 10M model trained on varied heights got 91% of the changing glass positions right across both versions. Its twin trained on even storeys got 57%. The model could adapt to two matching storeys even though we’d left that pattern out of training. <a href="../building-houses/images/upper-10v-50000.png">See both walls</a> or <a href="../building-houses/methods.md#two-matching-storeys">check the test</a>.</p>
+        <p><a href="../building-houses/images/slabs-10m-5k.png">See the floor test at 5k</a> or <a href="/schematics/?geometry=sky&amp;seed=lot-1&amp;text=steep&amp;wing=parallel&amp;variation=1.45&amp;style=slate&amp;heights=5-7-6&amp;compare=heights&amp;againstHeights=8-4-6&amp;floor=1">move the floor inside the original house ↗</a></p>
+      </details>
+      <details class="story extra">
+        <summary>Training · Attention, rotations and starting from scratch</summary>
+        <h2 id="training">What did the network see?</h2>
+        <p>The lot measures 64 × 48 × 64 blocks. That’s 196,608 decisions, including air. We group blocks into twelve roles. A ridge cap stays a ridge cap when someone changes the roof from slate to clay.</p>
+        <p>We generated a stream of 100,000 buildings, including 84,637 pairs of shells and finished houses. Each update uses two new buildings. Each group of eight examples covers all four quarter turns with and without reflection. We checked the bare and finished shapes for <a href="../building-houses/methods.md#varied-floor-heights">overlap with either test set</a>, including shifts, rotations and mirrors.</p>
+        <p>The network practises finishing a shell, replacing a missing roof or side and building from scratch. On a blank lot it gets only the house category.</p>
+        <figure class="spread">
+          <div class="pair">
+            <div><img src="../building-houses/images/ten-10000-details.jpg" width="768" height="576" loading="lazy" alt="An L-shaped roof stays straight but the porch is crowded with blocks."><b>With a bare shell</b></div>
+            <div><img src="../building-houses/images/ten-10000-whole.jpg" width="768" height="576" loading="lazy" alt="Broken clay tiles and timber in a rough cluster with gaps through the walls."><b>From scratch</b></div>
+          </div>
+          <figcaption>Same 10M model after 10,000 training updates, seed lot-4, 12 passes. No shell protection. Both have loose blocks removed. <a href="/schematics/?checkpoints=10&amp;step=10000&amp;task=details&amp;seed=lot-4&amp;against=whole">See the two tasks side by side ↗</a></figcaption>
+        </figure>
+        <h3>What changed at 5,000 updates?</h3>
+        <p>We compared the 384 unseen houses with six-block storeys in their original orientation and seven other poses.</p>
+        <table>
+          <caption>Exact block changes at 5,000 updates</caption>
+          <thead><tr><th scope="col">Training run</th><th scope="col">As built</th><th scope="col">Other 7 poses</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">281k · Convolutions</th><td>51.1%</td><td>51.1%</td></tr>
+            <tr><th scope="row">397k · Local gates</th><td>49.8%</td><td>50.1%</td></tr>
+            <tr><th scope="row">397k · Attention</th><td>50.8%</td><td>51.1%</td></tr>
+            <tr><th scope="row">397k · Attention, upright only</th><td>63.3%</td><td>47.7%</td></tr>
+            <tr class="highlight"><th scope="row">10M · Attention</th><td>54.5%</td><td>54.3%</td></tr>
+          </tbody>
+        </table>
+        <p>Attention lets distant parts of the lot exchange information. It helped by about a point against a model with the same number of weights and no exchange. The simpler convolution model still kept up. Widening the network helped more at this checkpoint, by 3.7 points over small attention. The wider model also has a larger convolutional backbone.</p>
+        <p>Rotating the houses during training cost a lot of accuracy on the familiar street view early on. It helped on other poses. If we had tested only from the front we would have missed that tradeoff.</p>
+        <p>Every 5,000 updates we save a moving average of the weights and draw the same six houses. On the 10M run, the 5k and 10k samples went from two usable entrances to six when given a shell. Just one room passed the enclosure check each time. The front door got better before the back wall did.</p>
+        <h3 id="fifty">What did another 45,000 updates buy?</h3>
+        <figure class="spread">
+          <a href="../building-houses/images/10m-50k.png"><img src="../building-houses/images/10m-50k.png" width="1700" height="1274" loading="lazy" alt="Three training checkpoints. Given a shell, the red roof becomes cleaner. A partly erased roof still has odds and ends along the ridge. From scratch the walls look like ruins at all three stages."></a>
+          <figcaption>The original 10M network trained on six-block storeys. Each row starts from the same seed at all three checkpoints. We removed loose fragments and left the other mistakes alone. <a href="/schematics/?checkpoints=10&amp;step=50000&amp;task=whole&amp;seed=lot-4&amp;against=previous">Inspect the blank lot at 50k ↗</a></figcaption>
+        </figure>
+        <p>With the shell supplied, all six houses had a reachable entrance at 50k. Only two had an enclosed room behind it. From scratch, the count of floating blocks across six houses fell from 9,624 to 1,197. A detector picked out two possible doorways in the rubble.</p>
+        <div class="invitation">
+          <h3>Judge a checkpoint</h3>
+          <p>Compare two runs, step back in time or switch between a bare shell and a blank lot. Each view opens a small file of recorded blocks, so you don’t need to load millions of weights.</p>
+          <div class="links"><a class="play" href="/schematics/?checkpoints=latest">See the samples ↗</a> <a href="../building-houses/runs.md">Read the training log</a></div>
+        </div>
+        <h3>Four sizes, three tasks</h3>
+        <p><a href="../building-houses/images/sizes-5k.png">Compare four sizes after 5,000 updates</a>. In the bottom row we gave each network an empty lot. The smallest left a floor behind. The larger models drew something like a roof above it. None offered a usable front door. <a href="/schematics/?checkpoints=30v&amp;step=5000&amp;task=details&amp;seed=lot-1&amp;against=20v&amp;test=floors">Try 30M beside 20M with a shell</a>.</p>
+        <figure class="spread">
+          <a href="../building-houses/images/sizes-50k.png"><img src="../building-houses/images/sizes-50k.png" width="1700" height="1274" loading="lazy" alt="Four sizes of network try the same tasks at 50k. The clay houses in the first row have distinct porches. The slate roofs below have gaps in the ridges. Starting from scratch leaves four piles of rubble."></a>
+          <figcaption>Look at the missing tiles where the roofs meet in the second row. The 10M model nearly closes the gap. The larger ones leave holes. In the bottom row there’s only a hint of where the walls should go. <a href="/schematics/?checkpoints=30v&amp;step=50000&amp;test=floors&amp;task=roof&amp;seed=lot-5&amp;against=10v">Inspect the slate roof ↗</a></figcaption>
+        </figure>
+      </details>
+      <details class="story extra">
+        <summary>Small models · The first 5,000 updates and the next 45,000</summary>
+        <h2>How soon did it learn?</h2>
+        <p>We trained two copies of the 397k attention model for 5,000 updates. In the second run we varied the floor heights of the paired houses. Both runs saw the same sequence of 10,000 examples, including 7,819 house plans. We held back the new test shells in all eight orientations.</p>
+        <figure class="spread">
+          <a href="../building-houses/images/floors.png"><img src="../building-houses/images/floors.png" width="1728" height="1380" loading="lazy" alt="Back walls of three test houses. The network trained on six-block storeys repeats horizontal rows of blue windows. The varied model moves the rows to the new storey heights."></a>
+          <figcaption>Gold ticks show where the floors meet the rear wall. The first column is the answer. Both networks got the same undecorated shell. Each blue square represents a glass block after 12 passes. <a href="/schematics/?checkpoints=varied&amp;test=floors&amp;step=5000&amp;task=details&amp;seed=lot-1&amp;against=attention">Turn the two builds together ↗</a></figcaption>
+        </figure>
+        <p>On the 244 multi-storey test houses, we looked only where a wall stayed put but its decoration changed. The original network put glass in just <strong>11% of newly required window positions</strong>. The varied one hit <strong>77%</strong>. It also put glass in only 6% of the old positions, down from 40%. Horizontal beams followed the new floors too.</p>
+        <p>The single-pass edit score on the changed houses rose from 33.2% to 48.0%. It fell from 50.8% to 48.4% on the original test. And getting the right row of windows still left big problems. Of 384 sampled houses with changed floor settings, the number with a reachable entrance fell from 302 to 236. Only 22 kept the rain out, up from ten. <a href="../building-houses/methods.md#varied-floor-heights">Read the matching rules and measurements</a>.</p>
+        <p>We kept the smaller network training to 50,000 updates. On those same 384 houses, 371 entrances were now reachable and 116 rooms were enclosed. It put glass in 85.5% of the new window positions and just 2% of the old ones. It still failed to make a walkable staircase in any of the 244 houses that needed one.</p>
+        <figure class="spread">
+          <a href="/schematics/?checkpoints=varied&amp;step=50000&amp;task=details&amp;seed=lot-1&amp;against=step-5000&amp;test=floors"><img src="../building-houses/images/early-late.jpg" width="1094" height="594" loading="lazy" alt="The late model makes a smooth slate gable. In the early sample on the right, wood pokes through the roof and the window rows break up."></a>
+          <figcaption>The same shell with storeys of nine, four and six blocks. At 5k the entrance fails the walking test. At 50k there’s a clear way in, though the porch is still cluttered. <a href="/schematics/?checkpoints=varied&amp;step=50000&amp;task=details&amp;seed=lot-1&amp;against=step-5000&amp;test=floors">Keep 5k on the right while you change the left ↗</a></figcaption>
+        </figure>
+        <div class="links"><a class="play" href="/schematics/?view=votes&amp;family=heights">Vote on floor heights ↗</a> <a href="/schematics/?diffusion=live&amp;grid=64&amp;network=varied-50000&amp;heights=grand&amp;mode=details&amp;seed=bramble&amp;passes=8&amp;compare=original&amp;protect=0">Try the 397k model at 50k</a></div>
+      </details>
+      <details class="story extra">
+        <summary>Sampling · Extra passes and second guesses</summary>
+        <h2 id="revisit">Can it change its mind?</h2>
+        <h3>What does a pass buy us?</h3>
+        <p>Training changes the weights. A sampling pass uses the same weights again. In the standard voxel sampler, each pass sees every decision made so far, predicts a distribution for each remaining voxel and commits some of them. After eight of sixteen passes, about half the positions are fixed. Most are air.</p>
+        <p>We tested 24 unseen shells and 24 blank lots using the same 10M checkpoint at 10k updates. From 4 to 128 passes, the total number of floating blocks discarded on the blank lots dropped from 22,850 to 2,421. Only four of the 24 blank lots passed the doorway test at 128 passes. With shells, 8 and 128 passes both gave us four enclosed rooms. Extra compute helped local continuity much more than it helped close a room.</p>
+        <p>We tried reopening the least certain decisions so the network could correct itself. On those 24 shells at 16 passes, that cut loose blocks from 558 to 143 and raised the count of enclosed rooms from three to twelve. But only ten entrances remained accessible, down from 21. On blank lots the number of loose blocks more than tripled. We kept the choice in the lab.</p>
+        <h3>Revisiting a block in the workshop</h3>
+        <p>We start with the blocks the network predicts most confidently and a few chosen at random. By pass 12 the grid is full. For the last four passes we hide some of the uncertain blocks again. This time the model can see what its neighbours have become.</p>
+        <figure class="spread">
+          <a href="/schematics/?diffusion=live&amp;grid=64&amp;network=varied-50000&amp;mode=details&amp;passes=16&amp;seed=sky&amp;heights=9-4-6&amp;compare=revision&amp;protect=0"><img src="../building-houses/images/revise-sky.jpg" width="1084" height="511" loading="lazy" alt="The same three-storey jade house before and after four extra passes. The two white blocks lying outside the door have disappeared on the left."></a>
+          <figcaption>Storeys of nine, four and six blocks. Look near the front step and above the middle window. The extra passes changed 148 cells in the displayed house, and the trim is still uneven. Both views come from a single run with shell protection off. <a href="/schematics/?diffusion=live&amp;grid=64&amp;network=varied-50000&amp;mode=details&amp;passes=16&amp;seed=sky&amp;heights=9-4-6&amp;compare=revision&amp;protect=0">Rotate the two stages together ↗</a></figcaption>
+        </figure>
+        <p>We counted the cells that differed from the builder’s version. Of 768 buildings, 702 moved closer to the reference, 60 moved further away and six stayed tied. The number of enclosed rooms rose from 630 to 696. The entrance count stayed flat, hiding 12 newly accessible doorways and 12 others we’d lost.</p>
+        <p>Look at the porch on the bottom row of <a href="../building-houses/images/sampling-custom.jpg">these three Custom buildings</a>. Placing the most certain blocks first gives us a smoother wall, but the porch disappears. That’s a good reason to keep both options. <a href="../building-houses/images/sampling-plans.jpg">See three more examples</a> or <a href="../building-houses/methods.md#does-revisiting-a-block-correct-mistakes">read the controlled comparison</a>.</p>
+      </details>
+      <details class="story extra">
+        <summary>Stairs · Where the builder stepped in</summary>
+        <h2 id="fitted-stairs">What did the repair change?</h2>
+        <p>All four small models failed to get upstairs at 5k. A solid floor can look right from below and still seal off the stairwell.</p>
+        <figure class="spread">
+          <div class="triptych">
+            <a href="../building-houses/images/cut-target.jpg"><img src="../building-houses/images/cut-target.jpg" width="768" height="640" alt="A house with a tall ground floor, a low middle floor and a loft. Wooden stair flights zigzag to the attic." loading="lazy"><b>1 · Builder’s example</b></a>
+            <a href="../building-houses/images/cut-model.jpg"><img src="../building-houses/images/cut-model.jpg" width="768" height="640" alt="Windows appear at the right heights, but no stairs join the three floors." loading="lazy"><b>2 · Model at 5k</b></a>
+            <a href="../building-houses/images/cut-stairs.jpg"><img src="../building-houses/images/cut-stairs.jpg" width="768" height="640" alt="The same rough window rows with two flights of stairs connecting the occupied floors." loading="lazy"><b>3 · With stairs fitted</b></a>
+          </div>
+          <figcaption>We took off the front of <a href="/schematics/?checkpoints=varied&amp;test=floors&amp;step=5000&amp;task=details&amp;seed=lot-1&amp;against=original&amp;floor=1">lot 1</a> so you can see the stairwell. The floors rise 9, 4 and 6 blocks. The repair changed 63 cells around the stairs and stopped at the highest inhabited floor. Only the original goes up to the attic.</figcaption>
+        </figure>
+        <p>Could we teach it to pay more attention to the stairs? We made mistakes near a stair opening cost eight times as much during training. At 5,000 updates the new model still couldn’t get upstairs. It also missed more of the new window positions. <a href="/schematics/?checkpoints=stairs&amp;step=5000&amp;task=details&amp;seed=lot-1&amp;against=varied&amp;test=floors&amp;floor=1">Look inside both versions ↗</a></p>
+        <p>We added an optional step that builds stairs from the plan after the network finishes. In three houses with nine-block halls, a visitor could walk through the door and still find a pile of blocks between them and the first stair. We added a search for a route through the room that clears as few blocks as possible. Four more blocks removed across those three houses solved it. After the repair, all seven networks we tested at 5k had a path upstairs in all 244 houses. We leave this step off when we score the model.</p>
+        <p><a href="/schematics/?diffusion=live&amp;grid=64&amp;mode=details&amp;network=varied-50000&amp;seed=bramble&amp;heights=grand&amp;stairs=1&amp;compare=raw&amp;passes=8&amp;floor=1">Try the house with a nine-block hall ↗</a> Choose a floor above the preview to look inside. Each side cuts away at its own ceiling. The left side includes shell protection and fitted stairs. The right side shows the network’s raw output.</p>
+      </details>
+      <details class="story extra">
+        <summary>Custom roofs · Learning from houses the workshop invented</summary>
+        <h2 id="custom-floors">Can it learn from our inventions?</h2>
+        <p>We compared two 397k models trained on 100,000 examples each. In one, we replaced half the generated house plans with Custom inventions. That’s 42,319 houses from tag combinations like the ones you can pick in the workshop. We kept the votes out of training.</p>
+        <p>We asked both networks to predict the edits for 384 other inventions with varied floors. In a single prediction at 5k the mix already led, 57.8% to 47.3%. At 50k it reached <strong>72.4% against 58.0%</strong>. The advantage reversed on ordinary plans. There the mix trailed by five points. <a href="./?study=custom&amp;step=50000#learning">Follow the scores</a> or <a href="../building-houses/methods.md#custom-roofs-with-varied-floors">read the test results</a>.</p>
+        <figure class="spread" id="custom-progress">
+          <div role="group" aria-label="Training updates and sampling" hidden>
+            <button type="button" data-picture="5000" aria-pressed="false">5k</button>
+            <button type="button" data-picture="15000" aria-pressed="false">15k</button>
+            <button type="button" data-picture="50000" aria-pressed="true">50k</button>
+            <button type="button" data-picture="live-50000" aria-pressed="false">50k · Revisit</button>
+          </div>
+          <a href="../building-houses/images/inventions-50000.png"><img src="../building-houses/images/inventions-50000.png" width="1700" height="1244" loading="lazy" alt="Two-, three- and four-storey buildings at 50k. Each row shows the shell, the builder’s example and the finishes from two voxel networks."></a>
+          <figcaption><span aria-live="polite">At 50k the mixed model brings back the low wall around the roof terrace in the top row. It still scatters timber across the path below.</span> The first three pictures use 12 passes. Revisit uses 16 passes in the browser sampler, reopening uncertain blocks on the last four. Shell protection and the stair fitter are off. The totals cover <a href="../building-houses/methods.md#finding-an-irregular-tiered-hipped-house">64 new houses matching all three tags</a>.</figcaption>
+        </figure>
+        <p>Run both 50k networks on <a href="/schematics/?invent=free&amp;seed=hip-532&amp;prompt=irregular+tiered+hipped&amp;heights=varied&amp;passes=32&amp;guidance=1.5&amp;search=64&amp;compare=finishes&amp;network=varied-50000&amp;againstNetwork=mixedv-50000&amp;detail=16&amp;temperature=0.55&amp;air=1.4&amp;sampler=revise&amp;protect=0&amp;style=slate">two storeys</a>, <a href="/schematics/?invent=free&amp;seed=hip-47&amp;prompt=irregular+tiered+hipped&amp;heights=varied&amp;passes=32&amp;guidance=1.5&amp;search=64&amp;compare=finishes&amp;network=varied-50000&amp;againstNetwork=mixedv-50000&amp;detail=16&amp;temperature=0.55&amp;air=1.4&amp;sampler=revise&amp;protect=0&amp;style=jade">three storeys</a> or <a href="/schematics/?invent=free&amp;seed=hip-664&amp;prompt=irregular+tiered+hipped&amp;heights=varied&amp;passes=32&amp;guidance=1.5&amp;search=64&amp;compare=finishes&amp;network=varied-50000&amp;againstNetwork=mixedv-50000&amp;detail=16&amp;temperature=0.55&amp;air=1.4&amp;sampler=revise&amp;protect=0&amp;style=clay">four storeys</a>. Turn the houses together and try the floor cutaway. Both networks get the same walls, roof, floors and noise.</p>
+        <p>With the usual 12 passes on those 384 inventions, the mix enclosed 310 rooms against 223. But it left 14 fewer reachable entrances. With <a href="../building-houses/methods.md#what-changes-when-the-voting-page-fits-stairs">the voting page’s 16 passes</a>, the mix enclosed 380 rooms against 349 and left 31 fewer reachable entrances. A model can get better at closing gaps and close the front door along the way.</p>
+        <p><a href="/schematics/?view=votes&amp;family=finishes&amp;step=50000">Vote blind on a fresh pair ↗</a> Both get the same invented house, the same varied floors and the same help with stairs. One learned from plans alone, the other saw plans and Custom inventions. Choose a land if you’d like to judge them in its scenery.</p>
+        <p><a href="/schematics/?invent=78&amp;land=blossom&amp;seed=78&amp;prompt=irregular+tiered+hipped&amp;heights=8-4-6-4-6&amp;compare=learned&amp;network=mixedv-50000&amp;passes=16&amp;detail=8&amp;temperature=0.45&amp;protect=1&amp;stairs=1&amp;floor=1">Try it in Blossom Hills</a>. We asked for an irregular building with tiered, hipped roofs. The first model gets 16 passes to draw the roof map. The builder then sets the floors and finishes the house on the left. On the right, the voxel model gets the same bare building and eight passes to add details. Switch off shell protection to see where it cuts through the walls. You can save either house.</p>
+      </details>
+      <details class="story extra">
+        <summary>Compute · CPU training, memory and browser timings</summary>
+        <h2 id="compute">What it took to train</h2>
+        <p>We ran training on an AMD Ryzen AI 9 HX 370 with CPU-only PyTorch. The first experiment spent most of its time looking at a box full of air. The six-decision plan model has only 25,774 parameters and works on a short row of numbers.</p>
+        <table>
+          <caption>Measured on one machine, with the inputs already on disk</caption>
+          <thead><tr><th scope="col">Job</th><th scope="col">Elapsed</th><th scope="col">Peak RAM</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Extract plans and captions</th><td>0.48 s</td><td>137 MiB</td></tr>
+            <tr><th scope="row">Train the voxel pilot</th><td>141.63 s</td><td>446.8 MiB</td></tr>
+            <tr class="highlight"><th scope="row">Train and export the plan model</th><td>3.68 s</td><td>412.5 MiB</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Each training row shows the median time and largest peak memory of three runs. The voxel model used six threads and 3,000 steps. The plan model used four threads and 3,400 steps. The tasks and training examples differ. Downloading the data and installing the tools are separate.</p>
+        <h3>Stepping up to a full lot</h3>
+        <table>
+          <caption>Single training runs on the same CPU</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Updates</th><th scope="col">Time</th><th scope="col">Peak RAM</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Repair</th><td>4,800</td><td>8m 32s</td><td>537 MiB</td></tr>
+            <tr><th scope="row">Roof map</th><td>10,000</td><td>5m 23s</td><td>551 MiB</td></tr>
+            <tr><th scope="row">64-wide pilot</th><td>8,500</td><td>28m 03s</td><td>1,784 MiB</td></tr>
+            <tr><th scope="row">397k attention</th><td>5,000</td><td>17m 08s</td><td>808 MiB</td></tr>
+            <tr><th scope="row">397k · Varied</th><td>50,000</td><td>2h 23m</td><td>805 MiB</td></tr>
+            <tr><th scope="row">397k · Plans and inventions</th><td>50,000</td><td>1h 47m</td><td>811 MiB</td></tr>
+            <tr><th scope="row">10M · Even</th><td>50,000</td><td>3h 21m</td><td>960 MiB</td></tr>
+            <tr><th scope="row">10M · Varied</th><td>50,000</td><td>3h 41m</td><td>1,078 MiB</td></tr>
+            <tr><th scope="row">20M · Varied</th><td>50,000</td><td>3h 42m</td><td>1,306 MiB</td></tr>
+            <tr><th scope="row">30M · Varied</th><td>50,000</td><td>2h 48m</td><td>1,525 MiB</td></tr>
+          </tbody>
+        </table>
+        <p class="note">These are wall times on a shared machine. They exclude gathering the input data and rendering the test pictures. The 397k control and the roof model each used four CPU threads. The run with inventions used three. The 10M runs used seven threads for even floors and six for varied floors. The 20M and 30M models each used seven. Some runs overlapped. CPU time was shared unevenly, so the shorter 30M run doesn’t establish a speed advantage.</p>
+        <h3>How fast is it in a browser?</h3>
+        <p>The workshop runs the trained networks in WebAssembly workers, leaving the browser’s main thread free to respond when you turn the house. The <a href="/schematics/house-model.js">plan model</a> weighs 212 KiB, about 76 KiB compressed with gzip. You don’t need training software or an inference server. The interactive 3D view uses WebGL 2.</p>
+        <p>Even the original JavaScript version could plan a house and place its blocks in <strong>1.56 milliseconds</strong> on this machine. That’s the median across 25 batches of 24 houses in a warm Chrome tab, before drawing them.</p>
+        <p>The older voxel model has about 1 MiB of weights. Each pass needs the last one’s answer, so a single cottage gets one worker. Two cottages can run at once. In Chrome, two 32-pass cottages took 1.07 seconds in sequence and <strong>0.54 seconds in parallel</strong> with both workers warm.</p>
+        <table>
+          <caption>Seconds to finish one 64-wide lot in a warm Chrome worker, at 50,000 updates</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">8 passes</th><th scope="col">16 passes</th><th scope="col">32 passes</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">397k · Plans</th><td>0.48</td><td>0.93</td><td>1.84</td></tr>
+            <tr class="highlight"><th scope="row">397k · Plans and inventions</th><td>0.54</td><td>1.11</td><td>1.99</td></tr>
+            <tr><th scope="row">10M · Even</th><td>1.35</td><td>2.61</td><td>5.32</td></tr>
+            <tr><th scope="row">10M · Varied</th><td>1.40</td><td>2.76</td><td>5.98</td></tr>
+            <tr><th scope="row">20M · Varied</th><td>1.64</td><td>3.25</td><td>6.64</td></tr>
+            <tr><th scope="row">30M · Varied</th><td>1.98</td><td>3.78</td><td>7.77</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Median of three runs per setting on the same Ryzen CPU in Chrome 159, with the weights loaded. All six finished the same Bramble house. Both small models trained on varied floors. They have the same architecture, so a small timing difference can reflect other work on the machine. <a href="../building-houses/methods.md#measuring-compute-and-making-pictures">Repeat the measurements</a></p>
+        <p>At 16 passes the mixed model took just over a second. Its first eight passes, including worker startup and reading a local file, took 1.37 seconds. The 30M model took 2.78 seconds for the same cold start. Download time is extra. Each small model weighs about 1.6 MB, compared with 40, 80 and 120 MB for the larger ones. You can run the small models here and <a href="/schematics/?checkpoints=30v&amp;step=50000&amp;test=floors&amp;task=details&amp;seed=lot-1&amp;against=10v">compare recorded 30M and 10M results</a> without downloading those weights.</p>
+        <p>The progress bar counts real passes. When those finish, you’ll see the game light the scene. Making the mesh and drawing it can take longer than the model itself, so the workshop shows both sampling time and total time.</p>
+      </details>
+
+      <section class="story references" id="sources">
+        <small>Sources</small>
+        <p>We adapted plans from <a href="https://docs.3dbag.nl/en/copyright/">© 3DBAG by tudelft3d and 3DGI</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We simplified roof geometry, varied the floors and generated the training houses in Cinderwild. <a href="/blog/building-houses/#sources">Other roof sources and credits</a> · <a href="https://github.com/creationix/cinderwild/tree/master/dev/diffusion">Training code</a> · <a href="windows.png" download="cinderwild-windows.png">Download the comparison image</a></p>
+        <p><a href="/blog/building-houses/">← Part 1 · Teaching Cinderwild to build a house</a></p>
+      </section>
+    </article>
+  </main>
+  <footer><a href="/">Cinderwild</a><a href="/blog/building-houses/">← Part 1 · Building houses</a><a href="/schematics/">Schematic Workshop</a><a href="../building-houses/agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

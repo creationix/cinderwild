@@ -1,11 +1,11 @@
 // Plot the first house in the slab test. Only the middle floor moved.
-import {readFile} from 'node:fs/promises'
+import {readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {rises} from '../../schematics/storeys.js'
-import {elevations} from './elevations.mjs'
+import {elevations,palette} from './elevations.mjs'
 
-const [path,first,second]=process.argv.slice(2)
-if (!second) throw Error('Usage: node dev/diffusion/post-slabs.mjs <out.png> <fixed.json> <varied.json>')
+const [path,first,second,article]=process.argv.slice(2)
+if (!second) throw Error('Usage: node dev/diffusion/post-slabs.mjs <out.png> <fixed.json> <varied.json> [article directory]')
 const [a,b]=await Promise.all([first,second].map(async file=>JSON.parse(await readFile(file))))
 for (const key of ['step','parameters','ema','seed']) assert.equal(a[key],b[key])
 assert.deepEqual(a.sampling,b.sampling)
@@ -32,6 +32,36 @@ const plots=a.examples.map(({seed,levels,original,predicted},i)=>{
     sets:[original,predicted,other.predicted].map(grid=>grid.flat())}
 })
 const {parameters,step}=a
+// The article toggles between the two observed walls, with no interpolation.
+// Keep the elevations inline with the text even when scripting is disabled.
+if (article) {
+  assert.equal(step,50000)
+  assert.equal(parameters,9995490)
+  assert.ok(a.ema && !a.sampling)
+  assert.deepEqual(plots.map(p=>p.levels),[[0,5,12,18],[0,8,12,18]])
+  for (const {cols,rows,levels,sets,seed} of plots) {
+    assert.equal(seed,'lot-1')
+    const width=cols+4, y=rows-levels[1]-.5
+    const svg=[`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${2*width} ${rows}">`]
+    for (const [i,wall] of sets.slice(1).entries()) {
+      const paths=new Map()
+      for (let j=0;j<wall.length;) {
+        const role=wall[j], x=j%cols
+        let n=1
+        while (x+n<cols && wall[j+n]===role) n++
+        paths.set(role,(paths.get(role)||'')+`M${x} ${Math.floor(j/cols)+.5}h${n}`)
+        j+=n
+      }
+      svg.push(`<g transform="translate(${i*width+2})" fill="none">`)
+      for (const [role,d] of paths) svg.push(`<path stroke="${palette[role]}" d="${d}"/>`)
+      const grid=Array.from({length:cols-1},(_,x)=>`M${x+1} 0v${rows}`).join('')+
+        Array.from({length:rows-1},(_,y)=>`M0 ${y+1}h${cols}`).join('')
+      svg.push(`<path stroke="#110d29" stroke-width=".07" d="${grid}"/>`,
+        `<path fill="#ffd166" d="M-1.8 ${y-1}l1.55 1-1.55 1zM${cols+1.8} ${y-1}l-1.55 1 1.55 1z"/></g>`)
+    }
+    await writeFile(`${article}/floor-${levels[1]}.svg`,svg.join('\n')+'\n</svg>\n')
+  }
+}
 const methods={posterior:'Random reveal',confident:'Confident first',revise:'Revision'}
 const measure=(label,key)=>{
   assert.equal(a.totals[key].cells,b.totals[key].cells)
