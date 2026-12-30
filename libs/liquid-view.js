@@ -262,7 +262,7 @@ void main() {
     c = mix(c,vec3(.80,.93,1.)*tint,clamp(swell*1.5,0.,.55));
   } else if (!lava && wave > .9) c = mix(c,vec3(.86,.95,1.)*tint,.4);
   if (!lava) c *= buried(way.y+eye.y);
-  if (!lava) c += vec3(.55,.62,.60)*warmth(way,vec3(0.,1.,0.));
+  if (!lava) c += vec3(.24,.31,.33)*warmth(way,vec3(0.,1.,0.));
   if (lit) {
     // Slow bands of teal and violet, bright enough to see from the hills.
     float band = .5+.5*sin(uv.x*.7 + uv.y*.5 + time*.7 + wave*.4);

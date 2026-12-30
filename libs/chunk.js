@@ -303,6 +303,7 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
   // Keep the simulation's copy of a column ahead of the mesh worker.
   function empty (column, slot) {
     column.kinds[slot] = 0
+    column.relight = true
     column.occupancy[word(slot)] &= ~bit(slot)
   }
   function fill (column, slot, kind, rotation) {
@@ -310,6 +311,7 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
     else if (rotation<24) (column.turns ??= new Map()).set(slot,rotation)
     else column.turns?.delete(slot)
     column.kinds[slot] = kind + 1
+    column.relight = true
     column.occupancy[word(slot)] |= bit(slot)
   }
   const fields = makeFlowers(gl,columns)
@@ -462,7 +464,7 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
       const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,turns:pending.turns,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
         still:pending.still ?? old?.still, pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false,
         // New ones follow within a frame or two.
-        trim:old?.trim }
+        trim:old?.trim, lamps:old?.lamps, relight:true }
       columns.set(id,column)
       byPlace.set(keyOf(x,z),column)
       nearX = undefined

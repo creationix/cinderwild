@@ -204,6 +204,6 @@ float selfLit (highp float layer, vec3 tile, inout vec3 color) {
   if (at>=layer_glowLeaves && at<=layer_goldCap) { color = max(color,tile*.86); return .22; }
   if (at==layer_magma && tile.r > .5) { color = tile*1.1; return .5*tile.r; }
   if (at==layer_treasureSide || at==layer_treasureEnd) color = max(color,tile*.96);
-  if (at==layer_lantern || at==layer_aquaLamp) { color = max(color,tile*.96); return .28; }
+  if (at==layer_lantern || at==layer_aquaLamp) { color = tile; return .28; }
   return 0.;
 }`
