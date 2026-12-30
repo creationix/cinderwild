@@ -27,8 +27,9 @@ export function generationControls (model,generate,fresh) {
   const style=get('style'), passes=get('passes'), comparison=get('compare'), second=get('second')
   const examples=field ? fieldExamples : houseExamples
   const strength=get(field ? 'guidance' : 'temperature')
-  const fields=['seed','prompt','style','passes','compare','second','heights','stairs',...(
-    field ? ['guidance','land','roofs','tall'] : ['temperature','family','mode','protect','sampler','air'])]
+  const finish=['temperature','protect','sampler','air']
+  const fields=['seed','prompt','style','passes','compare','second','heights','stairs',...finish,...(
+    field ? ['guidance','land','roofs','tall','detail'] : ['family','mode'])]
   const land=get('land')
   const network=get('network')
   let releases=[]
@@ -39,10 +40,10 @@ export function generationControls (model,generate,fresh) {
   })
   function updateWeights () {
     get('networks').hidden=!releases.length || field && comparison.value!=='learned'
-    if (field) return
     const file=releases.find(m=>m.id===network.value)
     get('download').textContent=file ? 'FP32 moving average · '+(file.bytes/1e6).toFixed(1)+' MB on first use. Runs on this device.' :
       'The pilot is included with the workshop.'
+    if (field) return
     get('info').hidden=!!file || !!weightId
     get('model').hidden=!!file
     byId('lot-vote').textContent=file ? 'Vote on this model’s finishes' : 'Vote on pilot voxel details'
@@ -80,8 +81,15 @@ export function generationControls (model,generate,fresh) {
   for (const [id,title] of examples) example.add(new Option(title,id))
   example.add(new Option('Custom',''))
   for (const [id,p] of Object.entries(houseStyles)) style.add(new Option(p.name,id))
-  for (const item of byId('voxel-passes').options) passes.add(new Option(item.text,item.value))
+  const counts=Array.from(byId('voxel-passes').options,item=>+item.value)
+  const lotCounts=[1,4,8,12,...counts.filter(n=>n>8)]
+  for (const n of field ? counts : lotCounts) passes.add(new Option(n,n))
   passes.value=field ? '32' : '16'
+  if (field) {
+    for (const n of lotCounts) get('detail').add(new Option(n,n))
+    get('detail').value='16'
+    for (const item of byId('lot-sampler').options) get('sampler').add(new Option(item.text,item.value))
+  }
   function choose (id) {
     if (field && id==='local' && land.value) {
       seed.value=seed.value.trim() || fresh()
@@ -101,19 +109,21 @@ export function generationControls (model,generate,fresh) {
   }
   const buttons=[]
   function update () {
-    comparison.querySelector('[value=heights]').disabled=field ? !land.value : get('mode').value==='whole'
+    comparison.querySelector('[value=heights]').disabled=!field && get('mode').value==='whole'
     if (comparison.selectedOptions[0].disabled) comparison.value='none'
     updateWeights()
-    get('access').hidden=field ? comparison.value!=='learned' : get('mode').value!=='details' || !get('protect').checked
+    get('access').hidden=!get('protect').checked || (field ? comparison.value!=='learned' : get('mode').value!=='details')
     get('value').value=Number(strength.value).toFixed(field ? 1 : 2)
     if (field) {
       get('rate').hidden=true
+      get('finish').hidden=comparison.value!=='learned'
+      get('heat').value=Number(get('temperature').value).toFixed(2)
+      get('bias').value=Number(get('air').value).toFixed(1)
       const words=surfaceTags(prompt.value,tags)
       const region=regions[land.value], roofs=localModel()
-      get('heights').labels[0].hidden=get('heights').hidden=!region
       local.hidden=local.disabled=!region
       get('hall').hidden=region?.form!=='house'
-      storeyCount=floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form]
+      storeyCount=floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form || 'survey']
       style.options[0].text=region ? 'Local materials' : 'Let the seed choose'
       get('local').textContent=(region ? region.hint : 'Unrestricted survey roofs')+' · '+
         {survey:'Original surveys',guild:'Historic mix',historic:'Older towns'}[roofs]
@@ -186,13 +196,16 @@ export function generationControls (model,generate,fresh) {
     if (field || mode!=='whole') options.prompt=prompt.value.trim()
     if (field) {
       options.land=land.value
-      if (options.land) options.heights=get('heights').value
+      options.heights=get('heights').value
       options.roofs=localModel()
       options.building=!get('hall').hidden && get('tall').checked ? 'hall' : regions[land.value]?.form || 'survey'
       options.guidance=+strength.value
       if (shuffle && !get('match').hidden && get('search').checked)
         options.candidates=[options.seed,fresh(),fresh(),fresh()]
-      if (compare==='learned') options.finishPasses=16
+      if (compare==='learned') Object.assign(options,{
+        finishPasses:+get('detail').value,temperature:+get('temperature').value,protect:get('protect').checked,
+        sampler:get('sampler').value,airBias:+get('air').value
+      })
     }
     else {
       Object.assign(options,{mode,temperature:+strength.value,protect:get('protect').checked,
@@ -204,8 +217,9 @@ export function generationControls (model,generate,fresh) {
     for (const name of fields) {
       if (name==='second' && compare!=='seed' || name==='prompt' && !field && mode==='whole' ||
         name==='stairs' && !options.stairs ||
-        name==='family' && mode!=='whole' || name==='protect' && mode!=='details' ||
-        name==='heights' && (field ? !land.value : mode==='whole')) continue
+        name==='family' && mode!=='whole' || !field && name==='protect' && mode!=='details' ||
+        field && compare!=='learned' && (name==='detail' || finish.includes(name)) ||
+        name==='heights' && !field && mode==='whole') continue
       if (name==='tall' && get('hall').hidden) continue
       link.searchParams.set(name,get(name).type==='checkbox' ? String(+get(name).checked) : get(name).value)
     }
@@ -287,7 +301,8 @@ export function generationControls (model,generate,fresh) {
   update()
   return async query=>{
     const preset=field ? query.get('invent') : query.get('seed')
-    sizes.read(query,!field && query.has('seed') ? 'fixed' : 'varied')
+    const historical=field ? !Object.hasOwn(regions,query.get('land')) : query.has('seed')
+    sizes.read(query,historical ? 'fixed' : 'varied')
     manualBias=query.has('air')
     if (field) {
       // Existing shared seeds reproduce the original model and palette.

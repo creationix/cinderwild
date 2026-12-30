@@ -35,7 +35,7 @@ export function invent (net,options,progress) {
   const count=layout.volumes.length
   const full=surfaceSchematic(layout,seed,style)
   const label=words.length ? 'Fitted tags · '+(match.matched.join(' · ') || 'None of the requested tags') : 'Free draw'
-  const levels=land ? 'Floor heights · '+rises(layout.levels).join(' / ')+' blocks. ' : ''
+  const levels=land || options.heights ? 'Floor heights · '+rises(layout.levels).join(' / ')+' blocks. ' : ''
   const caption=levels+(candidates.length>1 ? 'Closest of four. ' : '')+label+' · '+count+' roof section'+(count===1 ? '' : 's')+
     ' · '+Math.round(100*layout.overlap)+'% footprint overlap after fitting.'
   const raw=options.compare==='surface' ? surfaceBlocks(prediction.field) : undefined
@@ -50,7 +50,6 @@ export function invent (net,options,progress) {
     result.otherLevels=other.levels
   }
   if (options.compare==='heights') {
-    if (!land) throw Error('Select a land to compare floor heights.')
     const other=surfaceLayout(prediction.field,building,land,{seed,heights:options.againstHeights})
     result.alternate=surfaceSchematic(other,seed,style).blocks
     result.otherLevels=other.levels

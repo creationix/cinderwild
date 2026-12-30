@@ -75,19 +75,22 @@ async function load (type) {
         if (net.meta.step!==roofSteps[roofs] || !!net.meta.years!==(roofs==='historic'))
           throw Error('The selected roof model does not match its weights.')
         if (options.compare!=='learned') return invent(net,options,progress)
-        const {finishPasses}=options
+        const {finishPasses,protect=true,temperature=.55}=options
         const passes=options.passes*(options.candidates?.length || 1)
         const total=passes+finishPasses
         const full=invent(net,options,(info,get)=>progress({...info,passes:total,stage:info.stage || 'Shape'},get))
         // Both sides use this exact new shell. The voxel model only
         // receives the bare blocks, with all palette choices removed.
         const finish=await (options.network ? importedLot(options,progress) : model('lot'))
-        const result=await finish({seed:full.chosenSeed,style:full.pair.style,mode:'details',passes:finishPasses,stairs:options.stairs},
+        const result=await finish({seed:full.chosenSeed,style:full.pair.style,mode:'details',
+            passes:finishPasses,temperature,protect,stairs:options.stairs,airBias:options.airBias,sampler:options.sampler},
           (info,get)=>progress({...info,passes:total,step:passes+info.step,
             elapsed:full.elapsed+info.elapsed,stage:'Details'},get),full.pair)
         delete full.pair
         full.learned=result.blocks
-        full.caption+=' Right side uses the '+(options.network ? networkLabel(options.network)+' · ' : '')+result.trainingSteps.toLocaleString()+'-update voxel model with shell protection.'+stairNote(result.stairs)
+        full.caption+=' Right side uses the '+(options.network ? networkLabel(options.network)+' · ' : '')+
+          result.trainingSteps.toLocaleString()+'-update voxel model for '+finishPasses+' passes '+
+          (protect ? 'with' : 'without')+' shell protection.'+stairNote(result.stairs)
         return full
       }
     }

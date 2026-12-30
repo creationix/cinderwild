@@ -10,14 +10,15 @@ import { rises } from './storeys.js'
 const models={
   pilot:'281k · Original pilot',conv:'281k · Convolutions',local:'397k · Local gates',
   upright:'397k · Attention, no transforms',attention:'397k · Attention',
-  mixed:'397k · Trained with inventions',
+  mixed:'397k · Inventions, even floors',mixedv:'397k · Inventions, varied floors',
   varied:'397k · Varied floor heights',stairs:'397k · Stair training ×8',
   uncued:'397k · Even floors, no cycle',neutral:'397k · Varied floors, no cycle',
   '10v':'10M · Attention · Varied floors',10:'10M · Attention · Even floors',
   '20v':'20M · Attention · Varied floors','30v':'30M · Attention · Varied floors',
   20:'20M · Attention · Even floors',30:'30M · Attention · Even floors'
 }
-const short={pilot:'Pilot',conv:'Conv',local:'Local',upright:'Upright',attention:'397k',mixed:'Mix',stairs:'Stairs ×8',varied:'Varied',uncued:'Even, no cycle',neutral:'Varied, no cycle','10v':'10M varied','20v':'20M varied','30v':'30M varied',10:'10M',20:'20M',30:'30M'}
+const short={pilot:'Pilot',conv:'Conv',local:'Local',upright:'Upright',attention:'397k',mixed:'Mix',mixedv:'Varied mix',stairs:'Stairs ×8',varied:'Varied',uncued:'Even, no cycle',neutral:'Varied, no cycle','10v':'10M varied','20v':'20M varied','30v':'30M varied',10:'10M',20:'20M',30:'30M'}
+const isInvention=set=>set==='invent' || set==='custom'
 const names={original:'Procedural',details:'With shell',whole:'From scratch',roof:'New roof',wing:'New side',bare:'Bare shell'}
 const tones=['clay','slate','jade','straw','clay','slate']
 const percent=n=>Math.round(n*100)+'%'
@@ -36,7 +37,7 @@ export function decodeReport (data,network,step,set='plan') {
   if (!start || start>65536) throw Error('Invalid checkpoint header.')
   const meta=JSON.parse(new TextDecoder().decode(data.subarray(0,start)))
   const {records,modes}=meta
-  const stored=set==='invent' ? [...modes,'bare'] : modes
+  const stored=isInvention(set) ? [...modes,'bare'] : modes
   if ((meta.generator || 'plan')!==set || meta.network!==network || meta.step!==step || records.length!==6 ||
       modes.join()!=='original,details,whole,roof,wing' ||
       data.length!==start+lotSize*stored.length*records.length)
@@ -45,7 +46,7 @@ export function decodeReport (data,network,step,set='plan') {
     if (!records[i]) throw Error('Unknown checkpoint seed.')
     const {seed,prompt,wing}=records[i]
     const materials=palette(houseStyles[tones[i]])
-    if (mode==='bare' && set!=='invent') {
+    if (mode==='bare' && !isInvention(set)) {
       const {bare}=housePair(designHouse(prompt,seed,1.45,{wing},records[i].heights))
       return {blocks:lotRows(lotTokens(bare),materials),meta}
     }
@@ -105,7 +106,7 @@ export function checkpointControls (start,show) {
   const selected=()=>steps()[+slider.value]
   let runs,opening,index
   function chooseSet (preferred) {
-    const invented=tests.value==='invent'
+    const invented=isInvention(tests.value)
     runs=tests.value==='plan' ? index.runs : index[tests.value]
     model.replaceChildren()
     for (const [id,list] of Object.entries(runs)) {
@@ -113,7 +114,8 @@ export function checkpointControls (start,show) {
         throw Error('Invalid checkpoint index.')
       model.add(new Option(models[id],id))
     }
-    const latest=invented ? index.latestInvent : tests.value==='floors' ? index.latestFloors : index.latest
+    const latest=tests.value==='custom' ? index.latestCustom : invented ? index.latestInvent :
+      tests.value==='floors' ? index.latestFloors : index.latest
     model.value=Object.hasOwn(runs,preferred) ? preferred : latest
     seed.replaceChildren()
     for (let i=0;i<6;i++) {
@@ -169,7 +171,7 @@ export function checkpointControls (start,show) {
       const title=short[id]+' · '+formatStep(point)+' · '+names[mode]+' · '+seedName
       const caption=parameters.toLocaleString()+' parameters · EMA '+ema+' · '+passes+' passes · Floating blocks removed'
       const view='checkpoint/'+seedName+'/'+mode+'/'+(compare==='whole' && mode!=='whole')
-      const source=test==='invent' || id==='mixed' ? {...surfaceSource,
+      const source=isInvention(test) || ['mixed','mixedv'].includes(id) ? {...surfaceSource,
         changes:'Cinderwild shell and voxel details derived from generated examples. The trained model predicts full blocks.'} : lotSource
       const floors=mode==='whole' || compare==='whole' ? undefined : records[i].levels
       link.href='?'+new URLSearchParams({checkpoints:id,step:point,task:mode,seed:seedName,against:choice,test})
@@ -177,8 +179,8 @@ export function checkpointControls (start,show) {
       show({name:title,blocks:a.blocks,provenance:source,levels:floors},b?.blocks,...labels,view,caption)
       scores(a.stats,b?.stats)
       const {prompt,levels}=records[i]
-      const description=levels ? 'Test floor heights · '+rises(levels).join(' / ')+' blocks. ' :
-        test==='invent' ? 'Shape words · '+(prompt || 'Free draw')+'. ' : ''
+      const description=(levels ? 'Test floor heights · '+rises(levels).join(' / ')+' blocks. ' : '')+
+        (isInvention(test) ? 'Shape words · '+(prompt || 'Free draw')+'. ' : '')
       note.textContent=(mode==='whole' ? '' : description)+(mode==='whole' || compare==='whole'
         ? 'On blank lots, doorways are inferred. Missing doors fail.'
         : 'The entry test checks the planned doorway and a walkable path from the street.')

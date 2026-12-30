@@ -130,7 +130,8 @@ function fit (rect,field,mask,building,levels) {
       }
     }
     if (building==='city') errors[0]=errors[1]=Infinity
-    if (building!=='survey') while (errors.length && 1+levels[errors.length]+Math.round(half*pitch)>41) errors.pop()
+    if (building!=='survey' || levels.some((y,i)=>y!==6*i))
+      while (errors.length && 1+levels[errors.length]+Math.round(half*pitch)>41) errors.pop()
     if (!errors.length) continue
     const error=Math.min(...errors), eave=1+levels[errors.indexOf(error)+1]
     cost+=error
@@ -195,7 +196,7 @@ function terrace (volumes,field,levels) {
 export function surfaceLayout (field,building='survey',land='',{seed,heights='fixed'}={}) {
   if (!Object.hasOwn(floors,building)) throw Error('Invalid building type.')
   if (field.length!==cells*4 || !field.every(Number.isFinite)) throw Error('Invalid generated map.')
-  const levels=storeys(seed,floors[building],building==='survey' ? 'fixed' : heights,building)
+  const levels=storeys(seed,floors[building],heights,building)
   const mask=region(field)
   const {list,used}=cover(mask)
   if (!list.length) return

@@ -7,10 +7,10 @@ import {seededRandom} from '../../libs/noise.js'
 
 const [root,out,step='5000',...chosen]=process.argv.slice(2)
 if (!out || !/^\d+$/.test(step)) throw Error('Usage: node dev/diffusion/compare-scores.mjs <runs> <out.json> [step] [run IDs...]')
-const test=['--invent','--floors'].includes(chosen[0]) ? chosen.shift().slice(2) : 'plan'
+const test=['--invent','--floors','--custom'].includes(chosen[0]) ? chosen.shift().slice(2) : 'plan'
 const ids=chosen.length ? chosen : ['conv','upright','local','attention','10']
 const streams={stairs:'fresh-varied-v1',mixed:'invent-mix-v1',varied:'fresh-varied-v1',neutral:'fresh-varied-v1','10v':'fresh-varied-v1',
-  '20v':'fresh-varied-v1','30v':'fresh-varied-v1'}
+  '20v':'fresh-varied-v1','30v':'fresh-varied-v1',mixedv:'invent-varied-v1'}
 const data={}, scores={}
 for (const id of ids) {
   const prefix=(test==='plan' ? '' : test+'-')+'scores-'
@@ -23,7 +23,7 @@ for (const id of ids) {
   assert.equal(run.seeds.length,384)
   assert.equal(run.orientations,id==='upright'?1:8)
   assert.ok(run.fresh)
-  assert.equal(run.small || String(run.size),['upright','mixed','varied','uncued','neutral','stairs'].includes(id)?'attention':id.replace(/v$/,''))
+  assert.equal(run.small || String(run.size),['upright','mixed','mixedv','varied','uncued','neutral','stairs'].includes(id)?'attention':id.replace(/v$/,''))
   scores[id]={parameters:run.parameters,poses:run.orientations,...run.scores}
 }
 if (data.upright && data.attention) assert.equal(data.upright.parameters,data.attention.parameters)

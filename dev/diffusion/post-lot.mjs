@@ -27,7 +27,9 @@ for (const report of reports) {
   if (!sweep) assert.equal(report.meta.passes,meta.passes)
   if (!sameStep && !acrossTime) throw Error('Vary one factor at a time')
 }
-const runs={conv:'Convolutions',local:'Local gates',attention:'Attention',upright:'No transforms',pilot:'Pilot'}
+const runs={conv:'Convolutions',local:'Local gates',attention:'Attention',upright:'No transforms',pilot:'Pilot',
+  mixedv:'Varied with inventions',mixed:'With inventions',varied:'Varied floors',
+  '10v':'Varied floors','20v':'Varied floors','30v':'Varied floors'}
 const cols=one ? ['Bare shell','Procedural target','Voxel finish','From scratch'] :
   reports.map(({meta:m})=>sampler ? policies[m.sampler] : sweep ? m.passes+' passes' : acrossTime ? number(m.step)+' updates' :
     parameters(m.parameters)+' · '+(runs[m.network] || 'Attention'))
@@ -94,7 +96,7 @@ try {
     html.push('<aside><div>From scratch across '+meta.records.length+' seeds</div><div>Floating blocks removed &nbsp;·&nbsp; Roof mirror match &nbsp;·&nbsp; Usable entrances*</div></aside>')
     html.push('<main>'+reports.map(({meta:{totals:{whole:r}}})=>'<article><strong>'+number(r.removed)+'</strong> · '+percent(r.symmetry)+' · '+r.allReachable+'/'+r.n+'</article>').join('')+'</main>')
   }
-  const extra=meta.generator==='invent' || meta.network==='mixed' ?
+  const extra=['invent','custom'].includes(meta.generator) || ['mixed','mixedv'].includes(meta.network) ?
     '<br>Bayerische Vermessungsverwaltung – www.geodaten.bayern.de · CC BY 4.0 + Low Poly City Kit · CC0' : ''
   html.push('<footer><div>* Doors inferred on blank lots. Missing doors fail. Floating blocks removed before rendering.</div>',
     '<div>Plans derived from © 3DBAG by tudelft3d and 3DGI · CC BY 4.0'+extra+'</div></footer>')

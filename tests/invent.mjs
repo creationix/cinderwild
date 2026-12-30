@@ -13,6 +13,15 @@ import { protectShell,fitStairs } from '../schematics/lot-sampler.js'
 import { groundAccess } from '../dev/diffusion/lot-metrics.mjs'
 import { checkShell } from '../dev/diffusion/check-shell.mjs'
 
+function checkLandings (levels,hint,grid,description) {
+  const reached=groundAccess(grid)
+  for (const y of levels.slice(1,-1)) {
+    let inside=0
+    for (let j=y*4096;j<(y+1)*4096;j++) if (hint[j]===3 && grid[j] && reached[j+4096]) inside++
+    assert.ok(inside>=4,'No walkable landing for '+description+' at '+y)
+  }
+}
+
 const wasm=await readFile('schematics/field.wasm')
 const nets={}
 for (const [roofs,steps] of Object.entries(roofSteps)) {
@@ -37,7 +46,6 @@ for (const [land,region] of Object.entries(regions)) {
   protectShell(guarded,hint,actual.pair.entry)
   fitStairs(guarded,hint,actual.pair.treads(),actual.pair.entry)
   assert.equal(fitStairs(guarded,hint,actual.pair.treads(),actual.pair.entry),0)
-  const reached=groundAccess(guarded)
   const {grounded,clear,step,closed}=checkShell(actual.blocks,actual.entry)
   assert.ok(grounded && clear && step && closed,land)
   const data=readSchematic(JSON.stringify(actual))
@@ -53,11 +61,7 @@ for (const [land,region] of Object.entries(regions)) {
   assert.deepEqual(pair.levels,actual.levels)
   assert.deepEqual(pair.alternate,ref.blocks)
   assert.deepEqual(pair.otherLevels,ref.levels)
-  for (const y of layout.levels.slice(1,-1)) {
-    let inside=0
-    for (let j=y*4096;j<(y+1)*4096;j++) if (hint[j]===3 && guarded[j] && reached[j+4096]) inside++
-    assert.ok(inside>=4,'No walkable landing for '+land+' at '+y)
-  }
+  checkLandings(layout.levels,hint,guarded,land)
   assert.deepEqual(actual.blocks,surfaceSchematic(layout,options.seed,'').blocks)
   if (['meadow','amber','moor','snows','blossom','giants','steppe','cinder'].includes(land))
     assert.ok(layout.volumes.every(v=>v.pitch>0))
@@ -106,4 +110,30 @@ const a=invent(nets.survey,terms)
 const b=invent(nets.survey,{...terms,building:'survey',land:'',roofs:'survey'})
 assert.deepEqual(a.blocks,b.blocks)
 assert.notDeepEqual(a.blocks,a.alternate)
+const free={...terms,compare:'heights',heights:'9-4-6-4-6',againstHeights:'fixed'}
+const trial=invent(nets.survey,free)
+assert.deepEqual(trial.alternate,a.blocks)
+assert.equal(trial.levels[1],9)
+assert.deepEqual(trial.otherLevels,a.levels)
+const rating={...single,builds:[customInvention(trial,free)]}
+assert.equal((await decodeBallot(await encodeBallot(rating))).builds[0].diffusion.heights,free.heights)
+// On span-37 the lower wing's ridge crosses the upstairs landing.
+// A high roof must never take the place of a high floor.
+const count=Number(process.argv[2] || 1)
+assert.ok(Number.isInteger(count) && count>0)
+const settings=['fixed','varied','9-7-6-6-6','5-4-4-4-4','5-7-6-4-6','9-4-6-4-6']
+for (let index=0;index<count;index++) {
+  const i=count===1 ? 37 : index,seed='span-'+i
+  const prompt=['irregular tiered hipped','steep hipped','narrow tall','flat tiered'][i%4]
+  const {field}=diffuseField(nets.survey,{seed,prompt,passes:32,guidance:1.5})
+  for (const heights of settings) {
+    const plan=surfaceLayout(field,'survey','',{seed,heights})
+    const {blocks,entry}=surfaceSchematic(plan,seed,'slate')
+    const {grounded,step,clear,closed}=checkShell(blocks,entry)
+    assert.ok(grounded && step && clear && closed,seed+' '+heights)
+    const hint=lotTokens(surfaceSchematic(plan,seed,'slate',4).blocks)
+    checkLandings(plan.levels,hint,lotTokens(blocks),seed+' '+heights)
+  }
+}
+console.log('Checked',count*settings.length,'custom inventions at six floor settings.')
 console.log('Inventions pass all twelve land checks, replay, legacy settings and paired-vote round trips.')

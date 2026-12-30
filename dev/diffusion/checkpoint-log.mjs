@@ -11,6 +11,7 @@ const json=async (...parts)=>JSON.parse(await readFile(join(root,...parts)))
 const num=n=>Number(n).toLocaleString('en-US')
 const pct=n=>(100*n).toFixed(1)+'%'
 const models={
+  mixedv:'397k with inventions and varied floors',
   '10v':'10M with varied floors',
   '20v':'20M with varied floors',
   '30v':'30M with varied floors',

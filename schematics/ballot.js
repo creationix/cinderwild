@@ -29,7 +29,7 @@ export function customInvention (result,{seed,prompt='',style='',passes,guidance
   // Store only the words understood by the model. Free text stays local.
   return {format,design:round ? 'regional' : 'field-custom',seed,experimental:true,blocks:result.blocks,
     diffusion:{tags:surfaceTags(prompt,shapeWords),style,passes,guidance,trainingSteps:result.trainingSteps,
-      ...(land || roofs!=='survey' ? {land,building,roofs} : {}),...(land && heights ? {heights} : {})}}
+      ...(land || roofs!=='survey' ? {land,building,roofs} : {}),...(heights ? {heights} : {})}}
 }
 function checkedInvention (settings,regional) {
   const {tags,style,passes,guidance,trainingSteps,heights}=settings || {}
@@ -40,7 +40,7 @@ function checkedInvention (settings,regional) {
       !Number.isInteger(passes) || passes<1 || passes>1024 || !Number.isFinite(guidance) ||
       guidance<0 || guidance>3 || !Object.hasOwn(roofSteps,roofs) || trainingSteps!==roofSteps[roofs] ||
       typeof land!=='string' || typeof building!=='string' || typeof roofs!=='string' ||
-      heights!==undefined && (!land || !validHeights(heights,true)) ||
+      heights!==undefined && !validHeights(heights,true) ||
       (land ? !form || building!==form && !(building==='hall' && form==='house') : building!=='survey') ||
       regional && (!land || style || passes!==32 || guidance!==1.5 || roofs!==regions[land].roofs))
     throw Error('Invalid invented building settings.')

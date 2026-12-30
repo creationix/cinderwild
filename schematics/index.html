@@ -101,6 +101,24 @@
               <div id="field-networks" class="model-grid" hidden>
                 <label for="field-network">Voxel finish model</label>
                 <select id="field-network"><option value="">281k pilot · 8,500 updates</option></select>
+                <small id="field-download"></small>
+              </div>
+              <div id="field-finish" class="model-grid" hidden>
+                <label for="field-detail">Voxel detail passes</label>
+                <select id="field-detail"></select>
+                <label for="field-temperature">Detail temperature <output id="field-heat" for="field-temperature"></output></label>
+                <input id="field-temperature" type="range" min=".15" max="1.2" step=".05" value=".55">
+                <label class="check"><input id="field-protect" type="checkbox" checked>Keep shell and door clear</label>
+                <details>
+                  <summary>Voxel sampling</summary>
+                  <div class="model-grid">
+                    <label for="field-sampler">When to place blocks</label>
+                    <select id="field-sampler"></select>
+                    <label for="field-air">Air bias <output id="field-bias" for="field-air"></output></label>
+                    <input id="field-air" type="range" min="-1" max="3" step=".1" value="1.4">
+                    <small>Higher values leave more empty space.</small>
+                  </div>
+                </details>
               </div>
               <label id="field-access" class="check" hidden><input id="field-stairs" type="checkbox">Fit stairs after voxel generation</label>
               <div id="field-pair" hidden><label for="field-second">Second seed</label><input id="field-second" maxlength="80"></div>
@@ -128,7 +146,12 @@
             <p>Six fixed seeds. Rotate both models together or use the floor slider to look inside.</p>
             <fieldset id="report-settings" class="model-grid" disabled>
               <label for="report-set">Test buildings</label>
-              <select id="report-set"><option value="plan">Design a house</option><option value="floors">Varied floor heights</option><option value="invent">Invent a building</option></select>
+              <select id="report-set">
+                <option value="plan">Design a house</option>
+                <option value="floors">Varied floor heights</option>
+                <option value="invent">Invent a building</option>
+                <option value="custom">Inventions with varied floors</option>
+              </select>
               <label for="report-network">Model</label>
               <select id="report-network"></select>
               <label for="report-step">Updates <output id="report-count" for="report-step"></output></label>
@@ -406,6 +429,7 @@
         <div class="files">
           <label class="file-button" for="import">Open file</label><input id="import" class="file-input" type="file" accept=".json,.schem">
           <button id="save" type="button" disabled>Save JSON</button>
+          <button id="save-right" type="button" hidden disabled>Save right JSON</button>
           <button id="photo" type="button" disabled>Save PNG</button>
         </div>
         <details><summary>Watch a generator stream</summary>

@@ -16,14 +16,14 @@ export function * houseTreads ({main,levels},attic=true) {
 }
 
 export function * surfaceTreads ({volumes,building,levels},wells=new Set(),attic=true) {
-  const village=building!=='survey'
+  const spiral=building!=='survey' || levels.some((y,i)=>y!==6*i)
   for (const v of [...volumes].sort((a,b)=>b.eave-a.eave)) {
     if (v.eave<=levels[1]+1) continue
     const cx=(v.walls.left+v.walls.right)/2, start=v.walls.back+1
-    const well=box(cx-3,cx+3,start,start+(village ? 4 : 3))
+    const well=box(cx-3,cx+3,start,start+(spiral ? 4 : 3))
     if ([...tiles(well)].some(([x,z])=>wells.has(keyOf(x,0,z)))) continue
     for (const [x,z] of tiles(well)) wells.add(keyOf(x,0,z))
-    if (village) {
+    if (spiral) {
       // A spiral fits even the narrowest nine-block wing.
       const ring=[]
       for (let n=0;n<4;n++) ring.push([cx-2+n,start])

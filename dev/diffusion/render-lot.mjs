@@ -15,7 +15,7 @@ const names={original:'Procedural',details:'From bare walls',whole:'From scratch
 const missed=n=>Math.round(100*n)+'%'
 const params=parameters>1e6 ? Math.round(parameters/1e6)+'M' : Math.round(parameters/1000)+'k'
 const network={conv:' · conv',attention:' · attention',upright:' · attention, no transforms',local:' · local gates',mixed:' · with inventions',uncued:' · even, no cycle',
-  stairs:' · stair training ×8',neutral:' · varied, no cycle',varied:' · varied heights'}[settings.network] ||
+  stairs:' · stair training ×8',neutral:' · varied, no cycle',varied:' · varied heights',mixedv:' · inventions, varied heights'}[settings.network] ||
   (settings.data==='fresh-varied-v1' ? ' · varied heights' : '')
 const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader',
   '--enable-unsafe-swiftshader','--num-raster-threads=1']})
@@ -40,7 +40,7 @@ try {
     return '<article><h2>'+names[mode]+'</h2><small>'+missed(result.symmetry)+' mirror match<br>'+result.allReachable+'/'+count+' entrances pass'+
       (mode==='whole' ? ' *' : '')+'<br>'+result.removed.toLocaleString('en-US')+' floating blocks removed</small></article>'
   }).join('')
-  const extra=settings.generator==='invent' || settings.network==='mixed' ?
+  const extra=['invent','custom'].includes(settings.generator) || ['mixed','mixedv'].includes(settings.network) ?
     '<br>Bayerische Vermessungsverwaltung – www.geodaten.bayern.de · CC BY 4.0 · Low Poly City Kit (CC0)' : ''
   const footer='<footer><div>Numbers above each column cover all '+count+' seeds. Tiles below show roof mirror match and floating blocks removed.<br>'+
     '* From scratch, doors are inferred. A missing doorway fails. The other runs test the planned entrance.</div>'+

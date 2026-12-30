@@ -21,6 +21,7 @@ const get = id => document.getElementById(id), canvas = document.querySelector('
 const seed = get('seed'), design = get('design'), explore = get('explore'), mode = get('vote-mode')
 const compareView = get('compare-view')
 const layer = get('layer'), status = get('status'), save = get('save'), photo = get('photo')
+const saveRight=get('save-right')
 const query = new URLSearchParams(location.search)
 const cutaway=get('cutaway')
 let requestedFloor=Number(query.get('floor'))
@@ -62,6 +63,9 @@ function setWorking (value) {
   working = value
   get('generate-button').disabled = !viewport
   save.disabled = working || !state.blocks.size
+  save.textContent=pilotSource ? 'Save left JSON' : 'Save JSON'
+  saveRight.hidden=!pilotSource
+  saveRight.disabled=working || !pilotSource?.size
   photo.disabled = working || !state.blocks.size
 }
 function updatePreview () {
@@ -121,7 +125,7 @@ function describe () {
   updatePreview()
 }
 function present (name,blocks,fit = true,provenance,site) {
-  Object.assign(state,{ name,blocks,provenance,site,floors:undefined })
+  Object.assign(state,{ name,blocks,provenance,site,floors:undefined,rightSource:undefined })
   cutaway.hidden=true
   cutaway.value='0'
   get('land-toggle').hidden=!site
@@ -406,7 +410,8 @@ async function generateVoxels (requests,compare,done,model='voxel') {
         tell('Generation stopped. Restored the previous preview.')
       },
       async finish ([a,b]) {
-        if (!a.blocks.length || (b && !b.blocks.length)) throw Error('No grounded blocks. Try another seed or temperature.')
+        if (!a.blocks.length || (b && !b.blocks.length) || (a.learned && !a.learned.length))
+          throw Error('No grounded blocks. Try another seed or temperature.')
         const other=b ? b.blocks : { source:a.source,raw:a.raw,repair:a.draft,surface:a.raw,structure:a.source,original:a.original,learned:a.learned,builder:a.alternate,heights:a.alternate }[compare]
         const modelNames={survey:'Survey',historic:'Old towns',guild:'Historic mix'}
         const left=compare==='training' ? modelNames[a.roofs] : compare==='passes' ? 'A · '+requests[0].passes : b ? 'A' : model==='field' ? 'Built' :
@@ -418,6 +423,7 @@ async function generateVoxels (requests,compare,done,model='voxel') {
         if (compare==='heights') previewSplit(true,rises(a.levels).join(' / '),rises(b?.levels || a.otherLevels).join(' / '))
         else previewSplit(!!other,left,right)
         present(model==='voxel' ? a.name+' · Voxel diffusion' : a.name,map(a.blocks),false,a.provenance,clearing(a.land,a.blocks,other))
+        state.rightSource=b?.provenance
         viewport.fit(other ? [...a.blocks,...other] : a.blocks)
         if (compare!=='surface') floorViews(a.levels,b?.levels || a.otherLevels)
         await viewport.ready()
@@ -427,8 +433,8 @@ async function generateVoxels (requests,compare,done,model='voxel') {
     const [a,b]=results
     const heights=levels=>rises(levels).join(' / ')
     const message=compare==='heights' ? (b ? 'Same plan, model and seed.' : 'Same roof map, fitted twice.')+
-      ' Heights from the ground up in blocks. A · '+heights(a.levels)+' and B · '+heights(b?.levels || a.otherLevels)+'. Save JSON exports A.' :
-      b ? 'A '+a.blocks.length.toLocaleString()+' blocks · B '+b.blocks.length.toLocaleString()+' blocks. Save JSON exports A.' :
+      ' Heights from the ground up in blocks. A · '+heights(a.levels)+' and B · '+heights(b?.levels || a.otherLevels)+'.' :
+      b ? 'A '+a.blocks.length.toLocaleString()+' blocks · B '+b.blocks.length.toLocaleString()+' blocks.' :
       a.caption || (a.reference ? 'Started from '+a.reference+'.' : 'Generated from scratch on this device.')
     setWorking(false)
     const edits=a.changes
@@ -820,6 +826,7 @@ function restore (saved) {
   explorerView=saved.explorerView
   previewSplit(!!pilotSource,left,right)
   present(name,blocks,false,provenance,saved.site)
+  state.rightSource=saved.rightSource
   viewport.fit(pilotSource ? [...blocks.values(),...pilotSource.values()] : blocks.values())
   if (saved.floors) {
     floorViews(saved.floors.left,saved.floors.right,pilotSource,saved.floor)
@@ -875,7 +882,16 @@ get('import').onchange = e => {
   void openFile(e.target.files[0])
   e.target.value=''
 }
-save.onclick = () => download(json({ format,name:state.name,blocks:[...state.blocks.values()],provenance:state.provenance,land:state.site?.land }),filename()+'.json')
+function saveSide (right) {
+  const blocks=right ? pilotSource : state.blocks
+  if (working || !blocks?.size) return
+  const name=state.name+(right ? ' · '+get('right-preview-label').textContent : '')
+  const provenance=right ? state.rightSource || state.provenance : state.provenance
+  download(json({format,name,blocks:[...blocks.values()],provenance,land:state.site?.land}),
+    filename()+(right ? '-right' : '')+'.json')
+}
+save.onclick=()=>saveSide(false)
+saveRight.onclick=()=>saveSide(true)
 photo.onclick = async () => {
   const name=filename()+'.png'
   photo.disabled = true

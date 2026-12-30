@@ -74,7 +74,8 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels},see
   const village=building!=='survey', stone=building==='keep'
   // Original survey samples also decorated high gables on the six-block
   // grid. Preserve those exact rows for the published training fixtures.
-  const bases=village ? levels.slice(0,-1) : [0,6,12,18,24,30]
+  const legacy=!village && levels.every((y,i)=>y===6*i)
+  const bases=legacy ? [0,6,12,18,24,30] : levels.slice(0,-1)
   const masonry=['keep','terrace','mesa','city','forge'].includes(building)
   const cells=new Map(),random=seededRandom(seed)
   const p=land && !style ? regions[land].p : houseStyles[surfaceStyle(seed,style)]
@@ -91,20 +92,25 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels},see
   const at=(x,z)=>columns.get(location(x,z))
   const height=(x,z)=>at(x,z)?.y || 0
   for (const v of volumes) for (const [x,z] of tiles(v.walls)) {
-    const y=v.roof(x,z)
-    if (y>height(x,z)) columns.set(location(x,z),{ x,z,y,v })
+    // The highest ridge can belong to a low wing. Keep every floor
+    // of the taller adjoining wing under it, including stair landings.
+    const y=v.roof(x,z),prior=at(x,z)
+    if (!prior || y>prior.y) columns.set(location(x,z),{
+      x,z,y,v,eave:legacy ? v.eave : Math.max(v.eave,prior?.eave || 0)
+    })
+    else if (!legacy) prior.eave=Math.max(prior.eave,v.eave)
   }
   for (const c of columns.values()) {
-    const {x,z,y,v}=c
+    const {x,z,y,eave}=c
     const [r,l,f,b]=sides.map(([dx,dz])=>height(x+dx,z+dz))
     c.outer=!(r && l && f && b)
     c.corner=(!r || !l) && (!f || !b)
     c.base=Math.max(1,Math.min(r,l,f,b))
     put(x,0,z,c.outer ? p.base : 'parquet')
     if (!stage) continue
-    for (const y of levels) if (y && y<v.eave) put(x,y,z,c.outer ? p.trim : 'oakPlanks')
+    for (const y of levels) if (y && y<eave) put(x,y,z,c.outer ? p.trim : 'oakPlanks')
     for (let h=c.base;h<y;h++) {
-      const trim=levels.includes(h) && h<v.eave
+      const trim=levels.includes(h) && h<eave
       const material=village && (stone || h<levels[1]) ? p.base : c.corner || trim ? p.beam : h===1 ? p.base : p.wall
       put(x,h,z,bare ? p.wall : material)
     }
@@ -120,14 +126,14 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels},see
     const point=(u,line,d=0)=>dz ? [u,line+dz*d] : [line+dx*d,u]
     for (let line=-24;line<=24;line++) {
       for (const [floor,base] of bases.entries()) {
-        const rise=village ? levels[floor+1]-base : 6
+        const rise=legacy ? 6 : levels[floor+1]-base
         const exposed=u=>{
           const c=at(...point(u,line))
           return c && c.y>=base+rise && (!village || c.v.eave>base+1) && height(...point(u,line,1))<=base+1
         }
         for (const [lo,hi] of spans(-24,24,exposed)) {
           const door=dz===1 && entry.z===line && entry.x>=lo && entry.x<=hi &&
-            (base===0 || base===6 && entry.porch==='balcony')
+            (base===0 || base===levels[1] && entry.porch==='balcony')
           const parts=door ? [[lo,entry.x-2],[entry.x+2,hi]] : [[lo,hi]]
           for (const [first,last] of parts) {
             if (last<=first) continue
@@ -147,14 +153,14 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels},see
                 left=right
                 continue
               }
-              col(right,0,1,5,p.beam)
+              col(right,0,1,rise-1,p.beam)
               if (right-left>=4) {
                 const width=right-left
                 const trim=width>6 ? 2 : width===4 ? 2 : 1
                 for (let u=left+trim;u<=right-trim;u++) {
                   if (at(...point(u,line)).corner) continue
-                  col(u,0,2,4,'glass')
-                  col(u,0,5,5,p.trim)
+                  col(u,0,2,rise-2,'glass')
+                  col(u,0,rise-1,rise-1,p.trim)
                   col(u,1,1,1,p.trim)
                   if (stage===3 && !base && width>4 && random(left,line,586)>.43) {
                     col(u,1,0,0,p.base)
@@ -225,11 +231,11 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels},see
       put(u,3,z+5,'lantern')
       post(u,z+1,0,1,p.plant)
     }
-  } else porch({put,slab,post,roof},p,entry)
+  } else porch({put,slab,post,roof},p,entry,levels[1],levels[2])
   // Put each stair flight wholly inside an occupied upper storey.
   const stairs=new Set()
   for (const [x,y,z] of surfaceTreads({volumes,building,levels},stairs)) {
-    if (village) {
+    if (!legacy) {
       post(x,z,y-1,y,'spruce')
       for (let i=1;i<=3;i++) if (levels.includes(y+i)) cells.delete(keyOf(x,y+i,z))
     } else {

@@ -17,6 +17,7 @@ const network=await fieldNetwork(await readFile('schematics/field.wasm'),await r
 let count=0
 const groups=[['plan',index.runs,index.latest],['invent',index.invent,index.latestInvent]]
 if (index.floors) groups.push(['floors',index.floors,index.latestFloors])
+if (index.custom) groups.push(['custom',index.custom,index.latestCustom])
 for (const [set,runs,latest] of groups) {
   assert.ok(runs[latest])
   let expected
@@ -58,8 +59,10 @@ for (const [set,runs,latest] of groups) {
         const start=data.indexOf(10)+1
         for (const [i,{seed,prompt,wing}] of meta.records.entries()) {
           let full,bare
-          if (set==='invent') {
-            const plan=surfaceLayout(diffuseField(network,{seed,prompt,passes:32,guidance:1.5}).field)
+          const invented=set==='invent' || set==='custom'
+          if (invented) {
+            const plan=surfaceLayout(diffuseField(network,{seed,prompt,passes:32,guidance:1.5}).field,'survey','',{seed,heights:meta.records[i].heights})
+            if (set==='custom') assert.deepEqual(plan.levels,meta.records[i].levels)
             full=surfaceSchematic(plan,seed,'slate').blocks
             bare=surfaceSchematic(plan,seed,'slate',4).blocks
           } else {
@@ -69,7 +72,7 @@ for (const [set,runs,latest] of groups) {
           }
           const tokens=lotTokens(full)
           assert.ok(data.subarray(start+i*tokens.length,start+(i+1)*tokens.length).equals(tokens),seed)
-          if (set==='invent') {
+          if (invented) {
             const pos=data.length-(6-i)*tokens.length
             assert.ok(data.subarray(pos,pos+tokens.length).equals(lotTokens(bare)),seed)
           }

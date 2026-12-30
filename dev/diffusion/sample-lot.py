@@ -98,7 +98,7 @@ def main():
     frames = fixed("frames", torch.int16)
     draws = fixed("draws", torch.float64)
     args.out.mkdir(parents=True, exist_ok=True)
-    if settings.get("generator") == "invent":
+    if settings.get("generator") in ("invent", "custom"):
         with gzip.open(args.out/"bare.bin.gz", "wb") as file:
             write_grids(file, bare)
     modes = ["original", *args.tasks]
@@ -119,6 +119,8 @@ def main():
         settings["network"] = "upright"
     if settings["data"] == "invent-mix-v1":
         settings["network"] = "mixed"
+    if settings["data"] == "invent-varied-v1":
+        settings["network"] = "mixedv"
     if settings["data"] == "fresh-varied-v1":
         settings["network"] = str(checkpoint["size"])+"v" if checkpoint["size"] else "varied"
     if not checkpoint.get("floor_cycle", True):

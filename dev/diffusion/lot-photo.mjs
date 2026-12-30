@@ -15,7 +15,8 @@ export async function loadReport (folder) {
   const start=bytes.indexOf(10)+1
   const meta=JSON.parse(bytes.subarray(0,start).toString())
   const {records,modes}=meta
-  const saved=meta.generator==='invent' ? [...modes,'bare'] : modes
+  const invented=['invent','custom'].includes(meta.generator)
+  const saved=invented ? [...modes,'bare'] : modes
   if (bytes.length!==start+records.length*saved.length*lotSize) throw Error('Wrong report length')
   function cells (mode,i) {
     const index=saved.indexOf(mode)
@@ -25,7 +26,7 @@ export async function loadReport (folder) {
   }
   function blocks (mode,i) {
     const materials=palette(houseStyles[tones[i%tones.length]])
-    if (mode!=='bare' || meta.generator==='invent') return lotRows(cells(mode,i),materials)
+    if (mode!=='bare' || invented) return lotRows(cells(mode,i),materials)
     const {seed,prompt,wing}=records[i]
     const pair=housePair(designHouse(prompt,seed,1.45,{wing},records[i].heights))
     if (!cells('original',i).equals(lotTokens(pair.full()))) throw Error('Source house changed')

@@ -28,7 +28,7 @@ for (const [j,mode] of modes.entries()) {
   if (mode!=='whole') Object.assign(summary,{occupancy:mean('occupancy'),material:mean('material'),enclosed:sum('enclosed')})
   console.log(mode,JSON.stringify(summary))
 }
-if (settings.generator==='invent') {
+if (['invent','custom'].includes(settings.generator)) {
   const bare=gunzipSync(await readFile(join(folder,'bare.bin.gz')))
   if (bare.length!==records.length*lotSize) throw Error('Incomplete bare examples')
   clean.push(bare)

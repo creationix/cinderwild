@@ -50,9 +50,12 @@ async function reserve (path) {
   const meta=JSON.parse(await readFile(join(path,'lot.json')))
   if (validation.length!==size*meta.splits.validation.total) throw Error('Unexpected holdout length')
   const canonical={shell:new Set(),full:new Set()}, poses=new Map()
-  const matched=meta.generator==='floors' && path!==paired
+  const matched=path!==paired && (meta.generator==='floors' ||
+    meta.generator==='custom' && data.generator==='invent' ||
+    meta.generator==='invent' && data.generator==='custom')
   const cases=matched && JSON.parse(await readFile(join(path,'validation.json')))
   const control=matched ? JSON.parse(await readFile(join(paired,'validation.json'))) : []
+  const original=matched && gunzipSync(await readFile(join(paired,'validation.bin.gz')))
   const unchanged=new Set()
   for (let k=0;k<validation.length;k+=size) {
     const record=validation.subarray(k,k+size)
@@ -71,8 +74,9 @@ async function reserve (path) {
       const j=i+data.splits.validation.total-control.length
       // A six-block single-storey control is byte-for-byte the same
       // validation house. Only this exact matched seed may repeat.
-      if (!matched || cases[i].profile!=='6' || cases[i].seed!==control[i].seed ||
-          previous.index!==paired+'/'+j || record.part!==previous.part)
+      if (!matched || (cases[i].profile || control[i]?.profile)!=='6' || cases[i].seed!==control[i]?.seed ||
+          previous.index!==paired+'/'+j || record.part!==previous.part ||
+          !validation.subarray(size*i,size*(i+1)).equals(original.subarray(size*j,size*(j+1))))
         throw Error('Overlap between holdouts: '+record.index+' and '+previous.index)
       unchanged.add(i)
       continue

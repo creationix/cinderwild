@@ -108,7 +108,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
     }
     const caption=prompt && !words.length ? 'No shape words recognized. Used the seed and controls.' :
       compare==='structure' ? 'Same geometry, with and without details.' :
-      compare==='variation' ? 'Same description, different seeds. Save JSON exports A.' : 'Built from a roof plan using full blocks.'
+      compare==='variation' ? 'Same description, different seeds.' : 'Built from a roof plan using full blocks.'
     if (compare==='heights') {
       const left=rises(layout.levels).join(' / ')
       const right=rises(alternate.levels).join(' / ')
