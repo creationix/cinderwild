@@ -99,6 +99,29 @@ if (sizes.length>1) {
         '&task=details&seed=lot-1&against='+against+')'
     })]))
 }
+if (groups.has('mixedv')) {
+  const rows=[]
+  let seeds
+  for (const [id,name] of [['attention','Plans, even'],['mixed','Mix, even'],['varied','Plans, varied'],['mixedv','Mix, varied']]) {
+    const fixed=await json('scale-'+id,'invent-scores-5000.json')
+    const changed=await json('scale-'+id,'custom-scores-5000.json')
+    const run=await json('reports','all-'+id+'-custom','report.json')
+    const t=run.totals.details
+    seeds ??= fixed.seeds
+    for (const s of [fixed,changed]) {
+      assert.deepEqual(s.seeds,seeds)
+      assert.deepEqual([s.parameters,s.step,s.seeds.length,s.fresh],[396882,5000,384,run.data])
+    }
+    assert.deepEqual([run.network,run.step,run.passes,t.n],[id,5000,12,384])
+    const score=(s,test)=>'['+pct(s.scores.details.f1)+'](/schematics/?checkpoints='+id+
+      '&test='+test+'&step=5000&task=details&seed=hold-2&against='+
+      ({mixedv:'varied',mixed:'attention',varied:'attention'}[id] || 'original')+')'
+    rows.push([name,score(fixed,'invent'),score(changed,'custom'),num(t.removed),num(t.allReachable),num(t.enclosed)])
+  }
+  lines.push('## Does training on Custom roofs help?', '',
+    'Four 397k runs at 5k. The mix replaces 3,910 plans with tag-driven inventions. Open the edit scores to inspect the same held-out roofs on even or varied floors. Here the sampled counts cover all 384 inventions on varied floors. Each sample gets 12 passes.', '')
+  table(['Training','Even test','Varied test','Removed','Entry','Room'],rows)
+}
 for (const [network,items] of groups) {
   items.sort((a,b)=>a.report.step-b.report.step)
   const first=items[0].report
@@ -108,8 +131,9 @@ for (const [network,items] of groups) {
     if (floors) params.set('test','floors')
     return '['+(step/1000)+'k](/schematics/?'+params+')'
   }
-  assert.ok(['fresh-cinderwild-v1','fresh-varied-v1'].includes(first.data))
-  const stream=first.data==='fresh-varied-v1' ? 'varied floor heights' : 'six-block floors'
+  const stream={'fresh-cinderwild-v1':'six-block floors','fresh-varied-v1':'varied floor heights',
+    'invent-varied-v1':'varied floor heights on both plans and Custom roof maps'}[first.data]
+  assert.ok(stream)
   lines.push('## '+(models[network] || network+'M run'),'',
     num(first.parameters)+' trainable parameters. Two fresh examples per update, '+num(items.at(-1).report.step*2)+
     ' so far. The generated house examples use '+stream+'. EMA 0.998 after the initial running average.','')

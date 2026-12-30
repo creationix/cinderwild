@@ -3,7 +3,7 @@
 import {mkdir,readFile,writeFile,rename} from 'node:fs/promises'
 import {join} from 'node:path'
 import {gzipSync,gunzipSync} from 'node:zlib'
-import {seededRandom} from '../../libs/noise.js'
+import {inventionPrompts} from './custom-pairs.mjs'
 import {fieldNetwork} from '../../schematics/wasm-models.js'
 import {diffuseField} from '../../schematics/field-sampler.js'
 import {surfaceLayout} from '../../schematics/field-layout.js'
@@ -21,7 +21,7 @@ const meta=JSON.parse(await readFile(join(paired,'lot.json')))
 const size=lotSize+1, shard=base.shard
 if (![+tests,+count].every(n=>Number.isInteger(n) && n>0) || +count%shard || +count>base.complete)
   throw Error('Expected whole shards of available training records')
-const id='invent-mix-v1', random=seededRandom(id)
+const id='invent-mix-v1'
 const original=new Set(), reserved=new Set(), finished=new Set(), trainShells=new Set()
 const summary={seed:id,count:+count,shard,complete:0,base:base.seed,holdout:+tests,passes:32,guidance:1.5,
   trainingSteps:net.meta.step,source:surfaceSource,generated:0,noFit:0,invalid:0,conflicts:0,duplicates:0,
@@ -51,19 +51,7 @@ for (let j=0;j<base.complete/shard;j++) {
 }
 console.log('Reserved',reserved.size,'validation poses and checked',original.size,'reference training shapes.')
 
-// Draw subsets of the very same controls as Custom. Most combinations
-// pick at most one word for each opposing attribute. Some deliberately
-// mix surprising tags, and some leave the prompt completely free.
-const groups=[['compact','sprawling'],['narrow','broad'],['simple','irregular'],
-  ['low','tall'],['flat','steep'],['tiered'],['hipped']]
-if (groups.flat().join()!==net.meta.tags.join()) throw Error('Shape vocabulary changed')
-function description (n) {
-  if (n%20===0) return ''
-  const all=n%7===0 ? net.meta.tags : groups.map((g,i)=>g[Math.floor(random(n,i,23)*g.length)])
-  const limit=Math.min(all.length,1+Math.floor(random(n,0,24)*5))
-  const ranked=all.map((tag,i)=>({tag,score:random(n,i,25)})).sort((a,b)=>a.score-b.score)
-  return net.meta.tags.filter(t=>ranked.slice(0,limit).some(x=>x.tag===t)).join(' ')
-}
+const description=inventionPrompts(net)
 function build (test) {
   for (let tries=0;tries<1000;tries++) {
     const n=summary.generated++

@@ -25,5 +25,8 @@
   "varied-45000": "The long red ridge on lot 0 returns even when the roof is hidden. On lot 1 a bare shell gives a clean gable but hiding the roof leaves a jagged hollow. Blank lots still look like piles of rubble.",
   "10v-25000": "The bent ridge on lot 4 survives a roof redraw. The steep gable on lot 1 needs the shell. Even on the guided tower in lot 3 the awning spills across the doorway. The blank tower has no clear floors.",
   "20v-10000": "The guided lot 5 keeps both blue roof runs. A red awning blocks lot 0, and a missing side on lot 1 turns into a spray of loose blocks. None of the six blank sites has a usable entrance.",
-  "varied-50000": "Lot 4 keeps a continuous red roof from the shell. The porch on lot 3 spreads into a crowded double awning, and lot 5 loses its entry. From scratch even the tall blue lot 1 is a porous block."
+  "varied-50000": "Lot 4 keeps a continuous red roof from the shell. The porch on lot 3 spreads into a crowded double awning, and lot 5 loses its entry. From scratch even the tall blue lot 1 is a porous block.",
+  "10v-30000": "Only one loose block comes off the guided lot 0. The redrawn lot 3 has a low pointed cap, but the redraw on lot 1 loses the steep gable entirely. From scratch the front walls still dissolve near the ground.",
+  "mixedv-5000": "The long red roof on lot 0 survives both guided tasks, but a missing wing leaves a bare patch of floor. Blank lot 4 has virtually no walls. Even with the full outline, the entrance to lot 3 is hard to find.",
+  "20v-15000": "The shell brings back the slate gable and horizontal bands on lot 1. On lot 2 even the blank sample suggests a green roof over a tall wall. No clean doorway is visible there. All six guided entrances pass."
 }

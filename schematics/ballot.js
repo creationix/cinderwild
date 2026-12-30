@@ -99,7 +99,7 @@ export function readBallot (data) {
       const {trainingSteps,heights,network}=build.diffusion || {}
       const expected={...lotBallot,trainingSteps}
       if (network!==undefined) {
-        if (typeof network!=='string' || !/^(?:varied|neutral|[123]0v?)-[1-9][0-9]{3,5}$/.test(network) ||
+        if (typeof network!=='string' || !/^(?:varied|neutral|mixedv|[123]0v?)-[1-9][0-9]{3,5}$/.test(network) ||
             +network.split('-')[1]!==trainingSteps || trainingSteps%5000 || trainingSteps>100000)
           throw Error('Invalid model revision.')
         expected.network=network

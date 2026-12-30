@@ -127,6 +127,7 @@ for (const options of [{trainingSteps:8500},{trainingSteps:8500,heights:'varied'
   {trainingSteps:15000,heights:'5-7-6',network:'varied-15000'},
   {trainingSteps:25000,heights:'upper',network:'20v-25000'},
   {trainingSteps:50000,heights:'varied',network:'30v-50000'},
+  {trainingSteps:50000,heights:'varied',network:'mixedv-50000'},
   {trainingSteps:5000,heights:'upper',network:'varied-5000'}]) {
   const data=compare(options)
   assert.deepEqual(await decodeBallot(await encodeBallot(data)),readBallot(data))

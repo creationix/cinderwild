@@ -178,12 +178,12 @@ export function checkpointControls (start,show) {
       const title=short[id]+' · '+formatStep(point)+' · '+names[mode]+' · '+seedName
       const caption=parameters.toLocaleString()+' parameters · EMA '+ema+' · '+passes+' passes · Floating blocks removed'
       const view='checkpoint/'+seedName+'/'+mode+'/'+(compare==='whole' && mode!=='whole')
-      const source=isInvention(test) || ['mixed','mixedv'].includes(id) ? {...surfaceSource,
+      const source=key=>isInvention(test) || ['mixed','mixedv'].includes(key) ? {...surfaceSource,
         changes:'Cinderwild shell and voxel details derived from generated examples. The trained model predicts full blocks.'} : lotSource
       const floors=mode==='whole' || compare==='whole' ? undefined : records[i].levels
       link.href='?'+new URLSearchParams({checkpoints:id,step:point,task:mode,seed:seedName,against:choice,test})
       link.hidden=false
-      show({name:title,blocks:a.blocks,provenance:source,levels:floors},b?.blocks,...labels,view,caption)
+      show({name:title,blocks:a.blocks,provenance:source(id),rightSource:source(second),levels:floors},b?.blocks,...labels,view,caption)
       scores(a.stats,b?.stats)
       const {prompt,levels}=records[i]
       const description=(levels ? 'Test floor heights · '+rises(levels).join(' / ')+' blocks. ' : '')+

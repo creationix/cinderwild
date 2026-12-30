@@ -6,13 +6,9 @@ import {join} from 'node:path'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {fieldNetwork} from '../../schematics/wasm-models.js'
 import {diffuseField} from '../../schematics/field-sampler.js'
-import {surfaceLayout} from '../../schematics/field-layout.js'
-import {surfaceSchematic} from '../../schematics/build-field.js'
-import {lotTokens,lotSize} from '../../schematics/lot-roles.js'
+import {drawInvention,packInvention} from './custom-pairs.mjs'
+import {lotSize} from '../../schematics/lot-roles.js'
 import {rises} from '../../schematics/storeys.js'
-import {readBlocks} from '../../schematics/format.js'
-import {checkShell} from './check-shell.mjs'
-import {groundAccess} from './lot-metrics.mjs'
 import {fingerprint,unpackShapes} from './lot-fingerprint.mjs'
 
 const [reference,varied,out,...holdouts]=process.argv.slice(2)
@@ -47,12 +43,7 @@ await mkdir(out,{recursive:true})
 function rebuild (info,before,after,validation) {
   const {seed,prompt}=info
   const {field}=diffuseField(net,{seed,prompt,passes,guidance})
-  function draw (heights) {
-    const layout=surfaceLayout(field,'survey','',{seed,heights})
-    const shell=surfaceSchematic(layout,seed,'slate',4),target=surfaceSchematic(layout,seed,'slate')
-    const a=lotTokens(readBlocks(shell.blocks)),b=lotTokens(readBlocks(target.blocks))
-    return {layout,target,a,b}
-  }
+  const draw=heights=>drawInvention(field,seed,heights)
   const fixed=draw('fixed')
   assert.equal(before[0],3)
   for (let j=0;j<lotSize;j++)
@@ -60,17 +51,9 @@ function rebuild (info,before,after,validation) {
   // Keep every validation draw. A new rise can collapse two previously
   // distinct buildings to the same outline, especially for a flat roof.
   // In training, try another height on that exact map before accepting.
-  function check ({layout,target,a,b}) {
-    const {grounded,clear,step,closed}=checkShell(target.blocks,target.entry)
-    if (!grounded || !clear || !step || !closed) return 'envelope'
-    const walk=groundAccess(b)
-    for (const y of layout.levels.slice(1,-1)) {
-      let n=0
-      for (let j=y*4096;j<(y+1)*4096;j++) if (a[j]===3 && b[j] && walk[j+4096]) n++
-      if (n<4) return 'landing'
-    }
-    after[0]=3
-    for (let j=0;j<lotSize;j++) after[j+1]=16*a[j]+b[j]
+  function check (sample) {
+    const issue=packInvention(sample,after)
+    if (issue) return issue
     const {bare,full}=unpackShapes(after)
     const done=fingerprint(full)
     if (reserved.has(done) || reserved.has(fingerprint(bare))) return 'reserved'

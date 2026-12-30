@@ -36,22 +36,25 @@ export function selectRelease (menu,models,id) {
 
 export function networkLabel (id) {
   const family=id.split('-')[0]
+  if (family==='mixedv') return '397k · Custom roofs and varied floors'
   if (family==='varied') return '397k · Varied floors'
   if (family==='neutral') return '397k · Varied, no cycle'
   return family.endsWith('v') ? family.slice(0,-1)+'M · Varied floors' : family+'M'
 }
 
 export function available (index) {
-  return (index.live || []).map(({size,step,bytes,varied=false,cycle=true})=>{
+  return (index.live || []).map(({size,step,bytes,varied=false,cycle=true,inventions=false})=>{
     const small=size===3
-    const key=small ? (cycle ? 'varied' : 'neutral') : size+(varied ? 'v' : '')
+    const key=inventions ? 'mixedv' : small ? (cycle ? 'varied' : 'neutral') : size+(varied ? 'v' : '')
     const expected=small ? 1589016 : size*4000000
     if (typeof varied!=='boolean' || typeof cycle!=='boolean' || ![3,10,20,30].includes(size) ||
+        typeof inventions!=='boolean' || inventions && (!small || !cycle) ||
         (small ? !varied : !cycle) || !Number.isInteger(step) || !index.runs[key]?.includes(step) ||
         !Number.isInteger(bytes) || Math.abs(bytes-expected)>64000)
       throw Error('Unrecognized workshop model.')
     const id=key+'-'+step
-    return {size,step,bytes,varied,cycle,id,recommended:id===index.recommended}
+    const stream=inventions ? 'invent-varied-v1' : varied ? 'fresh-varied-v1' : 'fresh-cinderwild-v1'
+    return {size,step,bytes,varied,cycle,id,stream,recommended:id===index.recommended}
   })
 }
 

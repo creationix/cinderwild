@@ -59,6 +59,7 @@ function delta (a,b,key) {
 }
 const pairs=[['conv','attention'],['local','attention'],['upright','attention'],
   ['attention','10'],['10','20'],['20','30'],['10','30'],['attention','mixed'],['attention','varied'],['10','10v'],
+  ['varied','mixedv'],['mixed','mixedv'],['attention','mixedv'],
   ['10v','20v'],['20v','30v'],['10v','30v'],['varied','20v'],['varied','30v'],
   ['attention','uncued'],['varied','neutral'],['uncued','neutral'],['varied','stairs'],['varied','10v']]
 const effects={}

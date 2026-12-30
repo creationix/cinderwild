@@ -40,15 +40,23 @@ function importedLot ({weightId,weights,network},progress) {
       if (network && !release) throw Error('This model is not available on this preview.')
       const wasm=await (await asset('lot-global.wasm')).arrayBuffer()
       const net=await lotNetwork(wasm,release ? await downloadWeights(release,progress) : new Uint8Array(await weights.arrayBuffer()))
+      const stream=net.meta.splits?.train?.stream
       if (release && (net.meta.architecture!==release.size || net.meta.step!==release.step || net.meta.ema!==.998 ||
-          (net.meta.floor_cycle??true)!==release.cycle ||
-          net.meta.splits?.train?.stream!==(release.varied ? 'fresh-varied-v1' : 'fresh-cinderwild-v1')))
+          (net.meta.floor_cycle??true)!==release.cycle || stream!==release.stream))
         throw Error('Wrong model revision. Reload and try again.')
       const sample=await lotRunner(net)
       return async (options,progress,pair)=>{
         const result=await sample(options,progress,pair)
+        if (stream==='invent-varied-v1') {
+          const {surfaceSource}=await import('./build-field.js')
+          const credit=result.provenance?.credit
+          result.provenance={...surfaceSource,
+            credit:credit?.includes(surfaceSource.credit) ? credit : surfaceSource.credit,
+            changes:'Voxel details learned from generated house plans and Custom roof maps with varied floor heights.'}
+        }
         result.caption=net.meta.parameters.toLocaleString()+' parameters · '+net.meta.step.toLocaleString()+' updates.'+
-          (net.meta.splits?.train?.stream==='fresh-varied-v1' ? ' Trained on varied floor heights.' : '')+
+          (stream==='invent-varied-v1' ? ' Trained on Custom roofs and varied floor heights.' :
+            stream==='fresh-varied-v1' ? ' Trained on varied floor heights.' : '')+
           (result.caption ? ' '+result.caption : '')
         return result
       }
@@ -88,6 +96,7 @@ async function load (type) {
             elapsed:full.elapsed+info.elapsed,stage:'Details'},get),full.pair)
         delete full.pair
         full.learned=result.blocks
+        full.rightSource=result.provenance
         full.caption+=' Right side uses the '+(options.network ? networkLabel(options.network)+' · ' : '')+
           result.trainingSteps.toLocaleString()+'-update voxel model for '+finishPasses+' passes '+
           (protect ? 'with' : 'without')+' shell protection.'+stairNote(result.stairs)

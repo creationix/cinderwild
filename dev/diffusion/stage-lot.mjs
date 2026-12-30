@@ -15,8 +15,9 @@ for (const path of paths) {
   if (stair_weight) throw Error('The experimental staircase objective needs a separate deployment identifier.')
   if (format!=='cinderwild-lot-1' || ema!==.998) throw Error('Expected exported EMA lot weights.')
   const stream=splits?.train?.stream
-  if (!['fresh-cinderwild-v1','fresh-varied-v1'].includes(stream)) throw Error('Unexpected training stream.')
-  index.live.push({size,step,bytes:data.length,varied:stream==='fresh-varied-v1',cycle:floor_cycle})
+  if (!['fresh-cinderwild-v1','fresh-varied-v1','invent-varied-v1'].includes(stream)) throw Error('Unexpected training stream.')
+  index.live.push({size,step,bytes:data.length,varied:stream!=='fresh-cinderwild-v1',cycle:floor_cycle,
+    inventions:stream==='invent-varied-v1'})
   const {id}=available(index).at(-1)
   if (available(index).slice(0,-1).some(item=>item.id===id)) throw Error('Duplicate model.')
   const directory=join(target,'weights',id)

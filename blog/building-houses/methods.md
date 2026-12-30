@@ -334,6 +334,56 @@ node dev/diffusion/lot-fixtures.mjs work/invent-mix work/invent-fixtures 6 12
 
 Run the scorer with `--holdout work/invent-mix` and the sampler with that option and `work/invent-fixtures`. On the 384 inventions, edit F1 rose from 54.1% to 60.6%. On the original plans it fell by 0.67 points. Across 384 actual 12-pass inventions, the number of loose blocks fell from 19,340 to 15,751. Accessible entries fell from 338 to 193. Enclosed rooms went from 83 to 82. A model can get closer to the target on average while losing a highly important feature.
 
+### Custom roofs with varied floors
+
+We repeated the 5k test as a two-by-two experiment. First we kept or replaced 3,910 plans with Custom inventions. Then we kept the six-block storeys or changed the heights. Each pair of Custom streams uses the same seeds, prompts and predicted roof maps in the same order. For every invention we first checked that rebuilding its even version reproduced every byte of the reference. We then checked the finished building for a closed envelope, a clear entrance and a walkable landing on each storey.
+
+We also rebuilt all 384 unseen inventions. These use 103 height profiles. The 21 single-storey controls with a rise of six are identical across the two tests. Every other test shape had to be separate, including reflections, quarter turns and shifts. The sampler uses the same random draws for the same houses in every run.
+
+[See the two varied runs on an unseen tiered house](/schematics/?checkpoints=mixedv&test=custom&step=5000&task=details&seed=hold-2&against=varied). Each training stream contains 10,000 examples. Thirteen of the 3,910 Custom maps in the new stream needed a different height choice to avoid reserved geometry. We changed the heights on those same maps. The final stream has 136 Custom height profiles, 7,710 distinct bare house shapes and 10,000 distinct targets. We checked the packed data again, separately from generation.
+
+| Trained on | Even Custom F1 | Varied Custom F1 | Removed | Entries | Enclosed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Plans, even | 54.1% | 32.4% | 34,313 | 329 | 27 |
+| Mix, even | 60.6% | 33.1% | 44,505 | 201 | 27 |
+| Plans, varied | 47.7% | 47.3% | 30,852 | 275 | 19 |
+| Mix, varied | 56.9% | 57.8% | 26,449 | 217 | 33 |
+
+Both F1 columns score one prediction per house. The last three columns cover all 384 varied test buildings after 12 passes with shell protection off. A reachable entrance and an enclosed room are separate tests. Training on Custom maps gave 10.45 more points on the varied Custom set when both runs used varied heights. The paired 95% interval was +9.83 to +11.08 points across test houses. The difference on the ordinary varied plans was just +0.22 points (−0.02 to +0.45). Each model had one training seed. We saw more precise changes on inventions, but 58 fewer reachable entrances. These trials do not show that players prefer the result.
+
+```sh
+# First generate fresh-varied, floors, slabs-probe and upper-slabs as below.
+node dev/diffusion/vary-inventions.mjs work/invent-mix work/fresh-varied work/invent-varied work/lot-pairs work/floors work/slabs-probe work/upper-slabs
+for stream in fresh fresh-varied invent-mix invent-varied
+do
+  node dev/diffusion/audit-lot.mjs work/invent-varied "work/$stream" work/invent-mix work/lot-pairs work/slabs-probe work/upper-slabs
+  node dev/diffusion/audit-lot.mjs work/invent-varied "work/$stream" work/floors
+done
+python dev/diffusion/lot.py work/lot-pairs work/scale-mixedv --small attention --fresh work/invent-varied --steps 50000 --stop 5000 --threads 3 --batch 2
+node dev/diffusion/lot-fixtures.mjs work/invent-mix work/invent-all 384 12
+node dev/diffusion/lot-fixtures.mjs work/invent-varied work/custom-all 384 12 work/invent-all
+for run in attention mixed varied mixedv
+do
+  d="work/scale-$run"
+  python dev/diffusion/score-lot.py work/lot-pairs "$d/lot-5000.pt" "$d/custom-scores-5000.json" --native --holdout work/invent-varied
+  python dev/diffusion/sample-lot.py work/lot-pairs work/custom-all "$d/lot-5000.pt" "work/reports/all-$run-custom" --holdout work/invent-varied --tasks details
+  node dev/diffusion/report-lot.mjs "work/reports/all-$run-custom"
+done
+node dev/diffusion/compare-scores.mjs work work/mix-custom.json 5000 --custom attention mixed varied mixedv
+```
+
+At 50k we also ran the **plans, varied** model on the Custom examples. It reached 58.0% edit F1, removed 6,574 floating blocks, reached 365 entrances and enclosed 223 rooms. [Scrub the steps on one invention](/schematics/?checkpoints=varied&test=custom&step=50000&task=details&seed=hold-2&against=step-5000).
+
+To continue the mixed run, we keep the first 10,000 positions byte for byte and start drawing maps at `mix-4445`. The source order, held-out shapes and sampler settings stay fixed. Each subsequent house slot alternates between a Custom invention and a house plan. We reject a map if the varied house loses a landing, fails the envelope test, duplicates a finished training shape or matches a held-out shape. The output goes in a new folder so the original 5k run can always be reconstructed.
+
+```sh
+node tests/custom-training.mjs
+node dev/diffusion/extend-inventions.mjs work/invent-mix work/invent-varied work/fresh-varied work/invent-long work/lot-pairs work/floors work/slabs-probe work/upper-slabs
+node dev/diffusion/audit-lot.mjs work/invent-long work/invent-long work/invent-mix work/lot-pairs work/slabs-probe work/upper-slabs
+node dev/diffusion/audit-lot.mjs work/invent-long work/invent-long work/floors
+python dev/diffusion/lot.py work/lot-pairs work/scale-mixedv --small attention --fresh work/invent-long --steps 50000 --threads 3 --batch 2 --resume
+```
+
 ## Varied floor heights
 
 [Compare the same geometry](/schematics/?geometry=sky&seed=sky&storeys=3&heights=grand&compare=heights) or [vote blind on floor proportions](/schematics/?view=votes&family=heights). A height is the distance in blocks from the walking surface of one level to the next. Storeys share elevations across wings. We draw the height before placing slabs, beam bands, windows, stairs, balconies, eaves or dormers.

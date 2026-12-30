@@ -372,6 +372,7 @@ function showDiffusion (draft,other,left,right,fit,caption) {
   pilotSource=other ? map(other) : undefined
   previewSplit(!!other,left,right)
   present(draft.name,map(draft.blocks),false,draft.provenance)
+  state.rightSource=draft.rightSource
   if (fit) viewport.fit(other ? [...draft.blocks,...other] : draft.blocks)
   floorViews(draft.levels,draft.otherLevels)
   setWorking(false)
@@ -423,7 +424,7 @@ async function generateVoxels (requests,compare,done,model='voxel') {
         if (compare==='heights') previewSplit(true,rises(a.levels).join(' / '),rises(b?.levels || a.otherLevels).join(' / '))
         else previewSplit(!!other,left,right)
         present(model==='voxel' ? a.name+' · Voxel diffusion' : a.name,map(a.blocks),false,a.provenance,clearing(a.land,a.blocks,other))
-        state.rightSource=b?.provenance
+        state.rightSource=b?.provenance || a.rightSource
         viewport.fit(other ? [...a.blocks,...other] : a.blocks)
         if (compare!=='surface') floorViews(a.levels,b?.levels || a.otherLevels)
         await viewport.ready()

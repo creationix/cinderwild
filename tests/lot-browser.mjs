@@ -25,7 +25,7 @@ for (const file of releases) {
   assert.equal(meta.ema,.998)
   assert.equal(meta.architecture,file.size)
   assert.equal(meta.floor_cycle??true,file.cycle)
-  assert.equal(meta.splits.train.stream,file.varied ? 'fresh-varied-v1' : 'fresh-cinderwild-v1')
+  assert.equal(meta.splits.train.stream,file.stream)
   assert.equal(meta.splits.train.total,2*file.step)
   await assert.rejects(lotNetwork(wasm,bytes.subarray(0,-4)),/Incomplete/)
   const seed='bramble',layout=designHouse('wide two storey, clipped gable and a parallel annex',seed,1,{},'grand')

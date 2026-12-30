@@ -13,7 +13,13 @@ assert.deepEqual(available({runs}),[])
 for (const item of [{size:12},{step:1},{bytes:1024},{step:10000,varied:true},{varied:'yes'}])
   assert.throws(()=>available({runs,live:[{...release,...item}]}),/Unrecognized/)
 const small={size:3,step:5000,bytes:1589896,varied:true}
-const catalog={runs:{varied:[5000],neutral:[5000]}}
+const catalog={runs:{varied:[5000],neutral:[5000],mixedv:[5000]}}
+const combo={...small,inventions:true}
+const pair=available({...catalog,live:[small,combo]})
+assert.deepEqual(pair.map(m=>m.id),['varied-5000','mixedv-5000'])
+assert.deepEqual(pair.map(m=>m.stream),['fresh-varied-v1','invent-varied-v1'])
+for (const bad of [{varied:false},{cycle:false},{inventions:1},{size:20,bytes:80000000}])
+  assert.throws(()=>available({...catalog,live:[{...combo,...bad}]}),/Unrecognized/)
 const models=available({...catalog,recommended:'varied-5000',live:[small,{...small,cycle:false}]})
 assert.deepEqual(models.map(m=>m.recommended),[true,false])
 const choice={value:'varied-5000'}
