@@ -336,5 +336,69 @@ const peter = {
   }
 }
 
-export const creatures = { peter,ben,norah,harrison,molly,lily }
+// Jess is a vampire, and has not touched the ground in four hundred years.
+const pallor = 0xd8d3e6, night = 0x17111f, blood = 0xa80f26, glare = 0xff2338, membrane = 0x4a1026
+const jess = {
+  look:{ coat:9,trim:10,outfit:4,pack:2 },skin:pallor,dark:night,boot:night,stride:.12,hover:.45,reach:.92,
+  head (box,y) {
+    const t = performance.now()*.001, pair = pairs(box,y), open = t%6.7<.16 ? .1 : 1
+    box(0,y,0,.48,.47,.45,pallor)
+    // Sunken eyes that burn, under brows like knives.
+    pair(.115,.02,.228,.14,.13,.02,0x5b3550)
+    pair(.115,.015,.24,.09,-.07*open,.02,glare)
+    pair(.115,.015,.252,.02,.07*open,.01,night)
+    for (const d of [-1,1]) limb(box,d*.04,y+.07,.245,d*.2,y+.135,.235,.03,night)
+    // A smile that is much too wide, and what is in it.
+    box(0,y-.125,.228,.25,.05,.02,0x3a0612)
+    pair(.13,-.105,.228,.03,.05,.02,0x3a0612)
+    pair(.07,-.155,.24,.035,.1,.025,0xffffff)
+    box(.07,y-.215,.242,.022,.035,.022,blood)
+    for (const d of [-1,1]) limb(box,d*.24,y-.02,0,d*.36,y+.17,-.06,.07,pallor)
+    // Hair combed back from a point.
+    box(0,y+.225,-.03,.51,.1,.46,night)
+    box(0,y+.03,-.22,.51,.42,.1,night)
+    pair(.245,.09,-.06,.04,.26,.3,night)
+    box(0,y+.17,.222,.13,.08,.03,night)
+    box(0,y+.12,.224,.06,.05,.03,night)
+    // The collar stands up behind it, red inside.
+    for (const d of [-1,1]) {
+      box(d*.3,y-.13,-.12,.05,.42,.34,night,d*.35)
+      box(d*.27,y-.13,-.1,.03,.38,.32,blood,d*.35)
+    }
+    box(0,y-.12,-.31,.52,.44,.04,night)
+  },
+  body (box,{ time,hip,shoulder }) {
+    // Bat wings: an arm, three long fingers and the skin between them.
+    const beat = Math.sin(time*.0052), open = .3-.22*beat, lift = .3*beat
+    for (const side of [-1,1]) {
+      const at = (r,up) => [side*(.1+r*Math.cos(open)),shoulder+up+lift*r,-.24-r*Math.sin(open)]
+      const wrist = at(.72,.5)
+      limb(box,...at(0,-.05),...wrist,.075,night)
+      limb(box,...wrist,...at(.74,.72),.04,pallor)
+      for (const [r,up] of [[1.5,.1],[1.12,-.42],[.62,-.58]]) limb(box,...wrist,...at(r,up),.04,night)
+      for (let i=0;i<8;i++) {
+        const r = .1+.17*i, top = r<.72 ? -.05+.55*r/.72 : .5-.4*(r-.72)/.78, low = -.62+.42*Math.max(0,r-.5)+.09*Math.abs(Math.sin(r*5.5))
+        const [x,y,z] = at(r,(top+low)/2)
+        box(x,y,z,.18,Math.max(.06,top-low),.025,i%2 ? membrane : 0x5c1630,side*open)
+      }
+    }
+    // Coat tails that trail in no wind at all, and a jewel at the throat.
+    for (let i=-2;i<3;i++) limb(box,i*.1,hip+.1,-.17,i*.15+.04*Math.sin(time*.002+i),hip-.62+.07*Math.abs(i),-.36+.06*Math.sin(time*.0017+i),.12,i%2 ? blood : night)
+    box(0,shoulder-.06,.19,.16,.1,.04,0xf0eaf4)
+    box(0,shoulder-.07,.22,.07,-.07,.03,glare)
+    // Three small bats that never leave.
+    for (let i=0;i<3;i++) {
+      const a = time*.0013+i*2.1, x = .95*Math.sin(a), z = .95*Math.cos(a), y = shoulder+.25*Math.sin(time*.0021+i*2)+.2*i
+      const flap = .09*Math.sin(time*.024+i), turn = a+Math.PI/2, c = Math.cos(turn), s = Math.sin(turn)
+      box(x,y,z,.07,.08,.1,night,turn)
+      box(x+.055*s,y+.015,z+.055*c,.05,-.018,.012,glare,turn)
+      for (const d of [-1,1]) limb(box,x,y,z,x+d*.2*c,y+flap,z-d*.2*s,.05,night)
+    }
+  },
+  hand (box,x,y,z,time,side) {
+    for (let i=-1;i<2;i++) limb(box,x+.045*i,y-.05,z+.03,x+.06*i,y-.19,z+.09+.02*Math.sin(time*.003+i+side),.028,i ? pallor : blood)
+  }
+}
+
+export const creatures = { jess,peter,ben,norah,harrison,molly,lily }
 export const dressed = look => ({ ...look,...creatures[special(look)]?.look })

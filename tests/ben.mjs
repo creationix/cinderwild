@@ -52,9 +52,16 @@ const peter = draw({ name:'Peter' })
 assert.deepEqual(draw({ name:'Peter',hair:5,hat:5,pack:4,outfit:6,skin:3,coat:2,trim:7 }),peter)
 assert.ok(peter.length<=140 && peter.length>=80 && peter.flat().every(Number.isFinite))
 
+// Jess is a vampire who flies on wide wings, clear of the ground.
+const jess = draw({ name:'Jess' },1.62,900)
+assert.deepEqual(draw({ name:'Jess',hair:5,hat:5,pack:4,outfit:6,skin:3,coat:2,trim:7 },1.62,900),jess)
+assert.ok(jess.length<=140 && jess.flat().every(Number.isFinite),jess.length)
+assert.ok(wide(jess)>1.2 && glowing(jess)>4)
+assert.ok(!special({ name:'Jessica' }))
+
 // Fireworks tidy up after themselves, and stay away when motion is unwelcome.
 let next, reduced = false, now = 0
-const canvas = { style:{},setAttribute () {},remove () { this.gone = true },getContext:() => new Proxy({},{ get:() => () => {},set:() => true }) }
+const canvas = { style:{},setAttribute () {},remove () { this.gone = true },getContext:() => new Proxy({},{ get:() => () => ({ addColorStop () {} }),set:() => true }) }
 Object.assign(globalThis,{ matchMedia:() => ({ matches:reduced }),requestAnimationFrame:f => next = f,innerWidth:800,innerHeight:600,document:{ body:{ append:c => c.shown = true } } })
 Object.defineProperty(globalThis,'performance',{ value:{ now:() => now } })
 const { fireworks } = await import('../app/fireworks.js')
@@ -66,10 +73,13 @@ fireworks(canvas)
 for (let k=0;k<400 && !canvas.gone;k++) next(now += 16)
 assert.ok(canvas.shown && canvas.gone && now<6000)
 
-// What comes for Harrison goes away again too.
+// What comes for Harrison and for Jess goes away again too.
+const { bats } = await import('../app/bats.js')
 const { watchers } = await import('../app/watchers.js')
-const dark = { ...canvas,gone:false,shown:false }
-watchers(dark)
-for (let k=0;k<600 && !dark.gone;k++) next(now += 16)
-assert.ok(dark.shown && dark.gone)
-console.log('Ben is a lumberjack, Norah is a dragon, and Harrison is watching')
+for (const party of [watchers,bats]) {
+  const dark = { ...canvas,gone:false,shown:false }
+  party(dark)
+  for (let k=0;k<600 && !dark.gone;k++) next(now += 16)
+  assert.ok(dark.shown && dark.gone,party.name)
+}
+console.log('Everybody with a name of their own is dressed for it')

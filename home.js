@@ -5,6 +5,7 @@ import { sharingSwitch, askToShare, explain } from './libs/sharing.js'
 import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, tallness, tallest, special } from './libs/profile.js'
 import { fireworks, hearts, petals } from './app/fireworks.js'
 import { watchers } from './app/watchers.js'
+import { bats } from './app/bats.js'
 
 updateWhenIdle()
 showVersion()
@@ -253,7 +254,7 @@ $('#look').onsubmit = async e => {
 }
 
 // Only a new player gets fireworks for the name, not one who is renamed.
-const parties = { harrison:watchers,molly:hearts,lily:petals }
+const parties = { harrison:watchers,jess:bats,molly:hearts,lily:petals }
 function celebrate (before,after) {
   if (creating && special(after) && !special(before)) (parties[special(after)] ?? fireworks)()
 }
