@@ -211,6 +211,16 @@
         <p>The workshop keeps the largest connected patch, tries overlapping rectangles and fits level, gabled, clipped or hipped sections. If a split explains the slopes and height changes better, it divides a section. The builder fills the walls between the resulting planes and adds doors, stairs, windows and trim.</p>
         <p>On a separate set of 192 seeds and varied prompts we counted 192 distinct predicted outlines and 179 after fitting, allowing for turns, reflections and shifts. One predicted outline and 36 fitted outlines also appeared in training. A plain rectangle is easy to rediscover. The fit preserved about 91% of the footprint by intersection over union. All 192 builds passed the doorway, grounding and enclosure tests.</p>
         <p>Getting every requested trait is harder. For the three words above, only 5 of 100 fresh seeds passed all three geometry checks. An optional setting tries four seeds on Shuffle and keeps the closest fit. That raised the count to 22. Increasing the number of passes from 32 to 128 on another 64 seeds left the count at three. <a href="./methods.md#surfaces">How we measured this</a></p>
+        <h3 id="match">What if we keep looking?</h3>
+        <p>With varied storey heights, it took 1,314 roof draws to find 64 buildings that passed all three checks. They have 38 different sequences of floor heights. Now you can choose <b>Find all tags</b> and press <b>Shuffle</b>. The workshop stops at the first match, or shows the closest fit after 64 tries. Only the selected roof goes to the voxel model.</p>
+        <figure class="spread">
+          <div class="triptych gallery">
+            <a href="/schematics/?invent=free&amp;seed=hip-532&amp;prompt=irregular+tiered+hipped&amp;heights=varied&amp;passes=32&amp;guidance=1.5&amp;search=64"><img src="images/match-532.jpg" width="768" height="576" loading="lazy" alt="A two-storey jade-roofed house with a terrace and deep porch in front."><b>9 / 6 blocks ↗</b></a>
+            <a href="/schematics/?invent=free&amp;seed=hip-47&amp;prompt=irregular+tiered+hipped&amp;heights=varied&amp;passes=32&amp;guidance=1.5&amp;search=64"><img src="images/match-47.jpg" width="768" height="576" loading="lazy" alt="A low slate wing and a tall tower with an open courtyard between them."><b>9 / 6 / 4 blocks ↗</b></a>
+            <a href="/schematics/?invent=free&amp;seed=hip-664&amp;prompt=irregular+tiered+hipped&amp;heights=varied&amp;passes=32&amp;guidance=1.5&amp;search=64"><img src="images/match-664.jpg" width="768" height="576" loading="lazy" alt="A tall red-roofed house with a projecting entrance and a small terrace."><b>5 / 7 / 5 / 6 blocks ↗</b></a>
+          </div>
+          <figcaption>Three matching inventions finished by the builder. The numbers give floor heights from the ground up. The two-storey house has a tall entrance hall. The four-storey house has the taller room upstairs. Open one to try your own heights or <a href="./methods.md#finding-an-irregular-tiered-hipped-house">read the shape tests</a>.</figcaption>
+        </figure>
       </section>
 
       <section class="story" id="lands">

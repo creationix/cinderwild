@@ -66,7 +66,15 @@
               <div id="field-picks" role="group" aria-label="Selected seeds" hidden><small>Try seed</small></div>
               <label for="field-seed">Seed</label>
               <div class="row"><input id="field-seed" maxlength="80" required><button id="field-shuffle" type="button">Shuffle</button></div>
-              <label class="check" id="field-match" hidden><input type="checkbox" id="field-search">On Shuffle, pick the closest of 4 seeds</label>
+              <div class="model-grid" id="field-match" hidden>
+                <label for="field-search">When I shuffle</label>
+                <select id="field-search">
+                  <option value="1">Draw one new roof</option>
+                  <option value="4">Closest of 4 roofs</option>
+                  <option value="64">Find all tags · up to 64 tries</option>
+                </select>
+                <small id="field-limit" hidden>Stops at the first match. If no roof fits every tag, you’ll get the closest one.</small>
+              </div>
               <label for="field-style">Materials</label>
               <select id="field-style"><option value="">Let the seed choose</option></select>
               <details>

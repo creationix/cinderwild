@@ -7,7 +7,7 @@ import {seededRandom} from '../../libs/noise.js'
 
 const [root,out,step='5000',...chosen]=process.argv.slice(2)
 if (!out || !/^\d+$/.test(step)) throw Error('Usage: node dev/diffusion/compare-scores.mjs <runs> <out.json> [step] [run IDs...]')
-const test=['--invent','--floors','--custom'].includes(chosen[0]) ? chosen.shift().slice(2) : 'plan'
+const test=['--invent','--floors','--custom','--tiered'].includes(chosen[0]) ? chosen.shift().slice(2) : 'plan'
 const ids=chosen.length ? chosen : ['conv','upright','local','attention','10']
 const streams={stairs:'fresh-varied-v1',mixed:'invent-mix-v1',varied:'fresh-varied-v1',neutral:'fresh-varied-v1','10v':'fresh-varied-v1',
   '20v':'fresh-varied-v1','30v':'fresh-varied-v1',mixedv:'invent-varied-v1'}
@@ -20,7 +20,8 @@ for (const id of ids) {
   assert.equal(run.floor_cycle??true,!['uncued','neutral'].includes(id))
   assert.equal(run.stair_weight??1,id==='stairs' ? 8 : 1)
   assert.equal(run.step,+step)
-  assert.equal(run.seeds.length,384)
+  assert.equal(run.seeds.length,test==='tiered'?64:384)
+  if (test==='tiered') assert.ok(run.seeds.every(seed=>/^hip-\d+$/.test(seed)))
   assert.equal(run.orientations,id==='upright'?1:8)
   assert.ok(run.fresh)
   assert.equal(run.small || String(run.size),['upright','mixed','mixedv','varied','uncued','neutral','stairs'].includes(id)?'attention':id.replace(/v$/,''))

@@ -122,6 +122,25 @@ assert.deepEqual(finishes.pair.bare,learned.pair.bare)
 assert.deepEqual(finishes.pair.entry,learned.pair.entry)
 assert.deepEqual(finishes.pair.treads(),learned.pair.treads())
 assert.deepEqual(finishes.levels,trial.levels)
+const tags={...terms,compare:'none',heights:'varied'}
+for (const [id,profile] of [[532,'9/6'],[47,'9/6/4'],[664,'5/7/5/6'],[513,'5/7'],[880,'5/7/6'],[1267,'8/7/4/6']]) {
+  const chosen=invent(nets.survey,{...tags,seed:'hip-'+id})
+  assert.equal(chosen.matched.join(' '),terms.prompt)
+  assert.equal(chosen.levels.slice(1).map((n,i)=>n-chosen.levels[i]).join('/'),profile)
+}
+const candidates=Array.from({length:64},(_,i)=>'hip-'+i)
+const tagged=invent(nets.survey,{...tags,seed:candidates[0],candidates})
+assert.equal(tagged.chosenSeed,'hip-8')
+assert.equal(tagged.tried,9)
+assert.deepEqual(tagged.blocks,invent(nets.survey,{...tags,seed:'hip-8'}).blocks)
+assert.equal(invent(nets.survey,{...tags,seed:candidates[0],candidates:candidates.slice(0,4)}).tried,4)
+assert.throws(()=>invent(nets.survey,{...tags,seed:candidates[0],candidates:candidates.slice(0,5)}),/seed choices/)
+const impossible={...tags,prompt:'simple irregular',passes:4}
+const closest=invent(nets.survey,{...impossible,seed:candidates[0],candidates})
+assert.equal(closest.tried,64)
+assert.match(closest.caption,/Closest of 64/)
+assert.ok(closest.matched.length<=1)
+assert.deepEqual(closest.blocks,invent(nets.survey,{...impossible,seed:closest.chosenSeed}).blocks)
 const rating={...single,builds:[customInvention(trial,free)]}
 assert.equal((await decodeBallot(await encodeBallot(rating))).builds[0].diffusion.heights,free.heights)
 // On span-37 the lower wing's ridge crosses the upstairs landing.

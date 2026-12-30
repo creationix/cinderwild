@@ -397,6 +397,39 @@ node dev/diffusion/audit-lot.mjs work/invent-long work/invent-long work/floors
 python dev/diffusion/lot.py work/lot-pairs work/scale-mixedv --small attention --fresh work/invent-long --steps 50000 --threads 3 --batch 2 --resume
 ```
 
+### Finding an irregular, tiered, hipped house
+
+A match describes the fitted roof, before either the builder or voxel model adds details. We measure the visible roof planes at the centres of the map cells. The footprint must cover at most 80% of its bounding rectangle. For a tier, count neighbouring occupied cells whose heights differ by at least five blocks. That count must reach 0.65 times the square root of the footprint area in cells. A visible hipped plane must cover at least 5% of the occupied cells. A building can still have a flat wing.
+
+We asked for exactly *irregular tiered hipped* with varied floors on the original survey lot, 32 passes and 1.5 guidance. Starting at `hip-0`, we took the first 64 multi-storey fits passing all three checks, with an enclosed ground floor and a walkable entrance and landing on each level in the builder’s version. This took 1,314 draws. There were 19 two-storey, 32 three-storey and 13 four-storey houses with 38 different height sequences. Across all three 100,000-example training streams, no bare or finished building matched one of the 64, including shifts, turns and reflections.
+
+In the workshop, **Find all tags** uses the same shape checks with your prompt and your land. It looks at up to 64 new seeds on **Shuffle** and stops early when one passes. If none pass, we show the closest match and list the tags we found. The link saves the selected seed so opening it requires one roof draw. This option never compares the voxel outputs or uses votes.
+
+At 5,000 updates, including Custom roofs in training raised one-pass edit F1 from 51.6% to 57.4% on this narrower test (paired difference +5.75 points, 95% interval +5.00 to +6.53). After 12 passes the edit scores were 46.8% and 53.4%. Reachable entrances fell from 42 to 35, and only one house in either group enclosed a room. These are samples before shell or stair repairs.
+
+```sh
+node dev/diffusion/tiered-test.mjs work/invent-varied work/tiered
+node dev/diffusion/lot-fixtures.mjs work/tiered work/tiered-all 64 12 --stream
+node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh work/tiered
+node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh-varied work/tiered
+node dev/diffusion/audit-lot.mjs work/invent-long work/invent-long work/tiered
+step=5000
+runs="varied mixedv"
+reports=""
+for id in $runs
+do
+  d="work/scale-$id"
+  out="work/reports/tiered-$id-$step"
+  python dev/diffusion/score-lot.py work/lot-pairs "$d/lot-$step.pt" "$d/tiered-scores-$step.json" --holdout work/tiered --native --details
+  python dev/diffusion/sample-lot.py work/lot-pairs work/tiered-all "$d/lot-$step.pt" "$out" --holdout work/tiered --tasks details
+  node dev/diffusion/report-lot.mjs "$out"
+  reports="$reports $out"
+done
+node dev/diffusion/compare-scores.mjs work "work/tiered-$step-delta.json" "$step" --tiered $runs
+node dev/diffusion/finish-scores.mjs work/tiered "work/tiered-$step-scores.json" $reports
+node dev/diffusion/finish-study.mjs work/tiered "work/tiered-$step-access.json" $reports
+```
+
 ## Varied floor heights
 
 [Compare the same geometry](/schematics/?geometry=sky&seed=sky&storeys=3&heights=grand&compare=heights) or [vote blind on floor proportions](/schematics/?view=votes&family=heights). A height is the distance in blocks from the walking surface of one level to the next. Storeys share elevations across wings. We draw the height before placing slabs, beam bands, windows, stairs, balconies, eaves or dormers.

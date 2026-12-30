@@ -8,6 +8,7 @@ import { heightControls } from './storeys.js'
 
 const tiered='irregular tiered hipped'
 const picks=['78','103','25','66','56','101']
+const variedPicks=['hip-532','hip-47','hip-664','hip-513','hip-880','hip-1267']
 export const fieldExamples=[
   ['7','Stepped ridges','sprawling steep irregular','slate'],
   [picks[0],'Tiered hip roofs',tiered,''],
@@ -31,6 +32,7 @@ export function generationControls (model,generate,fresh) {
   const fields=['seed','prompt','style','passes','compare','second','heights','stairs',...finish,...(
     field ? ['guidance','land','roofs','tall','detail'] : ['family','mode'])]
   const land=get('land')
+  const search=get('search')
   const network=get('network'),other=get('against-network')
   const finishModels=()=>field && ['learned','finishes'].includes(comparison.value)
   let releases=[]
@@ -149,10 +151,15 @@ export function generationControls (model,generate,fresh) {
       training.textContent=roofs==='survey' ? 'Older towns roof model' : 'Original roof model'
       comparison.querySelector('[value=builder]').textContent=region ? 'Original builder on this map' : 'Village builder on this map'
       get('match').hidden=!words.length || ['seed','training'].includes(comparison.value)
+      get('limit').hidden=search.value!=='64'
       for (const button of buttons) button.setAttribute('aria-pressed',String(words.includes(button.textContent)))
       const strip=get('picks')
       strip.hidden=words.join(' ')!==tiered
-      for (const button of strip.querySelectorAll('button')) {
+      const seeds=!region && roofs==='survey' && passes.value==='32' && +strength.value===1.5 &&
+        get('heights').value==='varied' ? variedPicks : picks
+      for (const [i,button] of strip.querySelectorAll('button').entries()) {
+        button.textContent=button.value=seeds[i]
+        button.setAttribute('aria-label','Try seed '+seeds[i])
         button.setAttribute('aria-pressed',String(button.value===seed.value))
       }
     } else {
@@ -200,14 +207,12 @@ export function generationControls (model,generate,fresh) {
     buttons.push(button)
     get('tags').append(button)
   }
-  if (field) for (const id of picks) {
+  if (field) for (let i=0;i<picks.length;i++) {
     const button=document.createElement('button')
     button.type='button'
-    button.textContent=button.value=id
-    button.setAttribute('aria-label','Try seed '+id)
     button.onclick=()=>{
-      example.value=id===picks[0] ? id : ''
-      seed.value=id
+      example.value=button.value===picks[0] ? button.value : ''
+      seed.value=button.value
       update()
       run()
     }
@@ -229,8 +234,10 @@ export function generationControls (model,generate,fresh) {
       options.roofs=localModel()
       options.building=!get('hall').hidden && get('tall').checked ? 'hall' : regions[land.value]?.form || 'survey'
       options.guidance=+strength.value
-      if (shuffle && !get('match').hidden && get('search').checked)
-        options.candidates=[options.seed,fresh(),fresh(),fresh()]
+      if (!get('match').hidden && +search.value>1) {
+        link.searchParams.set('search',search.value)
+        if (shuffle) options.candidates=[options.seed,...Array.from({length:+search.value-1},fresh)]
+      }
       if (finishModels()) Object.assign(options,{
         finishPasses:+get('detail').value,temperature:+get('temperature').value,protect:get('protect').checked,
         sampler:get('sampler').value,airBias:+get('air').value
@@ -293,7 +300,6 @@ export function generationControls (model,generate,fresh) {
   }
   form.onsubmit=event=>{event.preventDefault(); run()}
   form.oninput=event=>{
-    if (field && event.target===get('search')) return
     if (!field && event.target===get('air')) manualBias=true
     if ([prompt,seed].includes(event.target)) {
       example.value=''
@@ -302,7 +308,6 @@ export function generationControls (model,generate,fresh) {
     update()
   }
   form.onchange=event=>{
-    if (field && event.target===get('search')) return
     if (!field && event.target===network && weightId) {
       get('file').value=''
       get('file').onchange()
@@ -322,7 +327,7 @@ export function generationControls (model,generate,fresh) {
   }
   get('shuffle').onclick=()=>{
     seed.value=fresh()
-    if (field && example.value==='local' && !get('search').checked) choose('local')
+    if (field && example.value==='local' && search.value==='1') choose('local')
     else example.value=''
     second.value=''
     update()
@@ -342,6 +347,7 @@ export function generationControls (model,generate,fresh) {
       // Existing shared seeds reproduce the original model and palette.
       const id=query.get('land')
       land.value=Object.hasOwn(regions,id) ? id : ''
+      if (['4','64'].includes(query.get('search'))) search.value=query.get('search')
       if (!land.value) choose(examples[0][0])
     }
     if (preset) choose(preset)

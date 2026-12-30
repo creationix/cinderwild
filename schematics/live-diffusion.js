@@ -32,7 +32,7 @@ export function voxelRunner () {
     const start=performance.now(), passes=requests[0].passes
     const budgets=requests.map(r=>r.passes*(r.candidates?.length || 1)+repairs(r)+
       (r.finishPasses || 0)*(r.compare==='finishes' ? 2 : 1))
-    const total=budgets.reduce((sum,n)=>sum+n,0)
+    let total=budgets.reduce((sum,n)=>sum+n,0)
     const counts=[0,0], pictures=[[],[]], rates=[]
     let sampling, remaining='', nextPaint=0, leftReady=false
     panel.hidden=false
@@ -73,6 +73,11 @@ export function voxelRunner () {
         updateTime()
         return
       }
+      // A tag search can find a complete match before its trial limit.
+      if (model==='field' && info.passes<budgets[i]) {
+        total-=budgets[i]-info.passes
+        budgets[i]=info.passes
+      }
       bar.max=total
       const now=performance.now()
       sampling??=now-info.elapsed
@@ -109,6 +114,10 @@ export function voxelRunner () {
       }))
       if (active!==job) return
       const elapsed=performance.now()-sampling
+      if (requests[0].candidates) {
+        bar.max=bar.value=counts[0]
+        percent.textContent='100%'
+      }
       stage.textContent='Lighting the scene…'
       remaining=''
       await handlers.finish(results)
@@ -117,7 +126,7 @@ export function voxelRunner () {
       clearInterval(job.timer)
       panel.dataset.state='ready'
       const summary=pair && requests[1].passes!==passes ? passes+' vs '+requests[1].passes :
-        (pair ? '2 × ' : requests[0].candidates ? requests[0].candidates.length+' × ' : '')+passes
+        (pair ? '2 × ' : results[0].tried>1 ? results[0].tried+' × ' : '')+passes
       const rounds=repairs(requests[0])
       stage.textContent='Ready · '+summary+' passes'+(rounds ? ' + '+rounds+(rounds===1 ? ' repair' : ' repairs') : '')+
         (requests[0].finishPasses ? ' + '+(requests[0].compare==='finishes' ? '2 × ' : '')+requests[0].finishPasses+' detail passes' : '')

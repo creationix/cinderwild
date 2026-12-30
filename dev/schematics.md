@@ -4,7 +4,9 @@ Open `/schematics/` in the Cinderwild preview. The workshop uses the game’s te
 
 ## Invent a building
 
-[Pick a land](https://cinderwild---deep.revision.site/schematics/?invent=free&land=dunes&seed=25) to get a local suggestion or supply your own combination of tags. Each seed begins with noise on a 24 × 24 grid. The four-channel roof model predicts an outline and surface. The builder fits planes, adds the floors and dresses the building in local materials. The recognizable words, model and fitting controls are in the link. **On Shuffle, pick the closest of 4 seeds** tests the requested tags against each fitted result.
+[Pick a land](https://cinderwild---deep.revision.site/schematics/?invent=free&land=dunes&seed=25) to get a local suggestion or supply your own combination of tags. Each seed begins with noise on a 24 × 24 grid. The four-channel roof model predicts an outline and surface. The builder fits planes, adds the floors and dresses the building in local materials. The recognizable words, model and fitting controls are in the link. Under **When I shuffle**, try **Closest of 4 roofs** or **Find all tags**. The latter stops at the first complete match or shows the closest of 64. A shared link runs the selected seed directly. **Shuffle** starts another search.
+
+[Try a roof that matches irregular, tiered and hipped](https://cinderwild---deep.revision.site/schematics/?invent=free&seed=hip-47&prompt=irregular+tiered+hipped&heights=varied&passes=32&guidance=1.5&search=64). It has a nine-block ground floor and six- and four-block upper storeys. The six shortcuts for this prompt are tested on the original workshop lot with these settings. A change to land, heights, roof model, guidance or pass count can change the fit.
 
 Both halves of a split preview share one camera and one clearing. **Scenery** toggles the environment. It stays out of the saved block list. A saved land ID restores it on import. The [article gallery](../blog/building-houses/index.html#lands) covers all eleven lands and an underground city. [Original workshop lot](https://cinderwild---deep.revision.site/schematics/?invent=78) keeps the original unrestricted survey rules.
 

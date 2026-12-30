@@ -72,9 +72,10 @@ async function finishInvention (invent,net,options,progress) {
   if (!dual && options.compare!=='learned') return invent(net,options,progress)
   const {finishPasses,protect=true,temperature=.55}=options
   const networks=dual ? [options.network,options.againstNetwork] : [options.network]
-  const passes=options.passes*(options.candidates?.length || 1)
-  const total=passes+finishPasses*networks.length
-  const full=invent(net,options,(info,get)=>progress({...info,passes:total,stage:info.stage || 'Shape'},get))
+  const details=finishPasses*networks.length
+  const full=invent(net,options,(info,get)=>progress({...info,passes:info.passes+details,stage:info.stage || 'Shape'},get))
+  const passes=options.passes*full.tried
+  const total=passes+details
   // Fit the field only once. Each voxel model gets fresh random draws
   // from the same seed and sees only the unpainted shell. Run in series
   // so that one device never needs to keep two large networks warm.
