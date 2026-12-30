@@ -206,7 +206,7 @@ assert.deepEqual(eyes.see([.2,.5,1]),[.2,.5,1],'nothing changes above ground')
 const soon = eyes.update(500,1,0)
 let open = 0
 for (let t=600;t<9000;t+=16) open = eyes.update(t,1,0)
-assert.ok(soon>0 && soon<open*.5 && open>1.5)
+assert.ok(soon>0 && soon<open*.5 && open>1)
 const [dim,mid] = eyes.see([.1,.05,0]), lamp = eyes.see([1,.7,.3])
 assert.ok(dim>.2 && Math.abs(dim/mid-2)<1e-9,'darkness lifts and keeps its hue')
 assert.ok(Math.max(...lamp.map((n,i) => Math.abs(n-[1,.7,.3][i])))<1e-9,'a lamp stays as it was')

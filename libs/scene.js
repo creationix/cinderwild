@@ -321,14 +321,12 @@ export default async function makeScene (gl, observer) {
       day.gleam = glowing ? 1 : 0
       day.shafts = glowing && level.shafts ? 1 : 0
       const dark = positions.eyePos[1]<depths.rock[1] ? 1 : Math.max(0,Math.min(1,1.25-1.25*day.tint[1]))
-      // A television looks its lamplight up in a field around the eye.
-      day.lamps = level.lean ? (lampField ??= makeLampField(gl)).update(blast,positions.avatar,Array.from(positions.eyePos),performance.now(),{ columns:world.columns,dark }) : null
-      day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ columns:world.columns,dark,count:level.fires })
+      day.lamps = (lampField ??= makeLampField(gl)).update(blast,positions.avatar,Array.from(positions.eyePos),performance.now(),{ columns:world.columns,dark,burning:level.lean })
+      day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ dark,count:level.fires })
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
       let seen = airAt(day,positions.eyePos[1],overhead(positions.eyePos))
-      // A television keeps no list of lamps, so its eyes take a middling one.
-      seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0,level.lean ? .4 : lampAtEye(fires)) }
+      seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0,Math.min(1,lampAtEye(fires)+lampField.at(day.lamps))) }
       // No sky shows through the far side of a deep cavern, only its dusk.
       const hidden = sunk || seen.deep===1
       if (sunk) {

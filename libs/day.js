@@ -24,7 +24,7 @@ export function airAt (day,y,roof = 1) {
 // Eyes open slowly in the dark and close quickly in the light. `deep` is how far
 // underground they are and `lit` how much lamplight falls on them, both 0 to 1.
 // `see` does to a color what the shaders do.
-const widest = 3.2
+const widest = 1.5
 export function makeEyes () {
   let wide = 0, last = -Infinity
   return {

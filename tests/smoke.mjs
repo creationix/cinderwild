@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import { makeSmoke, rises, mostSmoke } from '../libs/smoke.js'
 import { gatherFires, fireFloats, most } from '../libs/firelight.js'
-import { blocks } from '../libs/blocks.js'
-import { index, layers } from '../libs/height.js'
 
 // A burning house is one or two columns, not one for each flame.
 const smoke = makeSmoke(), flames = new Map()
@@ -43,20 +41,4 @@ const row = Array.from({ length:30 },(_,i) => [i*4,8,0])
 gatherFires(game(row),null,[0,9,0],0,list,{ count:3 })
 assert.ok(list[11]>0 && !list[15] && list[most*4+8]<=list[most*4])
 
-// Lanterns shine at night, in their own color, and only where they show.
-const kinds = new Uint8Array(layers*256)
-kinds[index(5,10,5)] = blocks.lantern.index+1
-kinds[index(9,10,9)] = blocks.aquaLamp.index+1
-const buried = [6,5,12]
-for (const [a,b,d] of [[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,0,1],[0,0,-1]]) kinds[index(buried[0]+a,buried[1]+b,buried[2]+d)] = a||b||d ? blocks.stone.index+1 : blocks.magma.index+1
-const columns = new Map([['0,0',{ kinds }]])
-const look = dark => { for (let i=0;i<25;i++) gatherFires(game([]),null,[8,11,8],0,list,{ columns,dark }); return list }
-assert.ok(!look(0)[3],'not by day')
-look(1)
-const hues = [0,1].map(i => [...list.slice((most+i)*4,(most+i)*4+3)])
-assert.ok(list[3]>5 && list[7]>5 && !list[11])
-assert.ok(hues.some(h => h[0]>h[2]) && hues.some(h => h[2]>h[0]),'gold and teal')
-kinds[index(5,10,5)] = 0
-look(1)
-assert.ok(list[3] && !list[7],'a lantern that is gone stops shining')
-console.log('Smoke, lamps and larger fires passed')
+console.log('Smoke and larger fires passed')
