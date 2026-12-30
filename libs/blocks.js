@@ -120,7 +120,7 @@ export const blocks = {
 // Names by what they are, for rules that hold for all of a kind.
 export const turf = 'grass goldGrass heather'
 export const foliage = 'leaves fir amberLeaves scarletLeaves blossom'
-// What the land is made of. It's drawn as smooth slopes, and walked as such.
+// What the land is made of. Its steps are walked without a hop.
 export const slopes = turf+' dirt stone snow sand basalt granite gabbro shale limestone marble sandstone ice moonGrass redSand redRock ash magma'
 export const roofing = 'thatch clayTile slateTile jadeTile'
 export const ofKind = names => new Set(names.split(' ').map(n => blocks[n].index))

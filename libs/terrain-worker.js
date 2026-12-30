@@ -15,8 +15,7 @@ self.onmessage = async ({ data }) => {
     const buffers = []
     if (result) {
       if (!result.refine) buffers.push(result.occupancy.buffer, result.kinds.buffer, result.fuel.buffer)
-      if (result.round) buffers.push(result.round.buffer)
-      if (result.flat) buffers.push(result.flat.buffer)
+      if (result.trim) buffers.push(result.trim.buffer)
       for (const mesh of result.meshes || []) if (mesh) buffers.push(mesh.buffer)
       for (const buffer of buffers) bytes += buffer.byteLength
     }

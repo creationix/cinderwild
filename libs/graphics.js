@@ -3,9 +3,9 @@
 // Otherwise a small device or a headset starts on Classic and the rest on
 // Beautiful, and a device that can't keep up steps down for the visit.
 export const levels = {
-  classic: { glow:false, clouds:false, fires:3, shadows:0, round:2, far:0, plants:.3, embers:1, shafts:false },
-  beautiful: { glow:true, clouds:true, fires:8, shadows:1, round:4, far:448, plants:.75, embers:2, shafts:false },
-  cinematic: { glow:true, clouds:true, fires:8, shadows:2, round:5, far:896, plants:1, embers:4, shafts:true }
+  classic: { glow:false, clouds:false, fires:3, shadows:0, trim:0, far:0, plants:.3, embers:1, shafts:false },
+  beautiful: { glow:true, clouds:true, fires:8, shadows:1, trim:3, far:448, plants:.75, embers:2, shafts:false },
+  cinematic: { glow:true, clouds:true, fires:8, shadows:2, trim:4, far:896, plants:1, embers:4, shafts:true }
 }
 // Graphics chips that run hot on anything more, however many cores sit beside them.
 const small = /Mali-(T|G[35]\d\b|G6[18]\b)|Adreno\D*([345]\d\d|6[01]\d)\b|PowerVR/
@@ -17,14 +17,6 @@ export function chosen (requested, saved, { tv, xr, cores, memory, gpu }) {
   if (levels[requested]) return requested
   if (levels[saved]) return saved
   return tv || xr || cores<=4 || memory<=4 || small.test(gpu) ? 'classic' : 'beautiful'
-}
-
-// Plain cubes, or rounded shapes for those who ask for them.
-export const shapes = { cubes:true }
-try { shapes.cubes = localStorage.getItem('craft.cubes')!=='false' } catch {}
-export function toggleShapes () {
-  shapes.cubes = !shapes.cubes
-  try { localStorage.setItem('craft.cubes',shapes.cubes) } catch {}
 }
 
 // `before` is how long a frame took when pixels were last cut.

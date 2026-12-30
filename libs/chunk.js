@@ -4,11 +4,11 @@ import { blocks as kindsByName, ofKind, slopes } from './blocks.js'
 import { makeFlowers } from './flowers.js'
 import { makeShadows, shares } from './shadows.js'
 import { viewDistance } from './view-distance.js'
-import { graphics, shapes } from './graphics.js'
+import { graphics } from './graphics.js'
 import { makeFar } from './far.js'
 import { waterLayer } from './tiles.js'
 import { styled, paint, daylight } from './style.js'
-import { stride, pushScale } from './round.js'
+import { stride, unit } from './trim.js'
 import { panes } from './mesh.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
 
@@ -62,8 +62,9 @@ const vert = `#version 300 es
   }
 `
 
-// The same surface, worn round. Farther off its facets soften.
-const roundVert = `#version 300 es
+// Tufts of leaves and seams between two kinds of ground. See trim.js. A tuft
+// shrinks away where the last column with any might end.
+const trimVert = `#version 300 es
   precision highp float;
   uniform mat4 viewProjection;
   uniform vec3 offset;
@@ -81,29 +82,28 @@ const roundVert = `#version 300 es
   out highp vec3 world;
   out float elevation;
   out float ao;
-  out float bend;
-  out float hard;
+  out vec4 rim;
   out vec3 tuft;
   out vec2 meet;
   void main () {
-    meet = vec2(blend.x,blend.y/255.);
-    vec3 at = spot/256.;
-    int marks = int(push.w), side = marks&7;
-    float out1 = (side&1)==0 ? 1. : -1.;
-    vec3 plain = side<2 ? vec3(out1,0.,0.) : side<4 ? vec3(0.,out1,0.) : vec3(0.,0.,out1);
-    vec2 skinAt = side<2 ? vec2(-at.z*out1,-at.y) : side<4 ? vec2(at.x*out1,at.z) : vec2(at.x*out1,-at.y);
-    if ((marks&8)!=0) skinAt = skinAt.yx;
-    position = at+offset+push.xyz*${pushScale};
+    vec3 at = spot/${unit}.;
+    int marks = int(push.w);
+    vec3 move = push.xyz/127.;
+    position = at+offset;
     normal = face.xyz/127.;
-    bend = (marks&48)==32 ? 0. : distance(plain,normal);
-    hard = face.w/127.*(1.-.6*smoothstep(reach*.6,reach*2.,length(position.xz)));
+    uv = vec3(at.xz,skin.x);
+    rim = vec4(99.);
     // A tuft's own corner, and a number from 1 to 3 that varies it.
-    tuft = vec3(vec2((marks>>5)&1,(marks>>6)&1)*2.-1.,0.);
-    if ((marks&16)!=0) { tuft.z = 2.+face.w/127.; hard = 0.; }
-    uv = vec3(skinAt,skin.x);
+    tuft = vec3(0.);
+    if ((marks&16)!=0) {
+      position += move*2.*(1.-smoothstep(reach*.6,reach,length(position.xz)));
+      tuft = vec3(vec2((marks>>5)&1,(marks>>6)&1)*2.-1.,2.+face.w/127.);
+      uv.xy = vec2(at.x+at.z,at.y);
+    } else rim = mix(rim,vec4(move.z,1.-move.z,move.x,1.-move.x),vec4(marks&1,(marks>>1)&1,(marks>>2)&1,(marks>>3)&1));
     world = position+whole;
     elevation = position.y+eyeY;
-    ao = .35+.65*skin.y/255.;
+    ao = skin.y/255.;
+    meet = vec2(blend.x,blend.y/255.);
     gl_Position = viewProjection*vec4(position,1.);
   }
 `
@@ -151,15 +151,12 @@ const frag = `#version 300 es
   in highp float elevation;
   in float ao;
   in highp vec3 world;
-#ifdef ROUND
-  in float bend;
-  in float hard;
+  in vec4 rim;
+#ifdef TRIM
   in vec3 tuft;
   in vec2 meet;
-  const vec4 rim = vec4(99.);
   const int glassEdges = -1;
 #else
-  in vec4 rim;
   flat in int glassEdges;
 #endif
 
@@ -190,37 +187,29 @@ const frag = `#version 300 es
 #ifdef PANES
     if (textureColor.a < 0.5) discard;
 #endif
-#ifdef ROUND
+#ifdef TRIM
     vec3 normal = normalize(normal);
-    // Stone breaks in facets. Turf, snow and leaves stay smooth.
-    vec3 facet = lying(normal);
-    vec3 lie = normal;
-    normal = normalize(mix(normal,facet,hard*.8));
     if (tuft.z>.5) {
       // A spray of pointed leaves.
       float r = length(tuft.xy), turn = atan(tuft.y,tuft.x)+tuft.z*9.;
       float leaf = abs(fract(turn*1.1141+.13*sin(turn*2.+tuft.z*5.))*2.-1.);
       if (r>mix(.98,.42,leaf*leaf)) discard;
-      lie = normal;
     }
-#endif
-#ifndef ROUND
+#else
     vec3 normal = normal;
     if (facets) normal = lying(normal);
-    vec3 lie = normal;
 #endif
+    vec3 lie = normal;
 #ifndef LEAN
-#ifdef ROUND
+#ifdef TRIM
     // Where two kinds of ground meet, the line between them wanders.
     float over = meet.y<=0. ? 0. : meet.y>=1. ? 1. : smoothstep(.45,.55,meet.y+.55*(dab(world*1.1+3.)-.5)+.25*(dab(world*4.3)-.5));
     highp vec3 second = vec3(uv.xy,meet.x);
     vec3 ground = over<1. ? painted(textureColor.rgb,uv,world,lie) : vec3(0.);
     textureColor.rgb = over>0. ? mix(ground,painted(texture(blocks,second).rgb,second,world,lie),over) : ground;
+    if (tuft.z>.5) textureColor.rgb *= .80+.16*tuft.z*smoothstep(.1,.9,length(tuft.xy));
 #else
     if (glassEdges<0) textureColor.rgb = painted(textureColor.rgb,uv,world,lie);
-#endif
-#ifdef ROUND
-    if (tuft.z>.5) textureColor.rgb *= .80+.16*tuft.z*smoothstep(.1,.9,length(tuft.xy));
 #endif
 #endif
     // Turn the light around outside edges, as if they were worn round. It fades
@@ -239,13 +228,8 @@ const frag = `#version 300 es
 #endif
     float shade = 0.;
 #ifdef SHADOWS
-#ifdef ROUND
-    const float lift = .07;
-#else
-    const float lift = .038;
-#endif
     if (shadowStrength > 0.) {
-      highp vec3 sc = (sunVP*vec4(position+relativeEye+normal*lift,1.)).xyz*.5+.5;
+      highp vec3 sc = (sunVP*vec4(position+relativeEye+normal*.038,1.)).xyz*.5+.5;
       float close = middle(sc,.39);
       if (close>0.) shade = (1.-sunlit(sunDepth,sc,.00018,softness))*close;
 #ifdef WIDE
@@ -260,9 +244,6 @@ const frag = `#version 300 es
     }
 #endif
     vec3 color = daylight(bent,position,elevation,shade) * ao * textureColor.rgb * (1.+.3*max(max(turn.x,turn.y),max(turn.z,turn.w)));
-#ifdef ROUND
-    color *= 1.+.28*min(1.,bend)*smoothstep(-.1,.6,normal.y);
-#endif
     color += textureColor.rgb*ao*warmth(position,normal);
     float shine = selfLit(uv.z,textureColor.rgb,color);
     if (uv.z == ${waterLayer}.) {
@@ -287,9 +268,9 @@ export default async function makeWorld (gl, seed, open = false) {
   const source = styled(shadows ? having(shadows.wide ? having(frag,'WIDE') : frag,'SHADOWS') : frag), define = word => having(source,word)
   const { program, attributes, uniforms } = createProgram(gl, vert, source)
   const glass = createProgram(gl, vert, define('PANES'))
-  // Made only once someone asks for rounded shapes.
-  let worn
-  const rounds = () => worn ??= createProgram(gl,roundVert,define('ROUND'))
+  // Made only for a picture that has any.
+  let trim
+  const trimmer = () => trim ??= createProgram(gl,trimVert,define('TRIM'))
   const blocks = createArrayTexture(gl, 16, 16, 32, await img)
   const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' })
   const range = viewDistance(document.body.classList.contains('tv') ? '5' : new URLSearchParams(location.search).get('view'),
@@ -324,7 +305,7 @@ export default async function makeWorld (gl, seed, open = false) {
     column.occupancy[word(slot)] |= bit(slot)
   }
   const fields = makeFlowers(gl,columns)
-  let far, reach = 0, rounding
+  let far, reach = 0, dressed = 0
   // The setting can change at any time. Columns changed while there was no
   // horizon are remembered as they unload after it returns.
   function setReach () {
@@ -384,9 +365,9 @@ export default async function makeWorld (gl, seed, open = false) {
   // Each buffer comes with its vertex array, so a draw is a bind and a draw.
   // Every program that reads a flat mesh declares `data` first, so they agree on where it lies.
   const flatLayout = [[attributes.data,4,gl.FLOAT,0,0]]
-  function roundLayout () {
-    const { spot,skin,push,face,blend } = rounds().attributes
-    return [[spot,3,gl.SHORT,stride,0],[skin,2,gl.UNSIGNED_BYTE,stride,6],[push,4,gl.BYTE,stride,8],[face,4,gl.BYTE,stride,12],[blend,2,gl.UNSIGNED_BYTE,stride,16]].filter(([at]) => at!==undefined)
+  function trimLayout () {
+    const { spot,skin,push,face,blend } = trimmer().attributes
+    return [[spot,3,gl.SHORT,stride,0],[skin,2,gl.UNSIGNED_BYTE,stride,6],[push,4,gl.BYTE,stride,8],[face,4,gl.BYTE,stride,12],[blend,2,gl.UNSIGNED_BYTE,stride,16]]
   }
   function store (data,count,layout = flatLayout) {
     const buffer = gl.createBuffer(), vao = gl.createVertexArray()
@@ -405,16 +386,13 @@ export default async function makeWorld (gl, seed, open = false) {
     gl.deleteBuffer(part.buffer)
     gl.deleteVertexArray(part.vao)
   }
-  // Take on a column's worn shape, or let go of the one it had.
-  function smooth (column,made) {
-    discard(column.round)
-    discard(column.flat)
-    column.round = made?.round ? store(made.round,made.round.length/stride,roundLayout()) : null
-    column.flat = made?.flat ? store(made.flat,made.flat.length/4) : null
+  // Take on a column's tufts and seams, or let go of those it had.
+  function dress (column,made) {
+    discard(column.trim)
+    column.trim = made?.length ? store(made,made.length/stride,trimLayout()) : null
   }
   function release (column) {
     for (const part of column.parts) discard(part)
-    smooth(column)
   }
 
   // Keep simulation local even when the renderer can see much farther.
@@ -433,7 +411,7 @@ export default async function makeWorld (gl, seed, open = false) {
     const nextRadius = range(performance.now())
     if (reset) {
       if (busy) return
-      for (const column of columns.values()) release(column)
+      for (const column of columns.values()) { release(column); dress(column) }
       columns.clear()
       byPlace.clear()
       far?.reset({ seed,open })
@@ -450,7 +428,7 @@ export default async function makeWorld (gl, seed, open = false) {
       const { x, z, meshes, occupancy, kinds, fuel } = pending
       const id = x + ',' + z
       if (pending.refine) {
-        if (columns.has(id)) smooth(columns.get(id),pending)
+        if (columns.has(id)) dress(columns.get(id),dressed && pending.trim)
         if (performance.now()>=deadline) break
         continue
       }
@@ -473,10 +451,11 @@ export default async function makeWorld (gl, seed, open = false) {
       const old = columns.get(id)
       if (!old) far?.changed()
       const column = { x,z,parts,edited:pending.edited,occupancy,kinds,fuel,stairs:pending.stairs,turns:pending.turns,flowers:pending.flowers, growth:pending.growth, treasures:pending.treasures,
-        still:pending.still ?? old?.still, pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false }
+        still:pending.still ?? old?.still, pond:pending.pond ?? old?.pond, river:pending.river ?? old?.river, lava:pending.lava ?? old?.lava, active:false,
+        // New ones follow within a frame or two.
+        trim:old?.trim }
       columns.set(id,column)
       byPlace.set(keyOf(x,z),column)
-      if (pending.round) smooth(column,pending)
       nearX = undefined
       if (old?.active) {
         column.active = true
@@ -501,6 +480,7 @@ export default async function makeWorld (gl, seed, open = false) {
         if (distance>radius+1) {
           if (far && column.edited) far.remember(column,surface)
           release(column)
+          dress(column)
           columns.delete(id)
           byPlace.delete(keyOf(column.x,column.z))
           far?.changed()
@@ -513,9 +493,10 @@ export default async function makeWorld (gl, seed, open = false) {
       prediction=null
       expires=0
     }
-    const near = !shapes.cubes ? graphics().round : 0
-    if (!more && !edits.length && prediction===undefined && near===rounding) return
-    rounding = near
+    const near = graphics().lean ? 0 : graphics().trim
+    if (!more && !edits.length && prediction===undefined && near===dressed) return
+    dressed = near
+    if (!near) for (const column of columns.values()) dress(column)
     busy = true
     publish()
     worker.postMessage({ radius, near, seed, open, eye, edits, reset, prediction, saved: api.saved, salvage: !api.remote && !!edits.length })
@@ -539,18 +520,17 @@ export default async function makeWorld (gl, seed, open = false) {
       shadows?.bind(uniforms,eyePos,graphics().shadows)
     }
     // The nearest ground first, so what it hides is never painted.
-    if (!shapes.cubes) {
-      ready(rounds())
-      gl.uniform1f(worn.uniforms.reach,graphics().round*16-14)
-      rounded(viewProjection,eyePos,worn.uniforms.offset)
-    }
     ready({ program,uniforms })
     glassy.length = 0
-    terrain(viewProjection,eyePos,uniforms.offset,Infinity,true,undefined,glassy)
+    terrain(viewProjection,eyePos,uniforms.offset,Infinity,undefined,glassy)
     if (far) {
       gl.uniform1i(uniforms.facets,1)
       far.draw(viewProjection,eyePos,uniforms.offset,columns)
       gl.uniform1i(uniforms.facets,0)
+    }
+    if (dressed && trim) {
+      ready(trim)
+      trims(viewProjection,eyePos,trim.uniforms)
     }
     if (glassy.length) {
       ready(glass)
@@ -565,31 +545,29 @@ export default async function makeWorld (gl, seed, open = false) {
   }
 
   const ordered = [], glassy = []
-  function rounded (viewProjection,eyePos,offsetLocation,reach=Infinity) {
-    ordered.length = 0
-    for (const c of columns.values()) if (c.round?.count) {
-      c.away = Math.hypot(c.x*16+8-eyePos[0],c.z*16+8-eyePos[2])
-      if (c.away<reach*1.5+12) ordered.push(c)
-    }
-    ordered.sort((a,b) => a.away-b.away)
-    for (const { x,z,round } of ordered) {
+  // Seams lie in the very plane of the ground they cover, so they are pulled a
+  // hair nearer.
+  function trims (viewProjection,eyePos,uniforms) {
+    gl.uniform1f(uniforms.reach,dressed*16)
+    gl.enable(gl.POLYGON_OFFSET_FILL)
+    gl.polygonOffset(-1,-2)
+    for (const { x,z,trim } of columns.values()) {
+      if (!trim) continue
       offset[0] = x*16-eyePos[0]
       offset[1] = -eyePos[1]
       offset[2] = z*16-eyePos[2]
-      if (Math.abs(offset[0]+8)>reach+8 || Math.abs(offset[2]+8)>reach+8) continue
-      let seen = false
-      for (let y=floorY;y<ceiling && !seen;y+=16) seen = visible(viewProjection,offset[0],offset[1]+y,offset[2])
-      if (!seen) continue
-      gl.uniform3fv(offsetLocation,offset)
-      gl.bindVertexArray(round.vao)
-      gl.drawArrays(gl.TRIANGLES,0,round.count)
+      if (!visible(viewProjection,offset[0],floorY-eyePos[1],offset[2],16,ceiling-floorY)) continue
+      gl.uniform3fv(uniforms.offset,offset)
+      gl.bindVertexArray(trim.vao)
+      gl.drawArrays(gl.TRIANGLES,0,trim.count)
     }
     gl.bindVertexArray(null)
+    gl.disable(gl.POLYGON_OFFSET_FILL)
   }
-  // `worn` leaves out what the rounded pass draws. Glass in view goes into
-  // `panes`, if there is one, for its own shader to draw after the rest. Shadows
-  // need it all, or one `share` of it in each of several frames.
-  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,worn,share,panes) {
+  // Glass in view goes into `panes`, if there is one, for its own shader to draw
+  // after the rest. Shadows need it all, or one `share` of it in each of several
+  // frames.
+  function terrain (viewProjection,eyePos,offsetLocation,reach=Infinity,share,panes) {
     ordered.length = 0
     for (const c of columns.values()) {
       if (share>=0 && (c.x+c.z*3&shares-1)!==share) continue
@@ -598,19 +576,10 @@ export default async function makeWorld (gl, seed, open = false) {
     }
     ordered.sort((a,b) => a.away-b.away)
     const level = Math.floor((eyePos[1]-floorY)/16)
-    for (const { x, z, parts, round, flat } of ordered) {
+    for (const { x, z, parts } of ordered) {
       offset[0] = x * 16 - eyePos[0]
       offset[2] = z * 16 - eyePos[2]
       if (Math.abs(offset[0]+8)>reach+8 || Math.abs(offset[2]+8)>reach+8) continue
-      if (worn && round && !shapes.cubes) {
-        offset[1] = floorY-eyePos[1]
-        if (!flat) continue
-        if (panes) { panes.push({ at:offset.slice(),vao:flat.vao,from:0,count:flat.count }); continue }
-        gl.uniform3fv(offsetLocation,offset)
-        gl.bindVertexArray(flat.vao)
-        gl.drawArrays(gl.TRIANGLES,0,flat.count)
-        continue
-      }
       // The part level with the eye, then those above and below it in turn.
       for (let k = 0; k <= 2*parts.length+2*Math.abs(level); k++) {
         const i = level+(k&1 ? -(k+1)/2 : k/2), part = parts[i]
@@ -633,7 +602,7 @@ export default async function makeWorld (gl, seed, open = false) {
     if (!graphics().shadows && !xr) return
     const [x,,z] = body.feet, column = at(Math.floor(x),Math.floor(z))
     const land = column ? surface(column.occupancy,(Math.floor(x)&15)+(Math.floor(z)&15)*16) : 13
-    shadows.update(now,day,body,[x,Math.max(land,0),z],framebuffer,{ terrain,rounded:!shapes.cubes && rounded,
+    shadows.update(now,day,body,[x,Math.max(land,0),z],framebuffer,{ terrain,
       distant:(vp,eye,at,share) => far?.draw(vp,eye,at,columns,tile => (tile.x+tile.z*3&shares-1)===share) },mobs)
   }
 
@@ -642,10 +611,10 @@ export default async function makeWorld (gl, seed, open = false) {
     fields.dispose()
     far?.dispose()
     worker.terminate()
-    for (const column of columns.values()) release(column)
+    for (const column of columns.values()) { release(column); dress(column) }
     gl.deleteProgram(program)
     gl.deleteProgram(glass.program)
-    if (worn) gl.deleteProgram(worn.program)
+    if (trim) gl.deleteProgram(trim.program)
     gl.deleteTexture(blocks)
   }
   function loaded (x, z) {

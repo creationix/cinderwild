@@ -113,13 +113,8 @@ void main() {
   // Open sea is drawn in larger sheets.
   if (face == 4) uv = p.xz *= max(1.,shape.x);
   deep = p.y;
-  // How much land meets at this corner. Water runs on under a worn shore.
+  // How much land meets at this corner.
   dry = float((shore>>(5+3*((p.x<.5 ? 0 : 1)+(p.z<.5 ? 0 : 2))))&7)*.25;
-  if (face == 4 && lip < .999) {
-    if (p.x>.5 ? (shore&4)!=0 : (shore&8)!=0) p.x += p.x>.5 ? .3 : -.3;
-    if (p.z>.5 ? (shore&1)!=0 : (shore&2)!=0) p.z += p.z>.5 ? .3 : -.3;
-    uv = p.xz;
-  }
   if (upper && ripples > 0 && shape.z > 0. && lip < .999) {
     swell = lift(cell.xyz+p);
     p.y = max(.03,lip+swell);

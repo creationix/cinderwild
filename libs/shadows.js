@@ -1,6 +1,5 @@
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import { createProgram } from './gl.js'
-import { pushScale } from './round.js'
 import { graphics } from './graphics.js'
 
 const vertex = `#version 300 es
@@ -17,21 +16,6 @@ void main() {
 const fragment = `#version 300 es
 precision mediump float;
 void main() {}`
-
-const roundVertex = `#version 300 es
-// The same attributes, in the same order, as the worn ground's own shader,
-// so both read one vertex array. Only the place and the push matter here.
-in vec3 spot;
-in vec2 skin;
-in vec4 push;
-in vec4 face;
-in vec2 blend;
-uniform mat4 vp;
-uniform vec3 offset;
-void main() {
-  gl_Position = vp*vec4(spot/256.+push.xyz*${pushScale}+offset,1.);
-  gl_Position.z = max(gl_Position.z,-1.);
-}`
 
 // How many frames share the work of drawing the wide map.
 export const shares = 8
@@ -95,8 +79,8 @@ export function makeShadows (gl) {
   let wide = broad(), spare = wide && broad(), share = 0
 
   const {program,uniforms} = createProgram(gl,vertex,fragment)
-  let strength = 0, worn
-  function cast ({ vp,cull,origin,size,span,target },terrain,rounded,distant,share) {
+  let strength = 0
+  function cast ({ vp,cull,origin,size,span,target },terrain,distant,share) {
     gl.bindFramebuffer(gl.FRAMEBUFFER,target)
     gl.viewport(0,0,size,size)
     if (!share) gl.clear(gl.DEPTH_BUFFER_BIT)
@@ -104,25 +88,19 @@ export function makeShadows (gl) {
     gl.polygonOffset(1.4,2)
     gl.useProgram(program)
     gl.uniformMatrix4fv(uniforms.vp,false,vp)
-    terrain(cull,origin,uniforms.offset,span+24,!!rounded,share)
+    terrain(cull,origin,uniforms.offset,span+24,share)
     distant?.(cull,origin,uniforms.offset,share)
-    if (rounded) {
-      worn ??= createProgram(gl,roundVertex,fragment)
-      gl.useProgram(worn.program)
-      gl.uniformMatrix4fv(worn.uniforms.vp,false,vp)
-      rounded(cull,origin,worn.uniforms.offset,span+24)
-    }
     gl.disable(gl.POLYGON_OFFSET_FILL)
   }
   // `ground` is where the land lies under the player, however high they fly.
-  function update (now,day,body,ground,framebuffer,{ terrain,distant,rounded },mobs) {
+  function update (now,day,body,ground,framebuffer,{ terrain,distant },mobs) {
     strength = Math.min(1,Math.max(0,(day.sun[1]-.01)*11))*(1-(day.gloom || 0))
     if (!strength) return
     const sun = Array.from(day.sun), first = !near.next, close = now>=near.next, broad = spare && (share || now>=spare.next)
     if (!close && !broad) return
     if (broad) do {
       if (!share) spare.aim(sun,ground)
-      cast(spare,terrain,null,distant,share)
+      cast(spare,terrain,distant,share)
       share = (share+1)%shares
       if (!share) {
         [wide,spare] = [spare,wide]
@@ -132,7 +110,7 @@ export function makeShadows (gl) {
     if (close) {
       near.next = now+(high ? 50 : 110)
       near.aim(sun,ground)
-      cast(near,terrain,rounded)
+      cast(near,terrain)
       mobs.draw(near.vp,{eyePos:near.origin,avatar:body.observer ? null : body,casting:true},day)
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer)
@@ -160,7 +138,6 @@ export function makeShadows (gl) {
   }
   function dispose () {
     gl.deleteProgram(program)
-    if (worn) gl.deleteProgram(worn.program)
     near.dispose()
     wide?.dispose()
     spare?.dispose()
