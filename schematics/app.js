@@ -388,9 +388,15 @@ function beginVoxels (pair,model='voxel',land) {
   viewport.fit(model==='voxel' ? [[-11,0,-10],[10,16,10]] : [[-20,0,-18],[20,28,20]])
   present(name,new Map(),false,undefined,site)
   if (pair) viewport.pairWith(new Map(),height-1)
-  return ([a,b])=>{
-    present(name,map(a),false,undefined,site)
-    if (pair) viewport.pairWith(map(b),height-1)
+  let leftReady=false
+  return ([a,b],left)=>{
+    if (left) previewSplit(true,left,'Drawing…')
+    if (!leftReady) present(left ? 'Voxel details' : name,map(a),false,undefined,site)
+    if (left) {
+      viewport.fit(a)
+      leftReady=true
+    }
+    if (pair || leftReady) viewport.pairWith(map(b),height-1)
   }
 }
 
@@ -413,7 +419,7 @@ async function generateVoxels (requests,compare,done,model='voxel') {
       async finish ([a,b]) {
         if (!a.blocks.length || (b && !b.blocks.length) || (a.learned && !a.learned.length))
           throw Error('No grounded blocks. Try another seed or temperature.')
-        const other=b ? b.blocks : { source:a.source,raw:a.raw,repair:a.draft,revision:a.revision?.before,surface:a.raw,structure:a.source,original:a.original,learned:a.learned,builder:a.alternate,heights:a.alternate }[compare]
+        const other=b ? b.blocks : a.learned || { source:a.source,raw:a.raw,repair:a.draft,revision:a.revision?.before,surface:a.raw,structure:a.source,original:a.original,builder:a.alternate,heights:a.alternate }[compare]
         const modelNames={survey:'Survey',historic:'Old towns',guild:'Historic mix'}
         const left=compare==='training' ? modelNames[a.roofs] : compare==='passes' ? 'A · '+requests[0].passes : b ? 'A' : model==='field' ? 'Built' :
           a.stairs ? 'Model + stairs' : model==='lot' ? 'Voxel model' : compare==='repair' ? 'Repaired' : compare==='raw' ? 'Finished' : 'Redrawn'
@@ -422,6 +428,7 @@ async function generateVoxels (requests,compare,done,model='voxel') {
           raw:'Raw',seed:'B',repair:'First draft',surface:'Roof map',structure:'Bare shell',original:'Procedural',learned:requests[0].stairs ? 'Voxel + stairs' : 'Voxel finish' }[compare]
         pilotSource=other ? map(other) : undefined
         if (compare==='heights') previewSplit(true,rises(a.levels).join(' / '),rises(b?.levels || a.otherLevels).join(' / '))
+        else if (a.labels) previewSplit(true,...a.labels)
         else if (a.revision) previewSplit(true,'Revisited · '+requests[0].passes,'Before · '+a.revision.initial)
         else previewSplit(!!other,left,right)
         present(model==='voxel' ? a.name+' · Voxel diffusion' : a.name,map(a.blocks),false,a.provenance,clearing(a.land,a.blocks,other))
@@ -445,7 +452,7 @@ async function generateVoxels (requests,compare,done,model='voxel') {
     const label=model==='lot' ? 'Edits' : 'Repairs'
     done(message+(summary ? ' '+label+(b ? ' to A' : '')+' · '+summary : ''),a.chosenSeed,a.levels)
     if (state.floors) shareFloor(get((requests[0].locks ? 'house' : model)+'-link'))
-    if (model==='field' && !b) offerRating(a,{...requests[0],seed:a.chosenSeed})
+    if (model==='field' && !b && compare!=='finishes') offerRating(a,{...requests[0],seed:a.chosenSeed})
     tell(summary && !b ? label+' · '+summary : model==='field' ? 'Built from a generated roof map.' :
       'Voxel diffusion complete · '+requests.map(item=>item.passes).join(' / ')+' passes.')
   } catch (error) {

@@ -30,10 +30,11 @@ export function voxelRunner () {
     const pair=requests.length===2
     const workers=pair && !requests[0].weights && !requests[0].network && navigator.hardwareConcurrency>=4 ? 2 : 1
     const start=performance.now(), passes=requests[0].passes
-    const budgets=requests.map(r=>r.passes*(r.candidates?.length || 1)+repairs(r)+(r.finishPasses || 0))
+    const budgets=requests.map(r=>r.passes*(r.candidates?.length || 1)+repairs(r)+
+      (r.finishPasses || 0)*(r.compare==='finishes' ? 2 : 1))
     const total=budgets.reduce((sum,n)=>sum+n,0)
     const counts=[0,0], pictures=[[],[]], rates=[]
-    let sampling, remaining='', nextPaint=0
+    let sampling, remaining='', nextPaint=0, leftReady=false
     panel.hidden=false
     panel.dataset.state='running'
     stop.hidden=false
@@ -49,12 +50,23 @@ export function voxelRunner () {
     const job=active={ cancel:handlers.cancel,timer:setInterval(updateTime,120) }
     function progress (i,info) {
       if (active!==job) return
+      if (info.split) {
+        // One worker, two finishes. Keep the completed house on screen
+        // while the next network fills the other half of the lot.
+        leftReady=true
+        pictures[0]=info.split.blocks
+        handlers.preview(pictures,info.split.label)
+        return
+      }
       if (info.download) {
         const {name,loaded,bytes}=info.download
-        bar.max=bytes
-        bar.value=loaded
+        // The roof may already be done. Keep its progress while loading a finish.
+        if (!counts[i]) {
+          bar.max=bytes
+          bar.value=loaded
+          percent.textContent=Math.floor(100*loaded/bytes)+'%'
+        }
         remaining=''
-        percent.textContent=Math.floor(100*loaded/bytes)+'%'
         stage.textContent=loaded===bytes ? 'Preparing '+name+' model…' :
           'Loading '+name+' model · '+(loaded/1e6).toFixed(1)+' / '+(bytes/1e6).toFixed(1)+' MB'
         bar.setAttribute('aria-valuetext',stage.textContent)
@@ -81,7 +93,7 @@ export function voxelRunner () {
         remaining=estimate>=500 ? ' · ~'+Math.ceil(estimate/1000)+'s left' : ''
       }
       if (info.blocks) {
-        pictures[i]=info.blocks
+        pictures[leftReady ? 1 : i]=info.blocks
         if (now>=nextPaint) {
           nextPaint=now+100
           handlers.preview(pictures)
@@ -108,7 +120,7 @@ export function voxelRunner () {
         (pair ? '2 × ' : requests[0].candidates ? requests[0].candidates.length+' × ' : '')+passes
       const rounds=repairs(requests[0])
       stage.textContent='Ready · '+summary+' passes'+(rounds ? ' + '+rounds+(rounds===1 ? ' repair' : ' repairs') : '')+
-        (requests[0].finishPasses ? ' + '+requests[0].finishPasses+' detail passes' : '')
+        (requests[0].finishPasses ? ' + '+(requests[0].compare==='finishes' ? '2 × ' : '')+requests[0].finishPasses+' detail passes' : '')
       bar.setAttribute('aria-valuetext',stage.textContent)
       clock.textContent=seconds(performance.now()-start)+' total · '+seconds(elapsed)+' sampling'
       stop.hidden=true

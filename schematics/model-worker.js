@@ -67,6 +67,51 @@ function importedLot ({weightId,weights,network},progress) {
   return localModel.run
 }
 
+async function finishInvention (invent,net,options,progress) {
+  const dual=options.compare==='finishes'
+  if (!dual && options.compare!=='learned') return invent(net,options,progress)
+  const {finishPasses,protect=true,temperature=.55}=options
+  const networks=dual ? [options.network,options.againstNetwork] : [options.network]
+  const passes=options.passes*(options.candidates?.length || 1)
+  const total=passes+finishPasses*networks.length
+  const full=invent(net,options,(info,get)=>progress({...info,passes:total,stage:info.stage || 'Shape'},get))
+  // Fit the field only once. Each voxel model gets fresh random draws
+  // from the same seed and sees only the unpainted shell. Run in series
+  // so that one device never needs to keep two large networks warm.
+  const sample={seed:full.chosenSeed,style:full.pair.style,mode:'details',
+    passes:finishPasses,temperature,protect,stairs:options.stairs,airBias:options.airBias,sampler:options.sampler}
+  const names=[]
+  if (dual) full.labels=[]
+  for (const [i,network] of networks.entries()) {
+    const left=dual && !i
+    const finish=await (network ? importedLot({network},progress) : model('lot'))
+    const result=await finish(sample,(info,get)=>progress({...info,passes:total,
+      step:passes+i*finishPasses+info.step,elapsed:full.elapsed+info.elapsed,
+      stage:(dual ? (left ? 'Left · ' : 'Right · ') : '')+(info.stage || 'Details')},get),full.pair)
+    full.elapsed+=result.elapsed
+    if (left) {
+      full.blocks=result.blocks
+      full.provenance=result.provenance
+    } else {
+      full.learned=result.blocks
+      full.rightSource=result.provenance
+    }
+    const name=network ? networkLabel(network) : '281k pilot'
+    const steps=result.trainingSteps
+    names.push(name+' · '+steps.toLocaleString()+' updates.'+stairNote(result.stairs))
+    if (dual) {
+      const short=network ? {varied:'Plans',mixedv:'Custom',neutral:'No cycle'}[network.split('-')[0]] ||
+        name.split(' · ')[0]+(network.includes('v-') ? ' varied' : '') : 'Pilot'
+      full.labels.push(short+' · '+steps/1000+'k')
+      if (left) progress({split:{blocks:result.blocks,label:full.labels[0]}})
+    }
+  }
+  delete full.pair
+  full.caption+=(dual ? ' Left · '+names[0]+' Right · '+names[1] : ' Right · '+names[0])+
+    ' '+finishPasses+' passes '+(protect ? 'with' : 'without')+' shell protection.'
+  return full
+}
+
 async function load (type) {
   const field=type==='field' || type==='field-historic' || type==='field-guild'
   if (field || ['voxel','repair','lot'].includes(type)) {
@@ -82,25 +127,7 @@ async function load (type) {
         const roofs=options.roofs || 'survey'
         if (net.meta.step!==roofSteps[roofs] || !!net.meta.years!==(roofs==='historic'))
           throw Error('The selected roof model does not match its weights.')
-        if (options.compare!=='learned') return invent(net,options,progress)
-        const {finishPasses,protect=true,temperature=.55}=options
-        const passes=options.passes*(options.candidates?.length || 1)
-        const total=passes+finishPasses
-        const full=invent(net,options,(info,get)=>progress({...info,passes:total,stage:info.stage || 'Shape'},get))
-        // Both sides use this exact new shell. The voxel model only
-        // receives the bare blocks, with all palette choices removed.
-        const finish=await (options.network ? importedLot(options,progress) : model('lot'))
-        const result=await finish({seed:full.chosenSeed,style:full.pair.style,mode:'details',
-            passes:finishPasses,temperature,protect,stairs:options.stairs,airBias:options.airBias,sampler:options.sampler},
-          (info,get)=>progress({...info,passes:total,step:passes+info.step,
-            elapsed:full.elapsed+info.elapsed,stage:info.stage || 'Details'},get),full.pair)
-        delete full.pair
-        full.learned=result.blocks
-        full.rightSource=result.provenance
-        full.caption+=' Right side uses the '+(options.network ? networkLabel(options.network)+' · ' : '')+
-          result.trainingSteps.toLocaleString()+'-update voxel model for '+finishPasses+' passes '+
-          (protect ? 'with' : 'without')+' shell protection.'+stairNote(result.stairs)
-        return full
+        return finishInvention(invent,net,options,progress)
       }
     }
     if (type==='lot') {
@@ -145,7 +172,7 @@ self.onmessage=async ({ data:{ id,type,options } })=>{
     const result=await run(options,(progress,blocks)=>{
       // Send every pass count. A new scene involves meshing and lighting,
       // so bound snapshots independently of the speed of inference.
-      if (!progress.download && progress.step<progress.passes && progress.elapsed>=nextFrame) {
+      if (blocks && progress.step<progress.passes && progress.elapsed>=nextFrame) {
         progress.blocks=blocks()
         nextFrame=progress.elapsed+130
       }

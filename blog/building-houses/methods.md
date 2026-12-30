@@ -380,6 +380,15 @@ At 50k we also ran the **plans, varied** model on the Custom examples. It reache
 
 To continue the mixed run, we keep the first 10,000 positions byte for byte and start drawing maps at `mix-4445`. The source order, held-out shapes and sampler settings stay fixed. Each subsequent house slot alternates between a Custom invention and a house plan. We reject a map if the varied house loses a landing, fails the envelope test, duplicates a finished training shape or matches a held-out shape. The output goes in a new folder so the original 5k run can always be reconstructed.
 
+We generated 100,000 distinct finished masks for the long run. Of 84,637 paired houses, 42,319 came from Custom and 42,318 from plans. Another 15,363 examples train the other tasks. The paired houses produced 80,280 distinct bare masks. Generating the extension took 3 hours 43 minutes and peaked at 809 MiB of memory. A second audit found no overlap with the reserved buildings after turning, mirroring or shifting them. We verified that the first 10,000 examples matched the short run byte for byte, then resumed from update 5,000 including the optimizer and moving average.
+
+| Custom inventions | One floor | Two | Three | Four | Height profiles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Training | 12,353 | 10,309 | 8,693 | 10,964 | 136 |
+| Held out | 112 | 94 | 80 | 98 | 103 |
+
+In the training set, 1,586 Custom prompts include all three words *irregular*, *tiered* and *hipped*. Of those, 106 use exactly that combination. Fifteen of the 384 held-out prompts include those three words. None of those fifteen met all three shape tests after we fitted the planes. For example, [hold-226](/schematics/?invent=free&seed=hold-226&prompt=irregular+tiered+hipped&heights=varied&style=slate&roofs=survey&passes=32&guidance=1.5&compare=finishes&network=varied-5000&againstNetwork=varied-50000&detail=12&temperature=0.6&sampler=posterior&air=1&protect=0) has an irregular footprint and two different storey heights but no hipped plane. Its footprint and roof come from the same map in both views. The 50k voxel model on the right makes the walls more orderly than the 5k model on the left. Neither gets to redesign the original roof.
+
 ```sh
 node tests/custom-training.mjs
 node dev/diffusion/extend-inventions.mjs work/invent-mix work/invent-varied work/fresh-varied work/invent-long work/lot-pairs work/floors work/slabs-probe work/upper-slabs

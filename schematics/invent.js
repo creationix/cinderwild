@@ -54,7 +54,7 @@ export function invent (net,options,progress) {
     result.alternate=surfaceSchematic(other,seed,style).blocks
     result.otherLevels=other.levels
   }
-  if (options.compare==='learned') {
+  if (options.compare==='learned' || options.compare==='finishes') {
     const shell=surfaceSchematic(layout,seed,'slate',4)
     result.pair={bare:shell.blocks,entry:shell.entry,style:surfaceStyle(seed,style),treads:()=>surfaceTreads(layout,new Set(),false),
       colors:land && !style ? regions[land].p : undefined,provenance:result.provenance}

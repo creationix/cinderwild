@@ -31,17 +31,34 @@ export function generationControls (model,generate,fresh) {
   const fields=['seed','prompt','style','passes','compare','second','heights','stairs',...finish,...(
     field ? ['guidance','land','roofs','tall','detail'] : ['family','mode'])]
   const land=get('land')
-  const network=get('network')
+  const network=get('network'),other=get('against-network')
+  const finishModels=()=>field && ['learned','finishes'].includes(comparison.value)
   let releases=[]
-  const menus=field ? [network] : [network,byId('vote-network')]
+  const menus=field ? [network,other] : [network,byId('vote-network')]
   const ready=modelChoices(...menus).then(list=>{
     releases=list
+    if (field) comparison.querySelector('[value=finishes]').disabled=!list.length
     updateWeights()
   })
   function updateWeights () {
-    get('networks').hidden=!releases.length || field && comparison.value!=='learned'
+    const dual=field && comparison.value==='finishes'
+    get('networks').hidden=!releases.length || field && !finishModels()
     const file=releases.find(m=>m.id===network.value)
-    get('download').textContent=file ? 'FP32 moving average · '+(file.bytes/1e6).toFixed(1)+' MB on first use. Runs on this device.' :
+    let bytes=file?.bytes || 0
+    if (field) {
+      network.labels[0].textContent=dual ? 'Left model' : 'Voxel finish model'
+      other.parentElement.hidden=!dual
+      if (dual) {
+        if (other.value===network.value) {
+          const choices=releases.filter(m=>m.id!==network.value)
+          const match=choices.find(m=>m.step===file?.step && m.size===file?.size)
+          other.value=(match || choices.find(m=>m.recommended) || choices.find(m=>m.size===file?.size) || choices[0])?.id || ''
+        }
+        for (const item of other.options) item.disabled=item.value===network.value
+        bytes+=releases.find(m=>m.id===other.value)?.bytes || 0
+      }
+    }
+    get('download').textContent=bytes ? 'FP32 moving average · '+(bytes/1e6).toFixed(1)+' MB on first use. Runs on this device.' :
       'The pilot is included with the workshop.'
     if (field) return
     get('info').hidden=!!file || !!weightId
@@ -113,11 +130,11 @@ export function generationControls (model,generate,fresh) {
     if (!field) comparison.querySelector('[value=revision]').disabled=+passes.value<4
     if (comparison.selectedOptions[0].disabled) comparison.value='none'
     updateWeights()
-    get('access').hidden=!get('protect').checked || (field ? comparison.value!=='learned' : get('mode').value!=='details')
+    get('access').hidden=!get('protect').checked || (field ? !finishModels() : get('mode').value!=='details')
     get('value').value=Number(strength.value).toFixed(field ? 1 : 2)
     if (field) {
       get('rate').hidden=true
-      get('finish').hidden=comparison.value!=='learned'
+      get('finish').hidden=!finishModels()
       get('heat').value=Number(get('temperature').value).toFixed(2)
       get('bias').value=Number(get('air').value).toFixed(1)
       const words=surfaceTags(prompt.value,tags)
@@ -214,7 +231,7 @@ export function generationControls (model,generate,fresh) {
       options.guidance=+strength.value
       if (shuffle && !get('match').hidden && get('search').checked)
         options.candidates=[options.seed,fresh(),fresh(),fresh()]
-      if (compare==='learned') Object.assign(options,{
+      if (finishModels()) Object.assign(options,{
         finishPasses:+get('detail').value,temperature:+get('temperature').value,protect:get('protect').checked,
         sampler:get('sampler').value,airBias:+get('air').value
       })
@@ -230,20 +247,23 @@ export function generationControls (model,generate,fresh) {
       if (name==='second' && compare!=='seed' || name==='prompt' && !field && mode==='whole' ||
         name==='stairs' && !options.stairs ||
         name==='family' && mode!=='whole' || !field && name==='protect' && mode!=='details' ||
-        field && compare!=='learned' && (name==='detail' || finish.includes(name)) ||
+        field && !finishModels() && (name==='detail' || finish.includes(name)) ||
         name==='heights' && !field && mode==='whole') continue
       if (name==='tall' && get('hall').hidden) continue
       link.searchParams.set(name,get(name).type==='checkbox' ? String(+get(name).checked) : get(name).value)
     }
     sizes.save(link,compare)
-    get('link').href=link
     get('link').hidden=!!weightId
     const requests=[options]
-    if (network.value && (!field || compare==='learned')) {
-      options.network=network.value
-      link.searchParams.set('network',network.value)
-      get('link').href=link
+    if (compare==='finishes') {
+      options.againstNetwork=other.value
+      link.searchParams.set('againstNetwork',other.value || 'pilot')
     }
+    if (compare==='finishes' || network.value && (!field || finishModels())) {
+      options.network=network.value
+      link.searchParams.set('network',network.value || 'pilot')
+    }
+    get('link').href=link
     if (compare==='seed') requests.push({...options,seed:second.value,sourceSeed:seed.value})
     if (compare==='heights') {
       // A field only needs one roof draw. Voxel details need a new pass
@@ -344,10 +364,17 @@ export function generationControls (model,generate,fresh) {
     if (example.value!=='local' && (field && preset==='free' ||
         !examples.some(row=>row[0]===seed.value && row[2]===prompt.value))) example.value=''
     byId(field ? 'invent' : 'live-diffusion').open=true
-    if (!field || comparison.value==='learned') {
+    if (!field || finishModels()) {
       await ready
-      if ((query.has('network') || replay) && !selectRelease(network,releases,query.get('network'))) {
-        get('summary').textContent='That checkpoint is unavailable here. Choose another model or import an FP32 file.'
+      const dual=comparison.value==='finishes'
+      if ((query.has('network') || replay && !dual) && !selectRelease(network,releases,query.get('network')) ||
+          dual && (!releases.length || query.has('againstNetwork') && !selectRelease(other,releases,query.get('againstNetwork')))) {
+        get('summary').textContent='That checkpoint is unavailable here. Choose another model'+(field ? '.' : ' or import an FP32 file.')
+        return
+      }
+      if (dual && query.has('againstNetwork') && query.has('network') && network.value===other.value) {
+        get('summary').textContent='Choose two different models to compare.'
+        update()
         return
       }
     }

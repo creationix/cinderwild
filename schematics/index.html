@@ -89,6 +89,7 @@
               <select id="field-compare">
                 <option value="none">Off</option><option value="surface">Predicted roof map</option>
                 <option value="structure">The bare structure</option><option value="learned">Voxel finish on this shell</option>
+                <option value="finishes" disabled>Two voxel models on this shell</option>
                 <option value="builder">Original builder on this map</option>
                 <option value="heights">Same roof map, different heights</option>
                 <option value="training">Original roof model</option>
@@ -101,6 +102,11 @@
               <div id="field-networks" class="model-grid" hidden>
                 <label for="field-network">Voxel finish model</label>
                 <select id="field-network"><option value="">281k pilot · 8,500 updates</option></select>
+                <div class="model-grid" hidden>
+                  <label for="field-against-network">Right model</label>
+                  <select id="field-against-network"><option value="">281k pilot · 8,500 updates</option></select>
+                  <small>Both get the same bare walls, floor heights and roof. They draw the details from the same noise.</small>
+                </div>
                 <small id="field-download"></small>
               </div>
               <div id="field-finish" class="model-grid" hidden>

@@ -115,6 +115,13 @@ const trial=invent(nets.survey,free)
 assert.deepEqual(trial.alternate,a.blocks)
 assert.equal(trial.levels[1],9)
 assert.deepEqual(trial.otherLevels,a.levels)
+// Comparing two networks fits the same shell as a builder vs network run.
+const finishes=invent(nets.survey,{...free,compare:'finishes'})
+const learned=invent(nets.survey,{...free,compare:'learned'})
+assert.deepEqual(finishes.pair.bare,learned.pair.bare)
+assert.deepEqual(finishes.pair.entry,learned.pair.entry)
+assert.deepEqual(finishes.pair.treads(),learned.pair.treads())
+assert.deepEqual(finishes.levels,trial.levels)
 const rating={...single,builds:[customInvention(trial,free)]}
 assert.equal((await decodeBallot(await encodeBallot(rating))).builds[0].diffusion.heights,free.heights)
 // On span-37 the lower wing's ridge crosses the upstairs landing.
