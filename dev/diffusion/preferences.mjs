@@ -48,6 +48,7 @@ export function features (blocks) {
 
 function deck (build) {
   if (build.storeys!==undefined) return 'heights'
+  if (build.design==='field-finish') return 'invention finishes'
   if (build.design.startsWith('lot-')) return 'finishes'
   if (build.design.startsWith('voxel-')) return 'voxel'
   if (['field','regional','field-custom'].includes(build.design)) return 'invented'

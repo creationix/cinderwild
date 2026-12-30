@@ -460,9 +460,14 @@
         <h2>Vote on builds</h2>
         <p id="review-source" hidden>AI review mode. Votes will be labeled as agent judgments.</p>
         <label for="vote-family">Buildings</label>
-        <select id="vote-family"><option value="field">Invented buildings by land</option><option value="survey">Original inventions</option><option value="heights">Compare floor heights</option><option value="lot">Compare house finishes</option><option value="house">Design a house</option><option value="voxel">Pilot voxel diffusion</option><option value="repair">Test pilot repairs</option><option value="all">Generator collection</option></select>
+        <select id="vote-family"><option value="field">Invented buildings by land</option><option value="survey">Original inventions</option><option value="finishes" disabled>Two voxel models on one invention</option><option value="heights">Compare floor heights</option><option value="lot">Compare house finishes</option><option value="house">Design a house</option><option value="voxel">Pilot voxel diffusion</option><option value="repair">Test pilot repairs</option><option value="all">Generator collection</option></select>
         <label id="vote-land-label" for="vote-land">Land</label>
-        <select id="vote-land"><option value="">Travel through all lands</option></select>
+        <select id="vote-land"><option value="">Travel through all lands</option><option value="custom" hidden disabled>Original workshop lot</option></select>
+        <div id="vote-models" class="model-grid" hidden>
+          <label for="vote-step">Training steps for both models</label>
+          <select id="vote-step"></select>
+          <small>Both learned from house plans. One also learned from Custom roofs. Both get the same varied floors, 16 passes and fitted stairs. Order is random.</small>
+        </div>
         <div id="vote-finish" class="model-grid" hidden>
           <label for="vote-network">Voxel model</label>
           <select id="vote-network"><option value="">281k pilot · 8,500 updates</option></select>

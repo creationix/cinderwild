@@ -48,6 +48,7 @@ export function generationControls (model,generate,fresh) {
     const file=releases.find(m=>m.id===network.value)
     let bytes=file?.bytes || 0
     if (field) {
+      get('vote').textContent=dual ? 'Vote blind on fresh voxel finishes' : 'Vote on new designs'
       network.labels[0].textContent=dual ? 'Left model' : 'Voxel finish model'
       other.parentElement.hidden=!dual
       if (dual) {

@@ -21,6 +21,7 @@ export const voxelBallot={ mode:'whole',temperature:.6,passes:32,finish:'raw',tr
 export const repairedBallot={ ...voxelBallot,repair:'rooms',rounds:3,repairTraining:4800 }
 export const fieldBallot={passes:32,guidance:1.5,trainingSteps:10000}
 export const lotBallot={mode:'details',family:'house',style:'slate',passes:16,temperature:.55,airBias:1.4,protect:true}
+export const fieldFinish={finishPasses:16,temperature:.55,airBias:1.4,sampler:'revise',protect:true,stairs:true}
 const cues=['','steep hipped','low broad irregular','compact steep','sprawling irregular tiered',
   'narrow tall','broad hipped','sprawling steep irregular','flat tiered']
 export const fieldCue=seed=>cues[Math.floor(seededRandom(seed)(0,0,832)*cues.length)]
@@ -30,6 +31,15 @@ export function customInvention (result,{seed,prompt='',style='',passes,guidance
   return {format,design:round ? 'regional' : 'field-custom',seed,experimental:true,blocks:result.blocks,
     diffusion:{tags:surfaceTags(prompt,shapeWords),style,passes,guidance,trainingSteps:result.trainingSteps,
       ...(land || roofs!=='survey' ? {land,building,roofs} : {}),...(heights ? {heights} : {})}}
+}
+// The roof draw and finish have independent weights. Keep the roof
+// settings common to a pair and record the exact voxel model on each side.
+export function finishedInvention (result,request,right) {
+  const item=customInvention(result,{...request,seed:result.chosenSeed})
+  return {...item,name:result.land ? regions[result.land].name : 'Invented building',design:'field-finish',
+    blocks:right ? result.learned : result.blocks,levels:result.levels,
+    provenance:right ? result.rightSource : result.provenance,
+    finish:{...fieldFinish,network:right ? request.againstNetwork : request.network}}
 }
 function checkedInvention (settings,regional) {
   const {tags,style,passes,guidance,trainingSteps,heights}=settings || {}
@@ -65,7 +75,7 @@ export function readBallot (data) {
   const builds = data.builds.map(build => {
     const { design,seed } = build
     const voxel=Object.hasOwn(voxelDesigns,design)
-    const custom=design==='field-custom' && single || design==='regional'
+    const custom=design==='field-custom' && single || design==='regional' || design==='field-finish'
     if (build.format!==format || !(voxel || lot(design) || custom || design==='field' || Object.hasOwn(designs,design)) ||
         typeof seed!=='string' || (custom ? !seed.trim() || seed.length>80 : !/^[a-z0-9]{1,12}$/.test(seed)))
       throw Error('Invalid workshop vote build.')
@@ -91,9 +101,20 @@ export function readBallot (data) {
     }
     if (design==='field' || custom) {
       result.name='Invented building'
-      result.diffusion=custom ? checkedInvention(build.diffusion,design==='regional') : checkedSettings(build.diffusion,fieldBallot)
+      const regional=design==='regional' || design==='field-finish' && !!build.diffusion?.land
+      result.diffusion=custom ? checkedInvention(build.diffusion,regional) : checkedSettings(build.diffusion,fieldBallot)
       result.provenance=roofSource(result.diffusion.roofs)
       if (result.diffusion.land) result.name=regions[result.diffusion.land].name
+      if (design==='field-finish') {
+        const network=build.finish?.network
+        const {heights,passes,guidance,style,roofs='survey'}=result.diffusion
+        if (typeof network!=='string' || !/^(varied|mixedv)-[1-9][0-9]{3,5}$/.test(network) ||
+            +network.split('-')[1]%5000 || +network.split('-')[1]>100000 ||
+            heights!=='varied' || passes!==32 || guidance!==1.5 || style || !regional && roofs!=='survey')
+          throw Error('Invalid invented house finish.')
+        result.finish=checkedSettings(build.finish,{...fieldFinish,network})
+        if (network.startsWith('mixedv-') && roofs==='historic') result.provenance=roofSource()
+      }
     }
     if (lot(design)) {
       const {trainingSteps,heights,network}=build.diffusion || {}
@@ -127,13 +148,19 @@ export function readBallot (data) {
       (!builds.every(b=>b.design==='regional') || builds[0].seed===builds[1].seed ||
        JSON.stringify(builds[0].diffusion)!==JSON.stringify(builds[1].diffusion)))
     throw Error('Expected two variants of the same regional brief.')
+  if (pair && builds.some(b=>b.design==='field-finish')) {
+    const [a,b]=builds
+    if (a.design!==b.design || a.seed!==b.seed || JSON.stringify(a.diffusion)!==JSON.stringify(b.diffusion) ||
+        a.finish.network===b.finish.network || a.finish.network.split('-')[1]!==b.finish.network.split('-')[1])
+      throw Error('Expected two models at the same step on one invented house.')
+  }
   return { mode,answer,reviewer,at:new Date(at).toISOString(),builds }
 }
 
 // Large houses can exceed the server limit even after gzipping JSON rows.
 // Delta-code lot indices in the original order, keeping the material names
 // with the vote so it will still decode after the game adds more materials.
-const packable=design=>design==='house' || design==='field' || design==='field-custom' || design==='regional' || lot(design) || Object.hasOwn(voxelDesigns,design)
+const packable=design=>design==='house' || design==='field' || design==='field-custom' || design==='field-finish' || design==='regional' || lot(design) || Object.hasOwn(voxelDesigns,design)
 function compact (build) {
   if (!packable(build.design) || build.blocks.some(row=>row.length!==4)) return build
   const palette=[...new Set(build.blocks.map(row=>row[3]))]

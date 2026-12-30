@@ -10,7 +10,7 @@ import { houseSteps } from './build-house.js'
 import { houseControls } from './house-controls.js'
 import { floorMenu,rises } from './storeys.js'
 import { houseSource,layoutHouse } from './house-geometry.js'
-import { customInvention,fieldBallot,fieldCue,lotBallot,readBallot,repairedBallot,voteFormat,voxelBallot,voxelDesigns } from './ballot.js'
+import { customInvention,fieldBallot,fieldCue,fieldFinish,finishedInvention,lotBallot,readBallot,repairedBallot,voteFormat,voxelBallot,voxelDesigns } from './ballot.js'
 import { liveControls,voxelRunner } from './live-diffusion.js'
 import { generationControls } from './generation-controls.js'
 import { liveModels,selectRelease } from './lot-weights.js'
@@ -586,7 +586,7 @@ async function candidates (type,pair) {
 }
 function nextType () {
   const family=get('vote-family').value
-  if (['house','heights','field','survey','lot'].includes(family)) return family
+  if (['house','heights','field','survey','lot','finishes'].includes(family)) return family
   if (family==='voxel' || family==='repair') {
     const types=Object.keys(voxelDesigns)
     return types[Math.floor(Math.random()*types.length)]
@@ -677,15 +677,21 @@ async function renderRound (fit = false) {
   }
 }
 async function voxelRound (type,pair,land) {
-  const finish=type==='lot', invented=type==='field' || type==='survey'
+  const compare=type==='finishes', finish=type==='lot', invented=type==='field' || type==='survey' || compare
   const model=invented ? 'field' : finish ? type : 'voxel'
   const family=type.slice('voxel-'.length)
-  const trial=finish || get('vote-family').value==='repair'
+  const trial=compare || finish || get('vote-family').value==='repair'
   const brief=land && fresh()
   const settings=finish && {...lotBallot,heights:get('vote-heights').value}
   if (finish && get('vote-network').value) settings.network=get('vote-network').value
   const requests=Array.from({ length:pair && !trial ? 2 : 1 },()=>{
     const seed=fresh()
+    if (compare) {
+      const step=get('vote-step').value
+      const shape=land ? regionalOptions(land,seed,brief) : {seed,style:'',heights:'varied',
+        passes:32,guidance:1.5,prompt:'irregular tiered hipped',candidates:[seed,fresh(),fresh(),fresh()]}
+      return {...shape,...fieldFinish,compare:'finishes',network:'varied-'+step,againstNetwork:'mixedv-'+step}
+    }
     if (land) return regionalOptions(land,seed,brief)
     if (invented) return {...fieldBallot,seed,prompt:fieldCue(seed)}
     if (finish) return {...settings,seed,teacher:true}
@@ -705,13 +711,14 @@ async function voxelRound (type,pair,land) {
     async finish (builds) {
       if (builds.some(b=>!b.blocks.length ||
         (invented && b.trainingSteps!==(land ? roofSteps[regions[land].roofs] : fieldBallot.trainingSteps)) ||
-        (finish && !b.original?.length) ||
+        (finish && !b.original?.length) || (compare && !b.learned?.length) ||
         (model==='voxel' && (b.trainingSteps!==repairedBallot.trainingSteps ||
           b.repairTraining!==repairedBallot.repairTraining || (trial && !b.draft.length)))))
         throw Error('Could not generate this round. Skip to another.')
       candidates=Array.from({length:pair ? 2 : 1},(_,i)=>{
         const j=trial ? 0 : i
         const build=builds[j], seed=requests[j].seed
+        if (compare) return finishedInvention(build,requests[j],i!==original)
         if (land) return {...customInvention(build,requests[j],true),format,name:regions[land].name,provenance:build.provenance,levels:build.levels}
         if (invented) return {format,name:'Invented building',design:'field',seed,experimental:true,
           blocks:build.blocks,diffusion:fieldBallot,provenance:build.provenance,levels:build.levels}
@@ -744,15 +751,22 @@ async function newRound (message) {
   presentation++
   clearThumbnails()
   enableAnswers(false)
-  const land=type==='field' ? nextLand() : ''
+  const compare=type==='finishes'
+  const custom=get('vote-land').querySelector('[value=custom]')
+  custom.hidden=custom.disabled=!compare
+  if (!compare && custom.selected) get('vote-land').value=''
+  const land=type==='field' || compare && !custom.selected ? nextLand() : ''
   get('vote-finish').hidden=type!=='lot'
-  get('vote-land-label').hidden=get('vote-land').hidden=!land
+  get('vote-models').hidden=!compare
+  get('vote-land-label').hidden=get('vote-land').hidden=!land && !compare
   get('prompt').textContent=type==='heights' ? (pair ? 'Which floor heights look better?' : 'Do these floor heights look right?') :
     land ? (pair ? 'Which belongs in ' : 'Does this belong in ')+landName(land)+'?' :
+    compare ? (pair ? 'Which finish looks better?' : 'Would you keep this finish?') :
     pair ? 'Which one would you put in Cinderwild?' : 'Would you put this building in Cinderwild?'
-  const voxel=Object.hasOwn(voxelDesigns,type) || type==='field' || type==='survey' || type==='lot'
+  const voxel=compare || Object.hasOwn(voxelDesigns,type) || type==='field' || type==='survey' || type==='lot'
   const trial=get('vote-family').value==='repair'
   get('vote-source').textContent=land ? regions[land].name+' · '+regions[land].hint :
+    compare ? 'Closest of four new roofs for irregular, tiered and hipped' :
     type==='heights' ? (pair ? 'Same plan · Even and varied floors in random order' : 'Random floor spacing · Two or three storeys') :
     type==='survey' ? 'Original footprints and rooflines drawn from noise' :
     type==='lot' ? (pair ? 'Same plan · Voxel and procedural finishes in random order' : 'Random voxel or procedural finish') :
@@ -772,7 +786,7 @@ async function newRound (message) {
   get('answers').replaceChildren()
   tell(message || (pair ? 'Preparing two builds…' : 'Rate this build.'))
   const options = pair ? [['I prefer A','a'],['I prefer B','b'],['Tie','tie']] : [['I like it','good'],['Not for me','bad']]
-  if (pair && (land || type==='heights' || type==='lot')) options.push(['Neither fits','neither'])
+  if (pair && (compare || land || type==='heights' || type==='lot')) options.push(['Neither fits','neither'])
   for (const [title,value] of options) {
     const button = document.createElement('button')
     button.type='button'
@@ -940,12 +954,17 @@ get('lot-vote').onclick=()=>{
 }
 get('field-vote').onclick=()=>{
   const land=get('field-land').value
-  get('vote-family').value=land ? 'field' : 'survey'
-  get('vote-land').value=land
+  const compare=get('field-compare').value==='finishes' && get('vote-step').options.length
+  get('vote-family').value=compare ? 'finishes' : land ? 'field' : 'survey'
+  get('vote-land').value=land || (compare ? 'custom' : '')
+  if (compare) {
+    const step=get('field-network').value.split('-')[1]
+    if ([...get('vote-step').options].some(o=>o.value===step)) get('vote-step').value=step
+  }
   switchMode(true)
 }
 get('vote-family').onchange = () => newRound()
-get('vote-land').onchange = () => newRound()
+get('vote-land').onchange=get('vote-step').onchange=()=>newRound()
 get('vote-heights').onchange=get('vote-network').onchange=()=>newRound()
 get('show-land').onchange = () => viewport.scenery(get('show-land').checked ? state.site : undefined)
 mode.onchange = () => { void newRound() }
@@ -987,6 +1006,12 @@ try {
   const openField=generationControls('field',generateVoxels,fresh)
   voteFloors=floorMenu(get('vote-heights'))
   const openLot=generationControls('lot',generateVoxels,fresh)
+  const pairsReady=liveModels().then(models=>{
+    const steps=models.filter(m=>m.stream==='invent-varied-v1' && models.some(n=>n.id==='varied-'+m.step))
+    for (const {step} of steps.sort((a,b)=>b.step-a.step))
+      get('vote-step').add(new Option(step.toLocaleString()+' updates each',step))
+    get('vote-family').querySelector('[value=finishes]').disabled=!steps.length
+  })
   const openReports=checkpointControls(startPlan,(draft,other,left,right,view,caption)=>{
     const fit=explorerView!==view
     const cut=layer.value===layer.max ? null : +layer.value
@@ -1007,9 +1032,20 @@ try {
   }
   if (query.get('view')==='votes') {
     if (query.has('geometry')) get('vote-family').value='house'
-    else if (['all','voxel','repair','field','survey','lot','heights','house'].includes(query.get('family'))) get('vote-family').value=query.get('family')
+    else if (['all','voxel','repair','field','survey','lot','heights','house','finishes'].includes(query.get('family'))) get('vote-family').value=query.get('family')
     if (Object.hasOwn(regions,query.get('land'))) get('vote-land').value=query.get('land')
     let available=true
+    if (get('vote-family').value==='finishes') {
+      await pairsReady
+      if (!query.has('land') || query.get('land')==='custom') get('vote-land').value='custom'
+      if (query.has('step')) get('vote-step').value=query.get('step')
+      if (!get('vote-step').value) {
+        get('vote-step').selectedIndex=0
+        await build()
+        tell('That pair of networks is unavailable. Choose a training step in Vote.')
+        available=false
+      }
+    }
     if (get('vote-family').value==='lot') {
       voteFloors(query.get('heights'))
       const models=await liveModels()

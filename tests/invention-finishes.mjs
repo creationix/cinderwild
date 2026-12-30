@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {fieldFinish,finishedInvention,encodeBallot,decodeBallot,readBallot} from '../schematics/ballot.js'
+import {regionalOptions} from '../schematics/regions.js'
 
 // Drive the same module worker and FP32 files the browser uses. Copy
 // replies across the worker boundary to catch accidental live closures.
@@ -39,3 +41,30 @@ assert.deepEqual(pair.learned,right.learned)
 assert.deepEqual(pair.provenance,left.rightSource)
 assert.deepEqual(pair.rightSource,right.rightSource)
 console.log('Matched each side to a separate worker run on the same 8/4-block shell.')
+
+const request={...regionalOptions('blossom','round42'),...fieldFinish,compare:'finishes',
+  network:'varied-15000',againstNetwork:'mixedv-15000'}
+replies.length=0
+await self.onmessage({data:{type:'field',id:2,options:request}})
+const {result,error}=replies.pop()
+assert.ifError(error)
+const models=[false,true].map(right=>finishedInvention(result,request,right))
+const vote={mode:'pair',reviewer:'agent',at:'2026-12-30T00:00:00Z',answer:'neither',builds:models}
+for (const builds of [models,models.slice().reverse()]) {
+  for (const response of [{...vote,builds},{...vote,mode:'single',builds:builds.slice(0,1),answer:'good'}]) {
+    const wire=await encodeBallot(response)
+    assert.deepEqual(await decodeBallot(wire),readBallot(response))
+    assert.ok(wire.payload.length<=48000)
+  }
+}
+const [first,second]=models
+assert.equal(first.diffusion.land,'blossom')
+assert.equal(first.finish.network,'varied-15000')
+assert.equal(second.finish.network,'mixedv-15000')
+assert.notDeepEqual(first.blocks,second.blocks)
+for (const patch of [{seed:'another'}, {finish:first.finish},
+  {diffusion:{...second.diffusion,heights:'fixed'}}, {diffusion:{...second.diffusion,style:'jade'}},
+  {finish:{...second.finish,network:'mixedv-5000'}}, {finish:{...second.finish,network:'file'}},
+  {finish:{...second.finish,stairs:false}}, {finish:{...second.finish,temperature:.6}}])
+  assert.throws(()=>readBallot({...vote,builds:[first,{...second,...patch}]}))
+console.log('Matched anonymous finish votes for two orders and single ratings, rejecting different seeds, heights and steps.')
