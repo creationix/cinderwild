@@ -607,6 +607,37 @@ node dev/diffusion/post-stairs.mjs https://cinderwild.com work/reports/all-10-fl
 
 The second command uses the full 12-pass experiment repeated with the 50k checkpoint. Of the 244 changed multi-storey houses, the 10M control yielded just two usable climbs before any guard or fitted stairs, on lots 250 and 280. The player can reach 339 and 133 upper floor tiles respectively. In both cases every intermediate height above the first step occurs only inside the footprint. Inspect [the cutaway for lot 280](./images/first-route.jpg). The walking test can pass on a jagged sequence of misplaced blocks. Restoring the original solid slabs closes both routes. The separate stair fitter opens them again.
 
+### Finishing the same houses twice
+
+We replayed the two workshop switches on the exact same 12-pass samples at 50k. [Try both on Bramble](/schematics/?diffusion=live&grid=64&network=varied-50000&heights=grand&mode=details&passes=12&seed=bramble&compare=raw&stairs=1&floor=1). The test reads the saved predictions before removing floating blocks. It first verifies the original doorway, enclosure and removal counts for every seed. Next it applies **Keep shell and door clear**, then **Fit stairs after voxel generation**. Each measurement drops unsupported blocks, just as the browser does. The stairs come from the bare layout. No step reads the reference finish to decide where blocks go.
+
+| 50k model | Test buildings | Reachable entry | Enclosed room | Routes upstairs | Passed all checks |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 397k varied | Plans | 371 | 116 | 0/244 | 38 |
+| 10M even | Plans | 341 | 120 | 2/244 | 37 |
+| 10M varied | Plans | 384 | 134 | 0/244 | 48 |
+| 397k varied | Custom | 365 | 223 | 0/272 | 70 |
+| 10M even | Custom | 328 | 201 | 0/272 | 65 |
+| 10M varied | Custom | 365 | 197 | 0/272 | 39 |
+
+The table shows each model **before either switch**, on 384 buildings per row. With the first switch on, all 384 had reachable entrances and enclosed rooms in every row. Only the single-storey homes passed all three checks. With both switches on, all 384 passed in every row. A pass requires a way in, an enclosed room and at least four reachable tiles on each inhabited floor. A house can still have an awkward staircase, a blocked side room or ugly windows.
+
+```sh
+# Use the streamed fixtures from the window and Custom roof tests.
+for m in varied 10 10v
+do
+  model="work/scale-$m/lot-50000.pt"
+  out="work/reports/final-$m-floors"
+  python dev/diffusion/sample-lot.py work/lot-pairs work/floors-all "$model" "$out" --holdout work/floors --tasks details
+  node dev/diffusion/report-lot.mjs "$out"
+  out="work/reports/final-$m-custom"
+  python dev/diffusion/sample-lot.py work/lot-pairs work/custom-all "$model" "$out" --holdout work/invent-varied --tasks details
+  node dev/diffusion/report-lot.mjs "$out"
+done
+node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors
+node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom
+```
+
 ### The 397k browser checkpoint at 50k
 
 [Run the 50k finish](/schematics/?diffusion=live&grid=64&network=varied-50000&heights=grand&mode=details&seed=bramble&passes=8&protect=0&compare=original) or [keep 5k on the right and move the slider](/schematics/?checkpoints=varied&step=50000&task=details&seed=lot-1&against=step-5000&test=floors). A pinned step stays put as the left side changes. **Previous checkpoint** moves both. The browser still offers the 5k and 15k versions.

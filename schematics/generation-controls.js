@@ -301,8 +301,10 @@ export function generationControls (model,generate,fresh) {
   update()
   return async query=>{
     const preset=field ? query.get('invent') : query.get('seed')
-    const historical=field ? !Object.hasOwn(regions,query.get('land')) : query.has('seed')
-    sizes.read(query,historical ? 'fixed' : 'varied')
+    // An empty Custom session has no past sample to reproduce.
+    const replay=query.has('seed') || field && preset && preset!=='free'
+    const regional=field && Object.hasOwn(regions,query.get('land'))
+    sizes.read(query,replay && !regional ? 'fixed' : 'varied')
     manualBias=query.has('air')
     if (field) {
       // Existing shared seeds reproduce the original model and palette.
@@ -327,11 +329,12 @@ export function generationControls (model,generate,fresh) {
       if (!query.has('tall')) get('tall').checked=options.building==='hall'
       style.value=query.has('style') ? style.value : ''
     }
-    if (example.value!=='local' && !examples.some(row=>row[0]===seed.value && row[2]===prompt.value)) example.value=''
+    if (example.value!=='local' && (field && preset==='free' ||
+        !examples.some(row=>row[0]===seed.value && row[2]===prompt.value))) example.value=''
     byId(field ? 'invent' : 'live-diffusion').open=true
     if (!field || comparison.value==='learned') {
       await ready
-      if ((query.has('network') || query.has('seed') || field) && !selectRelease(network,releases,query.get('network'))) {
+      if ((query.has('network') || replay) && !selectRelease(network,releases,query.get('network'))) {
         get('summary').textContent='That checkpoint is unavailable here. Choose another model or import an FP32 file.'
         return
       }
