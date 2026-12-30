@@ -82,3 +82,25 @@ slider.oninput = () => {
       'Gaps remain between the blocks of the walls and roof.' : 'A porch projects from the cottage beneath a broken ridge.')
 }
 document.getElementById('scrubber').hidden = false
+
+// Keep one 50k figure without JavaScript. Compare checkpoints in place
+// so you can watch the same porch while the rest of the page stays put.
+const gallery = document.getElementById('custom-progress')
+const frame = gallery.querySelector('img')
+const caption = gallery.querySelector('[aria-live]')
+const choices = gallery.querySelectorAll('button')
+const notes = {
+  5000:'At 5k both networks cover the front path with loose blocks. Only one of the 64 houses from the mixed model has an enclosed room.',
+  15000:'At 15k we can see the posts between the upstairs windows. On the middle house the new jade canopy almost hides the front door.',
+  50000:caption.textContent,
+  'live-50000':'The same weights with a different sampler. The path clears and the windows line up, but the mixed model has lost most of the porch and the lights on the first house.'
+}
+for (const choice of choices) choice.onclick = () => {
+  const id = choice.dataset.picture
+  frame.src = 'images/inventions-' + id + '.png'
+  frame.parentElement.href = frame.src
+  frame.alt = 'Shell, builder and two voxel finishes on three houses at ' + choice.textContent + '.'
+  caption.textContent = notes[id]
+  for (const button of choices) button.setAttribute('aria-pressed', String(button === choice))
+}
+gallery.querySelector('[role=group]').hidden = false

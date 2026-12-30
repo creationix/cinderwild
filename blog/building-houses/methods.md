@@ -397,6 +397,21 @@ node dev/diffusion/audit-lot.mjs work/invent-long work/invent-long work/floors
 python dev/diffusion/lot.py work/lot-pairs work/scale-mixedv --small attention --fresh work/invent-long --steps 50000 --threads 3 --batch 2 --resume
 ```
 
+#### What changed after 50k?
+
+[Compare the two finishes on Custom roofs](/schematics/?checkpoints=mixedv&step=50000&task=details&seed=hold-2&against=varied&test=custom) or [follow the two learning curves](./?study=custom&step=50000#learning). For the two 397k networks, the difference in edit F1 was **+14.43 points** on varied Custom roofs (paired 95% interval +13.83 to +15.05). On ordinary varied plans it was **−5.15 points** (−5.42 to −4.88). Both networks learned from 100,000 examples. Replacing half the house plans with inventions meant seeing half as many ordinary houses.
+
+| Training | Test | One-pass edit F1 | 12-pass edit F1 | Glass F1 | Removed | Entries | Enclosed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plans | Plans | 66.55% | 65.97% | 75.84% | 6,554 | 371 | 116 |
+| Mix | Plans | 61.40% | 58.91% | 67.47% | 8,560 | 374 | 141 |
+| Plans | Custom | 58.00% | 56.52% | 70.63% | 6,574 | 365 | 223 |
+| Mix | Custom | 72.43% | 68.60% | 80.05% | 7,795 | 351 | 310 |
+
+The last five columns measure 384 complete samples in each row, grounded with no shell guard or fitted stairs. A room counts if it passes the enclosure test. Entry is a separate check. On the ordinary plans with upper storeys, the mixed network placed glass at 87.9% of newly required positions but kept 8.1% of obsolete glass, up from 2.2% for plan training. On the seven other orientations of the even plans, its edit score was 61.54%, close to the original 61.23%.
+
+Training the mix took 949.35 seconds to 5k and 5,455.34 more to 50k, with a peak of 830,724 KiB. The public FP32 model is 1,589,896 bytes. Across three test grids the largest absolute difference in WebAssembly logits from PyTorch was 0.00003815, with zero changes in the most likely block.
+
 ### Finding an irregular, tiered, hipped house
 
 A match describes the fitted roof, before either the builder or voxel model adds details. We measure the visible roof planes at the centres of the map cells. The footprint must cover at most 80% of its bounding rectangle. For a tier, count neighbouring occupied cells whose heights differ by at least five blocks. That count must reach 0.65 times the square root of the footprint area in cells. A visible hipped plane must cover at least 5% of the occupied cells. A building can still have a flat wing.
@@ -409,14 +424,27 @@ At 5,000 updates, including Custom roofs in training raised one-pass edit F1 fro
 
 At 15,000 updates the mixed model had the higher 12-pass edit score again, 61.8% vs 55.1%. It enclosed 32 rooms vs 10, but had fewer walkable entrances, 40 vs 52. Neither model reached the upper levels without help. Both passed all three checks on all 64 buildings with protection and stairs enabled. [Try both 15k models on a 9 / 6 / 4 house](/schematics/?invent=free&seed=hip-47&prompt=irregular+tiered+hipped&heights=varied&passes=32&guidance=1.5&search=64&compare=finishes&network=varied-15000&againstNetwork=mixedv-15000&detail=16&temperature=0.55&air=1.4&sampler=revise&protect=0) with protection off. This link uses the browser’s 16-pass revision sampler. To reproduce the study, switch to random order, 12 passes, temperature 0.60 and air bias 1.
 
+At 50k, the mixed network gained 11.24 points over the 397k plan model on a single prediction per block (+10.47 to +12.01). After 12 passes it still led the field on edits and glass. It left more loose blocks than any of the models trained only on varied plans. [See the same three examples at 5k](./images/inventions-5000.png), [15k](./images/inventions-15000.png) and [50k](./images/inventions-50000.png).
+
+| 50k training | One-pass edit F1 | 12-pass edit F1 | Glass F1 | Removed | Entries | Rooms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10M, even | 35.90% | 35.42% | 43.85% | 2,373 | 56 | 23 |
+| 397k, varied | 61.40% | 59.79% | 72.51% | 1,086 | 62 | 36 |
+| 10M, varied | 61.14% | 59.69% | 71.62% | 491 | 62 | 35 |
+| 20M, varied | 62.72% | 61.31% | 72.22% | 530 | 48 | 27 |
+| 30M, varied | 61.91% | 60.46% | 72.09% | 460 | 58 | 40 |
+| 397k, varied with inventions | 72.64% | 68.84% | 80.20% | 1,290 | 57 | 40 |
+
+On all 64 examples the network alone failed to make a route to every inhabited floor. All six models passed the entrance, enclosure and landing checks with both finishing switches on. The sample settings below match the checkpoint gallery. [The voting sampler](#does-revisiting-a-block-correct-mistakes) uses 16 passes.
+
 ```sh
 node dev/diffusion/tiered-test.mjs work/invent-varied work/tiered
 node dev/diffusion/lot-fixtures.mjs work/tiered work/tiered-all 64 12 --stream
 node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh work/tiered
 node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh-varied work/tiered
 node dev/diffusion/audit-lot.mjs work/invent-long work/invent-long work/tiered
-step=5000
-runs="varied mixedv"
+step=50000
+runs="varied 10 10v 20v 30v mixedv"
 reports=""
 for id in $runs
 do
@@ -430,6 +458,7 @@ done
 node dev/diffusion/compare-scores.mjs work "work/tiered-$step-delta.json" "$step" --tiered $runs
 node dev/diffusion/finish-scores.mjs work/tiered "work/tiered-$step-scores.json" $reports
 node dev/diffusion/finish-study.mjs work/tiered "work/tiered-$step-access.json" $reports
+node dev/diffusion/post-lot.mjs https://cinderwild.com work/gallery.png "work/reports/tiered-varied-$step" "work/reports/tiered-mixedv-$step"
 ```
 
 ## Varied floor heights
@@ -619,6 +648,7 @@ We hide every target block. Each network makes one most-likely prediction per ce
 | 10M, varied | 94.8% | 92.8% | 74.2% | 94.0% |
 | 20M, varied | 93.8% | 90.7% | 73.7% | 93.1% |
 | 30M, varied | 94.1% | 90.7% | 73.6% | 93.0% |
+| 397k, varied with inventions | 88.6% | 93.2% | 56.4% | 92.6% |
 
 ```sh
 node dev/diffusion/floor-corpus.mjs work/lot-pairs work/slabs-probe slabs
@@ -632,12 +662,38 @@ do
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-5000.pt" "$d/slabs-5000.json"
 done
 node dev/diffusion/post-slabs.mjs work/slabs.png work/scale-10/slabs-5000.json work/scale-10v/slabs-5000.json
-for m in varied 10 10v 20v 30v
+for m in varied 10 10v 20v 30v mixedv
 do
   d="work/scale-$m"
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-50000.pt" "$d/slabs-50000.json"
 done
 node dev/diffusion/post-slabs.mjs work/slabs-50k.png work/scale-10/slabs-50000.json work/scale-10v/slabs-50000.json
+```
+
+#### Run the same test with the browser sampler
+
+The table above uses the highest-scoring block before sampling. We repeated the test with eight full passes using the workshop’s WebAssembly network and JavaScript sampler in Node. We chose random reveal, temperature 0.55 and air bias +1.4, with the same seed on both sides. We counted the raw answers before grounding or fitting stairs. The workshop then removes unsupported blocks before showing the house.
+
+[Compare the rear walls after eight passes](./images/slabs-10m-browser.png). On the fixed-height 10M run, 18,805 of 66,946 glass changes followed the slab. The varied run got 58,972 right. It beat its twin on all 225 houses separately, both here and in the single-pass test. The score requires the predicted glass to change in the correct direction on both versions of each wall. The last two columns check all wall glass.
+
+| 50k model, 8 passes | Glass follows | Beam follows | Glass precision | Glass recall |
+| --- | ---: | ---: | ---: | ---: |
+| 10M, even | 28.1% | 46.2% | 69.1% | 63.1% |
+| 10M, varied | 88.1% | 91.4% | 76.6% | 87.8% |
+| 397k, varied | 84.9% | 86.0% | 70.9% | 85.9% |
+| 397k, varied with inventions | 80.4% | 86.0% | 57.7% | 86.3% |
+
+```sh
+for m in varied 10 10v mixedv
+do
+  d="work/scale-$m"
+  out="work/slabs-browser-$m"
+  python dev/diffusion/export-lot.py work/lot-pairs "$d/lot-50000.pt" "$d/net.bin" --check "$d/check"
+  node dev/diffusion/check-lot.mjs "$d/check" "$d/net.bin" schematics/lot-global.wasm
+  node dev/diffusion/sample-samplers.mjs work/slabs-probe "$d/net.bin" "$out" 450 8 --live-details posterior
+  python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-50000.pt" "$out/paired.json" --samples "$out/posterior"
+done
+node dev/diffusion/post-slabs.mjs work/slabs-browser.png work/slabs-browser-10/paired.json work/slabs-browser-10v/paired.json
 ```
 
 ### Two matching storeys
@@ -724,17 +780,19 @@ We replayed the two workshop switches on the exact same 12-pass samples at 50k. 
 | 10M varied | Plans | 384 | 134 | 0/244 | 48 |
 | 20M varied | Plans | 376 | 121 | 1/244 | 51 |
 | 30M varied | Plans | 373 | 134 | 0/244 | 51 |
+| 397k mix | Plans | 374 | 141 | 0/244 | 48 |
 | 397k varied | Custom | 365 | 223 | 0/272 | 70 |
 | 10M even | Custom | 328 | 201 | 0/272 | 65 |
 | 10M varied | Custom | 365 | 197 | 0/272 | 39 |
 | 20M varied | Custom | 315 | 249 | 0/272 | 61 |
 | 30M varied | Custom | 333 | 269 | 0/272 | 64 |
+| 397k mix | Custom | 351 | 310 | 0/272 | 96 |
 
 The table shows each model **before either switch**, on 384 buildings per row. With the first switch on, all 384 had reachable entrances and enclosed rooms in every row. Only the single-storey homes passed all three checks. With both switches on, all 384 passed in every row. A pass requires a way in, an enclosed room and at least four reachable tiles on each inhabited floor. A house can still have an awkward staircase, a blocked side room or ugly windows.
 
 ```sh
 # Use the streamed fixtures from the window and Custom roof tests.
-for m in varied 10 10v 20v 30v
+for m in varied 10 10v 20v 30v mixedv
 do
   model="work/scale-$m/lot-50000.pt"
   out="work/reports/final-$m-floors"
@@ -744,8 +802,8 @@ do
   python dev/diffusion/sample-lot.py work/lot-pairs work/custom-all "$model" "$out" --holdout work/invent-varied --tasks details
   node dev/diffusion/report-lot.mjs "$out"
 done
-node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors work/reports/final-20v-floors work/reports/final-30v-floors
-node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom work/reports/final-20v-custom work/reports/final-30v-custom
+node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors work/reports/final-20v-floors work/reports/final-30v-floors work/reports/final-mixedv-floors
+node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom work/reports/final-20v-custom work/reports/final-30v-custom work/reports/final-mixedv-custom
 ```
 
 ### The 397k browser checkpoint at 50k
@@ -821,6 +879,60 @@ done
 
 In `scores.json`, match each item of `houses` by seed. A decrease in `errors` means the new result is closer to the reference. Check `entry` and `enclosed` independently so that gains on some houses cannot hide losses on others.
 
+#### The three gallery houses in the browser
+
+For this test we kept the budget at 16 passes on 64 new multi-storey houses. Each one had an irregular footprint, tiers and a hip roof. The two 397k runs used the same tag combinations and seeds at test time. Random reveal distributes decisions across 16 passes. Revision fills the grid in 12 and reopens uncertain blocks on the final four. These are the results **before** the two optional finishing steps.
+
+| Training | Sampling | Edit F1 | Glass F1 | Removed | Entry | Room |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Plans | Random | 61.07% | 72.94% | 648 | 62 | 40 |
+| Plans | Revision | 61.22% | 70.87% | 47 | 64 | 53 |
+| Mix | Random | 70.17% | 80.21% | 622 | 58 | 43 |
+| Mix | Revision | 69.49% | 77.02% | 27 | 58 | 62 |
+
+[Inspect three pairs after revision](./images/inventions-live-50000.png) or [run the four-storey example yourself](/schematics/?invent=free&seed=hip-664&prompt=irregular+tiered+hipped&heights=varied&passes=32&guidance=1.5&search=64&compare=finishes&network=varied-50000&againstNetwork=mixedv-50000&detail=16&temperature=0.55&air=1.4&sampler=revise&protect=0&style=clay). The two network columns use the same incoming shell and random seed. Shells come from the 24 × 24 roof network and geometric builder. The voxel network can change them during finishing. The roof model, builder and voxel finisher each do different work.
+
+For [blind comparisons](/schematics/?view=votes&family=finishes&step=50000) the workshop also protects the shell, clears the doorway and fits stairs. We applied those steps to both sets of revision samples. All 64 pairs had an accessible entrance, an enclosed room and a route to every inhabited floor on both sides. The median pair still differed in 948 cells. Even the closest pair differed in 555. These counts include the interiors. They say nothing about which one people prefer.
+
+#### What changes when the voting page fits stairs?
+
+Each row below covers 384 held-out buildings, sampled with 12 passes to fill the grid and four to revise it. Both models trained for 50,000 updates. We measured these results after removing loose blocks, before protecting walls and fitting stairs. The first and third rows repeat the plans-only results from the sampler test above.
+
+| Test set | Training | Edit F1 | Glass F1 | Removed | Entry | Room |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Plans | Plans | 68.94% | 77.28% | 1,296 | 372 | 347 |
+| Plans | Mix | 61.68% | 70.12% | 1,303 | 334 | 359 |
+| Custom | Plans | 58.88% | 69.04% | 876 | 358 | 349 |
+| Custom | Mix | 68.52% | 77.25% | 258 | 327 | 380 |
+
+The model trained on plans made more accurate edits to plans. The mixed model did better on the inventions. On 35 inventions only the mixed model enclosed a room. On four the reverse was true. The mixed model gave us 17 accessible entrances the other model missed, but blocked 48 it got right.
+
+Neither network made a route to every inhabited floor in any of the 516 multi-storey buildings. With shell protection and stair fitting, both passed the entry, room and access checks on all 768 buildings. Those safeguards still leave differences to vote on. The two finishes differed in a median of 611 cells per plan and 769.5 per invention. Of these, the median number involving glass was 139.5 on the plans and 202.5 on the inventions. Even the closest pair of inventions differed at 301 cells.
+
+```sh
+for set in tiered floors invent-varied
+do
+  reports=""
+  for model in varied mixedv
+  do
+    out="work/browser-$set-$model"
+    file="schematics/weights/$model-50000/0.bin"
+    if [ "$set" = tiered ]; then
+      node dev/diffusion/sample-samplers.mjs work/tiered "$file" "$out" 64 16 --live-details posterior revise
+      node dev/diffusion/report-lot.mjs "$out/posterior"
+      reports="$reports $out/posterior"
+    else
+      node dev/diffusion/sample-samplers.mjs "work/$set" "$file" "$out" 384 16 --live-details revise
+    fi
+    node dev/diffusion/report-lot.mjs "$out/revise"
+    reports="$reports $out/revise"
+  done
+  node dev/diffusion/finish-scores.mjs "work/$set" "work/$set-scores.json" $reports
+  node dev/diffusion/finish-study.mjs "work/$set" "work/$set-finished.json" --ballot "work/browser-$set-varied/revise" "work/browser-$set-mixedv/revise"
+done
+node dev/diffusion/post-lot.mjs https://cinderwild.com work/three-houses.png work/browser-tiered-varied/revise work/browser-tiered-mixedv/revise
+```
+
 ## Other experiments
 
 The earlier text generator trained on 7,500 unique synthetic plans and 600 held-out plans, each with three generated captions. Its ten fields include building family, size, materials, windows and porch. It uses a different vocabulary from the measured house model.
@@ -856,12 +968,17 @@ For the warm JavaScript reference implementation, we discarded five batches and 
 
 In a separate Chrome worker benchmark the first 32-pass voxel cottage took 1.31 s including startup. A warm single run took about 0.59 s. Five alternating tests of two seeds gave a median 1.07 s in sequence and 0.54 s in parallel. Worker timings exclude the game renderer. The on-screen total includes the wait for the last mesh.
 
+For the [full-lot timings](./#compute) we used one WebAssembly worker in Chrome 159. It finished the same `bramble` shell with even floors, slate, random reveal, temperature 0.55, air bias +1.4 and shell protection. We selected a local FP32 file, ran eight passes to start the worker and load the weights, then kept the worker alive for nine timed runs. The table gives the median of three runs at each budget, measured from the request to the returned blocks. This includes communication with the worker. It excludes downloading the file, lighting, meshing and drawing the scene. Other work was running on the same CPU.
+
 With Chrome installed, set `PLAYWRIGHT_CORE_MODULE` to the absolute path of Playwright Core’s `index.mjs` if it is outside the checkout. Use a deployment matching the source, or substitute your preview address below.
 
 ```sh
 site=https://cinderwild.com
 node dev/diffusion/bench-house.mjs "$site"
 node dev/diffusion/bench-worker.mjs "$site"
+node dev/diffusion/bench-lot.mjs "$site" schematics/weights/mixedv-50000/0.bin 8 16 32 16 8 16 32 8 32
+python dev/diffusion/export-lot.py work/lot-pairs work/scale-30v/lot-50000.pt work/scale-30v/net.bin
+node dev/diffusion/bench-lot.mjs "$site" work/scale-30v/net.bin 8 16 32 16 8 16 32 8 32
 node dev/diffusion/house-gallery.mjs "$site" work/houses
 node dev/diffusion/render-gallery.mjs "$site" work/gallery.json work/field-views
 node dev/diffusion/article-images.mjs "$site" work/illustrations

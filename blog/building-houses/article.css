@@ -47,6 +47,16 @@ figcaption,.note { color:var(--quiet); font-size:.88rem; line-height:1.55 }
 figcaption { margin-top:.65rem }
 .spread:not(.demonstration) figcaption { max-width:75ch }
 .spread figcaption a { display:inline-block }
+#custom-progress [role=group]:not([hidden]) {
+  display:grid; grid-template-columns:repeat(3,1fr) 1.7fr; gap:.38rem; margin-bottom:.65rem
+}
+#custom-progress button {
+  font:750 clamp(.75rem,3.4vw,1rem)/1.2 system-ui,sans-serif; min-height:45px; padding:.35rem .12rem;
+  color:#eee9ff; background:var(--panel); border:1px solid #675a9f; border-radius:.42rem; cursor:pointer
+}
+#custom-progress button[aria-pressed=true] { background:var(--mint); color:#0e2521; border-color:var(--mint) }
+#custom-progress button:focus-visible { outline:3px solid white; outline-offset:2px }
+#custom-progress figcaption span { color:#fff7e5 }
 .story>table, .notebook table {
   display:table; margin-top:1.75em; width:100%; border-spacing:0; border-collapse:collapse;
   line-height:1.38; font-size:.95rem; text-align:left; font-variant-numeric:tabular-nums;

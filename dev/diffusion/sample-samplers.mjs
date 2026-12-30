@@ -21,7 +21,9 @@ const validation=gunzipSync(await readFile(join(data,'validation.bin.gz')))
 const records=JSON.parse(await readFile(join(data,'validation.json'))).slice(0,count)
 const offset=corpus.splits.validation.total-corpus.splits.validation.counts[3]
 const invented=['invent','custom'].includes(corpus.generator)
+const slabs=['slabs','upper-slabs'].includes(corpus.generator)
 assert.ok(count>0 && count<=corpus.splits.validation.counts[3])
+if (slabs) assert.equal(count%2,0,'Keep the two heights of each house together')
 assert.equal(records.length,count)
 const bare=[],original=[]
 for (let i=0;i<count;i++) {
@@ -32,7 +34,10 @@ for (let i=0;i<count;i++) {
   original.push(cells.map(v=>v&15))
   if (!invented) {
     const {seed,prompt,wing}=records[i]
-    const heights=corpus.heights || 'fixed'
+    // A moved slab has a different manual setting on each side of a
+    // pair. The workshop retains the third rise even on two-storey plans.
+    const heights=slabs ? (records[i].profile+(records[i].levels.length===3 ? '/6' : '')).replaceAll('/','-')
+      : corpus.heights || 'fixed'
     const layout=designHouse(prompt,seed,1.45,{wing},heights)
     if (records[i].levels) assert.deepEqual(layout.levels,records[i].levels)
     records[i].heights=heights

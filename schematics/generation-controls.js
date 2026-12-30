@@ -35,7 +35,7 @@ export function generationControls (model,generate,fresh) {
   const search=get('search')
   const network=get('network'),other=get('against-network')
   const finishModels=()=>field && ['learned','finishes'].includes(comparison.value)
-  let releases=[]
+  let releases=[],autoPick=true
   const menus=field ? [network,other] : [network,byId('vote-network')]
   const ready=modelChoices(...menus).then(list=>{
     releases=list
@@ -45,6 +45,16 @@ export function generationControls (model,generate,fresh) {
   function updateWeights () {
     const dual=field && comparison.value==='finishes'
     get('networks').hidden=!releases.length || field && !finishModels()
+    // Keep plan generation on its own checkpoint. For an invented shell,
+    // prefer the model trained on inventions at the same update count.
+    if (field && autoPick) {
+      const plans=releases.find(m=>m.recommended)
+      const mix=releases.find(m=>m.stream==='invent-varied-v1' && m.step===plans?.step)
+      if (plans && mix) {
+        network.value=dual ? plans.id : mix.id
+        other.value=dual ? mix.id : plans.id
+      }
+    }
     const file=releases.find(m=>m.id===network.value)
     let bytes=file?.bytes || 0
     if (field) {
@@ -301,6 +311,8 @@ export function generationControls (model,generate,fresh) {
   }
   form.onsubmit=event=>{event.preventDefault(); run()}
   form.oninput=event=>{
+    // The change handler records a manual choice before refreshing the pair.
+    if (event.target===network || event.target===other) return
     if (!field && event.target===get('air')) manualBias=true
     if ([prompt,seed].includes(event.target)) {
       example.value=''
@@ -309,6 +321,7 @@ export function generationControls (model,generate,fresh) {
     update()
   }
   form.onchange=event=>{
+    if (event.target===network || event.target===other) autoPick=false
     if (!field && event.target===network && weightId) {
       get('file').value=''
       get('file').onchange()
@@ -374,6 +387,7 @@ export function generationControls (model,generate,fresh) {
     if (!field || finishModels()) {
       await ready
       const dual=comparison.value==='finishes'
+      if (query.has('network') || query.has('againstNetwork') || replay && !dual) autoPick=false
       if ((query.has('network') || replay && !dual) && !selectRelease(network,releases,query.get('network')) ||
           dual && (!releases.length || query.has('againstNetwork') && !selectRelease(other,releases,query.get('againstNetwork')))) {
         get('summary').textContent='That checkpoint is unavailable here. Choose another model'+(field ? '.' : ' or import an FP32 file.')

@@ -11,10 +11,13 @@ import {designHouse} from '../../schematics/house-geometry.js'
 import {houseTreads,surfaceTreads} from '../../schematics/stairs.js'
 import {lotSize,lotMaterials} from '../../schematics/lot-roles.js'
 import {protectShell,fitStairs} from '../../schematics/lot-sampler.js'
+import {fieldFinish} from '../../schematics/ballot.js'
 import {measureLot,groundAccess} from './lot-metrics.mjs'
 
 const [test,out,...dirs]=process.argv.slice(2)
-if (!dirs.length) throw Error('Usage: node dev/diffusion/finish-study.mjs <floor or Custom holdout> <results.json> <12-pass report folder> ...')
+const ballot=dirs[0]==='--ballot'
+if (ballot) dirs.shift()
+if (!dirs.length) throw Error('Usage: node dev/diffusion/finish-study.mjs <floor or Custom holdout> <results.json> [--ballot] <report folder> ...')
 const read=async (dir,name)=>JSON.parse(await readFile(join(dir,name+'.json')))
 const unpack=async (dir,name)=>gunzipSync(await readFile(join(dir,name+'.bin.gz')))
 const {generator}=await read(test,'lot'), custom=generator==='custom'
@@ -25,18 +28,27 @@ assert.equal(packed.length,count*(lotSize+1))
 const map=custom && await fieldNetwork(await readFile('schematics/field.wasm'),await readFile('schematics/field-model.bin'))
 const runs=[]
 for (const dir of dirs) {
-  const {network,step,stats,records,modes,passes,generator:name}=await read(dir,'report')
+  const {network,step,stats,records,modes,passes,generator:name,temperature,airBias,sampler}=await read(dir,'report')
   assert.equal(name,generator)
-  assert.equal(passes,12)
+  if (ballot) {
+    const settings={finishPasses:passes,temperature,airBias,sampler,protect:true,stairs:true}
+    assert.deepEqual(settings,fieldFinish)
+  } else assert.equal(passes,12)
   assert.deepEqual(records.map(r=>r.seed),cases.map(c=>c.seed))
+  assert.deepEqual(records.map(r=>r.levels),cases.map(c=>c.levels))
   assert.deepEqual(modes,['original','details'])
   const bytes=await unpack(dir,'raw')
   assert.equal(bytes.length,2*count*lotSize)
   runs.push({id:network+'-'+step,stats:stats.details,bytes:bytes.subarray(count*lotSize)})
 }
 assert.equal(new Set(runs.map(r=>r.id)).size,runs.length)
+if (ballot) {
+  assert.equal(runs.length,2)
+  const step=runs[0].id.split('-')[1]
+  assert.deepEqual(runs.map(run=>run.id).sort(),['mixedv-'+step,'varied-'+step])
+}
 const totals={}, rows=[], area=64*64
-const plank=lotMaterials.indexOf('oakPlanks'), parquet=lotMaterials.indexOf('parquet')
+const plank=lotMaterials.indexOf('oakPlanks'), parquet=lotMaterials.indexOf('parquet'),glass=lotMaterials.indexOf('glass')
 for (const [i,item] of cases.entries()) {
   const {seed,prompt,wing,levels,entry}=item
   const layout=custom ? surfaceLayout(diffuseField(map,{seed,prompt,passes:32,guidance:1.5}).field,'survey','',{seed,heights:'varied'})
@@ -48,6 +60,7 @@ for (const [i,item] of cases.entries()) {
   const hint=new Uint8Array(lotSize)
   for (let j=0;j<lotSize;j++) hint[j]=packed[start+1+j]>>4
   const row={seed,levels}
+  let other
   function check (id,data) {
     const {grid,stats}=measureLot(data,'details',entry)
     const reached=groundAccess(grid)
@@ -68,6 +81,19 @@ for (const [i,item] of cases.entries()) {
     }
     item.allChecks+=Number(stats.allReachable && stats.enclosed && all)
     row[id]={entry:stats.allReachable,enclosed:stats.enclosed,floors}
+    // Count differences in the two finished grids a voter would see,
+    // after grounding, preserving the shell and fitting stairs.
+    if (ballot && id.endsWith('-stairs')) {
+      if (other) {
+        let changed=0,windows=0
+        for (let j=0;j<lotSize;j++) if (other[j]!==grid[j]) {
+          changed++
+          if (other[j]===glass || grid[j]===glass) windows++
+        }
+        row.difference={changed,windows}
+      }
+      other=grid
+    }
     return stats
   }
   for (const {id,stats,bytes} of runs) {
@@ -81,5 +107,5 @@ for (const [i,item] of cases.entries()) {
   }
   rows.push(row)
 }
-await writeFile(out,JSON.stringify({generator,totals,rows})+'\n')
+await writeFile(out,JSON.stringify({generator,settings:ballot ? fieldFinish : undefined,totals,rows})+'\n')
 console.log(generator,JSON.stringify(totals))

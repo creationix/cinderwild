@@ -11,7 +11,7 @@ Read [the illustrated account](../../blog/building-houses/index.html), [reproduc
 
 ## Design houses from measured geometry
 
-Open the [house gallery](https://cinderwild---deep.revision.site/schematics/?geometry=gallery) in the workshop preview. **Design a house** runs a masked denoiser in the browser. **Compare with → The bare structure** draws the same plan before and after detailing. **Another seed** keeps the description and settings, samples a second plan and synchronizes the two cameras. See [methods and reproduction](../../blog/building-houses/methods.md) for the WebAssembly workers, model checks, repair experiments and compute measurements.
+Open the [house gallery](https://cinderwild.com/schematics/?geometry=gallery&heights=varied) in the workshop. **Design a house** runs a masked denoiser in the browser. **Compare with → The bare structure** draws the same plan before and after detailing. **Another seed** keeps the description and settings, samples a second plan and synchronizes the two cameras. See [methods and reproduction](../../blog/building-houses/methods.md) for the WebAssembly workers, model checks, repair experiments and compute measurements.
 
 The house model predicts discrete dimensions and relationships. It learns span, length, estimated storeys, pitch, end shape, and whether there is a perpendicular or parallel wing. A wing also has a width, reach, placement, height difference and pitch. Houses without a wing contribute no loss on those five fields. Training balances the three wing classes. At sampling time a locked field is visible to the model while it fills the remaining masks.
 

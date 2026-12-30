@@ -72,6 +72,7 @@ function show (data) {
     find('output').dataset.step=step
     find('output').value=step.toLocaleString()
     slider.setAttribute('aria-valuetext',step.toLocaleString()+' updates')
+    find('#study-link').href='?study='+select.value+'&step='+step+'#learning'
     cursor.style.left=x(index)+'%'
     for (const set of update) set(step)
   }

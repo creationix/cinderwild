@@ -1,5 +1,6 @@
 """Test whether one moved slab controls wall details in an unchanged building."""
 import argparse
+import gzip
 import json
 from pathlib import Path
 
@@ -43,14 +44,32 @@ def summarize(rows, key):
                 cells=sum(counts), rate=round(counts[0] / sum(counts), 6))
 
 
+def sampled_predictions(folder, checkpoint, pattern, cases, data):
+    """Read the workshop's unprotected answers in validation order."""
+    info = json.loads((folder / "samples.json").read_text())
+    if (info["generator"] != pattern or info["modes"] != ["original", "details"]
+            or info["data"] != checkpoint["fresh"]
+            or any(info[k] != checkpoint[k] for k in ("step", "ema", "parameters"))):
+        raise ValueError("Workshop samples do not match this model and task")
+    for actual, expected in zip(info["records"], cases, strict=True):
+        if any(actual[k] != v for k, v in expected.items()):
+            raise ValueError("Workshop samples are in a different order")
+    buffer = bytearray(2 * data.numel())
+    with gzip.open(folder / "raw.bin.gz", "rb") as f:
+        if f.readinto(buffer) != len(buffer) or f.read(1):
+            raise ValueError("Incorrect number of sampled grids")
+    targets, answers = torch.frombuffer(buffer, dtype=torch.uint8).reshape(2, *data.shape)
+    if not torch.equal(targets, data & 15) or answers.max().item() >= MASK:
+        raise ValueError("Incorrect targets or invalid sampled blocks")
+    settings = {k: info[k] for k in ("sampler", "passes", "temperature", "airBias")}
+    return answers, settings
+
+
 @torch.inference_mode()
 def evaluate(args):
     torch.set_num_threads(args.threads)
     torch.set_float32_matmul_precision("highest")
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    net = LotModel(checkpoint["size"], checkpoint["small"]).eval()
-    net.load_state_dict(checkpoint["model"])
-    net.to(memory_format=torch.channels_last_3d)
     labels, data = test_data(args.data, checkpoint["meta"])
     cases = json.loads((args.data / "validation.json").read_text())
     pattern = json.loads((args.data / "lot.json").read_text())["generator"]
@@ -60,6 +79,13 @@ def evaluate(args):
     roles = checkpoint["meta"]["materials"]
     wall, glass, beam, plank = [roles.index(r) for r in ("quartz", "glass", "oakLog", "oakPlanks")]
     assert len(cases) == len(labels) and not len(cases) % 2 and (labels == HOUSE).all()
+    result = {k: checkpoint[k] for k in ("step", "parameters", "ema", "seed", "fresh")}
+    if args.samples:
+        answers, result["sampling"] = sampled_predictions(args.samples, checkpoint, pattern, cases, data)
+    else:
+        net = LotModel(checkpoint["size"], checkpoint["small"]).eval()
+        net.load_state_dict(checkpoint["model"])
+        net.to(memory_format=torch.channels_last_3d)
     rows, examples = [], []
     for i in range(0, len(cases), 2):
         low, high = cases[i:i+2]
@@ -77,7 +103,7 @@ def evaluate(args):
         assert shift.any() and (shifted[top][shift] == 0).all()
         shifted[bottom][shift], shifted[top][shift] = 0, plank
         assert torch.equal(shifted, shell[1])
-        prediction = voxels(net(noisy, hint, kind).argmax(-1))
+        prediction = answers[i:i+2] if args.samples else voxels(net(noisy, hint, kind).argmax(-1))
         actual = voxels(target)
         rows.append(dict(seed=low["seed"], **measure(shell, actual, prediction, wall, glass, beam, bottom, top)))
         if i == 0:
@@ -91,7 +117,6 @@ def evaluate(args):
                 examples.append(dict(seed=case["seed"], levels=case["levels"],
                                      original=crop(actual), predicted=crop(prediction)))
     assert len({row["seed"] for row in rows}) == len(rows)
-    result = {k: checkpoint[k] for k in ("step", "parameters", "ema", "seed", "fresh")}
     result["totals"] = {k: summarize(rows, k) for k in ("windows", "beams", "glass")}
     print(args.checkpoint, len(rows), result["totals"], flush=True)
     args.output.write_text(json.dumps(dict(**result, examples=examples, rows=rows))+"\n")
@@ -103,4 +128,5 @@ if __name__ == "__main__":
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--samples", type=Path, help="Sample directory from sample-samplers.mjs --live-details")
     evaluate(parser.parse_args())
