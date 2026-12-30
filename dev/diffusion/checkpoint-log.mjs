@@ -121,6 +121,31 @@ if (groups.has('mixedv')) {
   lines.push('## Does training on Custom roofs help?', '',
     'Four 397k runs at 5k. The mix replaces 3,910 plans with tag-driven inventions. Open the edit scores to inspect the same held-out roofs on even or varied floors. Here the sampled counts cover all 384 inventions on varied floors. Each sample gets 12 passes.', '')
   table(['Training','Even test','Varied test','Removed','Entry','Room'],rows)
+  const finals=[]
+  for (const [id,name,against] of [['varied','397k plans','original'],['mixedv','397k mix','varied'],
+    ['10','10M even','original'],['10v','10M varied','10'],['20v','20M varied','10v'],['30v','30M varied','20v']]) {
+    if (!groups.get(id)?.some(item=>item.report.step===50000)) continue
+    let result
+    try {
+      result=await json('reports','final-'+id+'-custom','report.json')
+    } catch (error) {
+      if (error.code!=='ENOENT') continue
+      throw error
+    }
+    const scored=await json('scale-'+id,'custom-scores-50000.json')
+    const t=result.totals.details
+    assert.deepEqual([result.network,result.step,result.passes,result.generator,t.n],[id,50000,12,'custom',384])
+    assert.deepEqual([scored.parameters,scored.step,scored.fresh],[result.parameters,result.step,result.data])
+    assert.deepEqual(scored.seeds,seeds)
+    assert.deepEqual(result.records.map(record=>record.seed),seeds)
+    const link='['+name+'](/schematics/?checkpoints='+id+'&test=custom&step=50000&task=details&seed=hold-2&against='+against+')'
+    finals.push([link,pct(scored.scores.details.f1),num(t.removed),num(t.allReachable),num(t.enclosed)])
+  }
+  if (finals.length) {
+    lines.push('### Do longer runs transfer to new roofs?', '',
+      'All 384 Custom test houses with varied floors at 50,000 updates. The 10M even run saw six-block storeys. The other runs varied the heights. We measured edits before sampling, then counted loose blocks, walkable entrances and enclosed rooms after 12 passes.', '')
+    table(['Run','Edit F1','Removed','Entry','Room'],finals)
+  }
 }
 for (const [network,items] of groups) {
   items.sort((a,b)=>a.report.step-b.report.step)

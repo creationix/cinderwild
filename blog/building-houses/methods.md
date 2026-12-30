@@ -376,6 +376,8 @@ node dev/diffusion/compare-scores.mjs work work/mix-custom.json 5000 --custom at
 
 At 50k we also ran the **plans, varied** model on the Custom examples. It reached 58.0% edit F1, removed 6,574 floating blocks, reached 365 entrances and enclosed 223 rooms. [Scrub the steps on one invention](/schematics/?checkpoints=varied&test=custom&step=50000&task=details&seed=hold-2&against=step-5000).
 
+[Compare 10M finishes on the same inventions](/schematics/?checkpoints=10v&test=custom&step=50000&task=details&seed=hold-2&against=10). At 50k the move from even to varied training gave a 21.97-point improvement (95% interval +20.48 to +23.44). Enlarging the varied network from 397k to 10M made very little difference on these roofs. Its score was 0.09 points lower (−0.47 to +0.30). Both had 365 reachable entries. The 10M run discarded fewer blocks but enclosed fewer rooms. [Read the complete transfer results](./runs.md#do-longer-runs-transfer-to-new-roofs).
+
 To continue the mixed run, we keep the first 10,000 positions byte for byte and start drawing maps at `mix-4445`. The source order, held-out shapes and sampler settings stay fixed. Each subsequent house slot alternates between a Custom invention and a house plan. We reject a map if the varied house loses a landing, fails the envelope test, duplicates a finished training shape or matches a held-out shape. The output goes in a new folder so the original 5k run can always be reconstructed.
 
 ```sh
@@ -480,6 +482,17 @@ We repeated the test with two 9,995,490-parameter networks. Both used 5,000 upda
 
 Both missed all 361 upper floors. The move to varied training improved alignment but slightly reduced the number of reachable entries. For the larger size comparison we use the same varied stream as `10v` for `20v` and `30v`. The even-height 10M run remains the control for changing the training set.
 
+#### Two 10M networks at 50k
+
+[Turn the matched pair](/schematics/?checkpoints=10v&step=50000&task=details&seed=lot-1&against=10&test=floors) or [compare their rear walls](./images/floors-10m-50k.png). The varied run used 13,287.20 seconds and peaked at 1,103,840 KiB. Its single-pass edit F1 was 71.75% on the original 384 shells and 72.10% across their seven other poses. For changed floors the score rose from 44.73% to 71.49%. The paired change was +26.76 percentage points (95% interval +25.46 to +28.05). On the original even floors it was −3.10 points (−3.30 to −2.92). These intervals resample houses. They do not include variation across training seeds.
+
+| Training heights | New glass | Obsolete glass ↓ | New beam | Obsolete beam ↓ | Accessible entries | Enclosed rooms | Unsupported blocks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Six blocks | 20.1% | 21.0% | 48.7% | 46.2% | 341 | 120 | 15,212 |
+| Varied | 87.6% | 1.0% | 99.1% | 8.6% | 384 | 134 | 3,095 |
+
+These are 12-pass samples before shell protection or stair fitting. The window and beam columns cover 244 multi-storey plans. The last three columns cover all 384 samples. The two raw models provided a route to all floors in two and zero multi-storey cases respectively. Stair fitting succeeded in all 244 with each model.
+
 ### Moving only the interior floor
 
 The taller roof and changed wing in a varied shell might hint at the storey heights. We isolated the effect of the floor itself. We kept 225 of the 244 multi-storey houses. The other 19 had a wing whose roof ended on the floor we needed to move. The two versions have first and second storeys of 5 and 7 blocks, then 8 and 4 blocks. An optional third storey stays at 6. The input grids match everywhere except for one interior plank surface lifted three blocks. Both the data generator and the scorer verify that. We checked both training streams against all 450 bare and finished shapes in all eight orientations. Neither training stream contained a match.
@@ -493,7 +506,13 @@ We hide every target block. Each network makes one most-likely prediction per ce
 | 10M, even | 25.6% | 38.0% | 51.9% | 63.8% |
 | 10M, varied | 87.5% | 92.7% | 53.4% | 94.9% |
 
-[See the rear elevations](./images/slabs-10m-5k.png). The reported counts use every wall. A whole strip of glass at the correct height can score very well for movement and poorly for precision.
+[See the rear elevations](./images/slabs-10m-5k.png). The reported counts use every wall. A whole strip of glass at the correct height can score very well for movement and poorly for precision. [At 50k](./images/slabs-10v-50000.png) the varied 10M model put 136,070 of its 183,406 glass blocks on target. It put the glass in the correct version of the pair and left the other clear at 63,462 of the 66,946 changed positions.
+
+| Network at 50k | Glass moves correctly | Beam moves correctly | Glass precision | Glass recall |
+| --- | ---: | ---: | ---: | ---: |
+| 397k, varied | 92.9% | 89.2% | 68.4% | 92.7% |
+| 10M, even | 19.9% | 36.0% | 66.3% | 62.1% |
+| 10M, varied | 94.8% | 92.8% | 74.2% | 94.0% |
 
 ```sh
 node dev/diffusion/floor-corpus.mjs work/lot-pairs work/slabs-probe slabs
@@ -507,6 +526,12 @@ do
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-5000.pt" "$d/slabs-5000.json"
 done
 node dev/diffusion/post-slabs.mjs work/slabs.png work/scale-10/slabs-5000.json work/scale-10v/slabs-5000.json
+for m in varied 10 10v
+do
+  d="work/scale-$m"
+  python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-50000.pt" "$d/slabs-50000.json"
+done
+node dev/diffusion/post-slabs.mjs work/slabs-50k.png work/scale-10/slabs-50000.json work/scale-10v/slabs-50000.json
 ```
 
 ### Two matching storeys
@@ -521,6 +546,10 @@ We repeated the experiment higher up. We used all 107 three-storey plans whose l
 | Varied | 5k | 96.1% | 87.6% | 55.2% | 70.0% |
 | Even | 15k | 60.6% | 64.7% | 62.6% | 60.0% |
 | Varied | 15k | 91.1% | 87.4% | 65.8% | 77.1% |
+| Even | 50k | 56.6% | 65.3% | 69.8% | 61.3% |
+| Varied | 50k | 90.5% | 86.0% | 74.1% | 82.8% |
+
+[See the 50k example](./images/upper-10v-50000.png). The floor-following score barely changed from 15k to 50k while the fraction of correctly placed glass rose by more than eight points.
 
 ```sh
 node dev/diffusion/floor-corpus.mjs work/lot-pairs work/upper-slabs upper-slabs
@@ -531,12 +560,13 @@ done
 for m in 10 10v
 do
   d="work/scale-$m"
-  for step in 5000 15000
+  for step in 5000 15000 50000
   do
     python dev/diffusion/score-slabs.py work/upper-slabs "$d/lot-$step.pt" "$d/upper-$step.json"
   done
 done
 node dev/diffusion/post-slabs.mjs work/upper.png work/scale-10/upper-15000.json work/scale-10v/upper-15000.json
+node dev/diffusion/post-slabs.mjs work/upper-50k.png work/scale-10/upper-50000.json work/scale-10v/upper-50000.json
 ```
 
 ### Does the hard-coded position cue explain it?
