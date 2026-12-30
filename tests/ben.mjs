@@ -37,9 +37,9 @@ const harrison = draw({ name:'Harrison' },1.62*benTall,900)
 assert.ok(harrison.length<=100 && harrison.flat().every(Number.isFinite))
 assert.ok(glowing(harrison)>4)
 
-// Molly is small, with hearts, and hops with both feet off the ground.
+// Molly is a small turtle, whatever is worn.
 const molly = draw({ name:'Molly' },1.62*tallness({ name:'Molly' }),900)
-assert.ok(molly.length<=100 && molly.flat().every(Number.isFinite))
+assert.ok(molly.length<=136 && molly.flat().every(Number.isFinite))
 assert.ok(top(molly)<top(draw({ name:'Pip' })))
 
 // Lily hovers on wings.

@@ -3,7 +3,6 @@
 import { special } from './profile.js'
 const bone = 0xd9d3bd, black = 0x0b0910
 const blue = 0x529bf7, purple = 0x7a35c9, orange = 0xff7a1c
-const fur = 0xfff3f0, pink = 0xffa9cf, rose = 0xff6fae
 
 // Rotate a box's local Y axis onto the segment between two joints.
 export function limb (box, x,y,z, a,b,d, width, color) {
@@ -154,49 +153,67 @@ const harrison = {
   }
 }
 
-// Three little boxes and a point make a heart.
-function heart (box,x,y,z,s,color,turn) {
-  for (const d of [-.3,.3]) box(x+d*s*Math.cos(turn),y+.3*s,z-d*s*Math.sin(turn),.5*s,.45*s,.4*s,color,turn)
-  box(x,y,z,s,.4*s,.38*s,color,turn)
-  box(x,y-.3*s,z,.5*s,.4*s,.36*s,color,turn)
-}
-// Molly is small, soft and mostly head, and hops instead of walking.
+// Molly is a very small sea turtle, mostly head, with a tree growing on her
+// shell. She hops instead of walking, and a fish goes with her everywhere.
+const jade = 0x8be08f, moss = 0x4fae62, shell = 0x1f8f86, foam = 0x9ff0e6, cream = 0xf6f3cf
 const molly = {
-  look:{ coat:12,trim:19,outfit:1,pack:2 },skin:fur,dark:fur,boot:pink,stride:.4,hop:.24,
+  look:{ outfit:5,pack:2 },coat:jade,trim:jade,skin:jade,dark:jade,boot:moss,stride:.4,hop:.24,
   head (box,y) {
-    const t = performance.now()*.001, pair = pairs(box,y), perk = .03*Math.sin(t*2.2)
-    const open = t%3.7<.14 ? .12 : 1
-    box(0,y+.12,0,.74,.6,.6,fur)
-    box(0,y+.12,0,.8,.44,.5,fur)
-    // Eyes as big as they will go, full of light.
-    pair(.19,.12,.3,.17,.25*open,.03,0x3a2140)
-    pair(.19,.05,.312,.12,.08*open,.02,0x9a5bd0)
+    const t = performance.now()*.001, pair = pairs(box,y), open = t%3.7<.14 ? .12 : 1
+    box(0,y+.12,0,.74,.58,.6,jade)
+    box(0,y+.12,0,.8,.42,.5,jade)
+    box(0,y+.12,0,.6,.66,.48,jade)
+    // Eyes as big as they will go, with the sea in them.
+    pair(.2,.12,.3,.18,.26*open,.03,0x123a46)
+    pair(.2,.05,.312,.13,.09*open,.02,0x2fb6b0)
     for (const d of [-1,1]) {
-      box(d*.19-.035,y+.18,.32,.07,.09*open,.02,0xffffff)
-      box(d*.19+.04,y+.06,.325,.035,.04*open,.02,0xffffff)
+      box(d*.2-.035,y+.185,.32,.075,.095*open,.02,0xffffff)
+      box(d*.2+.045,y+.06,.325,.035,.04*open,.02,0xffffff)
+      // Freckles.
+      box(d*.27,y+.33,.24,.07,.06,.05,moss)
+      box(d*.36,y+.24,.05,.07,.08,.09,moss)
     }
-    pair(.3,-.03,.3,.12,.07,.03,pink)
-    box(0,y+.005,.32,.065,.045,.03,rose)
-    pair(.03,-.045,.305,.05,.022,.02,0x7a4a5c)
-    // Long soft ears that flop, and a bow.
+    pair(.31,-.03,.29,.12,.07,.03,0xffa58f)
+    box(0,y-.045,.305,.1,.022,.02,0x2c6b4a)
+    pair(.06,-.03,.305,.025,.03,.02,0x2c6b4a)
+    // Two leaves sprout from the top, and a starfish holds on beside them.
+    const sway = .03*Math.sin(t*2)
+    limb(box,0,y+.4,0,sway,y+.55,0,.04,moss)
     for (const d of [-1,1]) {
-      limb(box,d*.2,y+.4,-.02,d*.42,y+.5+perk,-.03,.17,fur)
-      limb(box,d*.42,y+.5+perk,-.03,d*(.5+perk),y+.02+perk*2,.02,.18,fur)
-      box(d*(.475+perk/2),y+.2,.095,.1,.3,.03,pink)
-      box(.17+d*.1,y+.46,.2,.14,.15,.09,rose,0,d*.2)
+      limb(box,sway,y+.54,0,d*.13+sway,y+.62,0,.09,0x6fd05f)
+      limb(box,d*.12+sway,y+.61,0,d*.23+sway,y+.58,0,.06,0xa6ec7a)
     }
-    box(.17,y+.46,.22,.07,.08,.1,0xffe26b)
-    box(-.05,y+.46,.05,.16,.12,.16,fur,.6)
+    for (let i=0;i<5;i++) {
+      const a = i*Math.PI*.4
+      limb(box,.27,y+.36,.27,.27+.1*Math.sin(a),y+.36+.1*Math.cos(a),.26,.055,0xff9a5c)
+    }
   },
-  body (box,{ time,hip }) {
-    // A round tail that wags, and more love than fits inside.
-    const wag = .05*Math.sin(time*.009)
-    box(wag,hip+.02,-.3,.24,.24,.22,fur)
-    box(wag,hip+.02,-.3,.18,.3,.18,fur,.8)
-    for (let i=0;i<4;i++) {
-      const age = (time*.00028+i*.25)%1, a = i*2.4+age*1.5, s = .15*Math.sin(Math.PI*age)
-      heart(box,.62*Math.sin(a),.35+age*1.35,.62*Math.cos(a),s,i%2 ? rose : pink,time*.0012+i)
+  body (box,{ time,hip,shoulder }) {
+    // The shell, and a pale tummy.
+    const mid = (hip+shoulder)/2-.02, sway = .025*Math.sin(time*.0018)
+    box(0,mid,.165,.4,.42,.05,cream)
+    for (const up of [-.09,.06]) box(0,mid+up,.19,.38,.02,.02,0xd8d6a0)
+    box(0,mid,-.25,.7,.62,.2,shell)
+    box(0,mid,-.36,.54,.48,.12,0x2bb09c)
+    box(0,mid,-.21,.76,.68,.08,foam)
+    for (const [a,b] of [[0,0],[-.17,.14],[.17,.14],[-.17,-.14],[.17,-.14]]) box(a,mid+b,-.42,.13,.12,.04,moss)
+    // The tree on it, in leaf and in fruit.
+    limb(box,0,shoulder+.08,-.3,sway,shoulder+.5,-.38,.09,0x8a5a34)
+    for (const [a,b,d,w] of [[0,.62,0,.4],[-.19,.52,.02,.26],[.19,.54,-.02,.26],[0,.82,0,.26],[.02,.58,-.18,.26]])
+      box(a+sway,shoulder+b,-.4+d,w,w*.75,w,w>.3 ? 0x3f9d4b : 0x62c65a)
+    for (const [a,b] of [[-.17,.62],[.13,.72],[.24,.5]]) box(a+sway,shoulder+b,-.27,.06,.06,.06,0xff7f6b)
+    box(0,hip-.06,-.3,.1,.09,.16,jade)
+    // Bubbles and leaves drift up around her.
+    for (let i=0;i<8;i++) {
+      const age = (time*.00025+i*.381)%1, a = i*2.4+age*2, r = .55+.12*Math.sin(age*9), s = .085*Math.sin(Math.PI*age)
+      box(r*Math.sin(a),.2+age*1.3,r*Math.cos(a),s,i%2 ? s : s*.4,s,i%2 ? foam : 0x7ddc62,time*.002+i)
     }
+    // One small fish, forever swimming round and round.
+    const a = time*.0014, turn = a+Math.PI/2, x = .72*Math.sin(a), z = .72*Math.cos(a), up = .62+.07*Math.sin(time*.003)
+    const c = Math.sin(turn), d = Math.cos(turn)
+    box(x,up,z,.075,.12,.2,0x35b9e8,turn)
+    box(x-c*.14,up,z-d*.14,.03,.15,.08,0xffc94d,turn+.4*Math.sin(time*.02))
+    for (const e of [-1,1]) box(x+c*.06+e*d*.04,up+.02,z+d*.06-e*c*.04,.02,.035,.03,0x123a46,turn)
   }
 }
 

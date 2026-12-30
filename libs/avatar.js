@@ -9,8 +9,8 @@ const navy = 0x21344a, boot = 0x182433, cream = 0xffefbf
 export function explorer (box, body, time, first, stride) {
   // Somebody special has a costume, and parts no player can pick.
   const creature = creatures[special(body.look)], look = dressed(body.look)
-  const coat = colors[look?.coat ?? body.seat % 7]
-  const gold = colors[look?.trim] ?? 0xffb737
+  const coat = creature?.coat ?? colors[look?.coat ?? body.seat % 7]
+  const gold = creature?.trim ?? colors[look?.trim] ?? 0xffb737
   // What the body is doing in the air: flying, falling or just landed.
   const { fly = 0, fall = 0, crouch = 0 } = body.pose || {}
   const height = Math.max(.55, body.eye[1]-body.feet[1]-crouch)

@@ -30,7 +30,7 @@ const flower = k => {
   return [Math.sin(a)*r,-Math.cos(a)*r]
 }
 export const petals = canvas => fireworks(canvas,['#b58cff','#dcc4ff','#8a4fe8','#ff9df0','#ffe26b'],flower)
-export const hearts = canvas => fireworks(canvas,['#ff6fae','#ffa9cf','#ff8fa3','#ffd1e3','#c79bff'],heart)
+export const hearts = canvas => fireworks(canvas,['#4fd07a','#2fd0c4','#a6ec7a','#5cc8ff','#9ff0e6'],heart)
 
 export function fireworks (canvas = document.createElement('canvas'),colors = festive,spark = round) {
   const ctx = overlay(canvas)
