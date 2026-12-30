@@ -93,7 +93,7 @@ async function load (type) {
         const result=await finish({seed:full.chosenSeed,style:full.pair.style,mode:'details',
             passes:finishPasses,temperature,protect,stairs:options.stairs,airBias:options.airBias,sampler:options.sampler},
           (info,get)=>progress({...info,passes:total,step:passes+info.step,
-            elapsed:full.elapsed+info.elapsed,stage:'Details'},get),full.pair)
+            elapsed:full.elapsed+info.elapsed,stage:info.stage || 'Details'},get),full.pair)
         delete full.pair
         full.learned=result.blocks
         full.rightSource=result.provenance

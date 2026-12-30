@@ -493,6 +493,28 @@ Both missed all 361 upper floors. The move to varied training improved alignment
 
 These are 12-pass samples before shell protection or stair fitting. The window and beam columns cover 244 multi-storey plans. The last three columns cover all 384 samples. The two raw models provided a route to all floors in two and zero multi-storey cases respectively. Stair fitting succeeded in all 244 with each model.
 
+### Windows at each storey height
+
+A long strip of extra glass can make a window hit rate look good. Here we count every missing **and** misplaced pane. The glass F1 score is twice the number of exactly matched glass blocks divided by the number predicted plus the number required. Each row counts cells strictly above that storey’s walking surface and below the next one, anywhere in the lot. The row labelled 4 covers 103 storeys on the 384 test plans and 186 on the separate set of 384 Custom buildings.
+
+| Rise in blocks | Plan storeys | Even 10M | Varied 10M | Custom storeys | Even 10M | Varied 10M |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 103 | 32.8% | 79.1% | 186 | 32.6% | 71.3% |
+| 5 | 160 | 46.9% | 81.6% | 233 | 37.6% | 73.5% |
+| 6 | 167 | 61.8% | 82.7% | 226 | 53.8% | 74.6% |
+| 7 | 165 | 53.2% | 82.3% | 139 | 42.3% | 74.9% |
+| 8 | 72 | 66.4% | 85.1% | 68 | 64.9% | 66.5% |
+| 9 | 78 | 38.2% | 83.1% | 80 | 38.2% | 67.7% |
+
+Both models ran for 50k updates. We sampled 12 passes per house, dropped unsupported blocks and left all repairs off. The six-block row includes upper storeys that start above a taller or shorter hall. It differs from testing a house with every floor six blocks high. Compare the two training sets **within a row**. Four-block storeys are always upstairs and nine-block halls are always on the ground, so differences between rows can reflect the position as well as the height.
+
+The script also computes edit F1 on the actual sampled houses. It counts changes from the bare hint, including newly empty cells. The global glass score includes the attic and glass on the slab itself. Use the 50k samples from [the finishing experiment](#finishing-the-same-houses-twice).
+
+```sh
+node dev/diffusion/finish-scores.mjs work/floors work/sampled-floors.json work/reports/final-10-floors work/reports/final-10v-floors
+node dev/diffusion/finish-scores.mjs work/invent-varied work/sampled-custom.json work/reports/final-10-custom work/reports/final-10v-custom
+```
+
 ### Moving only the interior floor
 
 The taller roof and changed wing in a varied shell might hint at the storey heights. We isolated the effect of the floor itself. We kept 225 of the 244 multi-storey houses. The other 19 had a wing whose roof ended on the floor we needed to move. The two versions have first and second storeys of 5 and 7 blocks, then 8 and 4 blocks. An optional third storey stays at 6. The input grids match everywhere except for one interior plank surface lifted three blocks. Both the data generator and the scorer verify that. We checked both training streams against all 450 bare and finished shapes in all eight orientations. Neither training stream contained a match.

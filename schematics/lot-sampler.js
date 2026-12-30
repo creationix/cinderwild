@@ -159,6 +159,9 @@ export function lotSample (net,options,progress,pair) {
   const confidence=new Float32Array(lotSize)
   const repair=sampler==='revise' ? Math.floor(passes*.25) : 0
   const initial=passes-repair
+  const compare=options.compare==='revision'
+  if (compare && !repair) throw Error('Use at least four passes to revisit blocks.')
+  let first
   let missing=tokens.reduce((sum,t)=>sum+(t===mask),0)
   for (let step=1;step<=passes;step++) {
     const revisit=step>initial
@@ -200,20 +203,32 @@ export function lotSample (net,options,progress,pair) {
       confidence[i]=weights[role]/sum
       missing--
     }
-    progress?.({step,passes,missing,elapsed:performance.now()-start},()=>lotRows(tokens,materials))
+    // A comparison takes one snapshot of this very run. Never feed
+    // grounded blocks, shell repairs or fitted stairs back to the model.
+    if (compare && step===initial) first=tokens.slice()
+    progress?.({step,passes,missing,stage:revisit ? 'Revisiting blocks' : undefined,
+      elapsed:performance.now()-start},()=>lotRows(tokens,materials))
   }
   if (missing) throw Error('Full-lot sampling left unresolved cells.')
   const raw=lotRows(tokens,materials)
-  if (details && protect) protectShell(tokens,hint,pair.entry)
-  const stairs=details && protect && options.stairs ? fitStairs(tokens,hint,pair.treads(),pair.entry) : undefined
-  const keep=supported(tokens)
+  function finish (grid) {
+    if (details && protect) protectShell(grid,hint,pair.entry)
+    const stairs=details && protect && options.stairs ? fitStairs(grid,hint,pair.treads(),pair.entry) : undefined
+    const keep=supported(grid)
+    for (let i=0;i<lotSize;i++) if (!keep[i] && !(edit && locked(i))) grid[i]=0
+    return stairs
+  }
+  const stairs=finish(tokens)
+  if (first) finish(first)
+  let revised=0
   const changes={added:0,removed:0,replaced:0}
   for (let i=0;i<lotSize;i++) {
-    if (!keep[i] && !(edit && locked(i))) tokens[i]=0
+    if (first && first[i]!==tokens[i]) revised++
     if (details && hint[i]!==tokens[i]) changes[hint[i] ? tokens[i] ? 'replaced' : 'removed' : 'added']++
   }
   const blocks=lotRows(tokens,materials)
   return {format,name:details ? 'Voxel details' : 'Full-lot '+labels[kind],blocks,raw,source,original,
     reference,changes:details ? changes : undefined,provenance:pair?.provenance || lotSource,
+    revision:first ? {initial,passes:repair,revised,before:lotRows(first,materials)} : undefined,
     stairs,trainingSteps:meta.step,elapsed:performance.now()-start}
 }

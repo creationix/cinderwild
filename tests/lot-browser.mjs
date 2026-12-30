@@ -51,5 +51,23 @@ for (const file of releases) {
   }
   assert.equal(upper(a.blocks),0)
   assert.ok(upper(b.blocks)>=4)
+  const compare={...options,stairs:true,sampler:'revise'}
+  const stages=[]
+  const both=lotSample(net,{...compare,compare:'revision'},s=>stages.push(s.stage),pair)
+  assert.deepEqual(stages.slice(6),['Revisiting blocks','Revisiting blocks'])
+  assert.equal(stages.length,8)
+  assert.equal(both.revision.initial,6)
+  assert.equal(both.revision.passes,2)
+  const before=lotSample(net,{...compare,passes:6,sampler:'confident'},null,pair)
+  const after=lotSample(net,compare,null,pair)
+  assert.deepEqual(both.revision.before,before.blocks)
+  assert.deepEqual(both.raw,after.raw)
+  assert.deepEqual(both.blocks,after.blocks)
+  assert.equal(after.revision,undefined)
+  const previous=lotTokens(before.blocks)
+  const changed=lotTokens(after.blocks).reduce((n,b,i)=>n+Number(previous[i]!==b),0)
+  assert.ok(changed>0)
+  assert.equal(both.revision.revised,changed)
+  assert.throws(()=>lotSample(net,{...compare,passes:1,compare:'revision'},null,pair),/four passes/)
   console.log(file.id,'WASM reproduced the same raw sample. Stair edits',b.stairs,'reachable upstairs tiles',upper(b.blocks))
 }

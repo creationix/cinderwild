@@ -61,7 +61,7 @@ export function generationControls (model,generate,fresh) {
   const localModel=()=>get('roofs').value==='local' ? regions[land.value]?.roofs || 'survey' : get('roofs').value
   let weightId,manualBias=false
   const sizes=heightControls(get,field)
-  let storeyCount,against
+  let storeyCount,against,priorSampler
   if (!field) {
     const file=get('file'), reset=get('reset'), info=get('model'), initial=info.textContent
     file.onchange=()=>{
@@ -110,6 +110,7 @@ export function generationControls (model,generate,fresh) {
   const buttons=[]
   function update () {
     comparison.querySelector('[value=heights]').disabled=!field && get('mode').value==='whole'
+    if (!field) comparison.querySelector('[value=revision]').disabled=+passes.value<4
     if (comparison.selectedOptions[0].disabled) comparison.value='none'
     updateWeights()
     get('access').hidden=!get('protect').checked || (field ? comparison.value!=='learned' : get('mode').value!=='details')
@@ -139,6 +140,17 @@ export function generationControls (model,generate,fresh) {
       }
     } else {
       const mode=get('mode').value
+      const sampler=get('sampler'),revision=comparison.value==='revision'
+      const note=get('revision')
+      if (revision) {
+        if (!sampler.disabled) priorSampler=sampler.value
+        sampler.value='revise'
+        const rounds=Math.floor(+passes.value/4)
+        note.textContent='One run. The right side stops at pass '+(+passes.value-rounds)+
+          '. The left spends the last '+rounds+(rounds===1 ? ' pass' : ' passes')+' reconsidering uncertain blocks.'
+      } else if (sampler.disabled) sampler.value=priorSampler
+      note.hidden=!revision
+      sampler.disabled=revision
       if (!manualBias) get('air').value=mode==='details' ? '1.4' : '1'
       get('bias').value=Number(get('air').value).toFixed(1)
       get('kind').hidden=mode!=='whole'
