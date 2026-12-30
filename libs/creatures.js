@@ -154,5 +154,59 @@ const molly = {
   }
 }
 
-export const creatures = { norah,harrison,molly }
+// Lily is a purple fairy who never quite touches the ground.
+const lilac = 0xb58cff, pale = 0xdcc4ff, violet = 0x6a3fd0, gold = 0xffe26b
+const lily = {
+  look:{ coat:2,trim:12,outfit:1,pack:2 },skin:0xffdcc8,dark:pale,boot:violet,stride:.25,hover:.2,
+  head (box,y) {
+    const t = performance.now()*.001, pair = pairs(box,y), open = t%4.3<.13 ? .12 : 1
+    box(0,y,0,.5,.45,.46,0xffdcc8)
+    pair(.115,.005,.235,.1,.15*open,.02,0x4a2a86)
+    pair(.1,.04,.248,.035,.05*open,.02,0xffffff)
+    pair(.18,-.085,.235,.075,.045,.02,0xffa9cf)
+    box(0,y-.12,.235,.08,.025,.02,0xd0567f)
+    // Pointed ears, and long hair in two purples that drifts behind.
+    for (const d of [-1,1]) limb(box,d*.25,y,-.01,d*.42,y+.13,-.06,.075,0xffdcc8)
+    box(0,y+.2,-.01,.56,.14,.52,violet)
+    box(0,y+.02,-.22,.56,.44,.13,violet)
+    pair(.255,.02,.03,.075,.34,.34,violet)
+    box(-.12,y+.13,.245,.24,.09,.05,violet)
+    for (let i=-2;i<3;i++) limb(box,i*.11,y-.1,-.25,i*.14+.03*Math.sin(t*1.7+i),y-.68+.05*Math.abs(i),-.33+.04*Math.sin(t*1.3+i),.12,i%2 ? lilac : violet)
+    // A crown of lilies, each with a golden heart.
+    for (let i=0;i<7;i++) {
+      const a = i*Math.PI*2/7, x = .27*Math.sin(a), z = .25*Math.cos(a)
+      box(x,y+.28,z,.16,.07,.06,i%2 ? 0xffffff : pale,a)
+      box(x,y+.28,z,.06,.16,.06,i%2 ? 0xffffff : pale,a)
+      box(x*1.12,y+.28,z*1.12,.05,-.05,.05,gold,a)
+    }
+  },
+  body (box,{ time,shoulder }) {
+    // Two pairs of butterfly wings, quick and light.
+    const open = .5+.32*Math.sin(time*.013)
+    for (const side of [-1,1]) for (let i=0;i<6;i++) {
+      const r = .12+.17*i, x = side*r*Math.cos(open), z = -.22-r*Math.sin(open)
+      const tall = [.3,.52,.7,.8,.72,.4][i], turn = side*open, up = shoulder+.05+.095*i
+      box(x,up,z,.18,tall,.03,i%2 ? lilac : pale,turn)
+      box(x,up+tall/2,z,.18,.06,.045,violet,turn)
+      if (i===3) box(x,up+.12,z,.12,-.16,.06,0xff9df0,turn)
+      if (i>3) continue
+      const low = shoulder-.24-.09*i
+      box(x*.95,low,z,.17,.3+.09*i,.03,i%2 ? pale : 0x9a6bf0,turn)
+      box(x*.95,low-.15-.045*i,z,.17,.05,.045,violet,turn)
+    }
+    // Fairy dust falls away and goes out.
+    for (let i=0;i<14;i++) {
+      const age = (time*.0004+i*.381)%1, a = i*2.4+age, r = .3+.4*((i*.618)%1), s = .06*(1-age)
+      box(r*Math.sin(a),shoulder+.4-1.5*age,r*Math.cos(a)-.15,s,-s,s,[gold,0xff9df0,pale][i%3],time*.002+i)
+    }
+  },
+  hand (box,x,y,z,time,side) {
+    // The wand is in the left hand, where no tool ever is.
+    if (side<0) return
+    limb(box,x,y-.08,z+.02,x,y+.3,z+.24,.035,0xffffff)
+    for (const turn of [0,Math.PI/4]) box(x,y+.36,z+.28,.16,-.16,.05,gold,turn*2,turn)
+  }
+}
+
+export const creatures = { norah,harrison,molly,lily }
 export const dressed = look => ({ ...look,...creatures[special(look)]?.look })

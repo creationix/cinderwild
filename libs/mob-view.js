@@ -81,7 +81,7 @@ void main() { color = rgb; }`
 export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
   const { program, attributes, uniforms } = createProgram(gl, styled(vertex), fragment)
   const batch = instances(gl,attributes,[['center',3],['size',3],['paint',3],['turn',4]],
-    (mobLimit + hostileLimit) * 60 + 32 * 7 + 32 * (64 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + Math.max(weatherBoxes,wonderBoxes) + (mobLimit + hostileLimit) * 4)
+    (mobLimit + hostileLimit) * 60 + 32 * 7 + 32 * (140 + 72 + 2*scarfLinks) + 4*embersKept*4 + 480 + shotLimit * boxesPerShot + motes + Math.max(weatherBoxes,wonderBoxes) + (mobLimit + hostileLimit) * 4)
   const { data } = batch
 
   let n, x, y, z, c, s

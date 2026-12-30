@@ -25,6 +25,11 @@ const heart = k => {
   const a = k/46*Math.PI*2, r = (k%4 ? 1 : .6)/15
   return [16*Math.sin(a)**3*r,-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*r]
 }
+const flower = k => {
+  const a = k/46*Math.PI*2, r = (.3+.7*Math.abs(Math.sin(2.5*a)))*(k%3 ? 1 : .7)
+  return [Math.sin(a)*r,-Math.cos(a)*r]
+}
+export const petals = canvas => fireworks(canvas,['#b58cff','#dcc4ff','#8a4fe8','#ff9df0','#ffe26b'],flower)
 export const hearts = canvas => fireworks(canvas,['#ff6fae','#ffa9cf','#ff8fa3','#ffd1e3','#c79bff'],heart)
 
 export function fireworks (canvas = document.createElement('canvas'),colors = festive,spark = round) {

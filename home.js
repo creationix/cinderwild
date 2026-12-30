@@ -3,7 +3,7 @@ import { showVersion } from './phone.js'
 import { feedbackForm, answers, heard } from './libs/player-notes.js'
 import { sharingSwitch, askToShare, explain } from './libs/sharing.js'
 import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, tallness, tallest, special } from './libs/profile.js'
-import { fireworks, hearts } from './app/fireworks.js'
+import { fireworks, hearts, petals } from './app/fireworks.js'
 import { watchers } from './app/watchers.js'
 
 updateWhenIdle()
@@ -252,7 +252,7 @@ $('#look').onsubmit = async e => {
 }
 
 // Only a new player gets fireworks for the name, not one who is renamed.
-const parties = { harrison:watchers,molly:hearts }
+const parties = { harrison:watchers,molly:hearts,lily:petals }
 function celebrate (before,after) {
   if (creating && special(after) && !special(before)) (parties[special(after)] ?? fireworks)()
 }

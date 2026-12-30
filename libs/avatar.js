@@ -16,7 +16,8 @@ export function explorer (box, body, time, first, stride) {
   const height = Math.max(.55, body.eye[1]-body.feet[1]-crouch)
   const h = height/1.62
   const swing = (creature?.stride ?? 1)*Math.sin(stride.phase)*stride.amount*(1-fly)*(1-.7*fall)+.16*fly*Math.sin(time*.012)
-  const hop = (creature?.hop ?? 0)*Math.abs(Math.sin(stride.phase))*stride.amount
+  const hop = (creature?.hop ?? 0)*Math.abs(Math.sin(stride.phase))*stride.amount +
+    (creature?.hover ?? 0)*(1+.3*Math.sin(time*.003))
   const bob = .035*Math.abs(swing)+hop
   const back = first ? -.28 : 0
   const hip = .72*h + bob

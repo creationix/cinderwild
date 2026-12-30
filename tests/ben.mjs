@@ -44,6 +44,11 @@ const molly = draw({ name:'Molly' },1.62*tallness({ name:'Molly' }),900)
 assert.ok(molly.length<=100 && molly.flat().every(Number.isFinite))
 assert.ok(top(molly)<top(draw({ name:'Pip' })))
 
+// Lily hovers on wings.
+const lily = draw({ name:'Lily' },1.62*tallness({ name:'Lily' }),900)
+assert.ok(lily.length<=136 && lily.flat().every(Number.isFinite))
+assert.ok(wide(lily)>.8)
+
 // Fireworks tidy up after themselves, and stay away when motion is unwelcome.
 let next, reduced = false, now = 0
 const canvas = { style:{},setAttribute () {},remove () { this.gone = true },getContext:() => new Proxy({},{ get:() => () => {},set:() => true }) }
