@@ -189,6 +189,10 @@
             </details>
             <label for="house-compare">Compare with</label>
             <select id="house-compare"><option value="">Off</option><option value="structure">The bare structure</option><option value="variation">Another seed</option><option value="heights">Same plan, even floors</option><option value="learned">Learned voxel details</option></select>
+            <div id="house-networks" class="model-grid" hidden>
+              <label for="house-network">Voxel finish model</label>
+              <select id="house-network"><option value="">281k pilot · 8,500 updates</option></select>
+            </div>
             <button id="house-other" type="button" hidden>Open B</button>
             <button type="submit" class="primary" id="house-submit" disabled>Build house</button>
             <p id="house-dimensions"></p>

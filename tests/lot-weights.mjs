@@ -1,16 +1,32 @@
 import assert from 'node:assert/strict'
-import {available,downloadWeights,shardSize} from '../schematics/lot-weights.js'
+import {available,downloadWeights,shardSize,selectRelease} from '../schematics/lot-weights.js'
 
 const release={size:10,step:5000,bytes:39985436}
 const runs={10:[5000,10000],'10v':[5000],20:[5000],30:[5000]}
 const list=available({runs,live:[release,{...release,varied:true},
   {size:20,step:5000,bytes:80000000},{size:30,step:5000,bytes:120000000}]})
 assert.deepEqual(list.map(m=>m.id),['10-5000','10v-5000','20-5000','30-5000'])
+const bigger=available({runs:{'20v':[50000],'30v':[50000]},
+  live:[20,30].map(size=>({size,step:50000,bytes:4000000*size,varied:true}))})
+assert.deepEqual(bigger.map(m=>m.id),['20v-50000','30v-50000'])
 assert.deepEqual(available({runs}),[])
 for (const item of [{size:12},{step:1},{bytes:1024},{step:10000,varied:true},{varied:'yes'}])
   assert.throws(()=>available({runs,live:[{...release,...item}]}),/Unrecognized/)
 const small={size:3,step:5000,bytes:1589896,varied:true}
 const catalog={runs:{varied:[5000],neutral:[5000]}}
+const models=available({...catalog,recommended:'varied-5000',live:[small,{...small,cycle:false}]})
+assert.deepEqual(models.map(m=>m.recommended),[true,false])
+const choice={value:'varied-5000'}
+assert.equal(selectRelease(choice,models,'bad-url'),false)
+assert.equal(choice.value,'varied-5000')
+assert.ok(selectRelease(choice,models,'latest'))
+assert.equal(choice.value,'neutral-5000')
+assert.ok(selectRelease(choice,models,null))
+assert.equal(choice.value,'')
+assert.ok(selectRelease(choice,models,'varied-5000'))
+assert.equal(choice.value,'varied-5000')
+assert.ok(selectRelease(choice,models,'pilot'))
+assert.equal(choice.value,'')
 assert.deepEqual(available({...catalog,live:[small,{...small,cycle:false}]}).map(m=>m.id),['varied-5000','neutral-5000'])
 assert.throws(()=>available({...catalog,live:[{...small,varied:false}]}),/Unrecognized/)
 const before=globalThis.fetch

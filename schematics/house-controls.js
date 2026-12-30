@@ -3,6 +3,7 @@ import { houseFields } from './house-plan.js'
 import { houseSchematic, houseStyles } from './build-house.js'
 import { layoutHouse } from './house-geometry.js'
 import { floorMenu,rises } from './storeys.js'
+import { modelChoices,selectRelease } from './lot-weights.js'
 
 // Examples are prompts and seeds. Every view runs the same sampler.
 export const houseExamples=[
@@ -40,6 +41,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
   const fields=['storeys','roof','wing','pitch']
   const settings=[...fields,'variation','style','compare','heights']
   floorMenu(get('heights'))
+  const network=get('network'), ready=modelChoices(network)
   function choose (id) {
     const [value,,text,style]=houseExamples.find(row=>row[0]===id) || houseExamples[0]
     examplesMenu.value=value
@@ -51,6 +53,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
   }
   async function build (task) {
     const prompt=get('text').value.trim(), style=get('style').value, compare=get('compare').value
+    get('networks').hidden=compare!=='learned'
     const locks={}
     for (const key of fields) {
       const value=get(key).value
@@ -92,12 +95,13 @@ export function houseControls (show,fresh,start,generateVoxels) {
     link.searchParams.set('text',prompt)
     link.searchParams.set('seed',seed.value)
     for (const key of settings) link.searchParams.set(key,get(key).value)
+    if (compare==='learned' && network.value) link.searchParams.set('network',network.value)
     get('link').href=link
     get('link').hidden=false
     if (compare==='learned') {
       get('dimensions').textContent='Generating voxel details for this plan…'
       const options={family:'house',mode:'details',passes:16,temperature:.55,teacher:true,
-        seed:seed.value,prompt,locks,variation:amount,style:style || 'slate',heights}
+        seed:seed.value,prompt,locks,variation:amount,style:style || 'slate',heights,network:network.value}
       generateVoxels([options],'original',message=>{ get('dimensions').textContent=message },'lot')
       return
     }
@@ -150,7 +154,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
     if (e.target===examplesMenu) choose(examplesMenu.value)
     if (e.target.tagName==='SELECT') generate()
   }
-  return query=>{
+  return async query=>{
     choose(query.get('geometry'))
     if (!query.has('heights')) get('heights').value='fixed'
     for (const key of ['text','seed']) if (query.has(key)) get(key).value=query.get(key).slice(0,get(key).maxLength)
@@ -158,6 +162,11 @@ export function houseControls (show,fresh,start,generateVoxels) {
       if ([...get(key).options].some(o=>o.value===query.get(key))) get(key).value=query.get(key)
     }
     document.getElementById('geometry').open=true
+    if (get('compare').value==='learned' && !selectRelease(network,await ready,query.get('network'))) {
+      get('networks').hidden=false
+      get('dimensions').textContent='That model is unavailable here. Choose another model to continue.'
+      return
+    }
     generate()
     if (query.get('geometry')==='gallery') browse()
   }

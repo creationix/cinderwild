@@ -15,7 +15,8 @@ const names={original:'Procedural',details:'From bare walls',whole:'From scratch
 const missed=n=>Math.round(100*n)+'%'
 const params=parameters>1e6 ? Math.round(parameters/1e6)+'M' : Math.round(parameters/1000)+'k'
 const network={conv:' · conv',attention:' · attention',upright:' · attention, no transforms',local:' · local gates',mixed:' · with inventions',uncued:' · even, no cycle',
-  stairs:' · stair training ×8',neutral:' · varied, no cycle',varied:' · varied heights','10v':' · varied heights'}[settings.network] || ''
+  stairs:' · stair training ×8',neutral:' · varied, no cycle',varied:' · varied heights'}[settings.network] ||
+  (settings.data==='fresh-varied-v1' ? ' · varied heights' : '')
 const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader',
   '--enable-unsafe-swiftshader','--num-raster-threads=1']})
 const errors=[]

@@ -13,9 +13,11 @@ const models={
   mixed:'397k · Trained with inventions',
   varied:'397k · Varied floor heights',stairs:'397k · Stair training ×8',
   uncued:'397k · Even floors, no cycle',neutral:'397k · Varied floors, no cycle',
-  '10v':'10M · Varied floor heights',10:'10M · Attention',20:'20M · Attention',30:'30M · Attention'
+  '10v':'10M · Attention · Varied floors',10:'10M · Attention · Even floors',
+  '20v':'20M · Attention · Varied floors','30v':'30M · Attention · Varied floors',
+  20:'20M · Attention · Even floors',30:'30M · Attention · Even floors'
 }
-const short={pilot:'Pilot',conv:'Conv',local:'Local',upright:'Upright',attention:'397k',mixed:'Mix',stairs:'Stairs ×8',varied:'Varied',uncued:'Even, no cycle',neutral:'Varied, no cycle','10v':'10M varied',10:'10M',20:'20M',30:'30M'}
+const short={pilot:'Pilot',conv:'Conv',local:'Local',upright:'Upright',attention:'397k',mixed:'Mix',stairs:'Stairs ×8',varied:'Varied',uncued:'Even, no cycle',neutral:'Varied, no cycle','10v':'10M varied','20v':'20M varied','30v':'30M varied',10:'10M',20:'20M',30:'30M'}
 const names={original:'Procedural',details:'With shell',whole:'From scratch',roof:'New roof',wing:'New side',bare:'Bare shell'}
 const tones=['clay','slate','jade','straw','clay','slate']
 const percent=n=>Math.round(n*100)+'%'
@@ -160,8 +162,9 @@ export function checkpointControls (start,show) {
       const {records,passes,parameters,ema}=a.meta
       const seedName=records[i].seed
       if (b && b.meta.records[i].seed!==seedName) throw Error('Mismatched comparison seeds.')
+      const label=key=>test==='floors' && ['10','20','30'].includes(key) ? key+'M even' : short[key]
       const labels=other || previous
-        ? [short[id]+' · '+formatStep(point),short[second]+' · '+formatStep(time)]
+        ? [label(id)+' · '+formatStep(point),label(second)+' · '+formatStep(time)]
         : [names[mode],names[compare]]
       const title=short[id]+' · '+formatStep(point)+' · '+names[mode]+' · '+seedName
       const caption=parameters.toLocaleString()+' parameters · EMA '+ema+' · '+passes+' passes · Floating blocks removed'
@@ -174,7 +177,7 @@ export function checkpointControls (start,show) {
       show({name:title,blocks:a.blocks,provenance:source,levels:floors},b?.blocks,...labels,view,caption)
       scores(a.stats,b?.stats)
       const {prompt,levels}=records[i]
-      const description=levels ? 'Floor heights · '+rises(levels).join(' / ')+' blocks. ' :
+      const description=levels ? 'Test floor heights · '+rises(levels).join(' / ')+' blocks. ' :
         test==='invent' ? 'Shape words · '+(prompt || 'Free draw')+'. ' : ''
       note.textContent=(mode==='whole' ? '' : description)+(mode==='whole' || compare==='whole'
         ? 'On blank lots, doorways are inferred. Missing doors fail.'

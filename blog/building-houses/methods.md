@@ -240,7 +240,7 @@ Each region test produces 32 pairs of different seeds for the same local brief. 
 
 ## Full lot
 
-[Run the moving-average model with varied floors](/schematics/?diffusion=live&grid=64&network=varied-5000&mode=details&heights=grand&seed=bramble&passes=8&protect=0&compare=original) or [inspect trained checkpoints](/schematics/?checkpoints=latest). The first link downloads numeric weights and predicts new blocks on your own device. The second opens the actual blocks drawn on the training machine, with metrics and a shared camera. The caption gives the exact model and update count.
+[Run the moving-average model with varied floors](/schematics/?diffusion=live&grid=64&network=varied-15000&mode=details&heights=grand&seed=bramble&passes=8&protect=0&compare=original) or [inspect trained checkpoints](/schematics/?checkpoints=latest). The first link downloads numeric weights and predicts new blocks on your own device. The second opens the actual blocks drawn on the training machine, with metrics and a shared camera. The caption gives the exact model and update count.
 
 ### What the network sees
 
@@ -281,10 +281,7 @@ We apply a quarter turn and optional mirror to the paired record as a unit. In e
 ```sh
 python dev/diffusion/lot.py work/lot-pairs work/pilot --steps 8500 --batch 4 --threads 6
 python dev/diffusion/lot.py work/lot-pairs work/scale-attention --small attention --fresh work/fresh --steps 50000 --batch 2 --threads 4 --stop 5000
-for size in 10 20 30
-do
-  python dev/diffusion/lot.py work/lot-pairs "work/scale-$size" --size "$size" --fresh work/fresh --steps 50000 --batch 2 --threads 7
-done
+python dev/diffusion/lot.py work/lot-pairs work/scale-10 --size 10 --fresh work/fresh --steps 50000 --batch 2 --threads 7
 ```
 
 For the other 5k controls use `--small conv`, `--small local` or `--small attention --no-orientations`, with a different output directory for each. The early stop leaves the 50k learning rate schedule in place. The training seed is 121. Resume an interrupted run with its same settings and `--resume`. The [measured log](./runs.md) lists reviewed checkpoints. The commands give the full recipe, including sizes whose long runs may still be in progress.
@@ -351,7 +348,19 @@ python dev/diffusion/lot.py work/lot-pairs work/scale-uncued --small attention -
 python dev/diffusion/lot.py work/lot-pairs work/scale-neutral --small attention --fresh work/fresh-varied --steps 50000 --stop 5000 --batch 2 --threads 4 --no-floor-cycle
 python dev/diffusion/lot.py work/lot-pairs work/scale-varied --small attention --fresh work/fresh-varied --steps 50000 --batch 2 --threads 4 --resume
 python dev/diffusion/lot.py work/lot-pairs work/scale-10v --size 10 --fresh work/fresh-varied --steps 50000 --batch 2 --threads 6
+for size in 20 30
+do
+  python dev/diffusion/lot.py work/lot-pairs "work/scale-${size}v" --size "$size" --fresh work/fresh-varied --steps 50000 --batch 2 --threads 7
+done
 ```
+
+The generated houses split into 26,961 one-storey, 32,041 two-storey and 25,635 three-storey homes. No two adjacent floors of a training house had the same rise. This is a strong rule, so the even test set matters too. It checks whether the model can still handle repetition when the building calls for it.
+
+| Storey | 4 blocks | 5 blocks | 6 blocks | 7 blocks | 8 blocks | 9 blocks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ground | 0 | 16,868 | 17,047 | 16,934 | 16,941 | 16,847 |
+| Second | 17,270 | 13,503 | 13,504 | 13,399 | 0 | 0 |
+| Third | 8,097 | 8,802 | 8,736 | 0 | 0 | 0 |
 
 The position input also has a shortcut. Three channels mark the vertical patch number modulo three. With two blocks per patch that repeats every six blocks. For the second control we set those channels to zero with `--no-floor-cycle` and left absolute coordinates intact. Both no-cycle runs used the same 10,000 examples as their respective controls. The exported projection ignores the three channels so the same browser kernel works.
 
@@ -392,6 +401,19 @@ Of the 384 houses, 244 have more than one storey. We compare only locations that
 
 [See the same three-storey shell under both models](/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=attention). Better alignment did not fix whole houses. All 384 procedural targets passed the enclosure and access checks. The original and varied networks respectively produced 302 and 236 accessible entries, 10 and 22 enclosed rooms, and 35,547 and 35,503 unsupported blocks.
 
+### Does the effect survive at 10M?
+
+We repeated the test with two 9,995,490-parameter networks. Both used 5,000 updates, 10,000 fresh examples and the same augmentation schedule. The version trained on varied floor heights scored 50.38% for edits on the modified houses, up from 34.46% (gain 15.92 points, paired 95% interval 14.98 to 16.84). On even heights it scored 50.30%, down from 54.53% (−4.23 points, interval −4.42 to −4.03).
+
+[Compare the rear walls](./images/floors-10m-5k.png) or [rotate the same house](/schematics/?checkpoints=10v&step=5000&task=details&seed=lot-1&against=10&test=floors). Here are the 12-pass samples, with the same conditions as the compact network above.
+
+| Training heights | New glass | Obsolete glass ↓ | New beam | Obsolete beam ↓ | Accessible entries | Enclosed rooms | Unsupported blocks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Six blocks | 25.5% | 34.8% | 62.2% | 63.4% | 184 | 23 | 17,580 |
+| Varied | 78.6% | 7.7% | 98.6% | 19.2% | 181 | 29 | 22,116 |
+
+Both missed all 361 upper floors. The move to varied training improved alignment but slightly reduced the number of reachable entries. For the larger size comparison we use the same varied stream as `10v` for `20v` and `30v`. The even-height 10M run remains the control for changing the training set.
+
 ### Does the hard-coded position cue explain it?
 
 All four small runs use the same 396,882-parameter attention architecture. Each row shows the single-pass edit F1 on both sets of 384 houses, then the 12-pass results on the changed houses. The entrance and room tests count houses. The window columns count glass blocks on changed wall cells as above.
@@ -413,9 +435,19 @@ The outside can look convincing even when a solid slab blocks the stairs. We sta
 
 All 244 multi-storey targets passed. At 5k none of the four compact networks connected an upper floor in the 12-pass test. Restoring the shell and clearing the entrance still left every upstairs landing inaccessible.
 
+We repeated the 397k varied-height run with `--emphasize-stairs`. A plank in the bare plan that becomes air in the target marks a likely stair opening. We multiplied the weight of each masked cell within four patches vertically and one patch horizontally on either axis by eight, then normalized the loss over all weighted cells. Only training sees those openings. We used the same stream, seed and schedule, with `--steps 50000 --stop 5000`.
+
+[Compare stair weighting against ordinary training](/schematics/?checkpoints=stairs&step=5000&task=details&seed=lot-1&against=varied&test=floors&floor=1). After 5k updates this still gave 0 of 361 walkable upper floors. On the changed shells, edit F1 fell from 47.96% to 45.75% (paired difference −2.22 points, 95% interval −2.39 to −2.04). New glass hit rate fell from 76.6% to 72.3%. The separate street entry test improved from 236 to 253 of 384, but only 4 houses passed enclosure, down from 22. In lot 1 the steep roof survived while the lower walls broke up. The stair weighting took about 16 minutes on three CPU threads.
+
 [Fit stairs after generation](/schematics/?diffusion=live&grid=64&mode=details&network=varied-5000&seed=bramble&heights=grand&stairs=1&compare=raw&passes=8) is a separate, optional construction step. It uses the planned elevations and walls, with no access to the reference finish. It supports each tread, clears the space above it and opens the landings. The workshop reports the number of changed cells. The regional builder uses spiral flights to fit narrow wings.
 
 Replaying this step on the saved, grounded samples with shell protection gave 244 of 244 walkable houses for the varied model with the cue. The stair pass changed 21 to 125 cells per house. The three other models passed on 238 to 243 houses. These are repair results. The checkpoint scores and pictures always exclude the repair. **Raw** in the live viewer also shows unsupported blocks before cleanup.
+
+To reproduce the [three cutaways](./#stairs), keep only the rear five rows of the same test house up to its attic floor. The script counts reachable tiles on the complete samples before cutting away the front. It uses the game renderer for all three pictures.
+
+```sh
+node dev/diffusion/post-stairs.mjs https://cinderwild.com work/reports/floors-varied-5000 work/cut 1
+```
 
 ## Browser models and passes
 

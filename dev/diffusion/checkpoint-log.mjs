@@ -12,6 +12,8 @@ const num=n=>Number(n).toLocaleString('en-US')
 const pct=n=>(100*n).toFixed(1)+'%'
 const models={
   '10v':'10M with varied floors',
+  '20v':'20M with varied floors',
+  '30v':'30M with varied floors',
   varied:'397k with varied floors',
   neutral:'397k with varied floors, no vertical cycle',
   uncued:'397k with even floors, no vertical cycle'
@@ -60,6 +62,24 @@ const lines=[
 function table (heads,rows) {
   const line=cells=>'| '+cells.join(' | ')+' |'
   lines.push(line(heads),line(heads.map((_,i)=>i?'---:':'---')),...rows.map(line),'')
+}
+if (groups.has('10') && groups.has('10v')) {
+  const matched=[]
+  for (const b of groups.get('10v').slice().sort((a,b)=>a.report.step-b.report.step)) {
+    const {step,parameters,records}=b.report
+    const a=groups.get('10').find(x=>x.report.step===step)
+    if (!a || a.changed===undefined || b.changed===undefined) continue
+    assert.equal(a.report.parameters,parameters)
+    assert.deepEqual(a.report.records,records)
+    const turn=test=>'['+(step/1000)+'k](/schematics/?checkpoints=10v&step='+step+
+      '&task=details&seed=lot-1&against=10&test='+test+')'
+    matched.push([turn('plan'),pct(a.f1),pct(b.f1),turn('floors'),pct(a.changed),pct(b.changed)])
+  }
+  if (matched.length) {
+    lines.push('## Is the model following the floors?', '',
+      'The 10M runs share the same plans and sequence of rotations and mirrors. Only the floor heights in the generated training pairs change. Follow a step to compare finishes on one shell. The varied model is on the left. The scores measure edits across all 384 houses in each test.', '')
+    table(['Even test','Even training','Varied training','Varied test','Even training','Varied training'],matched)
+  }
 }
 for (const [network,items] of groups) {
   items.sort((a,b)=>a.report.step-b.report.step)

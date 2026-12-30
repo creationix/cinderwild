@@ -12,7 +12,8 @@ import { floorMenu } from './storeys.js'
 import { houseSource,layoutHouse } from './house-geometry.js'
 import { customInvention,fieldBallot,fieldCue,lotBallot,readBallot,repairedBallot,voteFormat,voxelBallot,voxelDesigns } from './ballot.js'
 import { liveControls,voxelRunner } from './live-diffusion.js'
-import { generationControls,liveModels } from './generation-controls.js'
+import { generationControls } from './generation-controls.js'
+import { liveModels,selectRelease } from './lot-weights.js'
 import { checkpointControls } from './checkpoints.js'
 import { addVote, canExportSharedVotes, countVotes, listSharedVotes, listVotes, syncVotes } from './votes.js'
 
@@ -409,10 +410,10 @@ async function generateVoxels (requests,compare,done,model='voxel') {
         const other=b ? b.blocks : { source:a.source,raw:a.raw,repair:a.draft,surface:a.raw,structure:a.source,original:a.original,learned:a.learned,builder:a.alternate }[compare]
         const modelNames={survey:'Survey',historic:'Old towns',guild:'Historic mix'}
         const left=compare==='training' ? modelNames[a.roofs] : compare==='passes' ? 'A · '+requests[0].passes : b ? 'A' : model==='field' ? 'Built' :
-          model==='lot' ? 'Voxel model' : compare==='repair' ? 'Repaired' : compare==='raw' ? 'Finished' : 'Redrawn'
+          a.stairs ? 'Model + stairs' : model==='lot' ? 'Voxel model' : compare==='repair' ? 'Repaired' : compare==='raw' ? 'Finished' : 'Redrawn'
         const right=compare==='training' ? modelNames[b.roofs] : compare==='builder' ? (a.land ? 'Original' : 'Village') :
           compare==='passes' ? 'B · '+requests[1].passes : { source:requests[0].mode==='details' ? 'Bare shell' : 'Original',
-          raw:'Raw',seed:'B',repair:'First draft',surface:'Roof map',structure:'Bare shell',original:'Procedural',learned:'Voxel finish' }[compare]
+          raw:'Raw',seed:'B',repair:'First draft',surface:'Roof map',structure:'Bare shell',original:'Procedural',learned:requests[0].stairs ? 'Voxel + stairs' : 'Voxel finish' }[compare]
         pilotSource=other ? map(other) : undefined
         previewSplit(!!other,left,right)
         present(model==='voxel' ? a.name+' · Voxel diffusion' : a.name,map(a.blocks),false,a.provenance,clearing(a.land,a.blocks,other))
@@ -977,14 +978,11 @@ try {
     if (get('vote-family').value==='lot') {
       const select=get('vote-heights')
       if ([...select.options].some(o=>o.value===query.get('heights'))) select.value=query.get('heights')
-      if (query.has('network')) {
-        const models=await liveModels()
-        const id=query.get('network')==='latest' ? models.at(-1)?.id : query.get('network')
-        if (!models.some(m=>m.id===id)) {
-          await build()
-          tell('That model is unavailable here. Open Vote and choose a model before comparing finishes.')
-          available=false
-        } else get('vote-network').value=id
+      const models=await liveModels()
+      if (query.has('network') && !selectRelease(get('vote-network'),models,query.get('network'))) {
+        await build()
+        tell('That model is unavailable here. Open Vote and choose a model before comparing finishes.')
+        available=false
       }
     }
     if (available) switchMode(true)

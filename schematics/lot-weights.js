@@ -3,6 +3,37 @@
 // selects a published identifier, never a script or a remote location.
 export const shardSize=4*1024*1024
 
+let catalog
+export function liveModels () {
+  return catalog??=fetch(new URL('./checkpoints/index.json',import.meta.url)).then(response=>response.json())
+    .then(available).catch(()=>[])
+}
+
+export async function modelChoices (...menus) {
+  const models=await liveModels()
+  for (const {id,step,recommended} of models) {
+    const name=networkLabel(id)+' · '+step.toLocaleString()+' updates'
+    for (const menu of menus) {
+      menu.add(new Option(name,id))
+      if (recommended) menu.value=id
+    }
+  }
+  return models
+}
+
+// Links to a particular generation made before model selection existed
+// used the bundled pilot. Only an explicit "latest" follows a moving run.
+export function selectRelease (menu,models,id) {
+  if (!id || id==='pilot') {
+    menu.value=''
+    return true
+  }
+  const choice=id==='latest' ? models.at(-1)?.id : id
+  if (!models.some(m=>m.id===choice)) return false
+  menu.value=choice
+  return true
+}
+
 export function networkLabel (id) {
   const family=id.split('-')[0]
   if (family==='varied') return '397k · Varied floors'
@@ -19,7 +50,8 @@ export function available (index) {
         (small ? !varied : !cycle) || !Number.isInteger(step) || !index.runs[key]?.includes(step) ||
         !Number.isInteger(bytes) || Math.abs(bytes-expected)>64000)
       throw Error('Unrecognized workshop model.')
-    return {size,step,bytes,varied,cycle,id:key+'-'+step}
+    const id=key+'-'+step
+    return {size,step,bytes,varied,cycle,id,recommended:id===index.recommended}
   })
 }
 

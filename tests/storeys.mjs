@@ -92,11 +92,13 @@ const compare=options=>({...ballot,builds:builds.map((b,i)=>({...row,blocks:b.bl
   design:i ? 'lot-reference' : 'lot-house',diffusion:{...lotBallot,...options}}))})
 for (const options of [{trainingSteps:8500},{trainingSteps:8500,heights:'varied'},
   {trainingSteps:35000,heights:'grand',network:'10-35000'},
+  {trainingSteps:25000,heights:'upper',network:'20v-25000'},
+  {trainingSteps:50000,heights:'varied',network:'30v-50000'},
   {trainingSteps:5000,heights:'upper',network:'varied-5000'}]) {
   const data=compare(options)
   assert.deepEqual(await decodeBallot(await encodeBallot(data)),readBallot(data))
 }
-for (const network of ['10-5000','10-30000','10x-35000','../10-35000'])
+for (const network of ['10-5000','10-30000','10x-35000','40v-35000','30vv-35000','../10-35000'])
   assert.throws(()=>readBallot(compare({network,trainingSteps:35000,heights:'grand'})),/revision/)
 assert.throws(()=>readBallot(compare({network:'10-35000',trainingSteps:35000})),/heights/)
 assert.throws(()=>readBallot(compare({trainingSteps:8500,heights:'stretched'})),/heights/)

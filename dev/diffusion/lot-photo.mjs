@@ -47,17 +47,18 @@ export async function makeCamera (browser,preview,width,height,errors) {
     window.viewport=await makeViewport(document.querySelector('canvas'))
     viewport.light(10)
   })
-  return async (blocks,bounds=blocks,zoom=-42,format='jpeg',land)=>{
-    await page.evaluate(async ({blocks,bounds,zoom,land})=>{
+  return async (blocks,bounds=blocks,zoom=-42,format='jpeg',land,view)=>{
+    await page.evaluate(async ({blocks,bounds,zoom,land,view})=>{
       const {keyOf}=await import('./format.js')
       const canvas=document.querySelector('canvas')
       viewport.scenery(clearing(land,bounds))
       viewport.fit(bounds)
+      if (view) viewport.reset(view)
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:zoom}))
-      canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))
+      if (!view) canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))
       viewport.show(new Map(blocks.map(row=>[keyOf(...row),row])),47)
       await viewport.photograph()
-    },{blocks,bounds:bounds.map(row=>row.slice(0,3)),zoom,land})
+    },{blocks,bounds:bounds.map(row=>row.slice(0,3)),zoom,land,view})
     return page.locator('canvas').screenshot(format==='png' ? {type:'png'} : {type:'jpeg',quality:92})
   }
 }

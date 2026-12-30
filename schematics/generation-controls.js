@@ -2,7 +2,7 @@ import { houseExamples } from './house-controls.js'
 import { houseStyles } from './build-house.js'
 import { shapeWords as tags,surfaceTags } from './field-sampler.js'
 import { regions,regionalOptions } from './regions.js'
-import { available,networkLabel } from './lot-weights.js'
+import { modelChoices,selectRelease } from './lot-weights.js'
 import { floorMenu } from './storeys.js'
 
 const tiered='irregular tiered hipped'
@@ -18,11 +18,6 @@ export const fieldExamples=[
   ['11','Low pavilion','low broad irregular','jade']
 ]
 const byId=id=>document.getElementById(id)
-let catalog
-export function liveModels () {
-  return catalog??=fetch(new URL('./checkpoints/index.json',import.meta.url)).then(response=>response.json())
-    .then(available).catch(()=>[])
-}
 
 export function generationControls (model,generate,fresh) {
   const field=model==='field'
@@ -36,13 +31,9 @@ export function generationControls (model,generate,fresh) {
   const land=get('land')
   const network=get('network')
   let releases=[]
-  const ready=liveModels().then(list=>{
+  const menus=field ? [network] : [network,byId('vote-network')]
+  const ready=modelChoices(...menus).then(list=>{
     releases=list
-    for (const {step,id} of releases) {
-      const label=networkLabel(id)+' · '+step.toLocaleString()+' updates'
-      network.add(new Option(label,id))
-      if (!field) byId('vote-network').add(new Option(label,id))
-    }
     updateWeights()
   })
   function updateWeights () {
@@ -276,7 +267,7 @@ export function generationControls (model,generate,fresh) {
   update()
   return async query=>{
     const preset=field ? query.get('invent') : query.get('seed')
-    if (!field && !query.has('heights')) get('heights').value='fixed'
+    if (!field && query.has('seed') && !query.has('heights')) get('heights').value='fixed'
     manualBias=query.has('air')
     if (field) {
       // Existing shared seeds reproduce the original model and palette.
@@ -303,10 +294,9 @@ export function generationControls (model,generate,fresh) {
     }
     if (example.value!=='local' && !examples.some(row=>row[0]===seed.value && row[2]===prompt.value)) example.value=''
     byId(field ? 'invent' : 'live-diffusion').open=true
-    if (query.get('network') && (!field || comparison.value==='learned')) {
+    if (!field || comparison.value==='learned') {
       await ready
-      network.value=query.get('network')==='latest' ? releases.at(-1)?.id || '' : query.get('network')
-      if (!network.value) {
+      if ((query.has('network') || query.has('seed') || field) && !selectRelease(network,releases,query.get('network'))) {
         get('summary').textContent='That checkpoint is unavailable here. Choose another model or import an FP32 file.'
         return
       }

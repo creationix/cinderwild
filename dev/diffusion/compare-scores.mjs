@@ -9,7 +9,8 @@ const [root,out,step='5000',...chosen]=process.argv.slice(2)
 if (!out || !/^\d+$/.test(step)) throw Error('Usage: node dev/diffusion/compare-scores.mjs <runs> <out.json> [step] [run IDs...]')
 const test=['--invent','--floors'].includes(chosen[0]) ? chosen.shift().slice(2) : 'plan'
 const ids=chosen.length ? chosen : ['conv','upright','local','attention','10']
-const streams={stairs:'fresh-varied-v1',mixed:'invent-mix-v1',varied:'fresh-varied-v1',neutral:'fresh-varied-v1','10v':'fresh-varied-v1'}
+const streams={stairs:'fresh-varied-v1',mixed:'invent-mix-v1',varied:'fresh-varied-v1',neutral:'fresh-varied-v1','10v':'fresh-varied-v1',
+  '20v':'fresh-varied-v1','30v':'fresh-varied-v1'}
 const data={}, scores={}
 for (const id of ids) {
   const prefix=(test==='plan' ? '' : test+'-')+'scores-'
@@ -28,7 +29,7 @@ for (const id of ids) {
 if (data.upright && data.attention) assert.equal(data.upright.parameters,data.attention.parameters)
 if (data.local && data.attention) assert.equal(data.local.parameters,data.attention.parameters)
 for (const id of [...Object.keys(streams),'uncued']) {
-  const control=id==='10v' ? data[10] : data.attention
+  const control=id.endsWith('v') ? data[id.slice(0,-1)] : data.attention
   if (data[id] && control) assert.equal(data[id].parameters,control.parameters)
 }
 const rng=seededRandom('paired-holdout-v1'),samples=5000
@@ -58,7 +59,8 @@ function delta (a,b,key) {
 }
 const pairs=[['conv','attention'],['local','attention'],['upright','attention'],
   ['attention','10'],['10','20'],['20','30'],['10','30'],['attention','mixed'],['attention','varied'],['10','10v'],
-  ['attention','uncued'],['varied','neutral'],['uncued','neutral']]
+  ['10v','20v'],['20v','30v'],['10v','30v'],['varied','20v'],['varied','30v'],
+  ['attention','uncued'],['varied','neutral'],['uncued','neutral'],['varied','stairs'],['varied','10v']]
 const effects={}
 for (const [first,next] of pairs) {
   const a=data[first],b=data[next]
