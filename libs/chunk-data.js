@@ -43,6 +43,8 @@ const palettes = every.map(({ id }) => {
 
 export { index }
 
+const aside = (site,x,z) => Math.max(Math.abs(x-site.x),Math.abs(z-site.z))
+
 export default function terrain (seed, open = false) {
   setHeight(open)
   const tall = isTall(open), random = seededRandom(seed), shaped = open>=4
@@ -181,12 +183,12 @@ export default function terrain (seed, open = false) {
   const strata = geology(tile,dx,dz)
   const cavesNear = cavePlanner(random,(x,z) => {
     const site = landmark(x,z)
-    if (reserved?.(x,z,10) || fromHome(x,z)<48 || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
+    if (reserved?.(x,z,10) || fromHome(x,z)<48 || aside(site,x,z) < (site.type>=3 ? 24 : 11)) return false
     return height(x,z)<=15 && !banks(x,z,8) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
   const deep = relief && underworld({ start:below && { x:home.x+square[0],z:home.z+square[1],n:underground.indexOf(below) },random,dx,dz,t:tile,relief,height,clear:(x,z,r) => {
     const site = landmark(x,z)
-    return !reserved?.(x,z,r+4) && fromHome(x,z)>60+r && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))>(site.type>=3 ? 22 : 12)+r &&
+    return !reserved?.(x,z,r+4) && fromHome(x,z)>60+r && aside(site,x,z)>(site.type>=3 ? 22 : 12)+r &&
       !banks(x,z,r) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<14+r)
   } })
   generate.city = deep ? (x,z,reach) => inRealm(x) ? undefined : deep.near(x,z,reach) : () => undefined
@@ -292,7 +294,7 @@ export default function terrain (seed, open = false) {
     if (caves && entranceDistance(caves,x,z)<10) return
     const site = landmark(x,z)
     const gap = site.type>=3 ? 21 : site.build ? 11 : site.plan ? site.plan.r+3 : 9
-    if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant || lands && every[n].spread ? 4 : 0)) return
+    if (aside(site,x,z)<gap+(giant || lands && every[n].spread ? 4 : 0)) return
     if ((home ? home.span(x,z)<4 : Math.hypot(x-15,z-22)<10) || lane(x,z)) return
     if (generate.sky.trail(x,z,4) || deep && deep.mouth(x,z,11)) return
     if (ponds.some(p => shaped ? pondAt(p,x,z)<p.size+2.5 : Math.hypot(x-p.x,z-p.z)<10)) return
@@ -326,7 +328,7 @@ export default function terrain (seed, open = false) {
         const road=lane(x,z), paved=tall && road
         const town=tall && clusterAt(x,z), well=town?.well
         const basin=well && Math.max(Math.abs(x-well.x),Math.abs(z-well.z))<=3
-        const foundation=basin || site.plan && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<=site.plan.r
+        const foundation=basin || site.plan && aside(site,x,z)<=site.plan.r
         let h = bank(height(x,z),x,z,caves)
         const grade=paved || basin ? town.y : site.y
         let depth = 0, beach = false
@@ -474,7 +476,7 @@ export default function terrain (seed, open = false) {
       const x = left+1+Math.floor(random(cx,cz,411+2*n)*14)
       const z = back+1+Math.floor(random(cx,cz,412+2*n)*14)
       const site = landmark(x,z)
-      if (fromHome(x,z)<reach || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 21 : site.plan ? site.plan.r+2 : 10)) continue
+      if (fromHome(x,z)<reach || aside(site,x,z) < (site.type>=3 ? 21 : site.plan ? site.plan.r+2 : 10)) continue
       let top = ceiling-1
       while (top>0 && !data[index(x,top,z)]) top--
       const surface = data[index(x,top,z)]

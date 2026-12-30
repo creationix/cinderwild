@@ -1,11 +1,9 @@
 import { editable, placeOf } from './height.js'
 import { blocks } from './blocks.js'
 import { inCrater } from './crater.js'
-import { lake, makeLava } from './lava.js'
+import { lake, makeLava, sides as horizontal, around as neighbors } from './lava.js'
 
 export const liquidLimit = 9216
-const horizontal = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]
-const neighbors = [...horizontal, [0, 1, 0], [0, -1, 0]]
 // Water is looked up thousands of times a second, so cells use one exact
 // integer. X and Z wrap after four million blocks, far past any loaded area.
 const key = (x, y, z) => ((x & 0x3fffff) * 0x400000 + (z & 0x3fffff)) * 512 + (y & 511)

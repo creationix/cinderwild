@@ -41,6 +41,10 @@ window.addEventListener('wheel', event => {
 }, { passive: false, capture: true })
 
 export default async function makeScene (gl, observer) {
+  gl.clearColor(0,0,0,1)
+  gl.enable(gl.DEPTH_TEST)
+  gl.enable(gl.CULL_FACE)
+  gl.cullFace(gl.BACK)
   const params = new URLSearchParams(location.search)
   const tour = !observer && location.pathname.startsWith('/fly/') && villageTour(params)
   const account = observer ? null : tour ? Promise.resolve({offline:true}) : identity()

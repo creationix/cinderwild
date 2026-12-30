@@ -277,3 +277,17 @@ export function smoothTexture (gl,...more) {
   for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
     [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],...more]) gl.texParameteri(gl.TEXTURE_2D,k,v)
 }
+
+// Send a mesh that never changes. `layout` says where each attribute lies.
+export function upload (gl,data,layout) {
+  const buffer = gl.createBuffer(), vao = gl.createVertexArray()
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
+  gl.bindVertexArray(vao)
+  for (const [at,size,type,stride,offset] of layout) {
+    gl.enableVertexAttribArray(at)
+    gl.vertexAttribPointer(at,size,type,false,stride,offset)
+  }
+  gl.bindVertexArray(null)
+  return { buffer,vao }
+}

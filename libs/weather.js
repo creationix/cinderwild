@@ -1,4 +1,4 @@
-import { blocks, turf, foliage as leafy } from './blocks.js'
+import { blocks, turf, foliage as leafy, ofKind as set } from './blocks.js'
 import { tall } from './twister.js'
 import { makeWreck } from './wreck.js'
 import { makeForecast, kinds } from './forecast.js'
@@ -7,7 +7,6 @@ import { inRealm } from './realm-place.js'
 import { makeClimate, forms, thickness, walls, gale } from './climate.js'
 import { beside } from './noise.js'
 
-const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const rock = set('stone limestone shale marble granite gabbro basalt sandstone redRock magma')
 const soil = set(turf+' dirt sand redSand ash')
 const natural = new Set([...rock,...soil,...set('snow ice crystal treasure')])

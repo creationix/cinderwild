@@ -1,4 +1,4 @@
-import { friendId } from './friend.js'
+import { friendId, off } from './friend.js'
 import { causeway } from './hearths.js'
 import { street } from './cities.js'
 
@@ -124,7 +124,7 @@ const stories = {
 }
 // What a city start says once the player first comes out under the sky.
 const outside = ['There’s no roof. It just keeps going up.','So this is where you fell from. It was a long way.','The fox has already picked a direction.']
-const lineTime = 5200, off = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2])
+const lineTime = 5200
 
 export function makeMorning (game,world,home) {
   const { gear } = game, story = stories[home.id], { record } = gear, floor = home.wake[1]

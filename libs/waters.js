@@ -1,4 +1,4 @@
-import { simplex2, smooth } from './noise.js'
+import { simplex2, smooth, remembered } from './noise.js'
 
 
 // The fourth layout's water: rivers that widen into lakes with bays and
@@ -11,7 +11,6 @@ const steps = [6,9,12]
 const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
 // The start and the three landmarks that always stand in the same place.
 const dryland = [[12,15,46],[-376,8,60],[392,8,60],[8,392,60]]
-const size = 2048
 
 // Rivers follow the zero line of a slow, bent field.
 export const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
@@ -71,16 +70,7 @@ export function waters (dx,dz,landmarks,lands,relief) {
       depth:s>=0 ? 0 : Math.min(deep,s<-7 ? 3 : s<-1.6 ? 2 : 1) }
   }
   // Heights, trees, houses and caves all ask about the same places.
-  const keys = new Float64Array(size*2).fill(NaN), kept = new Array(size)
-  return (x,z) => {
-    const at = (Math.imul(x,73)^Math.imul(z,1217))&(size-1)
-    if (keys[at*2]!==x || keys[at*2+1]!==z) {
-      keys[at*2] = x
-      keys[at*2+1] = z
-      kept[at] = find(x,z)
-    }
-    return kept[at]
-  }
+  return remembered(find)
 }
 
 // A pond's outline: how far a point is from its middle, stretched so that

@@ -10,7 +10,7 @@ import { waterLayer } from './tiles.js'
 import { styled, paint, daylight } from './style.js'
 import { stride, unit } from './trim.js'
 import { panes } from './mesh.js'
-import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
+import { visible, createArrayTexture, createProgram, loadImage, air, setAir, upload } from './gl.js'
 import { grid } from './noise.js'
 
 const sloping = ofKind(slopes)
@@ -382,16 +382,7 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
     return [[spot,3,gl.SHORT,stride,0],[skin,2,gl.UNSIGNED_BYTE,stride,6],[push,4,gl.BYTE,stride,8],[face,4,gl.BYTE,stride,12],[blend,2,gl.UNSIGNED_BYTE,stride,16]]
   }
   function store (data,count,layout = flatLayout) {
-    const buffer = gl.createBuffer(), vao = gl.createVertexArray()
-    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-    gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
-    gl.bindVertexArray(vao)
-    for (const [at,size,type,stride,offset] of layout) {
-      gl.enableVertexAttribArray(at)
-      gl.vertexAttribPointer(at,size,type,false,stride,offset)
-    }
-    gl.bindVertexArray(null)
-    return { buffer, vao, count }
+    return { ...upload(gl,data,layout), count }
   }
   function discard (part) {
     if (!part) return

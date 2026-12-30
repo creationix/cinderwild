@@ -10,6 +10,14 @@ const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 const lying = ([a,b,c]) => a ? (a>0 ? 0 : 4) : b ? 24 : c>0 ? 16 : 20
 const soft = [leaves,fir,glowLeaves,amberLeaves,scarletLeaves,blossom,lantern]
 
+// Rows of needles round a trunk. `wide` is how far a row reaches, and `inside`
+// which of its corners belong to it.
+function needles (put,x,y,z,tall,wide,inside) {
+  for (let b=2;b<=tall+1;b++) {
+    const r = b>tall ? 0 : wide(b)
+    for (const [a,c] of grid(Math.ceil(r))) if (inside(r,a,c)) put(x+a,y+b,z+c,fir)
+  }
+}
 function sketch (random,leaf=leaves,bark=strippedOak) {
   const cells = new Map()
   const put = (x,y,z,block,turn=24) => {
@@ -68,10 +76,7 @@ const kinds = {
   pine ({ int,trunk,put },x,y,z) {
     const tall = int(8,13)
     trunk(x,y,z,tall,spruce)
-    for (let b=2;b<=tall+1;b++) {
-      const r = b>tall ? 0 : Math.min(3,(tall-b)*.32+.7)*(b%2 ? .62 : 1)
-      for (const [a,c] of grid(3)) if (Math.hypot(a,c)<=r) put(x+a,y+b,z+c,fir)
-    }
+    needles(put,x,y,z,tall,b => Math.min(3,(tall-b)*.32+.7)*(b%2 ? .62 : 1),(r,a,c) => Math.hypot(a,c)<=r)
   },
   spreading ({ int,trunk,clump,limb,log },x,y,z) {
     const tall = int(5,8)
@@ -136,10 +141,7 @@ const kinds = {
   fir ({ int,trunk,put },x,y,z) {
     const tall = int(4,6)
     trunk(x,y,z,tall,spruce)
-    for (let b=2;b<=tall+1;b++) {
-      const r = b>tall ? 0 : b===tall ? 1 : 2-(tall-b)%2
-      for (const [a,c] of grid(r)) if (a*a+c*c<=r*r+(r>1)) put(x+a,y+b,z+c,fir)
-    }
+    needles(put,x,y,z,tall,b => b===tall ? 1 : 2-(tall-b)%2,(r,a,c) => a*a+c*c<=r*r+(r>1))
   },
   // Two blocks thick, bare below and narrow above.
   redwood ({ int,trunk,put },x,y,z) {

@@ -1,11 +1,10 @@
-import { blocks, foliage, turf } from './blocks.js'
+import { blocks, foliage, turf, ofKind as set } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { lopsided, rotations } from './orientation.js'
 import { grid } from './noise.js'
 
 // Where something big that falls ends up. It always ends in a quarter turn, or
 // none, so each of its blocks comes down on one cell of the world.
-const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 export const light = set(foliage+' glowLeaves')
 const logs = set('oakLog strippedOak spruce moonwood birch')
 const boards = set('oakPlanks cherry parquet barrel barrelOpen bookshelf craftingTable loom musicBox')

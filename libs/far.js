@@ -1,4 +1,4 @@
-import { visible } from './gl.js'
+import { visible, upload } from './gl.js'
 import { index } from './height.js'
 import { tileSize, inset } from './far-mesh.js'
 import { inRealm } from './realm-place.js'
@@ -23,14 +23,7 @@ export function makeFar (gl,{ seed,open },reach,location) {
     if (stale) return
     const id = data.x+','+data.z, old = tiles.get(id)
     if (old) drop(old)
-    const buffer = gl.createBuffer(), vao = gl.createVertexArray()
-    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-    gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW)
-    gl.bindVertexArray(vao)
-    gl.enableVertexAttribArray(location)
-    gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0)
-    gl.bindVertexArray(null)
-    tiles.set(id,{ x:data.x,z:data.z,step:data.step,buffer,vao,ranges:data.ranges,tops:data.tops,high:data.high,dirty:false,version:-1 })
+    tiles.set(id,{ x:data.x,z:data.z,step:data.step,...upload(gl,data.vertices,[[location,4,gl.FLOAT,0,0]]),ranges:data.ranges,tops:data.tops,high:data.high,dirty:false,version:-1 })
   }
   function drop (tile) {
     gl.deleteBuffer(tile.buffer)

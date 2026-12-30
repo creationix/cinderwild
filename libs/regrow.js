@@ -1,10 +1,10 @@
-import { blocks, foliage as leafy } from './blocks.js'
+import { blocks, foliage as leafy, ofKind as set } from './blocks.js'
 import { floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 import { snowLine } from './weather.js'
 import { grid } from './noise.js'
+import { gap } from './tactics.js'
 
-const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 // Ground a blast can leave bare. Sand stays a beach.
 const bare = set('dirt cobblestone stone limestone shale marble granite gabbro basalt')
 const green = set('grass moonGrass goldGrass heather')
@@ -30,7 +30,7 @@ export function makeRegrow (game,world,random=Math.random) {
       if (!areas.has(id)) areas.set(id,{x:i,z:j,balls:[]})
       const area = areas.get(id)
       area.ready = now+wait
-      const inside = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])+a[3]<=b[3]
+      const inside = (a,b) => gap(a,b)+a[3]<=b[3]
       const ball = [x,y,z,reach]
       if (area.balls.some(b=>inside(ball,b))) continue
       area.balls = area.balls.filter(b=>!inside(b,ball))

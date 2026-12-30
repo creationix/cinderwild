@@ -5,7 +5,8 @@
 import { knock } from './combat.js'
 export const friendId = 'friend'
 const meal = 600000
-const far = 24, off = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2])
+const far = 24
+export const off = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2])
 
 export function companion (game,world,liquids,add) {
   let warned = -Infinity, since = 0, last, idle = 0, seen, fed = 0, bites = 0, ready = 0

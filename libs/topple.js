@@ -1,10 +1,9 @@
-import { blocks, foliage as leafy, turf } from './blocks.js'
+import { blocks, foliage as leafy, turf, ofKind as set } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 import { near } from './ruins.js'
 import { beside } from './noise.js'
 
-const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const foliage = set(leafy+' glowLeaves')
 const wood = set('oakLog spruce birch cactus')
 // Wood on water carries itself and two blocks more, so a boat with a mast and
@@ -76,16 +75,17 @@ export function makeTopple (game, world, random=Math.random) {
   // Leaves around some cells, each with its distance through other leaves.
   function leaves (from, reach) {
     const found = new Map(), queue = []
+    const about = (p,d) => { for (const [a,b,c] of near) add([p[0]+a,p[1]+b,p[2]+c],d) }
     const add = (p,d) => {
       const n = id(...p)
       if (found.has(n) || p[1]>=ceiling || !foliage.has(kind(...p))) return
       found.set(n,{ p,d })
       queue.push(n)
     }
-    for (const p of from) for (const [a,b,c] of near) add([p[0]+a,p[1]+b,p[2]+c],1)
+    for (const p of from) about(p,1)
     for (let i=0;i<queue.length;i++) {
       const { p,d } = found.get(queue[i])
-      if (d<reach) for (const [a,b,c] of near) add([p[0]+a,p[1]+b,p[2]+c],d+1)
+      if (d<reach) about(p,d+1)
     }
     return found
   }

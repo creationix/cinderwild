@@ -14,8 +14,8 @@ const soft = 15000, softer = 9000, glowing = 40000
 // Units a deep lake can well up before it needs an eruption.
 const pressure = 600
 export const lake = 40
-const sides = [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]
-const around = [...sides,[0,1,0],[0,-1,0]]
+export const sides = [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]
+export const around = [...sides,[0,1,0],[0,-1,0]]
 const part = (x,y,z) => { const n = Math.sin(x*12.9898+y*37.7+z*78.233)*43758.5453; return n-Math.floor(n) }
 
 export function makeLava (world,{ cells,get,key,name,drained,unsaved,limit,bump,boil }) {
