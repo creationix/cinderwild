@@ -88,8 +88,8 @@ export default function terrain (seed, open = false) {
     if (shaped && random(a,b,310)<.65) return 6
     return random(a,b,302)<.5 ? 3 : 4
   }
-  const { sites,landmark,lane,height,clusterAt,reserved } = settlements(random,ridge,woodland,grand,wildPonds,open,banks,home,relief ? (x,z) => relief.at(x,z).base : undefined,
-    tall && ((x,z)=>every[lands.land(x,z).n].id), (x,z,r,y)=>{
+  const { sites,squares,landmark,lane,height,clusterAt,reserved } = settlements(random,ridge,woodland,grand,wildPonds,open,banks,home,relief ? (x,z) => relief.at(x,z).base : undefined,
+    tall && ((x,z)=>every[lands.land(x,z).n].id), tall && lands.land, (x,z,r,y)=>{
       if (lands.volcano(x,z)<75+r || relief.at(x,z).shore<r+15) return
       let grade=y
       for (const a of [-r,0,r]) for (const b of [-r,0,r]) {
@@ -102,6 +102,7 @@ export default function terrain (seed, open = false) {
     })
   if (tall) {
     generate.street=lane
+    generate.squares=(i,j)=>inRealm(i*64) ? [] : squares(i,j)
     // A player at the last front door still belongs to this village.
     generate.market=(x,z)=>{
       if (inRealm(x)) return

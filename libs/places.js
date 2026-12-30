@@ -30,7 +30,13 @@ function fromSite (s) {
 
 const tile = 64, district = 112
 export function atlas (gen) {
-  const tiles = new Map()
+  const tiles = new Map(), squares = new Map()
+  function squaresAt (i,j) {
+    const id = i+','+j
+    if (squares.size>=4096) squares.clear()
+    if (!squares.has(id)) squares.set(id,gen.squares(i,j).map(fromSite))
+    return squares.get(id)
+  }
   const vaults = new Map()
   function vault (i,j) {
     const id = i+','+j
@@ -76,15 +82,17 @@ export function atlas (gen) {
   // lost one only moves the answer further away. With a limit in milliseconds
   // it may stop early and return null. Asking again goes on from there, since
   // tiles are remembered.
-  function nearest (p,accept,rings=18,limit=Infinity) {
+  // Villages lie far apart, so a search for one looks at nothing else.
+  function nearest (p,accept,rings=18,limit=Infinity,village=false) {
+    const lots = village && gen.squares, known = lots ? squares : tiles
     const began = performance.now()
     const ci = index(p[0]), cj = index(p[2])
     let best, range = Infinity
     for (let ring=0;ring<=rings && (ring-1)*tile<range;ring++) {
       for (let i=ci-ring;i<=ci+ring;i++) for (let j=cj-ring;j<=cj+ring;j++) {
         if (Math.max(Math.abs(i-ci),Math.abs(j-cj))!==ring) continue
-        if (!tiles.has(i+','+j) && performance.now()-began>limit) return null
-        for (const place of at(i,j)) {
+        if (!known.has(i+','+j) && performance.now()-began>limit) return null
+        for (const place of lots ? squaresAt(i,j) : at(i,j)) {
           const d = Math.hypot(place.x-p[0],place.z-p[2])
           if (d<range && accept(place)) { best = place; range = d }
         }

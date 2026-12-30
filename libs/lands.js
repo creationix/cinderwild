@@ -73,8 +73,8 @@ export function makeLands (random,dx,dz,hills,start = meadow) {
     // Next to the start, a volcano keeps its distance.
     const far = n===cinder && Math.max(Math.abs(i),Math.abs(j))<2 ? 1.3 : 1
     // A volcano that is home stands a walk away.
-    centers.set(id,c = home ? { x:n===cinder ? 190 : 12,z:15,n,more:n===cinder ? 90 : 0 } :
-      { x:Math.round((i+(random(i,j,802)-.5)*.62)*size*far),z:Math.round((j+(random(i,j,803)-.5)*.62)*size*far),n,more:random(i,j,805)*110-55 })
+    centers.set(id,c = home ? { id,x:n===cinder ? 190 : 12,z:15,n,more:n===cinder ? 90 : 0 } :
+      { id,x:Math.round((i+(random(i,j,802)-.5)*.62)*size*far),z:Math.round((j+(random(i,j,803)-.5)*.62)*size*far),n,more:random(i,j,805)*110-55 })
     return c
   }
   // Which land a place is in, and the height, water and trees where several meet.
@@ -107,8 +107,10 @@ export function makeLands (random,dx,dz,hills,start = meadow) {
     }
     // The border is feathered block by block instead of a clean line.
     const { n } = second-best<11*random(x,z,804) ? other : first
+    // `of` is the one patch of land that the place is in, and `edge` grows
+    // towards the middle of it.
     // `volcano` is how far the middle of the nearest one is, and `fire` where.
-    return { n,volcano,fire,h:Math.max(4,Math.min(60,h/sum)),wet:wet/sum,bog:bog/sum,bank:bank/sum }
+    return { n,of:first,edge:second-best,volcano,fire,h:Math.max(4,Math.min(60,h/sum)),wet:wet/sum,bog:bog/sum,bank:bank/sum }
   }
   const keys = new Float64Array(slots*2).fill(NaN), kept = new Array(slots)
   function land (x,z) {

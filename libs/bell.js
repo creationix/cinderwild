@@ -42,7 +42,7 @@ export function bellScene (t,quest,towns,call) {
     case 3: return beat(3,share?'A chorus of wells':'The last page',
       share?Name(3)+' heard a second bell after the maps went out.':Name(3)+' found a warning on the back of the map.',
       share?'The well is calling out. I need a second village on the road to answer it.':'I need a table big enough to unroll the map and read the warning. Can you help build a guild hall?',
-      share?'Villages lie a few hundred blocks apart. Walk into another village square to open the road.':'Open Town in a village and keep bringing what it needs until the guild hall goes up.',
+      share?'Most lands have a village somewhere near the middle. Walk into another village square to open the road.':'Open Town in a village and keep bringing what it needs until the guild hall goes up.',
       share?'Walk into a second village to link it.':'Build the guild hall in a village’s Town.',
       share?living.length>1:level>=3,
       (share?'Another well answered!':'The map is spread out in the hall.')+' I can tune the bell to reach the stars or to hear danger coming. Which do we need?',

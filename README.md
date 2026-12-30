@@ -182,8 +182,10 @@ Run `node tests/campaign.mjs` for a scripted progression check.
 
 ### Villages and The Hollow Bell
 
-Villages lie 100 to 200 blocks apart. Each has a paved square, five to
-eight cottages and six named residents. Walking into a square adds the
+Each land has about one village, near its middle, so they lie some 600 blocks
+apart and rarely closer than 300. The first is a short walk from the start. Each has a
+paved square, up to sixteen houses and six named residents. Older worlds keep
+smaller ones, 100 to 200 blocks apart. Run `node tests/village-spacing.mjs`. Walking into a square adds the
 village to Town. In Survival, walk up to the smith in any village.
 Aim at them and use either Mine or Use to start The Hollow Bell. Choose
 a reply, review the last 16 exchanges with Earlier, or say Goodbye.

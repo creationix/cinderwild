@@ -160,7 +160,7 @@ export function settlementLife (game,world,gen) {
       const t=kind==='village' && townAt(key)
       return !t || home(t,who)
     }
-    let best=places.nearest(p,place=>place.kind===kind && place.key!==except && !gone(place.key) && lives(place.key),undefined,limit)
+    let best=places.nearest(p,place=>place.kind===kind && place.key!==except && !gone(place.key) && lives(place.key),undefined,limit,kind==='village')
     if (best===null) return
     if (kind==='village') for (const t of towns) {
       if (alive(t) && t.key!==except && home(t,who) && (!best || flat(t,p)<flat(best,p))) best=asPlace(t)
@@ -543,6 +543,22 @@ export function settlementLife (game,world,gen) {
   }
   const sound=t=>t && [t.x,t.y,t.z].every(Number.isFinite) && [0,1,2,3,4].includes(t.level) &&
     typeof t.name==='string' && [t.path,t.news,t.gone].every(Array.isArray)
+  // Tall worlds once had villages wall to wall. One that isn't there any more
+  // is forgotten, but the first one's story goes on in the nearest that is.
+  function resettle () {
+    if (!gen.squares) return
+    const there=key=>{
+      const {x,z}=byKey(key), s=gen.market(x,z)
+      return !key.startsWith('village') || s?.x===x && s.z===z
+    }
+    const [first,...rest]=towns
+    towns=rest.filter(t=>there(t.key))
+    if (!first) return
+    const v=!there(first.key) && places.nearest([first.x,0,first.z],p=>!gone(p.key) && !townAt(p.key),undefined,undefined,true)
+    if (v) Object.assign(first,{x:v.x,y:v.y,z:v.z,key:v.key,lost:false,gone:[]})
+    towns.unshift(first)
+    if (letter && ![letter.to,letter.from].every(there)) letter=null
+  }
   const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,route,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,grudge,
     market:open ? null : [13,9,15],
     bind(data,write) {
@@ -553,6 +569,7 @@ export function settlementLife (game,world,gen) {
       letter=data.letter||null
       sent=data.sent||0
       homes.receive(data.homes)
+      resettle()
       memo.clear()
     },
     receive(data) {

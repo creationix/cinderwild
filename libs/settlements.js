@@ -9,13 +9,15 @@ const face = (x,z) => Math.abs(x)>Math.abs(z) ? x>0 ? 1 : 3 : z>0 ? 0 : 2
 
 // Districts only index candidates. Lots compete across district boundaries,
 // even if their neighbor hasn't streamed in yet.
-// The open layout has no village at spawn. Villages fill 192-block cells
-// from about 100 blocks out, each with a square and its own lanes.
+// The open layout has no village at spawn. Each keeps inside a 192-block cell,
+// from about 100 blocks out, with a square and its own lanes. The smaller ones
+// of older layouts fill nearly every cell. Tall worlds have one to a patch of land.
 const cell = 192
-export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home,base = () => 0,region,suitable) {
+export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home,base = () => 0,region,patch,suitable) {
   const village = open ? [] : [{x:8,z:8,y:8,type:0,turn:0,village:true}]
   const count = 7+Math.floor(random(0,0,510)*5)
   const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r) || banks(x,z,open>=4 ? r-5 : r)
+  // By cell, and in tall worlds by patch of land too.
   const clusters = new Map()
   const margin=region ? 78 : 32
   // A square needs dry, fairly level ground away from spawn and landmarks.
@@ -75,33 +77,60 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     }
     return nearest
   }
+  const inside = (v,a,b) => Math.floor(v?.x/cell)===a && Math.floor(v.z/cell)===b
+  // The kth place to try in a cell, and the village there if it is any good.
+  function attempt (a,b,k) {
+    const x=a*cell+margin+Math.floor(random(a,b,530+8*k)*(cell-2*margin))
+    const z=b*cell+margin+Math.floor(random(a,b,531+8*k)*(cell-2*margin))
+    const y=level(x,z)
+    if (y===undefined) return
+    const town=region ? plan(x,y,z) : {x,z,y}
+    if (!region || town.lots.length>=8) return town
+  }
+  function scattered (a,b) {
+    if (inside(first(),a,b)) return first()
+    let town
+    if (random(a,b,532)<.88) for (let k=0;k<4 && !town;k++) town=attempt(a,b,k)
+    return town
+  }
+  // The one nearest the start, which the first morning leads to.
+  let start
+  const far = v => Math.hypot(v.x-14,v.z-20)
+  // The village of the patch of land around a point. Every cell in the patch
+  // asks for the same one, so it doesn't matter which comes first. It stands as
+  // near the middle as the ground allows, well inside the border.
+  function villageOf (at) {
+    const {of}=at
+    start??=[[-1,-1],[-1,0],[0,-1],[0,0]].map(p=>scattered(...p)).filter(Boolean).sort((p,q)=>far(p)-far(q))[0] || null
+    if (!of.id || start && patch(start.x,start.z).of.id===of.id) return start
+    if (clusters.has(of.id)) return clusters.get(of.id)
+    const cells=[], i=Math.floor(of.x/cell), j=Math.floor(of.z/cell)
+    for (let a=i-2;a<=i+2;a++) for (let b=j-2;b<=j+2;b++) {
+      const here=patch((a+.5)*cell,(b+.5)*cell)
+      if (here.of.id===of.id && here.edge>140) cells.push({a,b,edge:here.edge})
+    }
+    cells.sort((p,q)=>q.edge-p.edge)
+    let found=null
+    for (let k=0;k<4*cells.length && !found;k++) {
+      const {a,b}=cells[k%cells.length], town=attempt(a,b,Math.floor(k/cells.length))
+      if (town && patch(town.x,town.z).edge>=220 && !(start && distance(start,town.x,town.z)<300)) found=town
+    }
+    clusters.set(of.id,found)
+    return found
+  }
   function cluster (a,b) {
     const id=a+','+b
     if (clusters.has(id)) return clusters.get(id)
-    if (clusters.size>=64) clusters.delete(clusters.keys().next().value)
+    if (clusters.size>=512) clusters.delete(clusters.keys().next().value)
     clusters.set(id,null)
-    let x,z,y
-    const start=first()
-    if (start && Math.floor(start.x/cell)===a && Math.floor(start.z/cell)===b) {
-      if (region) {
-        clusters.set(id,start)
-        return start
-      }
-      ;({x,z,y}=start)
-    } else if (random(a,b,532)<.88) for (let k=0;k<4 && y===undefined;k++) {
-      x=a*cell+margin+Math.floor(random(a,b,530+8*k)*(cell-2*margin))
-      z=b*cell+margin+Math.floor(random(a,b,531+8*k)*(cell-2*margin))
-      y=level(x,z)
-      if (region && y!==undefined) {
-        const town=plan(x,y,z)
-        if (town.lots.length>=8) {
-          clusters.set(id,town)
-          return town
-        }
-        y=undefined
-      }
+    const v=region ? villageOf(patch((a+.5)*cell,(b+.5)*cell)) : scattered(a,b)
+    const town=region ? [start,v].find(v=>inside(v,a,b)) : v
+    if (!town) return null
+    if (region) {
+      clusters.set(id,town)
+      return town
     }
-    if (y===undefined) return null
+    const {x,z,y}=town
     const square={x,z,y,type:-2,turn:0,village:true,build:plaza}
     const lots=[square]
     const tracks=new Set()
@@ -318,5 +347,5 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     return town && distance(town,x,z)<52+pad ||
       nearby(x,z).some(s=>s.village && distance(s,x,z)<=(s.plan?.r??7)+pad)
   }
-  return {sites,landmark,lane,height,clusterAt,reserved:region ? reserved : undefined}
+  return {sites,squares:(i,j)=>villageLots(i,j).filter(s=>s.type===-2),landmark,lane,height,clusterAt,reserved:region ? reserved : undefined}
 }
