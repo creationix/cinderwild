@@ -3,13 +3,13 @@ import { box, sides, volume } from './roof.js'
 import { stairRotation } from './orientation.js'
 import { keyOf } from '../schematics/format.js'
 import { seededRandom } from './noise.js'
+import { palette } from './house-styles.js'
 
 const { abs, floor, max } = Math, random = seededRandom('towers')
 
 // Tall houses for the cities under the ground, several families to each. The
 // workshop's builder makes the walls, floors, stairs and roofs. These plans
 // stack its roof sections higher than a village would, and step them back.
-const palette = (wall,beam,trim,base,roof,cap,plant) => ({ wall,beam,trim,base,roof,cap,plant })
 const colors = {
   lamps:[palette('limestone','slateBrick','slateTile','stoneBrick','patina','copper','leaves'),palette('marble','spruce','slateBrick','slateBrick','roseTile','stoneBrick','leaves')],
   roots:[palette('oakPlanks','oakLog','spruce','mossBrick','jadeTile','spruce','fir'),palette('limestone','spruce','oakLog','mossBrick','thatch','oakLog','leaves')],

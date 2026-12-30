@@ -1,10 +1,10 @@
 import { full } from './liquids.js'
+import { clamp } from './noise.js'
 
 // Blasts throw up the water they catch, and it lands as real water. Dives and
 // blasts also send rings across the surface, which push whoever swims there.
 export const mostRings = 6
 const gravity = 40, ringSpeed = 5.5, ringLife = 4500, mostBlobs = 96
-const clamp = n => Math.max(0,Math.min(1,n))
 
 export function makeSplash (game, world, liquids, sound) {
   // Water in the air: where it is, how fast it moves and how much it holds.

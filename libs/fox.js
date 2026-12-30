@@ -6,7 +6,7 @@ const ground = ofKind(turf+' snow stone sand redSand ash')
 
 // Search on a pet, never on a render tick. Keep both headroom and support
 // in the search. Only target covered chests, never a landmark’s visible loot.
-const directions = [[1,0],[0,1],[-1,0],[0,-1]]
+export const directions = [[1,0],[0,1],[-1,0],[0,-1]]
 export function findTrail (world,liquids,p) {
   const goals = new Map()
   for (const c of world.columns.values()) {

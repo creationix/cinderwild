@@ -1,6 +1,6 @@
 import { simplex2 } from './noise.js'
 import { index } from './height.js'
-import { smooth } from './relief.js'
+import { smooth } from './noise.js'
 import { placeTower } from './towers.js'
 import { cityPlans } from '../schematics/city-plans.js'
 

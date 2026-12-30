@@ -12,7 +12,7 @@ const brittle = set('glass ice lantern aquaLamp roseTile starTile pumpkin')
 // What gives way under a heavy landing.
 const ground = set(turf+' moonGrass dirt sand redSand snow ash')
 const standing = set('oakLog spruce birch cactus')
-const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
+export const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
 export const ways = [[1,0],[-1,0],[0,1],[0,-1]]
 export const treasure = blocks.treasure.index
 const flat = Math.PI/2, tile = 4

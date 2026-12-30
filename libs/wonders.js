@@ -5,7 +5,7 @@ export const lasts = 4200
 export const kinds = ['butterflies','lanterns','sparks','koi','flowers','fizzle']
 const glow = [0x7dffe0,0xc79bff,0xffe98a,0xff8fc8,0x8fd0ff]
 const petals = [0xff8fc8,0xffe98a,0xb79bff,0x8fe8ff,0xffb27a]
-const part = (i,k) => { const n = Math.sin(i*127.1+k*311.7)*43758.5; return n-Math.floor(n) }
+export const part = (i,k) => { const n = Math.sin(i*127.1+k*311.7)*43758.5; return n-Math.floor(n) }
 
 export function makeWonders () {
   const list = []

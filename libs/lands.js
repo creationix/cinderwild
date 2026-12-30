@@ -1,8 +1,6 @@
-import { simplex2 } from './noise.js'
+import { simplex2, clamp, smooth, remembered } from './noise.js'
 import { blocks } from './blocks.js'
 
-const clamp = t => Math.max(0,Math.min(1,t))
-const smooth = t => clamp(t)**2*(3-2*clamp(t))
 const ridge = (X,Z,s) => 1-Math.abs(simplex2(X/s,Z/s))
 const t = Object.fromEntries(Object.entries(blocks).map(([k,b]) => [k,(b.index+1)<<5|24]))
 
@@ -57,7 +55,7 @@ const at = id => lands.findIndex(l => l.id===id)
 const dunes = at('dunes'), mesas = at('mesas'), steppe = at('steppe'), blossom = at('blossom'), snows = at('snows'), moor = at('moor')
 const giants = at('giants'), amber = at('amber'), cinder = at('cinder'), meadow = at('meadow')
 export const crater = 11, craterFloor = 44
-const size = 600, soft = 75, slots = 2048
+const size = 600, soft = 75
 
 // `start` is the land around the start: the meadow, unless the world says otherwise.
 export function makeLands (random,dx,dz,hills,start = meadow) {
@@ -112,16 +110,7 @@ export function makeLands (random,dx,dz,hills,start = meadow) {
     // `volcano` is how far the middle of the nearest one is, and `fire` where.
     return { n,of:first,edge:second-best,volcano,fire,h:Math.max(4,Math.min(60,h/sum)),wet:wet/sum,bog:bog/sum,bank:bank/sum }
   }
-  const keys = new Float64Array(slots*2).fill(NaN), kept = new Array(slots)
-  function land (x,z) {
-    const slot = (Math.imul(x,73)^Math.imul(z,1217))&(slots-1)
-    if (keys[slot*2]!==x || keys[slot*2+1]!==z) {
-      keys[slot*2] = x
-      keys[slot*2+1] = z
-      kept[slot] = find(x,z)
-    }
-    return kept[slot]
-  }
+  const land = remembered(find)
   const volcano = (x,z) => land(x,z).volcano
   // The top block, what lies right under it and the rock below, for ground
   // this high. Undefined leaves the meadow to its own rules.

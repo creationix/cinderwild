@@ -143,3 +143,21 @@ export function seededRandom (seed) {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296
   }
 }
+
+export const clamp = t => Math.max(0,Math.min(1,t))
+export const smooth = t => clamp(t)**2*(3-2*clamp(t))
+
+// Keeps the latest answers of a slow question about a place in the world.
+const slots = 2048
+export function remembered (find) {
+  const keys = new Float64Array(slots*2).fill(NaN), kept = new Array(slots)
+  return (x,z) => {
+    const slot = (Math.imul(x,73)^Math.imul(z,1217))&(slots-1)
+    if (keys[slot*2]!==x || keys[slot*2+1]!==z) {
+      keys[slot*2] = x
+      keys[slot*2+1] = z
+      kept[slot] = find(x,z)
+    }
+    return kept[slot]
+  }
+}

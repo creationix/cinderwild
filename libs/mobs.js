@@ -4,7 +4,7 @@ import { aim } from './ray.js'
 import { dying } from './defeat.js'
 import { defuse, pursue, strike, provoke, foeOf, knock } from './combat.js'
 import { seededRandom } from './noise.js'
-import { findTrail } from './fox.js'
+import { directions, findTrail } from './fox.js'
 import { ceiling, index, surface as groundHeight, slotY } from './height.js'
 import { makeGear, harm, slack } from './gear.js'
 import { blocks, turf, ofKind } from './blocks.js'
@@ -171,7 +171,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       // beside a cliff is fine if the fox has two ways out.
       if (type==='fox') {
         if (!highGround && Math.abs(y-eye[1])>6) return
-        const exits = [[1,0],[0,1],[-1,0],[0,-1]].filter(([a,b])=>
+        const exits = directions.filter(([a,b])=>
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
@@ -368,9 +368,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue
           const x = cx + i, z = cz + j
           if (x === 0 && (z === 0 || z === 1)) continue
-          let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263)
-          h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
-          const a = x * 16 + 3 + h % 10, b = z * 16 + 3 + (h >>> 8) % 10
+          const [h,a,b] = den(x,z)
           // Each land has animals of its own, and some have hunters too.
           const own = wildlife[api.game?.land?.(a,b)?.id]?.[night ? 1 : 0]
           const group = own && !(night && (h >>> 4) % 5 > 2) ? own : night ? predators : species
@@ -379,6 +377,13 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
         }
       }
     }
+  }
+
+  // A number for each column of the world, and where in it creatures live.
+  function den (x,z) {
+    let h = Math.imul(x,374761393)^Math.imul(z,668265263)
+    h = Math.imul(h^(h>>>13),1274126177)>>>0
+    return [h,x*16+3+h%10,z*16+3+(h>>>8)%10]
   }
 
   // The realm keeps creatures of its own, by the land around them. Below
@@ -407,9 +412,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     for (let ring=0;ring<=2;ring++) for (let i=-ring;i<=ring;i++) for (let j=-ring;j<=ring;j++) {
       if (Math.max(Math.abs(i),Math.abs(j))!==ring) continue
       const x = cx+i, z = cz+j
-      let h = Math.imul(x,374761393)^Math.imul(z,668265263)
-      h = Math.imul(h^(h>>>13),1274126177)>>>0
-      const a = x*16+3+h%10, b = z*16+3+(h>>>8)%10, kin = native(realm.biome(a,b).id,false,h>>>16)
+      const [h,a,b] = den(x,z), kin = native(realm.biome(a,b).id,false,h>>>16)
       if (room(kin)) spawn(a,b,kins[kin].base,'realm'+x+','+z,eye,now,undefined,false,kin)
     }
   }

@@ -1,11 +1,8 @@
-import { simplex2 } from './noise.js'
+import { simplex2, smooth } from './noise.js'
 import { waters } from './waters.js'
 import { makeLands, lands as every } from './lands.js'
 import { makeRelief } from './relief.js'
 import { isTall } from './height.js'
-
-const clamp = t => Math.max(0, Math.min(1,t))
-const smooth = t => clamp(t)**2 * (3-2*clamp(t))
 
 // Nothing here ever changes for a world made before rivers. The third layout
 // adds them, with higher peaks. They keep away from the start, the guardians

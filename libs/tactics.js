@@ -3,7 +3,7 @@ import { blocks } from './blocks.js'
 
 const fragile=new Set([blocks.glass,blocks.oakPlanks,blocks.leaves,blocks.hay,blocks.dirt].map(b=>b.index))
 export const ranged=type=>type==='archer' || type==='shaman'
-const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+export const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 
 // Reconsider opponents at most five times a second. Never switch players
 // after a warning starts. A lost target leaves a location to investigate.

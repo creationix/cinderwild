@@ -1,5 +1,5 @@
 // Use the same materials for the workshop and for a whole village.
-const palette=(wall,beam,trim,base,roof,cap,plant)=>({wall,beam,trim,base,roof,cap,plant})
+export const palette=(wall,beam,trim,base,roof,cap,plant)=>({wall,beam,trim,base,roof,cap,plant})
 export const localStyles={
   meadow:palette('quartz','oakLog','spruce','stoneBrick','thatch','spruce','leaves'),
   dunes:palette('sandstone','strippedOak','teal','limestone','sandstone','quartz','cactus'),

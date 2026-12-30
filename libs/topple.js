@@ -1,6 +1,7 @@
 import { blocks, foliage as leafy, turf } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { inRealm } from './realm-place.js'
+import { near } from './ruins.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const foliage = set(leafy+' glowLeaves')
@@ -8,7 +9,6 @@ const wood = set('oakLog spruce birch cactus')
 // Wood on water carries itself and two blocks more, so a boat with a mast and
 // brick sides floats, and a tree cut off at the waterline still falls.
 const buoyant = set('oakLog spruce birch oakPlanks'), carries = 3
-const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
 const corners = []
 for (let a=-1;a<2;a++) for (let b=-1;b<2;b++) for (let c=-1;c<2;c++) if (Math.abs(a)+Math.abs(b)+Math.abs(c)>1) corners.push([a,b,c])
 // Anything bigger than this counts as ground. The target tower has 9,700

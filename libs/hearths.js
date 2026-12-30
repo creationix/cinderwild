@@ -1,5 +1,6 @@
 import { stairRotation } from './orientation.js'
 import { street } from './cities.js'
+import { smooth } from './noise.js'
 
 // The home a new world starts from. A star fell where the gate now stands, a
 // fox dug it out, and the two of them made a home beside the crater. Each has
@@ -9,7 +10,6 @@ export const gate = [11,18]
 // A home in a city faces the lake. Its square lies this far from the gate.
 export const square = [34,-5]
 const { abs, max, min, hypot, sin, cos, round } = Math
-const smooth = t => { const n = max(0,min(1,t)); return n*n*(3-2*n) }
 // The home is a room under a hill, so the ground rises over it.
 const hill = (u,v,half,back,front,tall = 6) => tall*(1-smooth(hypot(max(0,abs(u)-half),max(0,back-v,v-front))/5))+
   2.6*max(0,1-(u/half)**2-((v*2-back-front)/(front-back))**2)

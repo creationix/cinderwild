@@ -1,7 +1,5 @@
-import { simplex2 } from './noise.js'
+import { simplex2, smooth } from './noise.js'
 
-const clamp = t => Math.max(0,Math.min(1,t))
-const smooth = t => clamp(t)**2*(3-2*clamp(t))
 
 // The fourth layout's water: rivers that widen into lakes with bays and
 // islands, brooks that rise in the hills and wind down to them, and marshes.

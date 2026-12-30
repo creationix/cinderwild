@@ -5,8 +5,8 @@ import { blocks } from './blocks.js'
 import { encounter } from './guardian.js'
 import { inRealm } from './realm-place.js'
 import { ceiling } from './height.js'
+import { gap as distance } from './tactics.js'
 
-const distance = (p,q) => Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
 const fresh = () => ({tasks:0,towers:0,wins:0,hp:guardians[0][4]})
 const done = (bits,i) => !!(bits & (1<<i))
 export function adventure (game,world,map,sound) {

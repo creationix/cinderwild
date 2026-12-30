@@ -408,7 +408,7 @@ export function makeLiquidView (gl, game, world) {
       else for (let i=0; i<4; i++) rim[i] = corner(cell, i&1 ? 1 : -1, i&2 ? 1 : -1)
       let shore = 0
       if (cell.type==='water') {
-        for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
+        shore = banks(x,y,z)
         // Falling water lands here, on the ground or on a pool.
         if (falls && !cell.rain) for (const [dx,dz] of sides) {
           if (falling(flow.get(x+dx,y+1,z+dz)) && !world.solid(x+dx,y,z+dz)) shore |= 16
@@ -443,9 +443,7 @@ export function makeLiquidView (gl, game, world) {
         if (n+11>data.length) break
         const x=c.x*16+(slot&15), y=slotY(slot), z=c.z*16+((slot>>4)&15)
         if (c.kinds[slot] || flow.missing(x,y,z)) continue
-        let shore = 0
-        for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
-        quad({x,y,z,type:'water'},4,0,.9,shore+land(x,y,z))
+        quad({x,y,z,type:'water'},4,0,.9,banks(x,y,z)+land(x,y,z))
       }
     }
     batch.upload(n)
@@ -468,11 +466,15 @@ export function makeLiquidView (gl, game, world) {
     rainFloats = placed
     rainy.upload(rainFloats)
   }
-  function place ({x,y,z,pond},rim) {
-    if (!game.loaded(x,z)) return
+  // Which of the four sides are up against something solid, a bit for each.
+  function banks (x,y,z) {
     let shore = 0
     for (let i=0;i<4;i++) if (world.solid(x+sides[i][0],y,z+sides[i][1])) shore |= 1<<i
-    rainy.data.set([x-origin[0],y,z-origin[2],4+(shore+land(x,y,z))*8,0,1,pond ? game.dream?.glows(x,z) ? 3 : 1.4 : 1.6,...rim],placed)
+    return shore
+  }
+  function place ({x,y,z,pond},rim) {
+    if (!game.loaded(x,z)) return
+    rainy.data.set([x-origin[0],y,z-origin[2],4+(banks(x,y,z)+land(x,y,z))*8,0,1,pond ? game.dream?.glows(x,z) ? 3 : 1.4 : 1.6,...rim],placed)
     placed += 11
   }
   function draw (vp, positions, sky) {

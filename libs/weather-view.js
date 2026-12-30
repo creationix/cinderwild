@@ -1,4 +1,5 @@
 import { funnel, radius, sway, tall } from './twister.js'
+import { part } from './wonders.js'
 
 // Drawn with the animals' batch: drops around the viewer, a bolt or two and
 // what a tornado carries. Each drop keeps its place in the world as the viewer moves.
@@ -64,7 +65,6 @@ export function weatherView (box,weather,eye,now) {
   wreckage(box,funnel(weather,now),now*.001,eye)
 }
 
-const part = (i,k) => { const n = Math.sin(i*127.1+k*311.7)*43758.5; return n-Math.floor(n) }
 // What the wind has picked up: planks, earth and leaves climbing the funnel,
 // and litter racing in along the ground. wreck.js has the real pieces.
 function wreckage (put,f,t,eye) {

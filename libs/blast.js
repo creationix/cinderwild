@@ -5,7 +5,7 @@ import { inRealm } from './realm-place.js'
 import { aim } from './ray.js'
 import { blastEdit, blastHarm, blastThrow, blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
-import { editable, slotY, floorY } from './height.js'
+import { editable, slotY, floorY, sides } from './height.js'
 import { powderStores } from './powder.js'
 import { miningPlan, materialSound } from './mining.js'
 import { fallDamage, makeMobs } from './mobs.js'
@@ -17,6 +17,7 @@ import { makeFire } from './fire.js'
 import { makeSweep, overlapsPlayer } from './player.js'
 import { makeVolley } from './volley.js'
 import { friendId } from './friend.js'
+import { gap as distance } from './tactics.js'
 import { held as launcherOf } from './launchers.js'
 
 // Fall distance comes from actual impact speed. Each doubling of speed
@@ -47,8 +48,6 @@ function reach (origin,direction,eye=origin) {
   const length2 = direction[0]**2+direction[1]**2+direction[2]**2
   return (Math.sqrt(along*along+length2*remaining)-along)/length2
 }
-
-const distance = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 
 // Positions use the low corner of the block, just like the renderer.
 function launch (charge, source, gap, radius, now, solid) {
@@ -190,7 +189,7 @@ export function makeBlast (world, sound = () => {}) {
       still.delete(id)
       const group = [first]
       let held = false
-      for (const { p } of group) for (const [a,b,c] of [[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]) {
+      for (const { p } of group) for (const [a,b,c] of sides) {
         const q = [p[0]+a,p[1]+b,p[2]+c], other = still.get(q.join())
         if (world.solid(...q)) held = true
         if (other) { still.delete(q.join()); group.push(other) }

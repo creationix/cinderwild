@@ -1,4 +1,4 @@
-import { simplex2 } from './noise.js'
+import { simplex2, smooth } from './noise.js'
 import { inRealm } from './realm-place.js'
 
 // Rain stands where it falls. Puddles spread in dips and over level ground,
@@ -11,7 +11,6 @@ export const rise = .42, deepest = .34
 const range = 76
 const soaking = 45, draining = 75
 export const mostPuddles = 3600
-const smooth = n => { n = Math.max(0,Math.min(1,n)); return n*n*(3-2*n) }
 
 // The first soak at which a puddle shows on open, level ground, or above 1.
 // `walls` is how many of the twelve nearest cells stand higher.
