@@ -71,6 +71,47 @@ tbody th { font-weight:500; text-align:left }
 .references { font-size:.95rem }
 .references h2 { font-size:2rem }
 
+.learning[hidden] { display:none }
+.learning {
+  background:linear-gradient(140deg,#241c51,#151132); border:1px solid #594d86;
+  border-radius:1rem; padding:clamp(.9rem,3vw,1.6rem); font-size:.96rem;
+  font-variant-numeric:tabular-nums; line-height:1.4;
+}
+.learning label { display:block; font-weight:750; font-size:1.15rem }
+.learning p { margin:.7rem 0; color:#e1dbf9 }
+.learning select {
+  margin-top:.7rem; background:#161033; color:#fffaf0; font:inherit;
+  border:1px solid #7868ae; padding:.55em; width:100%; min-height:44px; border-radius:.4rem;
+}
+.learning .plot {
+  position:relative; margin:1.65rem 1rem 2.25rem 2.7rem; height:clamp(9rem,27vw,14rem);
+  color:#d0c7ec; cursor:crosshair; font-size:.78rem; user-select:none;
+}
+.plot>span { position:absolute; width:100%; height:1px; line-height:0; text-indent:-2.5rem; background:#605687 }
+.plot>span:first-child { top:0 }
+.plot>span:nth-child(2) { top:33.3333% }
+.plot>span:nth-child(3) { top:66.6667% }
+.plot>span:nth-child(4) { top:100% }
+.plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
+.plot polyline { vector-effect:non-scaling-stroke; stroke-width:2.5; fill:none }
+.plot .cursor { position:absolute; inset-block:0; border-left:1px solid #eee8ff }
+.plot .cursor b {
+  position:absolute; width:.75rem; height:.75rem; border-radius:50%; border:2px solid #161032;
+  transform:translate(-55%,-50%);
+}
+.plot .ticks span { position:absolute; top:calc(100% + .45rem); transform:translateX(-50%) }
+.learning .point { display:flex; justify-content:space-between; font-size:.92rem }
+.learning input { width:100%; margin:0; height:40px; cursor:ew-resize; accent-color:#95e8ff }
+.learning .results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(9rem,44%),1fr)); gap:.85rem }
+.learning .results a { border-top-width:2px; padding:.5em 0 .1em; min-height:44px; text-decoration:none }
+.learning .results strong { display:block; font-size:1.3rem }
+.learning .results a:is(:hover,:focus) strong { text-decoration:underline }
+@media (max-width:520px) {
+  .plot .ticks:has(span:nth-child(6)) :is(span:nth-child(even):not(:last-child),span:nth-last-child(2)) { display:none }
+  .learning .results a { font-size:.86rem }
+  .learning select { font-size:1rem; white-space:normal }
+}
+
 .story>.demonstration {
   display:grid; grid-template-columns:minmax(0, 1.6fr) minmax(17.5rem, 1fr);
   grid-template-areas:"frame pick" "frame steps" "frame text";

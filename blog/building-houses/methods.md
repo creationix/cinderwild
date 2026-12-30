@@ -537,6 +537,8 @@ Both missed all 361 upper floors. The move to varied training improved alignment
 
 These are 12-pass samples before shell protection or stair fitting. The window and beam columns cover 244 multi-storey plans. The last three columns cover all 384 samples. The two raw models provided a route to all floors in two and zero multi-storey cases respectively. Stair fitting succeeded in all 244 with each model.
 
+[Explore the learning curves](./#learning). The chart and tables share one source. After rendering each checkpoint, inspecting its samples, recording a note and scoring the paired tests, run `node dev/diffusion/checkpoint-log.mjs work runs.md scores.json`. This checks the held-out case IDs and model metadata before writing the tables and chart data. The chart uses steps that have been reviewed for every network in the selected comparison. For model sizes, select a score to see that network on the left and the next smaller one on the right. The smallest compares with 10M.
+
 ### More attention capacity on varied floors
 
 We kept the stream of 100,000 examples, seed, batches of two, augmentation and 50,000-update schedule. The 10M, 20M and 30M configurations use the same local layers. We widened the attention layers and their feed-forward networks. The 397k reference uses smaller local layers as well. [Every step, with links to rotate each pair](./runs.md#does-a-larger-network-follow-moved-floors).

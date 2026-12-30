@@ -4,8 +4,9 @@ import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
-const [root,out]=process.argv.slice(2)
-if (!out) throw Error('Usage: node dev/diffusion/checkpoint-log.mjs <experiment root> <runs.md>')
+const [root,out,chart]=process.argv.slice(2)
+if (!out) throw Error('Usage: node dev/diffusion/checkpoint-log.mjs <experiment root> <runs.md> [scores.json]')
+const points={}
 const notes=JSON.parse(await readFile(new URL('./review-notes.json',import.meta.url)))
 const json=async (...parts)=>JSON.parse(await readFile(join(root,...parts)))
 const num=n=>Number(n).toLocaleString('en-US')
@@ -43,6 +44,10 @@ for (const [id,note] of Object.entries(notes)) {
     }
   }
   groups.get(network).push({report,note,f1:scores.scores.details.f1,changed:changed?.scores.details.f1})
+  if (changed && ['10','10v','20v','30v','varied','mixedv'].includes(network)) {
+    const stepData=points[step]??={}
+    stepData[network]={plan:scores.scores.details.f1,floors:changed.scores.details.f1}
+  }
 }
 const lines=[
   '# Cinderwild voxel training log',
@@ -137,6 +142,7 @@ if (groups.has('mixedv')) {
         assert.deepEqual(score.seeds,order)
         assert.equal(order.length,384)
         if (test!=='floors') assert.deepEqual(order,seeds)
+        if (test==='custom') points[step][network].custom=score.scores.details.f1
         const seed=test==='floors' ? 'lot-1' : 'hold-2'
         const against=network==='mixedv' ? 'varied' : 'original'
         row.push('['+pct(score.scores.details.f1)+'](/schematics/?checkpoints='+network+
@@ -232,4 +238,5 @@ lines.push('The first two columns of scores show edit F1 on the 384 houses first
   'We held out whole houses before training. No exact occupied bare or finished shape in the test set appeared among the 100,000 training examples, including horizontal translations, rotations and reflections.','',
   'The house plans derive from [© 3DBAG by tudelft3d and 3DGI](https://docs.3dbag.nl/en/copyright/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cinderwild groups roof dimensions, generates block examples and renders the outputs.','')
 await writeFile(out,lines.join('\n'))
+if (chart) await writeFile(chart,JSON.stringify(points)+'\n')
 console.log('Reviewed',Object.keys(notes).length,'EMA checkpoints.')

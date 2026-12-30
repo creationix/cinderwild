@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/landing/style.css">
   <link rel="stylesheet" href="./article.css">
   <script type="module" src="./stages.js"></script>
+  <script type="module" src="./learning.js"></script>
 </head>
 <body id="top">
   <header>
@@ -321,6 +322,27 @@
         </figure>
         <p>Across 244 multi-storey houses, glass at newly required positions went from 20% to 88%. Glass left behind at obsolete positions fell from 21% to 1%. The new network also put 99% of the new beam blocks in place. It gave up a little on houses with even storeys. Their edit score fell from 74.9% to 71.7%. On the changed houses it rose from <strong>44.7% to 71.5%</strong>.</p>
         <p>We also <a href="./methods.md#windows-at-each-storey-height">scored every height separately</a>, counting both missing and extra glass. On the four-block storeys the score climbed from 33% to 79%. On nine-block halls it climbed from 38% to 83%.</p>
+        <figure class="spread learning" id="learning" hidden>
+          <label for="study">Which change helped?</label>
+          <select id="study" aria-describedby="study-note">
+            <option value="heights">Heights · Varied test</option>
+            <option value="even">Heights · Even test</option>
+            <option value="size">Network size</option>
+            <option value="custom">Mix · Custom test</option>
+            <option value="plans">Mix · Plan test</option>
+          </select>
+          <p id="study-note"></p>
+          <div class="plot" aria-hidden="true">
+            <span>80%</span><span>60%</span><span>40%</span><span>20%</span>
+            <svg viewBox="0 0 900 300" preserveAspectRatio="none"></svg>
+            <div class="cursor"></div>
+            <div class="ticks"></div>
+          </div>
+          <label class="point" for="updates">Training updates <output for="updates"></output></label>
+          <input id="updates" type="range" min="0" step="1">
+          <div class="results" aria-live="polite"></div>
+          <figcaption>Move the slider or tap the lines. Follow a score to rotate the houses at that point. Each line measures how well one network predicts the builder’s changes to 384 unseen shells. A higher edit F1 means a closer match. <a href="./runs.md">See the tables and review notes</a>.</figcaption>
+        </figure>
         <h3 id="slab">Did it see the floor or just a taller roof?</h3>
         <p>We made a pair of buildings with the same roof and walls. We took the planks between the first two storeys and lifted them three blocks. That’s the only difference the network could see. To get a point for a pane, it had to put glass in the right version and leave it out of the other one.</p>
         <figure class="spread">
