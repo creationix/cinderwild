@@ -105,9 +105,12 @@ There are four kinds of underground city, each in a cavern with its own rock,
 plants, light and building style, beside a lake hall about 150 blocks across:
 the city of lamps, the city in the roots, the city of kilns with its fall of
 lava, and the city on the ice. Neighboring cities always differ. Run
-`node tests/cities.mjs`, or name one kind to test only that. Their tall houses
-are plans in `libs/towers.js`, four a kind in two sets of colors, built by the
-workshop's `surfaceSchematic`. `node tests/towers.mjs` climbs every floor.
+`node tests/cities.mjs`, or name one kind to test only that. Try the
+[rooftop tour](/fly/?village=underground&at=roofs&view=8). Each city draws
+from 40 fitted roof maps and four hand-designed landmarks, in two palettes.
+`libs/towers.js` uses the workshop’s `surfaceSchematic` to build and furnish
+them. `node tests/towers.mjs` climbs every floor. See [how the plans are
+made](dev/diffusion/README.md#underground-cities).
 
 Run `node tests/lands.mjs` and `node tests/rivers.mjs`. `node dev/flight.mjs <preview> <folder>` flies out and back,
 and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`

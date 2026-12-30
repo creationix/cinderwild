@@ -296,6 +296,10 @@ export function settlementLife (game,world,gen) {
     if (hour<12) {
       const list=cottages(t)
       const s=list[i%list.length]
+      if (s?.plan) {
+        const [u,v]=s.plan.door, d=v+2
+        return [s.x+[u,d,-u,-d][s.turn]+.5,s.z+[d,-u,-d,u][s.turn]+.5]
+      }
       if (s) return [s.x+[0,5,0,-5][s.turn],s.z+[5,0,-5,0][s.turn]]
     }
     const angle=i*1.047+(hour>=15?.5:0)

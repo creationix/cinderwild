@@ -5,8 +5,8 @@ import { cities, makeCities, middle, span, street } from './cities.js'
 // cities lie. `start` puts one of them under the start, for people who live there.
 const cell = 640
 
-export function underworld ({ random,dx,dz,t,relief,height,clear,cottage,start }) {
-  const known = new Map(), { cavern,lots,soil } = makeCities({ random,t,cottage })
+export function underworld ({ random,dx,dz,t,relief,height,clear,start }) {
+  const known = new Map(), { cavern,lots,soil } = makeCities({ random,t })
   // The stair needs dry, open, level ground above it. `slack` lets it go.
   function found (x,z,n,slack = 0) {
     // The lake hall runs under the coast, but not under the deep sea.

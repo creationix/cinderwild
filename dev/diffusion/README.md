@@ -13,14 +13,12 @@ Read [how the houses are made](../../blog/building-houses/index.html), [the floo
 
 Open [a meadow village](/fly/?village=meadow) or [the street plan of the moor](/fly/?village=moor&at=map) on a running checkout. The tour loads an ordinary seeded world in creative flight. It skips saves and hosting. Pause to switch views, cycle through four villages in the same land, visit the next land or invent another house. Add `&visit=2` to share a particular example. The workshop's **Invent a building** view links back to the village for the chosen land.
 
-For a different builder, tour [the underground city](/fly/?village=underground). The same controls switch between the lake overlook, docks and square. These four cities use the existing cavern generator. `node tests/city-tour.mjs` checks the camera positions and town discovery.
-
 The game uses the workshop's **roof diffusion** experiment. The heavier full-volume voxel models are still research. There are two stages.
 
 1. On ryze, [village-plans.mjs](village-plans.mjs) samples 64 roofs per surface land with the shipped WebAssembly networks. The [land settings](../../schematics/regions.js) choose the training mix, building type and prompt. Each 24 × 24 sample takes 32 passes. Reproduce a candidate with `regionalOptions(land,'travel-'+id,'cue-'+(id>>1))`. The fitter scales the resulting planes, keeps the pitches, limits the height to two storeys and varies the floor spacing. The selector checks enclosure, the street entrance, stairs, usable upstairs space and access to furnishings. It chooses 16 different silhouettes per land across three lot sizes. Votes inform the design choices. The script reads no votes or private exports.
 2. At play time [settlements.js](../../libs/settlements.js) finds space away from spawn and landmarks. [village.js](../../libs/village.js) lays out the square and streets, picks plans without replacement, connects the actual porch positions, then finds short walks to the bell. [village-house.js](../../libs/village-house.js) calls the same block builder as the workshop, caches the result by plan and rotates each lot into the world. The game needs only the [176 fitted plans](../../schematics/village-plans.js) and builder code. It downloads no model weights. The underlying survey and model credits are in that file and the [methods](../../blog/building-houses/methods.md#surfaces).
 
-This changes surface villages in the current 256-block worlds. The available terrain sets the number of houses, up to 16. There are still six named residents. Starter homes, isolated buildings and underground cities have their own builders. Existing edits are not migrated if the terrain beneath them changes.
+This changes surface villages in the current 256-block worlds. The available terrain sets the number of houses, up to 16. There are still six named residents. Starter homes and isolated buildings have their own builders. Existing edits are not migrated if the terrain beneath them changes.
 
 Run from the repository root on ryze. The first command regenerates the committed catalog. Give it an alternate output path for a comparison. An optional second path caches raw samples for repeating selection. Use a fresh path after changing prompts, weights or sampling.
 
@@ -31,6 +29,25 @@ node tests/villages.mjs 264
 ```
 
 The normal test covers every plan, all 44 tour worlds and specific regression seeds. It checks the final chunks, including water, entrances, bridges, lamps and resident movement. The number replaces the regression seeds with that many additional worlds. Check the live views too, especially junctions, the fronts of houses and transitions to hills.
+
+## Underground cities
+
+Open the [city of lamps](/fly/?village=underground&at=roofs&visit=1&view=8), [roots](/fly/?village=underground&at=roofs&visit=2&view=8), [kilns](/fly/?village=underground&at=roofs&visit=3&view=8) or [ice](/fly/?village=underground&at=roofs&visit=4&view=8). Pause to move between the docks, overlook, roofs and square. The tour visits ordinary game worlds. A new underground start keeps its own starter home and fox.
+
+[city-plans.mjs](city-plans.mjs) draws 256 roof maps per city using the workshop's 24 × 24 field model, 32 passes and guidance 1.5. Lamps and kilns use survey weights, roots use the guild mix and ice uses historic roofs. The `studies` table gives the prompts and building profiles. Map seeds are the city ID, a hyphen and the nonnegative plan ID. For example, seed `roots-17` uses the second cue and third profile. The fitter preserves the relative ridges and wings, scales the footprint to a 17 × 17 plot and maps its steps onto one to five storeys of varying height.
+
+The selector checks the closed shell, doorway, stairs and floor space. It scores setbacks visible from the street and differences from the nearest selected roof, keeping eight plans for each storey count without repeating a seed. Negative IDs preserve the four hand-designed landmarks per city, with their porches and eaves fitted to the same plots. The resulting [176 plans](../../schematics/city-plans.js) include their entrance and height. The game can place them without running a model. [cities.js](../../libs/cities.js) leaves space for the stair shaft, square, pillars and lava fall. [towers.js](../../libs/towers.js) builds a house when a chunk needs it and caches only its packed columns.
+
+Run from the repository root on ryze. The first command regenerates the catalog. For a comparison, pass an alternate output filename and optionally a raw sample cache path as the second argument. Use a fresh cache after a change to the weights, prompts or sampler.
+
+```sh
+node dev/diffusion/city-plans.mjs
+node tests/towers.mjs
+node tests/cities.mjs
+node tests/city-tour.mjs
+```
+
+The tower test walks every design in both palettes. The city test compares the placed blocks in eight actual worlds against their schematics and walks from home to every doorway and occupied floor. The tour test checks all four viewpoints and town discovery.
 
 ## Design houses from measured geometry
 

@@ -3,6 +3,48 @@
 // the middle of an adjoining wall.
 import {box,tiles} from './construction.js'
 
+// Stone piers in the lamp city, copper pipes at the kilns. Alternate a tall
+// arched opening with paired lights or a deep gallery, measured from the
+// real floor. Glass admits the lamplight from the rooms behind it.
+export function towerBay ({left,right,col,p,base,rise,line,random,side,land}) {
+  const width=right-left, centre=Math.floor((left+right)/2), head=rise-1
+  const pick=random(centre+side*73,line,621+base)
+  const kiln=land==='kiln'
+  const gallery=base && width>=5 && pick<.38
+  for (const u of [left,right]) {
+    col(u,0,1,head,p.beam)
+    col(u,1,0,kiln || !base ? head : 0,p.base)
+    col(u,1,head,head,p.trim)
+    if (kiln) {
+      col(u,1,1,head-1,'copper')
+      if (head>=5) col(u,1,3,3,p.beam)
+    }
+  }
+  if (width<3) return
+  for (let u=left+1;u<right;u++) {
+    const edge=Math.min(u-left,right-u)
+    if (!base || gallery) col(u,1,head-(edge===1?1:0),head,p.beam)
+    if (gallery) {
+      col(u,1,0,0,p.trim)
+      col(u,2,0,0,p.beam)
+      if (edge===1 || u===centre) col(u,2,1,1,edge===1?p.cap:p.trim)
+    }
+  }
+  const pair=width>=6 && pick>(kiln ? .25 : .52)
+  for (const a of pair?[left+2,right-2]:[centre]) {
+    const wide=!pair && width>=5 && rise>=5 ? 1 : 0
+    const sill=kiln && base ? 0 : 1
+    for (let u=a-wide;u<=a+wide;u++) {
+      const lintel=head-Math.abs(u-a)
+      col(u,0,sill+1,lintel-1,'glass')
+      col(u,0,lintel,lintel,p.trim)
+      col(u,1,sill,sill,p.beam)
+      if (kiln && !base && pick<.5 && u===a) col(u,0,2,2,'magma')
+    }
+    if (width>=5 && !pair) col(a,1,head,head,p.cap)
+  }
+}
+
 export function masonryBay ({left,right,base,rise,floor,col,p,random,line,side,building}) {
   const city=building==='city', tower=building==='keep'
   const desert=building==='mesa' || building==='terrace'
@@ -173,6 +215,48 @@ export function localFeatures ({volumes,columns,at,height,put,post,p,entry,land,
     if (patches.length) {
       const [x,z]=patches[Math.floor(random(31,66,712)*patches.length)]
       const city=building==='city'
+      if (land==='kiln') {
+        // The flue of a stepped kiln has an open throat and copper hoops.
+        const high=top+(random(x,z,719)<.5 ? 5 : 7)
+        for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) {
+          if (!a && !b) continue
+          post(x+a,z+b,top+1,high,'basalt')
+          for (const h of [top+2,high-1]) put(x+a,h,z+b,'copper')
+        }
+        post(x,z,top+1,high-1,'magma')
+        for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) put(x+a,high-2,z+b,'magma')
+        return
+      }
+      if (city && land==='lamps') {
+        // Some roofs keep the old battlements. The others end in a
+        // stepped spire or a lantern house. Light the cage just once.
+        const tall=top>=16, pick=random(x,z,715)
+        if (pick<.3) {
+          for (const a of [-2,2]) for (const b of [-2,2]) {
+            post(x+a,z+b,top+1,top+2,p.beam)
+            put(x+a,top+3,z+b,p.cap)
+          }
+          post(x,z,top+1,top+2,p.trim)
+          put(x,top+3,z,'aquaLamp')
+          if (tall) post(x,z,top+4,top+5,'crystal')
+          return
+        }
+        const h=top+(tall ? 4 : 2)
+        for (const a of [-1,1]) for (const b of [-1,1]) post(x+a,z+b,top+1,h,p.beam)
+        for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) post(x+a,z+b,top+1,h,'glass')
+        post(x,z,top+1,h-1,p.trim)
+        put(x,h,z,'aquaLamp')
+        const hip=pick<.68
+        for (let u=-2;u<=2;u++) for (let w=-2;w<=2;w++) {
+          const step=hip ? Math.max(Math.abs(u),Math.abs(w)) : Math.abs(u)
+          post(x+u,z+w,h+1,h+3-step,step ? p.roof : p.cap)
+        }
+        if (tall && hip) {
+          put(x,h+4,z,p.cap)
+          put(x,h+5,z,'crystal')
+        }
+        return
+      }
       for (const i of [-2,2]) for (const j of [-2,2]) post(x+i,z+j,top+1,top+4,p.beam)
       for (const [u,w] of tiles(box(x-2,x+2,z-2,z+2))) put(u,top+5,w,(u-x)%2?p.trim:p.cap)
       if (city) {

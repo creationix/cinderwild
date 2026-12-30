@@ -78,13 +78,15 @@ makeScene(gl).then(scene => {
     function link (name,key,value) {
       const a=document.createElement('a'),url=new URL(location.href)
       url.searchParams.set(key,value)
+      if (key==='village' && url.searchParams.get('at')==='roofs') url.searchParams.set('at','air')
       a.textContent=name
       a.href=url.href
       return a
     }
     const views=document.createElement('div')
     const at=new URL(location.href).searchParams.get('at') || 'air'
-    const cameras=city ? [['street','Docks'],['air','Overlook'],['map','Square']] :
+    if (city) views.className='city-views'
+    const cameras=city ? [['street','Docks'],['air','Overlook'],['roofs','Roofs'],['map','Square']] :
       [['street','Market'],['air','Rooftops'],['map','Street plan']]
     for (const [view,label] of cameras) {
       const a=link(label,'at',view)

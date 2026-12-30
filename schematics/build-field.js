@@ -6,7 +6,7 @@ import { box,sides,tiles,within } from './construction.js'
 import { houseStyles } from '../libs/house-styles.js'
 import { porch } from './house-porch.js'
 import { timberBay,gableFrame,gabledEntry,dormers } from './timber.js'
-import { masonryBay,portico,localFeatures,chimney } from './regional-detail.js'
+import { towerBay,masonryBay,portico,localFeatures,chimney } from './regional-detail.js'
 import { regions } from './regions.js'
 import { format,keyOf,width } from './format.js'
 
@@ -148,8 +148,8 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels,colo
             for (let k=1;k<=count;k++) {
               const right=first+Math.round(k*(last-first)/count)
               if (village) {
-                const decorate=masonry ? masonryBay : timberBay
-                decorate({col,random,p,building,line,base,rise,floor,left,right,side:dx+2*dz})
+                const decorate=!masonry ? timberBay : land==='lamps' || land==='kiln' ? towerBay : masonryBay
+                decorate({col,random,p,building,land,line,base,rise,floor,left,right,side:dx+2*dz})
                 left=right
                 continue
               }
@@ -198,7 +198,7 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels,colo
       if (stone) {
         if ((x+z)%3!==0) put(x,y+2,z,p.base)
       } else if (masonry) {
-        if ((x+z)%6===0) put(x,y+2,z,building==='city' ? 'aquaLamp' : p.beam)
+        if ((x+z)%6===0) put(x,y+2,z,land==='lamps' ? p.trim : building==='city' ? 'aquaLamp' : p.beam)
       } else if (stage===3 && random(x,z,312)<.26) put(x,y+2,z,p.plant)
     }
   }

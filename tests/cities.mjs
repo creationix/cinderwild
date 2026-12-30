@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import terrain from '../libs/chunk-data.js'
+import { tower } from '../libs/towers.js'
 import { cities, street, middle } from '../libs/cities.js'
 import { lands } from '../libs/lands.js'
 import { blocks } from '../libs/blocks.js'
@@ -52,7 +53,27 @@ for (const { seed,id,n,land } of worlds) {
     assert.ok(sea(x,street-1,z) && !solid(x,street+1,z) || id==='rime' && u===30,name+' leaves room to sail at '+[u,v+k])
   }
   if (id==='kiln') assert.ok(column(city.x,city.z-52).lava.has(index(city.x,street+12,city.z-52)),'lava falls')
-  assert.ok(gen.homes(city.x,city.z).length>=6,name+' has homes for its people')
+  // Check the final chunks, after the cavern, pillars, lava and shaft.
+  // Only the end of the ground-level approach can run past a lot.
+  const houses = gen.homes(city.x,city.z)
+  assert.ok(houses.length>=6,name+' has homes for its people')
+  assert.equal(new Set(houses.map(s => s.plan.id)).size,houses.length,name+' repeats no design')
+  assert.ok(houses.some(s => s.plan.levels.length>=5),name+' has tall houses')
+  const local = (s,u,y,v) => [s.x+[u,v,-u,-v][s.turn],street+y,s.z+[v,-u,-v,u][s.turn]]
+  for (const s of houses) {
+    const { plan,paint } = s
+    const { blocks:rows } = tower(id,plan,paint)
+    for (const [a,y,b,tile] of rows) {
+      if (Math.max(Math.abs(a),Math.abs(b))>plan.r) continue
+      const p = local(s,a,y,b)
+      if (kindAt(...p)!==blocks[tile].index) assert.fail(name+' clipped '+plan.id+' at '+[a,y,b,tile]+' in '+p)
+    }
+    const [a,b] = plan.door
+    for (let u=a-1;u<=a+1;u++) for (let v=b-1;v<=8;v++) {
+      const p = local(s,u,0,v)
+      assert.ok(solid(...p) && !solid(...local(s,u,1,v)) && !solid(...local(s,u,2,v)),name+' threshold '+p)
+    }
+  }
 
   // Nothing hangs in the air, and the boats float or stand on the ice.
   const { adrift } = makeTopple({ liquids:{ get:(x,y,z) => sea(x,y,z) ? { type:'water',level:8 } : undefined } },{ edits:[],loaded:()=>true,solid,kindAt,roof:()=>street+90 }), loose = []
@@ -84,6 +105,17 @@ for (const { seed,id,n,land } of worlds) {
   const reached = (u,v,r) => queue.some(p => Math.hypot(p[0]-city.x-u,p[2]-city.z-v)<r)
   assert.ok(out,name+' has a stair that leads out')
   assert.ok(reached(7,-1,2) && reached(0,13,2) && reached(-38,79,3),name+' can be walked')
+
+  for (const s of houses) {
+    const [u,v] = s.plan.door
+    assert.ok(seen.has(local(s,u,1,v).join()),name+' reaches door of '+s.plan.id)
+    const rooms = tower(id,s.plan,s.paint).blocks
+    for (const h of s.plan.levels.slice(1,-1)) {
+      const upstairs = rooms.some(([a,y,b,tile]) =>
+        y===h && tile==='oakPlanks' && seen.has(local(s,a,y+1,b).join()))
+      assert.ok(upstairs,name+' reaches floor '+h+' of '+s.plan.id)
+    }
+  }
 
   // The first morning, then the way up.
   const record = { morning:0,keepsake:false,shown:false,sky:false }, fox = { home:'friend',p:home.nest.slice() }

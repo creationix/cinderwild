@@ -28,8 +28,9 @@ export function villageTour (params) {
       const c=tour.square=gen.home.city()
       land.name=cities.find(k=>k.id===c.kind).name
       tour.count=gen.homes(c.x,c.z).length
-      const [u,h,v,pitch]=at==='street' ? [0,1,30,7] : at==='map' ? [2,1,5,10] : [13,18,39,-13]
-      tour.yaw=Math.atan2(u,v+8)*180/Math.PI
+      const [u,h,v,pitch,tx=0,tz=-8]=at==='street' ? [0,1,30,7] : at==='map' ? [2,1,5,10] :
+        at==='roofs' ? [-6,20,17,-11,-2,-18] : [19,26,29,-22]
+      tour.yaw=Math.atan2(u-tx,v-tz)*180/Math.PI
       tour.pitch=pitch
       tour.feet=[c.x+u+.5,c.y+h,c.z+v+.5]
       return

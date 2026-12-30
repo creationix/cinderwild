@@ -183,7 +183,7 @@ export default function terrain (seed, open = false) {
     if (reserved?.(x,z,10) || fromHome(x,z)<48 || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
     return height(x,z)<=15 && !banks(x,z,8) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
-  const deep = relief && underworld({ start:below && { x:home.x+square[0],z:home.z+square[1],n:cities.indexOf(below) },random,dx,dz,t:tile,relief,height,cottage,clear:(x,z,r) => {
+  const deep = relief && underworld({ start:below && { x:home.x+square[0],z:home.z+square[1],n:cities.indexOf(below) },random,dx,dz,t:tile,relief,height,clear:(x,z,r) => {
     const site = landmark(x,z)
     return !reserved?.(x,z,r+4) && fromHome(x,z)>60+r && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))>(site.type>=3 ? 22 : 12)+r &&
       !banks(x,z,r) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<14+r)

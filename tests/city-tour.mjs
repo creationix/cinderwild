@@ -19,13 +19,14 @@ for (let visit=1;visit<=4;visit++) {
   const game=makeBlast(world)
   const life=game.town=settlementLife(game,world,gen)
   let time=0
-  for (const view of [overlook,tour('street'),tour('map')]) {
+  for (const at of ['air','roofs','street','map']) {
+    const view=tour(at)
     view.arrive(gen)
     assert.equal(view.square,overlook.square)
     const [a,h,b]=view.feet.map(Math.floor)
     const chunk=gen(a>>4,b>>4,[],[],[],[],[])
     assert.ok(!chunk[index(a,h,b)] && !chunk[index(a,h+1,b)],'clear camera')
-    if (view!==overlook) assert.ok(chunk[index(a,h-1,b)],'solid footing')
+    if (at==='street' || at==='map') assert.ok(chunk[index(a,h-1,b)],'solid footing')
     // The far side of the dock used to register one city on every tick.
     for (let i=0;i<24;i++) life.tick(time+=600,view.feet,9)
     assert.equal(life.towns.length,1)
