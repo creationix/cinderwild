@@ -1,0 +1,50 @@
+// A few seconds of fireworks over the whole page, for somebody special.
+const colors = ['#ffe26b','#ffa526','#ff5a14','#ff6fae','#7dffe0','#a99bff']
+const lasts = 5200, rockets = 13
+
+export function fireworks (canvas = document.createElement('canvas')) {
+  // Nobody who asked for less motion gets a flashing screen.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;pointer-events:none;z-index:99'
+  canvas.setAttribute('aria-hidden','true')
+  document.body.append(canvas)
+  // As a popover it shows above an open dialog.
+  if (canvas.showPopover) {
+    canvas.popover = 'manual'
+    canvas.showPopover()
+  }
+  const ctx = canvas.getContext('2d'), w = canvas.width = innerWidth, h = canvas.height = innerHeight
+  const shells = Array.from({ length:rockets },(_,i) => ({
+    at:i<3 ? i*140 : 300+Math.random()*(lasts-2300), x:w*(.12+.76*Math.random()), top:h*(.14+.36*Math.random()),
+    size:Math.min(w,h)*(.2+.16*Math.random()), color:colors[i%colors.length],
+    sparks:Array.from({ length:46 },(_,k) => [k*2.4,.35+.65*Math.sqrt(Math.random())])
+  }))
+  const began = performance.now()
+  function frame (now) {
+    const t = now-began
+    if (t>=lasts) return canvas.remove()
+    ctx.clearRect(0,0,w,h)
+    ctx.globalCompositeOperation = 'lighter'
+    for (const { at,x,top,size,color,sparks } of shells) {
+      const up = (t-at)/650, out = (t-at-650)/1500
+      if (up<0 || out>=1) continue
+      if (out<0) {
+        ctx.fillStyle = '#ffe9b0'
+        for (let k=0;k<6;k++) {
+          const p = Math.max(0,up-k*.03)
+          ctx.globalAlpha = 1-k/6
+          ctx.fillRect(x-2,h+(top-h)*p*(2-p),4,9)
+        }
+        continue
+      }
+      const far = size*(1-(1-out)**3), s = 3+7*(1-out)
+      sparks.forEach(([a,reach],k) => {
+        ctx.fillStyle = k%5 ? color : '#fff'
+        ctx.globalAlpha = (1-out)*(out>.55 && (k+Math.floor(t/60))%2 ? .3 : 1)
+        ctx.fillRect(x+Math.sin(a)*far*reach-s/2,top+Math.cos(a)*far*reach+size*.45*out*out-s/2,s,s)
+      })
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}

@@ -30,3 +30,6 @@ export function surface (mask,i) {
   for (let w=7;w>4;w--) if (mask[i+w*256]) return w*32-64-Math.clz32(mask[i+w*256])
   return mask[i+256] ? 64-Math.clz32(mask[i+256]) : 32-Math.clz32(mask[i])
 }
+
+// The six ways out of a block, in the mesher's order.
+export const sides = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]

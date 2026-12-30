@@ -16,6 +16,7 @@ import { friendId, coats } from './friend.js'
 import { kins, drawKin } from './land-mobs.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
+import { isBen, benTall } from './profile.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
 import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth, furious } from './mobs.js'
@@ -434,6 +435,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       y = feet[1]-eyePos[1]
       z = feet[2]-eyePos[2]
       if (Math.hypot(x,z) > 48 || (!casting && !first && !body.armOnly && Math.hypot(x,z) < .44 && Math.abs(body.eye[1]-eyePos[1]) < .55)) return
+      if (isBen(body.look) && !first && !body.armOnly) body = {...body,eye:[body.eye[0],feet[1]+(body.eye[1]-feet[1])*benTall,body.eye[2]]}
       c = Math.cos(yaw)
       s = Math.sin(yaw)
       let stride = strides.get(id)
@@ -524,7 +526,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       for (const key of strides.keys()) if (key !== 'self' && !game.coop.players.has(key)) strides.delete(key)
       for (const [id, remote] of game.coop.players) {
         const { feet,hands,yaw,eye } = remote.shown(now)
-        if (!casting) remote.head = [feet[0]-eyePos[0],eye[1]+.64-eyePos[1],feet[2]-eyePos[2]]
+        if (!casting) remote.head = [feet[0]-eyePos[0],eye[1]+(isBen(remote.look) ? 1.64 : .64)-eyePos[1],feet[2]-eyePos[2]]
         player(id, { ...remote, feet, hands, yaw, eye }, false)
       }
     }

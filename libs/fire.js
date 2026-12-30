@@ -1,9 +1,8 @@
 import { craterRows } from './crater.js'
-import { editable, index, bit, word } from './height.js'
+import { editable, index, bit, word, sides as steps } from './height.js'
 import { blocks } from './blocks.js'
 
 // Fire advances one face at a time. The same six neighbors can light a fuse.
-const steps = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]]
 const key = (x, y, z) => x + ',' + y + ',' + z
 export const fireLimit = 192
 

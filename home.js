@@ -2,7 +2,8 @@ import { updateWhenIdle } from './update.js'
 import { showVersion } from './phone.js'
 import { feedbackForm, answers, heard } from './libs/player-notes.js'
 import { sharingSwitch, askToShare, explain } from './libs/sharing.js'
-import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs } from './libs/profile.js'
+import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, isBen, benTall } from './libs/profile.js'
+import { fireworks } from './app/fireworks.js'
 
 updateWhenIdle()
 showVersion()
@@ -69,16 +70,24 @@ async function preview () {
   const model = makeMobView(gl)
   const vp = mat.ortho(mat.create(),-1.18,1.18,-1.18,1.18,.1,20)
   mat.multiply(vp,vp,mat.lookAt(mat.create(),[0,1.63,5],[0,1.1,0],[0,1,0]))
+  // Ben needs a step back to fit: the feet stay put and everything shrinks.
+  const far = mat.scale(mat.create(),mat.translate(mat.create(),vp,[0,.03,0]),[1/benTall,1/benTall,1/benTall])
   gl.enable(gl.DEPTH_TEST)
   gl.enable(gl.CULL_FACE)
+  let latest
   render = (look,yaw,pose) => {
+    latest = pose
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     const avatar = {feet:[0,0,0],eye:[0,1.62,0],seat:0,look,yaw,stride:{phase:0,amount:0},...pose}
     portrait.style.setProperty('--foot', (50+avatar.feet[0]*100/2.36)+'%')
-    model.draw(vp,{eyePos:[0,0,0],avatar},{tint:[1,1,1],fog:[0,0,0],ember:[0,0,0],sun:[0,1,0]})
+    model.draw(isBen(look) ? far : vp,{eyePos:[0,0,0],avatar},{tint:[1,1,1],fog:[0,0,0],ember:[0,0,0],sun:[0,1,0]})
   }
   paint()
   animatePortrait(portrait,pose=>render(draft,turn,pose))
+  // Hair of fire never holds still.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+    if (isBen(draft) && !document.hidden && !location.pathname.startsWith('/xr/')) render(draft,turn,latest)
+  },1000/20)
 }
 colors.forEach((color,i)=>{
   const button = document.createElement('button')
@@ -146,6 +155,7 @@ async function showPlayers (choices, picking = !!choices) {
         const updated = await call('customize',{slot:p.slot,look:{...appearance(p),name}})
         if (active === p.slot) usePlayer(updated)
         else rememberPlayer(owner,p.slot,updated)
+        celebrate(p,updated)
         Object.assign(p,updated)
         if (party.open) {
           await showPlayers(profiles, picking)
@@ -219,6 +229,7 @@ $('#look').onsubmit = async e => {
   const save = $('#look .primary')
   if (save.disabled) return
   save.disabled=true
+  const before = creating ? null : saved
   try {
     if (owner) {
       const p = await (creating ? call('addPlayer',{look}) : call('customize',{slot:active,look}))
@@ -228,10 +239,14 @@ $('#look').onsubmit = async e => {
       usePlayer({...look,slot:active})
     }
     editor.close('saved')
+    celebrate(before,look)
   } catch (error) { report(error) }
   finally { save.disabled=false }
 }
 
+function celebrate (before,after) {
+  if (isBen(after) && !isBen(before)) fireworks()
+}
 function addRename (line, title, value, limit, save) {
   const rename = document.createElement('button')
   rename.textContent = 'Rename'

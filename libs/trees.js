@@ -1,3 +1,4 @@
+import { sides as near } from './height.js'
 import { blocks } from './blocks.js'
 
 // Trees and branches as lists of [x,y,z,block,turn], wood before leaves.
@@ -6,7 +7,6 @@ const { oakLog,strippedOak,birch,cactus,spruce,moonwood,leaves,fir,glowLeaves,am
 const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 // The turn that lays a log along a direction, in the order orientation.js makes them.
 const lying = ([a,b,c]) => a ? (a>0 ? 0 : 4) : b ? 24 : c>0 ? 16 : 20
-const near = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 const soft = [leaves,fir,glowLeaves,amberLeaves,scarletLeaves,blossom,lantern]
 
 function sketch (random,leaf=leaves,bark=strippedOak) {

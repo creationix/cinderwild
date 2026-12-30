@@ -1,5 +1,5 @@
 import { blocks, foliage, ofKind } from './blocks.js'
-import { slotY } from './height.js'
+import { slotY, sides } from './height.js'
 
 // What dresses the cubes near a player: loose tufts that break up the outline
 // of a tree's crown, and the line that wanders where two kinds of ground meet.
@@ -45,7 +45,6 @@ function put (x,y,z,layer,ao,move,marks,face,vary,other,share) {
   n += stride
 }
 
-const sides = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 function tufts (read,x,y,z,layer,left,back) {
   let any = false
   for (const [a,b,c] of sides) any ||= !read(x+a,y+b,z+c)

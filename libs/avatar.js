@@ -1,14 +1,13 @@
 import { heldTool } from './held-tool.js'
-import { colors, skinColors } from './profile.js'
+import { colors, skinColors, isBen } from './profile.js'
 
 // Draw the explorer in the same instanced box batch as the creatures.
 // Body coordinates are in blocks, with +Z forward and +X to the left.
-const jackets = [0x19c5bd, 0xff8757, 0xa583fc, 0x529bf7, 0x8bce47, 0xf65d96]
 const navy = 0x21344a, boot = 0x182433, cream = 0xffefbf
 
 export function explorer (box, body, time, first, stride) {
   const look = body.look
-  const coat = colors[look?.coat] ?? jackets[body.seat % jackets.length]
+  const coat = colors[look?.coat ?? body.seat % 7]
   const gold = colors[look?.trim] ?? 0xffb737
   // What the body is doing in the air: flying, falling or just landed.
   const { fly = 0, fall = 0, crouch = 0 } = body.pose || {}
@@ -194,7 +193,7 @@ function limb (box, x,y,z, a,b,d, width, color) {
 }
 
 function head (box,look,y,coat,trim,skin) {
-  const hair = look?.hair || 0, hat = look?.hat || 0
+  const ben = isBen(look), hair = !ben && look?.hair, hat = ben ? 3 : look?.hat || 0
   const dye = colors[look?.dye] ?? 0x48291f
   const pair = (x,dy,z,w,h,d,c) => {
     box(-x,y+dy,z,w,h,d,c)
@@ -209,6 +208,11 @@ function head (box,look,y,coat,trim,skin) {
     box(0,y-.02,.237,.46,.17,.045,0x0c2236)
     pair(.109,-.02,.264,.065,.087,.018,0xacffff)
     if (!hair && hat!==7) pair(.26,-.025,0,.073,.19,.18,trim)
+  }
+  // Tongues of fire, tallest in the middle. A negative height glows.
+  if (ben) for (let i=0;i<10;i++) {
+    const t = performance.now()*.008, h = .62-.04*i+.12*Math.sin(t+i*2.1), r = .025*i, a = i*2.4
+    box(r*Math.sin(a)+.03*Math.sin(t*.7+i),y+.16+h/2,r*Math.cos(a)-.02,.2,-h,.2,[0xffe26b,0xffa526,0xff5a14][i>>2])
   }
   if (hair) {
     box(0,y+.185,0,.545,.16,.509,dye)

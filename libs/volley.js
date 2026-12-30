@@ -1,6 +1,6 @@
 import { aim } from './ray.js'
 import { blocks, foliage, turf } from './blocks.js'
-import { editable, floorY, ceiling } from './height.js'
+import { editable, floorY, ceiling, sides as steps } from './height.js'
 import { overlapsPlayer } from './player.js'
 import { launcher } from './launchers.js'
 import { inRealm } from './realm-place.js'
@@ -12,7 +12,6 @@ import { growBranch, growTree } from './trees.js'
 export const shotLimit = 640
 const tick = 1/60
 const fade = 420
-const steps = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 const wool = ['ruby','tangerine','lemon','lime','teal','blue','violet','pink'].map(n => blocks[n].index)
 const brittle = new Set(['glass','ice',...foliage.split(' '),'glowLeaves','pumpkin','lantern','aquaLamp','roseTile','starTile'].map(n => blocks[n].index))
 const soil = new Set((turf+' dirt sand redSand snow ash').split(' ').map(n => blocks[n].index))

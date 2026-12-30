@@ -1,7 +1,7 @@
+import { sides as axes } from './height.js'
 import { blocks } from './blocks.js'
 
-// Same side order as the mesher. Each basis maps local X, Y, Z to world space.
-const axes = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]]
+// Each basis maps local X, Y, Z to world space.
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 const cross = ([a,b,c], [x,y,z]) => [b*z-c*y, c*x-a*z, a*y-b*x]
 const bases = []

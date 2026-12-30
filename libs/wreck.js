@@ -1,5 +1,5 @@
 import { blockNames } from './blocks.js'
-import { floorY } from './height.js'
+import { floorY, sides as near } from './height.js'
 import { light, makeRuins, swing, treasure, ways } from './ruins.js'
 import { radius, sway, tall } from './twister.js'
 
@@ -15,7 +15,6 @@ export const mostDrawn = mostWrecks*mostBlocks+mostFalling
 const reach = 6, gravity = 26
 // How a piece moves: 0 to 3 tip over that way, and the rest are these.
 const tumbles = -2, drops = -1, rests = 4
-const near = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
 
 export function makeWreck (game, world, random, loose, sound=()=>{}) {
   const wrecks = [], ruins = makeRuins(game,world,random)
