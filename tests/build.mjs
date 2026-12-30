@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { makeBlast } from '../libs/blast.js'
 import { materials } from '../libs/materials.js'
+import { orientation } from '../libs/orientation.js'
 import { createWorld } from '../libs/world.js'
 
 const placed = []
@@ -16,12 +17,13 @@ const eye = [16.5, 12, 18.5]
 const input = { origin: eye, direction: [0, -1, 0], material: 0 }
 const feet = [16.5, 10, 18.5]
 game.update(0, input, feet, eye)
-assert.deepEqual(game.preview.p, [16, 9, 18])
+assert.deepEqual(game.preview, { p: [16, 8, 18], near: [16, 9, 18] })
+assert.equal(game.target, null, 'only the face shows')
 assert.equal(placed.length, 0)
-const previewRotation = game.preview.rotation
+const rotation = orientation([16, 8, 18], [16, 9, 18], eye, materials[0].kind)
 input.build = true
 game.update(10, input, feet, eye)
-assert.deepEqual(placed, [[16, 9, 18, materials[0].kind, previewRotation]])
+assert.deepEqual(placed, [[16, 9, 18, materials[0].kind, rotation]])
 game.update(20, input, feet, eye)
 assert.equal(placed.length, 1, 'cannot stack a block inside the player')
 

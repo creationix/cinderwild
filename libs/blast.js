@@ -599,6 +599,8 @@ export function makeBlast (world, sound = () => {}) {
       return
     }
     if (input.material !== undefined && !mine && !plant && !ignite) {
+      // Only the face it would go on shows, and nothing where it can't go.
+      game.target = null
       const [x, y, z] = near
       if (!editable(y) || !world.loaded(x, z) || occupied(x, y, z)) return
       if (overlapsPlayer(x, y, z, feet, eye)) return
@@ -613,16 +615,15 @@ export function makeBlast (world, sound = () => {}) {
           }
           command('pour', near, liquid)
           sound('pour')
-        } else game.preview = { p: near, liquid }
+        } else game.preview = { p, near }
         return
       }
-      const rotation = orientation(p, near, eye, kind)
       if (input.build) {
         if (!gear.take(name,now)) return
-        command('place', near, kind, rotation)
+        command('place', near, kind, orientation(p, near, eye, kind))
         game.quest?.event('place',near)
         sound('place',materialSound(kind))
-      } else game.preview = { p: near, kind, rotation }
+      } else game.preview = { p, near }
       return
     }
     if (!mine && !plant && !ignite) return
