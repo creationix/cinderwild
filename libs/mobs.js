@@ -322,11 +322,20 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const fixed=life.market && town===life.towns[0]
       for (let i=0;i<6;i++) {
         if (town.gone.includes(i) || (fixed && !i)) continue
-        const spots=[0,1,2,3].map(k=>{
+        const route=life.route?.(town,i)
+        const spots=route ? [] : [0,1,2,3].map(k=>{
           const angle=i*1.05+Math.floor(now/500)*.52+k*.6, r=5+k*2
           return [Math.floor(town.x+Math.sin(angle)*r),Math.floor(town.z+Math.cos(angle)*r),town.y]
         })
-        house(town.name+'/'+i,spots,{resident:i,town,role:households[i],name:life.name(town,i)})
+        // On the outskirts the square can be out of spawn range. Meet a
+        // resident on the walk from their own house, never through a wall.
+        if (route) {
+          for (let k=6;k<route.length;k+=5) {
+            const [a,b]=route[k]
+            if (Math.hypot(a-eye[0],b-eye[2])<35) spots.push([Math.floor(a),Math.floor(b),town.y])
+          }
+        }
+        if (spots.length) house(town.name+'/'+i,spots,{resident:i,town,commuting:!!route,role:households[i],name:life.name(town,i)})
       }
     }
     // Hermits keep to their own door. Only the delver is in at night.
@@ -511,7 +520,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       const distance = Math.hypot(dx, dz)
       const x = Math.floor(p[0]), y = Math.floor(p[1]), z = Math.floor(p[2])
       // Give them time to start walking and ignore momentary camera turns.
-      const gone = m.departing ? now-m.lastSeen>1200 : distance>44
+      const gone = m.departing ? now-m.lastSeen>1200 : distance>(m.commuting ? 84 : 44)
       if (gone || !world.loaded(x, z) || world.solid(x, y, z)) {
         animals.splice(i, 1)
         continue
@@ -623,8 +632,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           const dest=game.town.work(m)
           const a=dest[0]-p[0],b=dest[1]-p[2]
           m.goal=Math.atan2(a,b)
-          m.moving=Math.hypot(a,b)>1.2
-          m.think=now+950
+          m.moving=Math.hypot(a,b)>(m.commuting ? .8 : 1.2)
+          m.think=now+(m.commuting?500:950)
         }
       } else if (following || (!fleeing && now < m.petUntil)) {
         m.goal = Math.atan2(dx, dz)
@@ -668,12 +677,15 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
           if (other === m || other.dead || Math.abs(other.p[1] - p[1]) > 1.4) continue
           const ox = other.p[0] - p[0], oz = other.p[2] - p[2]
           if (ox*sx + oz*sz <= 0 || Math.hypot(ox, oz) >= m.r + other.r + 0.25) continue
+          // On merging lanes two residents can be walking shoulder to
+          // shoulder towards the same waypoint. Leave room to pass.
+          if (m.commuting && other.commuting && m.resident<other.resident && Math.abs(ox*sz-oz*sx)>.65) continue
           // The fox slips round whoever is in its way, or it would be left behind.
           if (m.friend) m.yaw += ox*sz > oz*sx ? -rate*1.5 : rate*1.5
           else walk = false
         }
       }
-      const speed = !walk || m.still ? 0 : m.friend && !guiding ? m.pace : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : prowling ? 2.4 : following || guiding ? 2.6 : 0.85
+      const speed = !walk || m.still ? 0 : m.friend && !guiding ? m.pace : m.kin==='stalker' && chasing ? 5.6 : chasing ? (aggressive ? 4.6 : 3.4) : fleeing ? 3.9 : m.departing ? 1.75 : prowling ? 2.4 : following || guiding ? 2.6 : m.commuting ? 1.24 : 0.85
       if (m.charge) m.speed = walk ? m.rush : 0
       else m.speed += (speed - m.speed) * Math.min(1, dt * 9)
       const travelSpeed = now < m.recoil ? -3 : m.speed

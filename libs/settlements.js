@@ -1,5 +1,6 @@
 import { mill, lodge, observatory, chalet, plaza } from './regional.js'
 import { simplex2 } from './noise.js'
+import { village as marketVillage } from './village.js'
 import { fade } from './hearths.js'
 
 const empty = { x:Infinity, z:Infinity, type:-1 }
@@ -11,11 +12,12 @@ const face = (x,z) => Math.abs(x)>Math.abs(z) ? x>0 ? 1 : 3 : z>0 ? 0 : 2
 // The open layout has no village at spawn. Villages fill 192-block cells
 // from about 100 blocks out, each with a square and its own lanes.
 const cell = 192
-export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home,base = () => 0) {
+export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,home,base = () => 0,region,suitable) {
   const village = open ? [] : [{x:8,z:8,y:8,type:0,turn:0,village:true}]
   const count = 7+Math.floor(random(0,0,510)*5)
   const wet = (x,z,r) => pondsNear(x-8,z-8).some(p=>distance(p,x,z)<r) || banks(x,z,open>=4 ? r-5 : r)
   const clusters = new Map()
+  const margin=region ? 78 : 32
   // A square needs dry, fairly level ground away from spawn and landmarks.
   function level (x,z) {
     if (Math.hypot(x-14,z-20)<100 || wet(x,z,20)) return
@@ -32,11 +34,12 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
   function first () {
     if (nearest!==undefined) return nearest
     nearest=null
-    for (let k=0;k<(home ? 400 : 40) && !nearest;k++) {
+    for (let k=0;k<(region ? 1200 : home ? 400 : 40) && !nearest;k++) {
       const angle=random(k,0,534)*Math.PI*2, r=112+random(k,0,535)*60
       const x=Math.round(14+Math.sin(angle)*r), z=Math.round(20+Math.cos(angle)*r)
       const u=x-Math.floor(x/cell)*cell, v=z-Math.floor(z/cell)*cell
-      const y=Math.min(u,v)>=32 && Math.max(u,v)<=160 ? level(x,z) : undefined
+      const border=region && k>=160 ? 50 : margin
+      const y=Math.min(u,v)>=border && Math.max(u,v)<=cell-border ? level(x,z) : undefined
       if (y!==undefined) nearest={x,z,y}
     }
     return nearest
@@ -50,12 +53,34 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     const start=first()
     if (start && Math.floor(start.x/cell)===a && Math.floor(start.z/cell)===b) ({x,z,y}=start)
     else if (random(a,b,532)<.88) for (let k=0;k<4 && y===undefined;k++) {
-      x=a*cell+32+Math.floor(random(a,b,530+8*k)*128)
-      z=b*cell+32+Math.floor(random(a,b,531+8*k)*128)
+      x=a*cell+margin+Math.floor(random(a,b,530+8*k)*(cell-2*margin))
+      z=b*cell+margin+Math.floor(random(a,b,531+8*k)*(cell-2*margin))
       y=level(x,z)
     }
     if (y===undefined) return null
-    const lots=[{x,z,y,type:-2,turn:0,village:true,build:plaza}]
+    const square={x,z,y,type:-2,turn:0,village:true,build:plaza}
+    if (region) {
+      let grade=y
+      const clear=(u,v,r)=>{
+        const p=u-a*cell,q=v-b*cell
+        if (Math.min(p,q,cell-1-p,cell-1-q)<r+5 || home.span(u,v)<r+14) return false
+        const i=Math.round((u-8)/64),j=Math.round((v-8)/64)
+        for (let m=i-1;m<=i+1;m++) for (let n=j-1;n<=j+1;n++)
+          if (grand(m,n) && Math.max(Math.abs(8+m*64-u),Math.abs(8+n*64-v))<r+44) return false
+        const dry=suitable(u,v,r,y)
+        if (dry===undefined) return false
+        grade=Math.max(grade,dry)
+        return true
+      }
+      const town=marketVillage(square,region(x,z),random,clear)
+      if (town.lots.length<4 && (start?.x!==x || start.z!==z)) return null
+      // Streets keep a level walking surface even over running water.
+      town.y=grade
+      for (const lot of town.lots) lot.y=grade
+      clusters.set(id,town)
+      return town
+    }
+    const lots=[square]
     const tracks=new Set()
     const homes=5+Math.floor(random(a,b,533)*4)
     for (let k=0;k<120 && lots.length<=homes;k++) {
@@ -109,7 +134,8 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
       for (const offset of [0,1,-1,128,-128]) tracks.add(a+b*128+offset)
     }
   }
-  const lane = open ? (x,z) => !!clusterAt(x,z)?.tracks.has(x+','+z)
+  const road=(x,z)=>clusterAt(x,z)?.road(x,z) || 0
+  const lane = region ? (x,z)=>{ const n=road(x,z); return n<5 ? n : 0 } : open ? (x,z) => !!clusterAt(x,z)?.tracks.has(x+','+z)
     : (x,z) => Math.abs(x)<60 && Math.abs(z)<60 && tracks.has(x+z*128)
   const shift = random(0,0,514)*1000
   const cache = new Map()
@@ -150,6 +176,14 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     }
     return lots
   }
+  // A cluster owns the whole street network, including the empty
+  // courtyards between the houses. Keep roadside cottages outside it.
+  function spacingFrom (s) {
+    if (s.type>=3) return 39
+    if (s.plan) return s.plan.r+12
+    if (s.type===-2 && s.land) return 64
+    return 19
+  }
   function localLots (i,j) {
     const lots = district(i,j)
     if (lots.accepted) return lots.accepted
@@ -157,7 +191,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     for (let a=i-1;a<=i+1;a++) for (let b=j-1;b<=j+1;b++) nearby.push(...district(a,b))
     const accepted = lots.filter(s=>!nearby.some(t=>
       (t.village || t.priority>s.priority || (t.priority===s.priority && (t.x<s.x || t.x===s.x && t.z<s.z))) &&
-      distance(t,s.x,s.z)<(t.type>=3 ? 39 : 19)))
+      distance(t,s.x,s.z)<spacingFrom(t)))
     accepted.push(...villageLots(i,j))
     return lots.accepted = accepted
   }
@@ -210,7 +244,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
   function landmark (x,z) {
     let best=21, result=empty
     for (const s of nearby(x,z)) {
-      const d=distance(s,x,z)-(s.type>=3 ? 12 : 0)
+      const d=distance(s,x,z)-(s.type>=3 ? 12 : s.plan ? s.plan.r-6 : s.type===-2 && s.land ? 2 : 0)
       if (d<best) { best=d; result=s }
     }
     return result
@@ -221,6 +255,20 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     const spawn = home ? home.span(x,z)+14 : Math.hypot(x-15,z-19)
     if (spawn<=14) return home ? Math.round(8+home.rise(x-home.x,z-home.z)) : 8
     let total = 1, sum = ridge(x,z)
+    if (region) {
+      const town=clusterAt(x,z)
+      if (town) {
+        const n=town.road(x,z)
+        // Feather the edge of the green as well as the edge of each lane.
+        const d=Math.min((distance(town,x,z)-34)/16,n ? (n-6)/6 : 1)
+        if (d<=0) return town.y
+        if (d<1) {
+          const w=((1-d)/d)**2
+          sum+=town.y*w
+          total+=w
+        }
+      }
+    }
     if (home) {
       const t = Math.min(1,(spawn-14)/fade)
       sum = 8+(sum-8)*t*t*(3-2*t)
@@ -231,7 +279,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
       total += w
     }
     for (const s of nearby(x,z)) {
-      const gap = distance(s,x,z)-(s.build===plaza ? 11 : s.type>=3 ? 18 : s.build ? 8 : 6)
+      const gap = distance(s,x,z)-(s.build===plaza ? 11 : s.type>=3 ? 18 : s.build ? 8 : s.plan?.r ?? 6)
       if (gap<=0) return s.y
       if (gap>=13) continue
       const w = ((13-gap)/gap)**2
@@ -240,5 +288,12 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     }
     return Math.round(sum/total)
   }
-  return {sites,landmark,lane,height,clusterAt}
+  // Survey across cell edges too. A guardian just over the line can
+  // have a ring twelve blocks wide on this side of it.
+  function reserved (x,z,pad) {
+    const town=clusterAt(x,z)
+    return town && distance(town,x,z)<52+pad ||
+      nearby(x,z).some(s=>s.village && distance(s,x,z)<=(s.plan?.r??7)+pad)
+  }
+  return {sites,landmark,lane,height,clusterAt,reserved:region ? reserved : undefined}
 }

@@ -262,8 +262,9 @@ export function controls (canvas, scene, drag) {
   const rate = document.getElementById('rate')
   let celebrated = false, rateUntil = 0
   const hosted = !!scene.coop
+  const canRestart = () => !scene.tour && !hosted && !scene.coop?.players.size
   function updateReset () {
-    const display = hosted || scene.coop?.players.size ? 'none' : ''
+    const display = canRestart() ? '' : 'none'
     if (restart.style.display !== display) restart.style.display = display
   }
   updateReset()
@@ -311,7 +312,7 @@ export function controls (canvas, scene, drag) {
     pause.classList.toggle('confirming', confirming)
     pause.classList.toggle('noting', !!noting)
     note.clear()
-    pause.querySelector('h2').textContent = noting || (confirming ? 'Rebuild the world?' : 'Paused')
+    pause.querySelector('h2').textContent = noting || (confirming ? 'Rebuild the world?' : scene.tour ? scene.tour.land.name+' · '+scene.tour.count+' houses' : 'Paused')
     pause.querySelector('p').textContent = confirming
       ? 'Your buildings and all other changes will be erased.'
       : document.body.classList.contains('touch') ? 'Left stick to sneak, walk or sprint · Tap Sneak to lock · Drag right to look · Tap a block to use · Hold to mine' +
@@ -573,9 +574,9 @@ export function controls (canvas, scene, drag) {
       }
       return true
     }
-    if (pad.pause || (pad.reset && !hosted && !scene.coop?.players.size)) {
+    if (pad.pause || (pad.reset && canRestart())) {
       if (bench.dialog.open) bench.toggle()
-      openPause(pad.reset)
+      openPause(pad.reset && canRestart())
       return true
     }
     return bench.handle(pad)

@@ -207,11 +207,15 @@ export function underworld ({ random,dx,dz,t,relief,height,clear,cottage }) {
       for (let y=stair.y+1;y<=Math.max(h,stair.y+6);y++) put(x,y,z,0)
       return
     }
+    // The surface is not necessarily at a quarter turn. Continue the top
+    // tread level until it passes the next cardinal doorway, or a stair
+    // ending on the diagonal can lead straight into the wall.
+    const landing=(turn+16-(stair.y-street-1)%16)%16<=4
     const door = Math.min(Math.abs(a),Math.abs(b))<=1
     for (let y=street;y<=Math.max(h,stair.y+7);y++) {
       if (r>=4.5) put(x,y,z,y>stair.y+4 || door && (y>street && y<street+4 || y>stair.y) ? 0 : y===stair.y+4 ? t.slateBrick : t.stoneBrick)
       else if (r<1.3) put(x,y,z,y>stair.y+5 ? 0 : (y-street)%8===4 || y===stair.y+5 ? t.aquaLamp : t.slateBrick)
-      else put(x,y,z,y===street || y<=stair.y && y>street && (y-street-1)%16===turn ? t.cobblestone : 0)
+      else put(x,y,z,y===street || landing && y===stair.y || y<=stair.y && y>street && (y-street-1)%16===turn ? t.cobblestone : 0)
     }
   }
 

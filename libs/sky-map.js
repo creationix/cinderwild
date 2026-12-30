@@ -4,7 +4,8 @@ import { observatory } from './regional.js'
 // Every seed has one home for each guardian. Survey small areas lazily,
 // so generating the starter village doesn't search the whole map.
 const regions = [[-104,72],[112,-64],[32,154],[112,142],[-158,-102],[0,0]]
-export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,busy) {
+export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,busy,reserved) {
+  const search=reserved ? 114 : 30
   const homes = []
   function home (i) {
     if (homes[i]) return homes[i]
@@ -12,9 +13,16 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
     if (i===5) return homes[i]=[11,-23,18]
     let best=-Infinity
     // Look further when everywhere so far is wet.
-    for (let k=0;k<20 || best<-150 && k<80;k++) {
-      const x=a+Math.floor(random(i,k,821)*60)-30
-      const z=b+Math.floor(random(i,k,822)*60)-30
+    // A whole survey area can now lie inside a village. Expand the
+    // search instead of digging a guardian arena through somebody's home.
+    // If random candidates all fell inside other places, scan a grid
+    // before giving up. The region must have a home on every seed.
+    for (let k=0;k<20 || best<-150 && k<(reserved ? 200 : 80) || !homes[i] && k<200+38*38;k++) {
+      const radius=reserved && k>=20 ? search : 30
+      const x=a+(k<200 ? Math.floor(random(i,k,821)*2*radius) : (k-200)%38*6)-radius
+      const z=b+(k<200 ? Math.floor(random(i,k,822)*2*radius) : Math.floor((k-200)/38)*6)-radius
+      if (reserved && (reserved(x,z,12) || Math.hypot(x-14,z-20)<54 ||
+          regions.some(([u,v],n)=>n!==i && Math.hypot(u-x,v-z)<Math.hypot(a-x,b-z)+25))) continue
       const s=landmark(x,z), ground=height(x,z)
       const pond = pondsNear(x-8,z-8).some(p=>Math.hypot(p.x-x,p.z-z)<18) || banks(x,z,9)
       const slope = Math.max(...[[10,0],[-10,0],[0,10],[0,-10]].map(([a,b])=>Math.abs(height(x+a,z+b)-ground)))
@@ -41,7 +49,8 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
         // Level with the arena until it's clear of the ring.
         if (s>near+1) h=Math.max(h-1,Math.min(h+1,ground))
         gap=Math.abs(ground-h)
-        cost+=gap+(busy(a,b) ? 60 : 0)
+        cost+=gap+(reserved?.(a,b,3) ? 10000 : busy(a,b) ? 60 : 0)
+        if (cost>=least) break
         line.push(h)
       }
       // One that ends in a ledge is no use to anybody.
@@ -55,7 +64,11 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
   function trail (x,z,width) {
     if (busy) for (const i of open) {
       const [a,b]=regions[i]
-      if (Math.abs(x-a)>30+far || Math.abs(z-b)>30+far) continue
+      if (Math.abs(x-a)>search+far || Math.abs(z-b)>search+far) continue
+      // The fallback search is wide. Only survey trails that can
+      // actually reach the chunk being generated.
+      const [u,,v]=home(i)
+      if (Math.abs(x-u)>far+width+1 || Math.abs(z-v)>far+width+1) continue
       const t=survey(i), p=x-t.x, q=z-t.z
       const s=Math.round(p*t.u+q*t.v), side=p*t.v-q*t.u
       if (s>=near && s<=far && Math.abs(side)<width) return { h:t.line[s-near],s,side }
@@ -65,7 +78,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
   function steps (left,back,put,t,water,lava,ceiling) {
     for (let x=left;x<left+16;x++) for (let z=back;z<back+16;z++) {
       const at=trail(x,z,2.6)
-      if (!at) continue
+      if (!at || reserved?.(x,z,0)) continue
       const { h,s,side }=at, edge=Math.abs(side)>1.6
       for (const sources of [water,lava]) if (sources) for (let j=sources.length-1;j>=0;j--) {
         if ((sources[j]&15)===x-left && (sources[j]>>4&15)===z-back && slotY(sources[j])>=0) sources.splice(j,1)
@@ -88,7 +101,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
   function arenas (left,back,put,t,water,lava,slot) {
     for (let i=0;i<regions.length;i++) {
       const [a,b]=regions[i]
-      if (Math.abs(left+8-a)>52 || Math.abs(back+8-b)>52) continue
+      if (Math.abs(left+8-a)>search+22 || Math.abs(back+8-b)>search+22) continue
       const [x,y,z]=home(i)
       if (Math.abs(left+8-x)>20 || Math.abs(back+8-z)>20) continue
       const underground=y<0

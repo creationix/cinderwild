@@ -70,12 +70,35 @@ makeScene(gl).then(scene => {
     else invite.hidden = false
   })
   invite.onclick = hostByCode
+  if (scene.tour) {
+    const nav=document.createElement('nav')
+    nav.setAttribute('aria-label','Village tour')
+    nav.textContent='Village tour · Edits are temporary'
+    for (const [at,name] of [['street','At the market'],['air','Above the roofs'],['map','Street plan']]) {
+      const link=document.createElement('a')
+      link.textContent=name
+      const here=new URL(location.href)
+      here.searchParams.set('at',at)
+      link.href=here.href
+      nav.append(link)
+    }
+    const next=document.createElement('a')
+    next.textContent='Visit '+scene.tour.next.name.toLowerCase()+' →'
+    const here=new URL(location.href)
+    here.searchParams.set('village',scene.tour.next.id)
+    next.href=here.href
+    const invent=document.createElement('a')
+    invent.textContent='Invent a house in the workshop'
+    invent.href='/schematics/?invent=local&land='+scene.tour.land.id
+    nav.append(next,invent)
+    document.getElementById('resume').after(nav)
+  }
   const resume = scene.state?.resume
   const playground = controls(canvas, scene, onDrag)
   const follow = followCamera(scene.solid)
   let face = facing()
   const camera = document.querySelector('#camera')
-  let third = resume?.desktop?.third ?? !new URLSearchParams(location.search).has('first')
+  let third = resume?.desktop?.third ?? (!scene.tour && !new URLSearchParams(location.search).has('first'))
   function describeCamera () {
     camera.setAttribute('aria-pressed', String(third))
     camera.title = (third ? 'Switch to first person' : 'Switch to third person') + ' · V or F5'
@@ -113,8 +136,8 @@ makeScene(gl).then(scene => {
     get x() { return move.KeyA - move.KeyD },
     get y() { return Number(!!(move.ShiftLeft || move.ShiftRight)) - move.Space },
     // The door of a home is on the +Z side.
-    rotateY: resume?.desktop?.yaw ?? (scene.wake ? 180 : 37),
-    rotateX: resume?.desktop?.pitch ?? (scene.wake ? -10 : -21)
+    rotateY: resume?.desktop?.yaw ?? scene.tour?.yaw ?? (scene.wake ? 180 : 37),
+    rotateX: resume?.desktop?.pitch ?? scene.tour?.pitch ?? (scene.wake ? -10 : -21)
   }
 
   const keys = Object.keys(move).filter(key => /^(Key|Shift|Space)/.test(key))

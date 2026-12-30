@@ -81,6 +81,7 @@ details form { display: grid; gap: 6px; margin-top: 9px; }
 .model-grid { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .model-grid input[type=range] { margin: 0; width: 100%; }
 .model-grid small { color: var(--muted); }
+#field-visit { padding-block: 7px; font-size: .93rem; text-underline-offset: 3px; }
 .model-grid .primary { margin-top: 5px; }
 #field-summary,#lot-summary { color: #f4d5a6; }
 #field-rate { border: 1px solid var(--line); padding: 10px; border-radius: 8px; }

@@ -9,6 +9,27 @@ Read [how the houses are made](../../blog/building-houses/index.html), [the floo
 - [Live browser weights](../../blog/building-houses/methods.md#browser-models-and-passes) must pass `check-lot.mjs` against the matching PyTorch checkpoint. For large runs stage the public subset and the FP32 parts in `detail/wasm-preview` on ryze. Run `sh dev/diffusion/preview-lab.sh NAME` on the Mac, with NAME the directory under `~/work/` holding that preview. This opens a loopback connection and prints the URL. It is a static test server with local storage only. Use the Revision workshop for shared voting.
 - [How to vote](../agent-voting.md) explains reviewer labels and where to store exports privately. We never mix held-out checkpoint examples with the voting deck.
 
+## From the workshop to a village
+
+Open [a meadow village](/fly/?village=meadow) or [the street plan of the moor](/fly/?village=moor&at=map) on a running checkout. The tour loads an ordinary seeded world in creative flight. It skips saves and hosting. Pause to switch views, visit the next land or invent another house. The workshop's **Invent a building** view links back to the village for the chosen land.
+
+The game uses the workshop's **roof diffusion** experiment. The heavier full-volume voxel models are still research. There are two stages.
+
+1. On ryze, [village-plans.mjs](village-plans.mjs) samples 64 roofs per surface land with the shipped WebAssembly networks. The [land settings](../../schematics/regions.js) choose the training mix, building type and prompt. Each 24 × 24 sample takes 32 passes. Reproduce a candidate with `regionalOptions(land,'travel-'+id,'cue-'+(id>>1))`. The fitter scales the resulting planes, keeps the pitches, limits the height to two storeys and varies the floor spacing. The selector checks enclosure, the street entrance, stairs, usable upstairs space and access to furnishings. It chooses 16 different silhouettes per land across three lot sizes. Votes inform the design choices. The script reads no votes or private exports.
+2. At play time [settlements.js](../../libs/settlements.js) finds space away from spawn and landmarks. [village.js](../../libs/village.js) lays out the square and streets, picks plans without replacement, connects the actual porch positions, then finds short walks to the bell. [village-house.js](../../libs/village-house.js) calls the same block builder as the workshop, caches the result by plan and rotates each lot into the world. The game needs only the [176 fitted plans](../../schematics/village-plans.js) and builder code. It downloads no model weights. The underlying survey and model credits are in that file and the [methods](../../blog/building-houses/methods.md#surfaces).
+
+This changes surface villages in the current 256-block worlds. The available terrain sets the number of houses, up to 16. There are still six named residents. Starter homes, isolated buildings and underground cities have their own builders. Existing edits are not migrated if the terrain beneath them changes.
+
+Run from the repository root on ryze. The first command regenerates the committed catalog. Give it an alternate output path for a comparison. An optional second path caches raw samples for repeating selection. Use a fresh path after changing prompts, weights or sampling.
+
+```sh
+node dev/diffusion/village-plans.mjs
+node tests/villages.mjs
+node tests/villages.mjs 264
+```
+
+The normal test covers every plan, the eleven tour worlds and specific regression seeds. It checks the final chunks, including water, entrances, bridges, lamps and resident movement. The number replaces the regression seeds with that many additional worlds. Check the live views too, especially junctions, the fronts of houses and transitions to hills.
+
 ## Design houses from measured geometry
 
 Open the [house gallery](https://cinderwild.com/schematics/?geometry=gallery&heights=varied) in the workshop. **Design a house** runs a masked denoiser in the browser. **Compare with → The bare structure** draws the same plan before and after detailing. **Another seed** keeps the description and settings, samples a second plan and synchronizes the two cameras. See [methods and reproduction](../../blog/building-houses/methods.md) for the WebAssembly workers, model checks, repair experiments and compute measurements.

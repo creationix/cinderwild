@@ -43,7 +43,13 @@ export function settlementLife (game,world,gen) {
   const identity=()=>game.look?.name || 'Explorer'
   const alive=t=>t && !t.lost
   const gone=key=>lost.includes(key)
-  const near=(p)=>towns.find(t=>alive(t) && range(t,p)<36)
+  function inside (t,p) {
+    if (!gen.market || t.y<0) return range(t,p)<36
+    if (Math.abs(t.y-p[1])>32 || flat(t,p)>100) return false
+    const square=gen.market(p[0],p[2])
+    return square?.x===t.x && square.z===t.z
+  }
+  const near=(p)=>towns.find(t=>alive(t) && inside(t,p))
   const townAt=key=>towns.find(t=>t.key===key)
   const asPlace=t=>({kind:'village',x:t.x,y:t.y,z:t.z,key:t.key,stand:[t.x,t.y,t.z]})
   const flat=(a,p)=>Math.hypot(a.x-p[0],a.z-p[2])
@@ -71,7 +77,7 @@ export function settlementLife (game,world,gen) {
   const homes=makeHomes(game,world,gen,{changed:update,around(p) {
     const list=places.near(p,48).filter(v=>v.kind!=='village' && v.kind!=='cave' && !gone(v.key))
       .map(v=>({key:v.key,x:v.x,y:v.y,z:v.z,r:6,tall:16,people:[v.key]}))
-    for (const t of towns) if (alive(t) && flat(t,p)<64) cottages(t).forEach((s,k,all)=>list.push({key:t.key+'#'+k,x:s.x,y:s.y+1,z:s.z,r:5,tall:10,
+    for (const t of towns) if (alive(t) && flat(t,p)<(gen.market?110:64)) cottages(t).forEach((s,k,all)=>list.push({key:t.key+'#'+k,x:s.x,y:s.y+1,z:s.z,r:s.plan?.r??5,tall:s.plan?.h??10,
       people:households.map((_,i)=>i).filter(i=>i%all.length===k && !t.gone.includes(i)).map(i=>t.key+'/'+i)}))
     return list
   },wrecked(home,r) {
@@ -123,7 +129,7 @@ export function settlementLife (game,world,gen) {
   function view () {
     const town=towns[selected] || towns[0]
     if (!town) return {near:false}
-    return {town,near:alive(town) && range(town,feet)<36,job:request(town),favor:localFavor(town)}
+    return {town,near:alive(town) && inside(town,feet),job:request(town),favor:localFavor(town)}
   }
   // Names come from the place, so a village keeps its people when it is
   // found again and every player reads the same nameplate.
@@ -165,7 +171,7 @@ export function settlementLife (game,world,gen) {
   function where (place,p=feet) {
     const t=townAt(place.key)
     const label=place.kind==='village' ? (t ? 'in '+t.name : 'in a village') : placeKinds[place.kind][1]
-    if (flat(place,p)<40 && Math.abs(place.y-p[1])<24) {
+    if (t && inside(t,p) || flat(place,p)<40 && Math.abs(place.y-p[1])<24) {
       return place.kind==='village' ? 'here in '+(t?.name || 'this village') : 'right here, '+label
     }
     return label+', '+Math.round(flat(place,p))+'m away at X '+place.x+', Z '+place.z+
@@ -262,10 +268,30 @@ export function settlementLife (game,world,gen) {
   }
   const folk=p=>places.near(p,34).filter(place=>place.kind!=='village' && !gone(place.key))
     .map(place=>({place,role:hermits[place.kind],name:personAt(place.key,0)}))
+  const route=(t,i)=>{
+    const list=cottages(t)
+    return list[i%list.length]?.route
+  }
+  // Residents head to work in the morning and back to the market at
+  // noon. Rejoin the nearest part of the walk after being pushed aside.
   function work (m) {
     // People who live alone wait at their own door.
     if (m.place) return [m.place.stand[0]+.5,m.place.stand[2]+.5]
     const {town:t,resident:i}=m
+    const path=route(t,i)
+    if (path) {
+      let best=0, d=Infinity
+      for (let j=0;j<path.length;j++) {
+        const n=Math.hypot(m.p[0]-path[j][0],m.p[2]-path[j][1])
+        if (n<d) { d=n;best=j }
+      }
+      const step=d<3 ? 4 : 0
+      if (hour<12) return path[Math.min(best+step,path.length-1)]
+      if (best>4) return path[Math.max(2,best-step)]
+      // Get inside the four supports of the bell before spreading out.
+      const angle=i*Math.PI/3
+      return [t.x+.5+2*Math.sin(angle),t.z+.5+2*Math.cos(angle)]
+    }
     if (hour<12) {
       const list=cottages(t)
       const s=list[i%list.length]
@@ -313,8 +339,13 @@ export function settlementLife (game,world,gen) {
         if (c && visitor[1]<c.y+45) {
           if (Math.hypot(visitor[0]-c.x,visitor[2]-c.z)<50 && !gone(id) && !townAt(id) && room()) settle(c.x,c.y+1,c.z,id,now)
         } else if (open) {
-          const s=places.near(visitor,26).find(v=>v.kind==='village' && !gone(v.key) && !townAt(v.key) && Math.abs(visitor[1]-v.y)<16)
-          if (s && room()) settle(s.x,s.y,s.z,s.key,now)
+          if (gen.market) {
+            const s=gen.market(visitor[0],visitor[2]),key=s && 'village:'+s.x+','+s.z
+            if (s && Math.abs(visitor[1]-s.y-1)<32 && !gone(key) && !townAt(key) && room()) settle(s.x,s.y+1,s.z,key,now)
+          } else {
+            const s=places.near(visitor,26).find(v=>v.kind==='village' && !gone(v.key) && !townAt(v.key) && Math.abs(visitor[1]-v.y)<16)
+            if (s && room()) settle(s.x,s.y,s.z,s.key,now)
+          }
         } else {
           const s=gen.site(Math.floor(visitor[0]),Math.floor(visitor[2]))
           // Mills, lodges and towers belong to the people who live alone.
@@ -416,14 +447,14 @@ export function settlementLife (game,world,gen) {
     } else if (op==='home') {
       // Owning up to it, to a resident by their slot or to a hermit nearby.
       const t=towns[id], place=around(p).find(v=>v.kind!=='village')
-      const who=n<6 ? t && range(t,p)<36 && t.key+'/'+n : place?.key
+      const who=n<6 ? t && inside(t,p) && t.key+'/'+n : place?.key
       const r=who && homeOf(who)
       if (!r || r.by!==name) return 'That isn’t yours to answer for'
       r.sorry=true
       result='You told '+called(who)+' the truth'
     } else {
       const t=towns[id]
-      if (!Number.isInteger(id) || !alive(t) || range(t,p)>=36) return 'Visit the town first'
+      if (!Number.isInteger(id) || !alive(t) || !inside(t,p)) return 'Visit the town first'
       if (op==='favor') {
         const f=localFavor(t)
         if (f.code!==n || (f.active && !f.ready)) return 'Check the favor in Town'
@@ -488,7 +519,7 @@ export function settlementLife (game,world,gen) {
     return complete(typeof reply==='string'?{ticket,error:reply}:{ticket,...reply})
   }
   const atlasRows=()=>towns.map(a=>['🗺',a.name,a.lost ? 'Abandoned after a blast' :
-    'X '+a.x+' Z '+a.z,a.lost ? 'Empty' : range(a,feet)<36 ? 'Here' : 'On the road'])
+    'X '+a.x+' Z '+a.z,a.lost ? 'Empty' : inside(a,feet) ? 'Here' : 'On the road'])
   function rows () {
     const {town:t,job,favor:f}=view()
     if (!t) return [['🧭','No village found yet',locate(0),'Explore']]
@@ -507,7 +538,7 @@ export function settlementLife (game,world,gen) {
   }
   const sound=t=>t && [t.x,t.y,t.z].every(Number.isFinite) && [0,1,2,3,4].includes(t.level) &&
     typeof t.name==='string' && [t.path,t.news,t.gone].every(Array.isArray)
-  const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,grudge,
+  const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,route,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,grudge,
     market:open ? null : [13,9,15],
     bind(data,write) {
       persist=write

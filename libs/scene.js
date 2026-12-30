@@ -1,6 +1,7 @@
 import { settlementLife } from './town.js'
 import { adventure } from './quest.js'
 import terrain from './chunk-data.js'
+import { villageTour } from './village-tour.js'
 import { worldSeed, openLayout, markOpen } from './world-seed.js'
 import { identity } from './profile.js'
 import { showJoinError } from './room-code.js'
@@ -40,15 +41,16 @@ window.addEventListener('wheel', event => {
 }, { passive: false, capture: true })
 
 export default async function makeScene (gl, observer) {
-  const account = observer ? null : identity()
+  const params = new URLSearchParams(location.search)
+  const tour = !observer && location.pathname.startsWith('/fly/') && villageTour(params)
+  const account = observer ? null : tour ? Promise.resolve({offline:true}) : identity()
   rate(gl)
   const sky = await makeSky(gl, '../imgs/blue-sky.webp')
-  const params = new URLSearchParams(location.search)
-  const hour = Number(params.get('hour') ?? 8)
+  const hour = Number(params.get('hour') ?? (tour ? 10 : 8))
   let day = makeDay(hour >= 0 && hour < 24 ? hour : 8)
-  let seed = observer?.seed ?? worldSeed(params)
+  let seed = observer?.seed ?? tour?.seed ?? worldSeed(params)
   let coop = observer
-  let open = !observer && openLayout(seed,params.has('coop'))
+  let open = tour?.open ?? (!observer && openLayout(seed,params.has('coop')))
   if (!observer && params.has('coop')) {
     try {
       const { connect } = await import('./coop.js')
@@ -67,7 +69,7 @@ export default async function makeScene (gl, observer) {
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
   const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
   blast.home=gen.home
-  const morning=blast.morning=gen.home ? makeMorning(blast,world,gen.home) : null
+  const morning=blast.morning=gen.home && !tour ? makeMorning(blast,world,gen.home) : null
   if (morning) blast.gear.keepsake=morning.open
   blast.realm=gen.realm
   blast.land=gen.land
@@ -76,7 +78,7 @@ export default async function makeScene (gl, observer) {
   blast.dream=dreams(blast,gen)
   // ?weather=clear, rain, storm or tornado keeps it that way, for trying it out.
   const weather=blast.weather=makeWeather(blast,world,seed,{land:gen.land,sound:audio?.play,ambience:audio?.ambience,
-    forced:forecasts.find(k=>k===params.get('weather') && (!coop || coop.hosting))})
+    forced:forecasts.find(k=>k===(params.get('weather') || (tour && 'clear')) && (!coop || coop.hosting))})
   const volcano=blast.volcano=makeVolcano(blast,world,gen.volcano,audio?.play)
   const regrow=blast.regrow=makeRegrow(blast,world), topple=makeTopple(blast,world)
   const still=matchMedia('(prefers-reduced-motion: reduce)')
@@ -107,7 +109,10 @@ export default async function makeScene (gl, observer) {
     world.update(eye,blast.scatter,blast.columnReady,blast.liquids.columnGone)
     if (!world.edits.length) topple.sent()
   }
-  if (!observer) {
+  if (tour) {
+    tour.arrive(gen)
+    blast.gear.survival=false
+  } else if (!observer) {
     const {owner,localOwner,slot,look} = await account
     const saveOwner = owner || localOwner
     blast.account = account
@@ -173,6 +178,7 @@ export default async function makeScene (gl, observer) {
   // Replay its current build in the same way as an explicitly hosted world.
   let disposed = false
   async function host () {
+    if (tour) return
     if (coop) return coop
     const { connect } = await import('./coop.js')
     const session = await connect('new',seed,null,false,open)
@@ -195,11 +201,11 @@ export default async function makeScene (gl, observer) {
   const liquids = makeLiquidView(gl, blast, world)
   const twister = makeTwisterView(gl, blast), booms = makeBoomView(gl, blast)
   const feedback = !observer && makeFeedback(gl, blast)
-  const log = !observer && playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
+  const log = observer || tour ? null : playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
     page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop },picture:graphics()})
   // Where a player starts and wakes: at home, or out in the open in a world
   // older than homes.
-  const wake=gen.home && (seat => {
+  const wake=tour ? ()=>tour.feet : gen.home && (seat => {
     const [x,y,z]=gen.home.wake
     return [x+.5+[0,1,-1][seat%3],y,z+.5-Math.floor(seat/3)]
   })
@@ -215,7 +221,7 @@ export default async function makeScene (gl, observer) {
   }
 
   return {
-    wake, blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
+    wake, tour, blast, account, seed, log, get hour () { return day.hour }, host, get coop () { return coop }, feedback, state, unlockAudio: audio?.unlock,
     update (eye, feet, action, now = performance.now(), yaw = 0, hands, landing, framebuffer = null, viewYaw, viewPitch) {
       weather.sense(coop?.hostHour ?? day.time ?? 0,now,eye)
       day.update(now, coop?.hostHour, inRealm(eye[0]) && gen.realm.biome(eye[0],eye[2]), weather.gloom, still.matches ? 0 : weather.flash(now), weather.green, weather.cast)
@@ -266,7 +272,7 @@ export default async function makeScene (gl, observer) {
       }
       const landed = world.loaded(feet[0],feet[2]), ready = state && landed
       if (ready) state.start(now)
-      if (landed) log.tick(now,feet)
+      if (landed && log) log.tick(now,feet)
       if (landed && !blast.coop?.waiting) {
         town.tick(now,feet,day.hour)
         morning?.tick(now,feet)

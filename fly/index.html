@@ -449,6 +449,8 @@
       overscroll-behavior: contain;
     }
     #pause, #pause * { touch-action:pan-y }
+    #pause nav { margin:14px 0; padding:12px 4px 0; border-block:1px solid #9ab3be66; color:#ffdc88; }
+    #pause:is(.confirming,.noting) nav { display:none }
     #pause a { display:block; box-sizing:border-box; color:#afffce; padding:8px; min-height:40px }
     #pause.confirming #read-guide,#pause.noting #read-guide,#pause[data-ended] #read-guide { display:none }
     #guide-dialog { border:0; padding:0; width:100%; height:100%; max-width:none; max-height:none; background:#0e0b26; touch-action:pan-y }

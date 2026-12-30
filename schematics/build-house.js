@@ -1,16 +1,12 @@
 import { houseTreads } from './stairs.js'
+import { houseStyles } from '../libs/house-styles.js'
 import { seededRandom } from '../libs/noise.js'
 import { box, construction, grow, rim, sides, tiles, within } from './construction.js'
 import { designHouse, houseSource, volume } from './house-geometry.js'
 import { porch } from './house-porch.js'
 import { format, keyOf } from './format.js'
 
-export const houseStyles={
-  slate: { name:'Oak & slate', wall:'quartz',beam:'oakLog',trim:'spruce',base:'stoneBrick',roof:'slateTile',cap:'slateBrick',plant:'leaves' },
-  clay: { name:'Limestone & clay', wall:'limestone',beam:'spruce',trim:'oakLog',base:'stoneBrick',roof:'clayTile',cap:'redRock',plant:'leaves' },
-  jade: { name:'Marble & jade', wall:'quartz',beam:'spruce',trim:'slateBrick',base:'marble',roof:'jadeTile',cap:'patina',plant:'blossom' },
-  straw: { name:'Timber & thatch', wall:'sandstone',beam:'oakLog',trim:'spruce',base:'cobblestone',roof:'thatch',cap:'spruce',plant:'amberLeaves' }
-}
+export { houseStyles }
 
 // Each wall has its own horizontal coordinate and outward normal. Run
 // the same bay, window and gable construction on all four orientations.

@@ -3,7 +3,7 @@ import { surfaceTreads } from './stairs.js'
 // step walls follow the union of all sections. No main rectangle is needed.
 import { seededRandom } from '../libs/noise.js'
 import { box,sides,tiles,within } from './construction.js'
-import { houseStyles } from './build-house.js'
+import { houseStyles } from '../libs/house-styles.js'
 import { porch } from './house-porch.js'
 import { timberBay,gableFrame,gabledEntry,dormers } from './timber.js'
 import { masonryBay,portico,localFeatures,chimney } from './regional-detail.js'

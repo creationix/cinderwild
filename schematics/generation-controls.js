@@ -153,6 +153,9 @@ export function generationControls (model,generate,fresh) {
       const words=surfaceTags(prompt.value,tags)
       const region=regions[land.value], roofs=localModel()
       local.hidden=local.disabled=!region
+      const visit=get('visit')
+      visit.hidden=!region || land.value==='underground'
+      if (!visit.hidden) visit.href='/fly/?village='+land.value
       get('hall').hidden=region?.form!=='house'
       storeyCount=floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form || 'survey']
       style.options[0].text=region ? 'Local materials' : 'Let the seed choose'

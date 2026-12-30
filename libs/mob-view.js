@@ -699,7 +699,9 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       // The town's skyline changes as projects open. These markers leave
       // player-built blocks and collision untouched.
       if (game.town) for (const t of game.town.towns) {
-        if (!anchor([t.x,t.y,t.z])) continue
+        if (!t.level && !t.festival && !t.path.length) continue
+        const bell=game.town.route?.(t,0)
+        if (!anchor(bell ? [t.x+.5,t.y+15,t.z+.5] : [t.x,t.y,t.z])) continue
         const time=game.now*.001
         if (t.path.length) {
           box(0,3.66,0,.43,-.55,.43,0xffc343,time)

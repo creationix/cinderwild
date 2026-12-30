@@ -1,33 +1,17 @@
 import { seededRandom } from '../libs/noise.js'
-import { box, grow, within } from './construction.js'
+import { box, volume } from '../libs/roof.js'
 import model from './house-model.js'
 import { houseFields, housePlan, houseSizes } from './house-plan.js'
 import { fieldDenoiser } from './plan-diffusion.js'
 import { storeys as elevations } from './storeys.js'
 
+export { volume }
 export const houseSampler=network=>fieldDenoiser(model,houseSizes,6,1.2,network)
 const defaultSampler=houseSampler()
 export const houseSource={
   credit:model.source.credit, license:model.source.license,
   changes:'Generated from a model of measured roof edges and attached volumes in 3DBAG '+model.source.release+
     '. Facades, interiors and planting are procedural.'
-}
-
-// All distances are between block centers. The horizontal ridge is the
-// intersection of two planes. A hip adds two more, one at either end.
-export function volume (walls,alongX,eave,pitch,shape='gable') {
-  const bounds=grow(walls)
-  const half=(alongX ? bounds.front-bounds.back : bounds.right-bounds.left)/2
-  const drop=shape==='gable' ? Infinity : shape==='clipped' ? Math.ceil(half*.55) : 0
-  function roof (x,z) {
-    if (!within(bounds,x,z)) return 0
-    const u=Math.min(x-bounds.left,bounds.right-x)
-    const v=Math.min(z-bounds.back,bounds.front-z)
-    const run=alongX ? Math.min(v,u+drop) : Math.min(u,v+drop)
-    return eave+Math.round(run*pitch)
-  }
-  const ridge=roof((walls.left+walls.right)/2,(walls.back+walls.front)/2)
-  return { walls,bounds,alongX,eave,pitch,shape,roof,ridge }
 }
 
 export function layoutHouse (plan,seed,heights='fixed') {

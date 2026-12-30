@@ -7,6 +7,8 @@ import { index, floorY, ceiling, layers, setHeight, isTall } from './height.js'
 import { blocks } from './blocks.js'
 import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
 import { monuments } from './monuments.js'
+import { market, wellHouse } from './village.js'
+import { placeHouse } from './village-house.js'
 import { settlements } from './settlements.js'
 import { seaLevel } from './relief.js'
 import { underworld } from './underworld.js'
@@ -83,7 +85,28 @@ export default function terrain (seed, open = false) {
     if (shaped && random(a,b,310)<.65) return 6
     return random(a,b,302)<.5 ? 3 : 4
   }
-  const { sites,landmark,lane,height,clusterAt } = settlements(random,ridge,woodland,grand,pondsNear,open,banks,home,relief ? (x,z) => relief.at(x,z).base : undefined)
+  const { sites,landmark,lane,height,clusterAt,reserved } = settlements(random,ridge,woodland,grand,wildPonds,open,banks,home,relief ? (x,z) => relief.at(x,z).base : undefined,
+    tall && ((x,z)=>every[lands.land(x,z).n].id), (x,z,r,y)=>{
+      if (lands.volcano(x,z)<75+r || relief.at(x,z).shore<r+15) return
+      let grade=y
+      for (const a of [-r,0,r]) for (const b of [-r,0,r]) {
+        const w=river(x+a,z+b)
+        if (!w || w.s>r*.8) continue
+        if (r>6 && !w.soft && w.s<r*.55) return
+        grade=Math.max(grade,w.bank+1)
+      }
+      if (grade<=y+8) return grade
+    })
+  if (tall) {
+    generate.street=lane
+    // A player at the last front door still belongs to this village.
+    generate.market=(x,z)=>{
+      if (inRealm(x)) return
+      const v=clusterAt(x,z)
+      if (v && (Math.hypot(x-v.x,z-v.z)<53 ||
+          v.lots.some(s=>s.plan && Math.max(Math.abs(x-s.x),Math.abs(z-s.z))<s.plan.r+5))) return v.lots[0]
+    }
+  }
   generate.sites = (i,j) => inRealm(i*64) ? [] : sites(i,j)
   generate.open = open
   generate.home = home
@@ -106,14 +129,27 @@ export default function terrain (seed, open = false) {
   generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,shaped ? banks : ()=>false,open>=5+every.length && ((x,z) => {
     // Where a trail shouldn't go: home, a village, a building or water.
     const town = clusterAt(x,z), site = landmark(x,z)
-    return home.span(x,z)<4 || town && Math.hypot(x-town.x,z-town.z)<42 || Math.hypot(x-site.x,z-site.z)<16 ||
+    return home.span(x,z)<4 || town && Math.hypot(x-town.x,z-town.z)<(town.road ? 79 : 42) || Math.hypot(x-site.x,z-site.z)<16 ||
       banks(x,z,3) || pondsNear(x-8,z-8).some(p => Math.hypot(p.x-x,p.z-z)<12)
-  }))
+  }),reserved)
 
   // Reserve ponds before choosing dry building sites.
   // Pad the banks so a spring cannot immediately flood the valley below.
   const pondAt = (p,x,z) => p.away ? p.away(x,z) : Math.hypot((x-p.x)*p.stretch,z-p.z)
-  function pondsNear (left, back) {
+  // Choose spring locations before villages. Retire a spring if a
+  // foundation or a street would cut through the middle of its pond.
+  function pondsNear (left,back) {
+    const ponds=wildPonds(left,back)
+    if (!tall) return ponds
+    return ponds.filter(p=>{
+      const town=clusterAt(p.x,p.z)
+      if (!town) return true
+      if (town.lots.some(s=>Math.max(Math.abs(s.x-p.x),Math.abs(s.z-p.z))<(s.plan?.r??7)+15)) return false
+      for (const a of [-7,0,7]) for (const b of [-7,0,7]) if (town.road(p.x+a,p.z+b)) return false
+      return true
+    })
+  }
+  function wildPonds (left, back) {
     const result = []
     const edge = shaped ? 18 : 13
     function add (x,z,y,r) {
@@ -141,12 +177,12 @@ export default function terrain (seed, open = false) {
   const strata = geology(tile,dx,dz)
   const cavesNear = cavePlanner(random,(x,z) => {
     const site = landmark(x,z)
-    if (fromHome(x,z)<48 || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
+    if (reserved?.(x,z,10) || fromHome(x,z)<48 || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 24 : 11)) return false
     return height(x,z)<=15 && !banks(x,z,8) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<13)
   })
   const deep = relief && underworld({ random,dx,dz,t:tile,relief,height,cottage,clear:(x,z,r) => {
     const site = landmark(x,z)
-    return fromHome(x,z)>60+r && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))>(site.type>=3 ? 22 : 12)+r &&
+    return !reserved?.(x,z,r+4) && fromHome(x,z)>60+r && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))>(site.type>=3 ? 22 : 12)+r &&
       !banks(x,z,r) && !pondsNear(x,z).some(p => Math.hypot(x-p.x,z-p.z)<14+r)
   } })
   generate.city = deep ? (x,z) => inRealm(x) ? undefined : deep.near(x,z) : () => undefined
@@ -238,16 +274,19 @@ export default function terrain (seed, open = false) {
   function treeAt (x,z,caves,ponds) {
     const rank = random(x,z,5)
     if (rank>.14) return
+    const town=tall && clusterAt(x,z)
+    const village=town && Math.max(Math.abs(x-town.x),Math.abs(z-town.z))<79
+    if (village && (rank>.004 || town.road(x,z) || Math.hypot(x-town.x,z-town.z)<17)) return
     const density = woodland(x,z)
     const patch = simplex2((x+dx)/21,(z+dz)/21)
     const cover = density+.32*patch+.12*simplex2((x+dx)/8,(z+dz)/8)
     const n = lands && lands.land(x,z).n, r = river(x,z), pond = shaped && ponds.some(p => pondAt(p,x,z)<p.size+6)
     const nearWater = pond || r?.s<9, sparse = lands && every[n].woods[0]<-1 || lands && every[n].id==='cinder'
-    const giant = !sparse && density>.48 && rank<(lands && lands.isGiants(n) ? .02 : .012) && Math.hypot(x-12,z-15)>56 && dominant(x,z,rank,8)
+    const giant = !village && !sparse && density>.48 && rank<(lands && lands.isGiants(n) ? .02 : .012) && Math.hypot(x-12,z-15)>56 && dominant(x,z,rank,8)
     if (sparse ? !lands.sparse(n,rank,nearWater) || !dominant(x,z,rank,4) : !giant && (rank>Math.max(.00035,.115*(cover+.09)) || !dominant(x,z,rank,2))) return
     if (caves && entranceDistance(caves,x,z)<10) return
     const site = landmark(x,z)
-    const gap = site.type>=3 ? 21 : site.build ? 11 : 9
+    const gap = site.type>=3 ? 21 : site.build ? 11 : site.plan ? site.plan.r+3 : 9
     if (Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<gap+(giant || lands && every[n].spread ? 4 : 0)) return
     if ((home ? home.span(x,z)<4 : Math.hypot(x-15,z-22)<10) || lane(x,z)) return
     if (generate.sky.trail(x,z,4) || deep && deep.mouth(x,z,11)) return
@@ -279,7 +318,12 @@ export default function terrain (seed, open = false) {
       for (let x = left; x < left + 16; x++) {
         strata(data,x,z)
         const site = landmark(x, z)
+        const road=lane(x,z), paved=tall && road
+        const town=tall && clusterAt(x,z), well=town?.well
+        const basin=well && Math.max(Math.abs(x-well.x),Math.abs(z-well.z))<=3
+        const foundation=basin || site.plan && Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<=site.plan.r
         let h = bank(height(x,z),x,z,caves)
+        const grade=paved || basin ? town.y : site.y
         let depth = 0, beach = false
         for (const pond of ponds) {
           const distance = pondAt(pond,x,z), size = pond.size ?? pond.r
@@ -290,19 +334,22 @@ export default function terrain (seed, open = false) {
           h = Math.round(pond.y + (h-pond.y)*t*t*(3-2*t)) - depth
           for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
         }
-        const stream = river(x,z)
-        if (stream && stream.s<1.6) {
+        const stream = foundation ? undefined : river(x,z)
+        const bridge=paved && stream?.depth && stream.level<grade
+        const pier=bridge && (x+z)%5===0
+        if (stream && stream.s<1.6 && (!paved || bridge)) {
           // Brooks and marshes run through grass. Sand lies under them.
           beach = !stream.soft || stream.s<0
           depth = stream.depth
           h = depth ? stream.level-depth : Math.max(h,stream.bank)
-          if (water) for (let y=h+1; y<=h+depth; y++) {
+          if (water && !pier) for (let y=h+1; y<=h+depth; y++) {
             water.push(index(x,y,z))
             running?.push(index(x,y,z))
           }
         }
         // Whatever stands right beside water holds it in, on the tightest bends too.
-        if (shaped && !depth) for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        if (foundation || paved && !bridge) h=grade
+        else if (shaped && !depth) for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]) {
           const next = river(x+p,z+q)
           if (next?.s<0) h = Math.max(h,next.bank)
           for (const pond of ponds) if (pondAt(pond,x+p,z+q)<pond.size) h = Math.max(h,pond.y)
@@ -318,17 +365,31 @@ export default function terrain (seed, open = false) {
         const a = x - site.x, b = z - site.z
         const u = site.turn === 1 ? -b : site.turn === 2 ? -a : site.turn === 3 ? b : a
         const v = site.turn === 1 ? a : site.turn === 2 ? -b : site.turn === 3 ? -a : b
-        const path = lane(x,z) || (!site.village && site.type===0 && v>=3 && v<14 &&
+        const path = road || (!site.village && site.type===0 && v>=3 && v<14 &&
           Math.abs(u-Math.round(Math.sin((v-3)/3)))<=1)
         const n = lands && lands.land(x,z).n, kinds = lands && lands.soil(n,x,z)
         const peak = !kinds && bare(h,x,z), alpine = peak && !beach && !path
         const shoreline = kinds && !every[n].cold && every[n].under!==dirt && every[n].under!==tile.limestone ? kinds[0] : tile.sand
-        const surface = beach ? shoreline : path ? dirt : kinds ? kinds[0] : peak || grass
+        const surface = paved && !bridge ? paving(road,x,z,random,town.land) : beach ? shoreline : path ? dirt : kinds ? kinds[0] : peak || grass
         if (h<0) data[index(x,h,z)] = surface
         for (let y = 0; y <= h; y++) {
           data[index(x, y, z)] = y === h ? surface : kinds ? y < h - 2 ? kinds[2] : kinds[1] : (alpine || y < h - 2 ? stone : dirt)
         }
-        const extent = site.type>=3 ? 18 : site.build ? 7 : 6
+        if (bridge) {
+          if (pier) for (let y=h+1;y<grade;y++) put(x,y,z,tile.oakLog)
+          put(x,grade,z,tile.oakPlanks)
+        }
+        if (basin) {
+          const a=x-well.x,b=z-well.z
+          wellHouse(town.land,well.turn%2?b:a,well.turn%2?a:b,
+            (h,t)=>put(x,grade+h,z,t),()=>water?.push(index(x,grade+1,z)),tile)
+        }
+        if (paved && road===4) {
+          put(x,grade+1,z,tile.stoneBrick)
+          put(x,grade+2,z,tile.spruce)
+          put(x,grade+3,z,tile.lantern)
+        }
+        const extent = site.type>=3 ? 18 : site.type===-2 && site.land ? 8 : site.build ? 7 : site.plan?.r ?? 6
         if (Math.abs(u)<=extent && Math.abs(v)<=extent) {
           const stack = (y, value, du=0, dv=-1) => {
             if (value===tile.stair) {
@@ -338,7 +399,9 @@ export default function terrain (seed, open = false) {
             put(x, site.y + y, z, value)
           }
           const kit = lands ? palettes[lands.land(site.x,site.z).n] : tile
-          if (site.build) site.build(u,v,stack,kit)
+          if (site.plan) placeHouse(site,u,v,stack,tile,path)
+          else if (site.type===-2 && site.land) market(site.land,u,v,stack,tile)
+          else if (site.build) site.build(u,v,stack,kit)
           else if (site.type === 0) cottage(u, v, stack, kit, site.variant)
           else if (site.type === 1) tower(u,v,stack,kit)
           else if (site.type === 3) keep(u,v,stack,tile)
@@ -406,7 +469,7 @@ export default function terrain (seed, open = false) {
       const x = left+1+Math.floor(random(cx,cz,411+2*n)*14)
       const z = back+1+Math.floor(random(cx,cz,412+2*n)*14)
       const site = landmark(x,z)
-      if (fromHome(x,z)<reach || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 21 : 10)) continue
+      if (fromHome(x,z)<reach || Math.max(Math.abs(x-site.x),Math.abs(z-site.z)) < (site.type>=3 ? 21 : site.plan ? site.plan.r+2 : 10)) continue
       let top = ceiling-1
       while (top>0 && !data[index(x,top,z)]) top--
       const surface = data[index(x,top,z)]
@@ -425,6 +488,15 @@ export default function terrain (seed, open = false) {
     generate.sky.arenas(left,back,put,tile,water,lava,index)
     return data
   }
+}
+
+function paving (road,x,z,random,land) {
+  const stone=land==='dunes' || land==='mesas' ? tile.sandstone :
+    land==='cinder' ? tile.slateBrick : tile.cobblestone
+  const pick=random(x,z,1270)
+  if (road===3) return pick<.23 ? tile.stoneBrick : stone
+  const earth=land==='dunes' ? tile.redSand : land==='mesas' ? tile.redRock : dirt
+  return pick<(road===2 ? .12 : .035) ? stone : earth
 }
 
 function cottage (u, v, stack, t, variant = 0) {

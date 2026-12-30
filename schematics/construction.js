@@ -1,13 +1,7 @@
-export const sides = [[1,0],[-1,0],[0,1],[0,-1]]
-export const box = (left,right,back,front) => ({ left,right,back,front })
-export const grow = (r,n = 1) => box(r.left-n,r.right+n,r.back-n,r.front+n)
-export const within = (r,x,z) => x>=r.left && x<=r.right && z>=r.back && z<=r.front
+import { box, grow, sides, tiles, within } from '../libs/roof.js'
+export { box, grow, sides, tiles, within }
 export const rim = (inside,x,z) => sides.some(([dx,dz]) => !inside(x+dx,z+dz))
 export const disc = (x,z,r) => x*x+z*z<=r*r+r/2
-
-export function * tiles ({ left,right,back,front }) {
-  for (let z=back;z<=front;z++) for (let x=left;x<=right;x++) yield [x,z]
-}
 
 export function construction () {
   let rows = []
