@@ -5,7 +5,7 @@ import { inRealm } from './realm-place.js'
 import { aim } from './ray.js'
 import { blastEdit, blastHarm, blastThrow, blastRadius, maxFragments } from './crater.js'
 import { salvage } from './salvage.js'
-import { editable, slotY, floorY, sides } from './height.js'
+import { editable, floorY, sides, placeOf } from './height.js'
 import { powderStores } from './powder.js'
 import { miningPlan, materialSound } from './mining.js'
 import { fallDamage, makeMobs } from './mobs.js'
@@ -251,7 +251,7 @@ export function makeBlast (world, sound = () => {}) {
       const speed = throwScale * (2 + 7 * force + Math.random())
       const angle = dx || dz ? Math.atan2(dz, dx) + (Math.random() - 0.5) * 0.45 : Math.random() * 2 * Math.PI
       fragments.push({
-        p: [cx * 16 + (slot & 15), slotY(slot), cz * 16 + ((slot >> 4) & 15)],
+        p: placeOf(slot,cx,cz),
         kind: removed[i + 1], born: game.now, split: 0.52 + Math.random() * 0.34,
         vx: speed * Math.cos(angle), vz: speed * Math.sin(angle),
         vy: heightScale * (5 + 4 * force + Math.random() * 2 + Math.max(0, -dy) * 0.8),

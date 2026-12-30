@@ -1,4 +1,4 @@
-import { editable, slotY } from './height.js'
+import { editable, placeOf } from './height.js'
 import { blocks } from './blocks.js'
 import { inCrater } from './crater.js'
 import { lake, makeLava } from './lava.js'
@@ -516,7 +516,7 @@ export function makeLiquids (world) {
     if (!slots?.length) return
     const floor = new Map()
     for (const slot of slots) {
-      const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot), id = key(x, 0, z)
+      const [x,y,z] = placeOf(slot,cx,cz), id = key(x, 0, z)
       beds.set(id, Math.max(beds.get(id) ?? -Infinity, y + 1))
       if (!(floor.get(id)?.y <= y)) floor.set(id, { x, y, z })
     }
@@ -680,7 +680,7 @@ export function makeLiquids (world) {
   function addSources (cx,cz,slots,type,level) {
     if (!slots) return
     for (const slot of slots) {
-      const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot)
+      const [x,y,z] = placeOf(slot,cx,cz)
       if (missing(x,y,z)) {
         if (type==='water') basins.set(key(x,y,z),[x,y,z])
         else if (slots.length>=lake) lava.vents.set(key(x,y,z),[x,y,z])
@@ -693,7 +693,7 @@ export function makeLiquids (world) {
     // A lone block of water hung over a cave is a spring. It falls forever,
     // for show, and never fills anything.
     if (type==='water') for (const slot of slots) {
-      const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot), cell = get(x,y,z)
+      const [x,y,z] = placeOf(slot,cx,cz), cell = get(x,y,z)
       if (y>=0 || !cell?.natural || neighbors.some(([a,b,c])=>get(x+a,y+b,z+c)?.natural)) continue
       cell.spring = true
       for (let b=y-1;open(x,b,z);b--) trickle(x,b,z,3)

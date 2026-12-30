@@ -1,4 +1,4 @@
-import { index, layers, slotY, editable } from './height.js'
+import { index, layers, slotY, editable, placeOf } from './height.js'
 import { blockNames } from './blocks.js'
 import { blastRadius, cracks, inCrater } from './crater.js'
 
@@ -13,7 +13,7 @@ export function appendBuild (log,saved) {
     for (const [id,slots] of columns) {
       const [cx,cz]=id.split(',').map(Number)
       for (const [slot,block] of slots) {
-        const p=[cx*16+(slot&15),slotY(slot),cz*16+((slot>>4)&15)]
+        const p=placeOf(slot,cx,cz)
         log.push([...p,0])
         if (block) log.push([...p,0,(block>>5)-1,block&31])
       }
@@ -75,7 +75,7 @@ export function buildSave (storage, seed, shared, world, liquids) {
           if (!columns.has(id)) columns.set(id,new Map())
           columns.get(id).set(slot, block ? ((kind+1)<<5)|rotation : 0)
         }
-        if (restore && source) liquids.restore(cx*16+(slot&15),slotY(slot),cz*16+((slot>>4)&15),source)
+        if (restore && source) liquids.restore(...placeOf(slot,cx,cz),source)
       }
     }
     return impacts.length ? stages : stages[0].columns

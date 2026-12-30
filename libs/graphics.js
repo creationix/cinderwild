@@ -19,6 +19,10 @@ export function chosen (requested, saved, { tv, xr, cores, memory, gpu }) {
   return tv || xr || cores<=4 || memory<=4 || small.test(gpu) ? 'classic' : 'beautiful'
 }
 
+// What `chosen` needs to know about the device.
+const device = gpu => ({ tv:document.body.classList.contains('tv'),xr:location.pathname.startsWith('/xr/'),
+  cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,gpu })
+
 // `before` is how long a frame took when pixels were last cut.
 let current, gpu, before
 // Call before the first use of `graphics`, so the first level suits the chip.
@@ -33,8 +37,7 @@ export function graphics () {
   const params = new URLSearchParams(location.search), requested = params.get('graphics')
   // `?lean` shows what a slow television sees, on any device.
   const shown = params.has('lean')
-  const level = shown ? levels[requested] ? requested : 'classic' : chosen(requested,saved,{
-    tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'), cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
+  const level = shown ? levels[requested] ? requested : 'classic' : chosen(requested,saved,device(gpu))
   // The chips in most televisions draw simpler ground, unless the player chooses otherwise.
   const lean = shown || (plainer==='true' ? true : plainer==='false' ? false : document.body.classList.contains('tv') && small.test(gpu))
   // Such a television starts at 1080p. If that is still too many pixels for one,
@@ -76,8 +79,7 @@ export function nextGraphics () {
   current.sharp = current.pixels==='720p' ? 2/3 : 1
   current.coarse = false
   try { next ? localStorage.setItem(key,next) : localStorage.removeItem(key) } catch {}
-  const start = chosen(null,null,{ tv:document.body.classList.contains('tv'), xr:location.pathname.startsWith('/xr/'),
-    cores:navigator.hardwareConcurrency, memory:navigator.deviceMemory, gpu })
+  const start = chosen(null,null,device(gpu))
   Object.assign(current,{ level:next || start,automatic:!next },levels[next || start])
   globalThis.dispatchEvent?.(new Event('resize'))
   return current

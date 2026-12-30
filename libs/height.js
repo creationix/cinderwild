@@ -22,6 +22,8 @@ export function slotY (slot) {
   const r = slot>>8
   return r<64 ? r : r>=160 ? r-96 : (r&15)-16-((r-64)&~15)
 }
+// Where in the world a slot of the column (cx,cz) is.
+export const placeOf = (slot,cx,cz) => [cx*16+(slot&15),slotY(slot),cz*16+((slot>>4)&15)]
 // The slot over one at or above sea level. It may lie past the end.
 export const above = slot => slot>>8===63 ? slot+97*256 : slot+256
 export const word = slot => (slot&255) + (slot>>13)*256

@@ -2,6 +2,7 @@ import { blockNames } from './blocks.js'
 import { floorY, sides as near } from './height.js'
 import { light, makeRuins, swing, treasure, ways } from './ruins.js'
 import { radius, sway, tall } from './twister.js'
+import { beside } from './noise.js'
 
 // Real pieces of the world on the move, each keeping its shape. What a tornado
 // tears loose circles the funnel, then is hurled out and blows apart on landing.
@@ -39,7 +40,7 @@ export function makeWreck (game, world, random, loose, sound=()=>{}) {
     if (now<next || wrecks.filter(w=>!w.fell).length>=mostWrecks) return
     next = now+500
     const a = random()*Math.PI*2, r = Math.sqrt(random())*reach
-    const x = Math.floor(twister.p[0]+Math.sin(a)*r), z = Math.floor(twister.p[2]+Math.cos(a)*r)
+    const [x,z] = beside(twister.p,a,r)
     const found = world.loaded(x,z) && piece(x,z)
     if (!found) return
     game.town?.homes.deed([x,found.y,z],undefined,true)

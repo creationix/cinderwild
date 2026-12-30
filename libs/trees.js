@@ -1,5 +1,6 @@
 import { sides as near } from './height.js'
 import { blocks } from './blocks.js'
+import { grid } from './noise.js'
 
 // Trees and branches as lists of [x,y,z,block,turn], wood before leaves.
 // Whoever plants one leaves out the cells that are taken.
@@ -69,7 +70,7 @@ const kinds = {
     trunk(x,y,z,tall,spruce)
     for (let b=2;b<=tall+1;b++) {
       const r = b>tall ? 0 : Math.min(3,(tall-b)*.32+.7)*(b%2 ? .62 : 1)
-      for (let a=-3;a<=3;a++) for (let c=-3;c<=3;c++) if (Math.hypot(a,c)<=r) put(x+a,y+b,z+c,fir)
+      for (const [a,c] of grid(3)) if (Math.hypot(a,c)<=r) put(x+a,y+b,z+c,fir)
     }
   },
   spreading ({ int,trunk,clump,limb,log },x,y,z) {
@@ -88,7 +89,7 @@ const kinds = {
     const tall = int(6,8)
     trunk(x,y,z,tall,log)
     clump(x,y+tall,z,3.7,1.7)
-    for (let a=-3;a<=3;a++) for (let c=-3;c<=3;c++) {
+    for (const [a,c] of grid(3)) {
       const d = Math.hypot(a,c)
       if (d>2.2 && d<3.7 && (a+c)%2) for (let b=int(2,4);b>=0;b--) put(x+a,y+tall-b,z+c,leaf)
     }
@@ -137,7 +138,7 @@ const kinds = {
     trunk(x,y,z,tall,spruce)
     for (let b=2;b<=tall+1;b++) {
       const r = b>tall ? 0 : b===tall ? 1 : 2-(tall-b)%2
-      for (let a=-r;a<=r;a++) for (let c=-r;c<=r;c++) if (a*a+c*c<=r*r+(r>1)) put(x+a,y+b,z+c,fir)
+      for (const [a,c] of grid(r)) if (a*a+c*c<=r*r+(r>1)) put(x+a,y+b,z+c,fir)
     }
   },
   // Two blocks thick, bare below and narrow above.

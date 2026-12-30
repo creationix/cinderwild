@@ -1,18 +1,18 @@
-import { slotY } from './height.js'
+import { placeOf } from './height.js'
 import { blocks, turf, ofKind } from './blocks.js'
 import { coats } from './friend.js'
+import { compass } from './noise.js'
 
 const ground = ofKind(turf+' snow stone sand redSand ash')
 
 // Search on a pet, never on a render tick. Keep both headroom and support
 // in the search. Only target covered chests, never a landmark’s visible loot.
-export const directions = [[1,0],[0,1],[-1,0],[0,-1]]
 export function findTrail (world,liquids,p) {
   const goals = new Map()
   for (const c of world.columns.values()) {
     if (!c.treasures) continue
     for (const slot of c.treasures) {
-      const x = c.x*16+(slot&15), y = slotY(slot), z = c.z*16+((slot>>4)&15)
+      const [x,y,z] = placeOf(slot,c.x,c.z)
       const d = Math.hypot(x-p[0],y-p[1],z-p[2])
       if (d>38 || d<5 || !world.loaded(x,z) || world.kindAt(x,y,z)!==blocks.treasure.index) continue
       let surface = y+1
@@ -32,7 +32,7 @@ export function findTrail (world,liquids,p) {
   const seen = new Set([start.join()])
   for (let i=0;i<queue.length && i<4200;i++) {
     const [x,y,z] = queue[i]
-    for (const [dx,dz] of directions) {
+    for (const [dx,dz] of compass) {
       const a = x+dx, b = z+dz
       if (!loaded(a,b)) continue
       const floor = solid(a,y,b) ? y+1 : solid(a,y-1,b) ? y : y-1

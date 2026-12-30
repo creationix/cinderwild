@@ -1,4 +1,4 @@
-import { simplex2, clamp, smooth, remembered } from './noise.js'
+import { simplex2, clamp, smooth, remembered, grid, compass } from './noise.js'
 import { blocks } from './blocks.js'
 
 const ridge = (X,Z,s) => 1-Math.abs(simplex2(X/s,Z/s))
@@ -148,9 +148,9 @@ export function makeLands (random,dx,dz,hills,start = meadow) {
 
 // Trees with a shape of their own, as `put(x,y,z,tile)`. None is wider than six.
 export function plant (shape,{log,leaf},h,size,turn,put) {
-  const [a,b] = [[1,0],[0,1],[-1,0],[0,-1]][turn]
+  const [a,b] = compass[turn]
   const disc = (x,y,z,r,skip = 0) => {
-    for (let i=-r;i<=r;i++) for (let j=-r;j<=r;j++) if (i*i+j*j<=r*r+1 && i*i+j*j>=skip) put(x+i,y,z+j,leaf)
+    for (const [i,j] of grid(r)) if (i*i+j*j<=r*r+1 && i*i+j*j>=skip) put(x+i,y,z+j,leaf)
   }
   if (shape==='cactus') {
     const tall = 3+Math.floor(size*3)

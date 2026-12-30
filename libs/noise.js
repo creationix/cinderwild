@@ -161,3 +161,15 @@ export function remembered (find) {
     return kept[slot]
   }
 }
+
+// Every place up to `r` away from (x,z) along either axis, row by row.
+export function grid (r,x = 0,z = 0) {
+  const list = []
+  for (let a=x-r;a<=x+r;a++) for (let b=z-r;b<=z+r;b++) list.push([a,b])
+  return list
+}
+
+// The block column `r` away from p, in the direction `a`.
+export const beside = (p,a,r) => [Math.floor(p[0]+Math.sin(a)*r),Math.floor(p[2]+Math.cos(a)*r)]
+
+export const compass = [[1,0],[0,1],[-1,0],[0,-1]]

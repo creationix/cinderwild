@@ -1,14 +1,13 @@
 import { surfaceSchematic } from '../schematics/build-field.js'
 import { stairRotation } from './orientation.js'
 import { localStyles } from './house-styles.js'
-import { box, volume } from './roof.js'
+import { section } from './roof.js'
 
 // The expensive step (sampling and fitting each roof) happens offline. Share
 // the actual builder with the workshop. A village search only reads the radius
 // and entrance in a plan. Construct a house when a chunk first needs it.
 export function villageHouse (land,plan) {
-  const volumes=plan.parts.map(([l,r,b,f,alongX,eave,pitch,shape])=>
-    volume(box(l,r,b,f),!!alongX,eave,pitch,shape))
+  const volumes=plan.parts.map(section)
   const {building,levels,id}=plan
   const made=surfaceSchematic({volumes,building,levels,land},'travel-'+id,'')
   // Centre the lot on the whole building, including porches and galleries.

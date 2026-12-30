@@ -1,5 +1,5 @@
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
-import { createProgram } from './gl.js'
+import { createProgram, smoothTexture } from './gl.js'
 import { graphics } from './graphics.js'
 
 const vertex = `#version 300 es
@@ -25,9 +25,7 @@ function makeMap (gl,size,span,away) {
   const depth = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D,depth)
   gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT16,size,size)
-  for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
-    [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],
-    [gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D,k,v)
+  smoothTexture(gl,[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL])
   gl.bindTexture(gl.TEXTURE_2D,null)
   const target = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER,target)

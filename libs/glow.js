@@ -1,4 +1,4 @@
-import { createProgram } from './gl.js'
+import { createProgram, smoothTexture } from './gl.js'
 
 // Soft light around fire, crystals and lamps. Shaders mark what shines in
 // alpha (1 is nothing), so snow, pale fur and clouds never bloom. The scene
@@ -74,8 +74,7 @@ export function makeGlow (gl) {
     const texture = gl.createTexture(), framebuffer = gl.createFramebuffer()
     gl.bindTexture(gl.TEXTURE_2D,texture)
     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h)
-    for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
-      [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v)
+    smoothTexture(gl)
     gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0)
     return { texture,framebuffer,w,h }

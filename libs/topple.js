@@ -2,6 +2,7 @@ import { blocks, foliage as leafy, turf } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 import { near } from './ruins.js'
+import { beside } from './noise.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 const foliage = set(leafy+' glowLeaves')
@@ -163,7 +164,7 @@ export function makeTopple (game, world, random=Math.random) {
     const p = all[turn%all.length]
     for (let i=0;i<columns;i++) {
       const a = random()*Math.PI*2, r = random()*reach
-      const x = Math.floor(p[0]+Math.sin(a)*r), z = Math.floor(p[2]+Math.cos(a)*r)
+      const [x,z] = beside(p,a,r)
       sweep(x,z,now)
     }
   }

@@ -1,4 +1,5 @@
 import { mill, lodge, observatory, chalet, plaza } from './regional.js'
+import { grid } from './noise.js'
 
 // Where people live. Each kind of place is home to one kind of person,
 // so a quest can ask for "a farmer" and accept any mill in the world.
@@ -89,7 +90,7 @@ export function atlas (gen) {
     const ci = index(p[0]), cj = index(p[2])
     let best, range = Infinity
     for (let ring=0;ring<=rings && (ring-1)*tile<range;ring++) {
-      for (let i=ci-ring;i<=ci+ring;i++) for (let j=cj-ring;j<=cj+ring;j++) {
+      for (const [i,j] of grid(ring,ci,cj)) {
         if (Math.max(Math.abs(i-ci),Math.abs(j-cj))!==ring) continue
         if (!known.has(i+','+j) && performance.now()-began>limit) return null
         for (const place of lots ? squaresAt(i,j) : at(i,j)) {

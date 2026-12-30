@@ -2,6 +2,7 @@ import { blocks, foliage as leafy } from './blocks.js'
 import { floorY } from './height.js'
 import { inRealm } from './realm-place.js'
 import { snowLine } from './weather.js'
+import { grid } from './noise.js'
 
 const set = names => new Set(names.split(' ').map(n => blocks[n].index))
 // Ground a blast can leave bare. Sand stays a beach.
@@ -48,7 +49,7 @@ export function makeRegrow (game,world,random=Math.random) {
   // Space for a tree at a cell. Ground may slope up around it, as a crater
   // does, but any other block within r, such as a wall or a tree, is too near.
   function room (x,y,z,r) {
-    for (let a=-r;a<=r;a++) for (let c=-r;c<=r;c++) for (let b=y-r;b<y+8;b++) {
+    for (const [a,c] of grid(r)) for (let b=y-r;b<y+8;b++) {
       if (!a && !c && b<=y || !world.solid(x+a,b,z+c)) continue
       if (b-y>=Math.max(1,Math.abs(a),Math.abs(c)) || !earth.has(world.kindAt(x+a,b,z+c))) return false
     }
@@ -56,7 +57,7 @@ export function makeRegrow (game,world,random=Math.random) {
   }
   // The kind of grass next to a cell, if any.
   function beside (x,y,z) {
-    for (let a=-1;a<=1;a++) for (let c=-1;c<=1;c++) {
+    for (const [a,c] of grid(1)) {
       if (!a && !c || !world.loaded(x+a,z+c)) continue
       const n = top(x+a,z+c)
       if (Math.abs(n-y)<=2 && green.has(world.kindAt(x+a,n,z+c))) return world.kindAt(x+a,n,z+c)

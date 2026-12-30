@@ -1,5 +1,5 @@
 import { mill, lodge, observatory, chalet, plaza } from './regional.js'
-import { simplex2 } from './noise.js'
+import { simplex2, grid } from './noise.js'
 import { village as marketVillage } from './village.js'
 import { fade } from './hearths.js'
 
@@ -24,7 +24,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
   function level (x,z,riverbank) {
     if (Math.hypot(x-14,z-20)<100 || wet(x,z,riverbank ? 14 : 20)) return
     const i=Math.round((x-8)/64), j=Math.round((z-8)/64)
-    for (let u=i-1;u<=i+1;u++) for (let v=j-1;v<=j+1;v++) {
+    for (const [u,v] of grid(1,i,j)) {
       if (grand(u,v) && Math.max(Math.abs(8+u*64-x),Math.abs(8+v*64-z))<88) return
     }
     const slopes=[ridge(x,z),ridge(x,z+16),ridge(x+16,z),ridge(x,z-16),ridge(x-16,z)]
@@ -39,7 +39,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
       const p=u-a*cell,q=v-b*cell
       if (Math.min(p,q,cell-1-p,cell-1-q)<r+5 || home.span(u,v)<r+14) return false
       const i=Math.round((u-8)/64),j=Math.round((v-8)/64)
-      for (let m=i-1;m<=i+1;m++) for (let n=j-1;n<=j+1;n++)
+      for (const [m,n] of grid(1,i,j))
         if (grand(m,n) && Math.max(Math.abs(8+m*64-u),Math.abs(8+n*64-v))<r+44) return false
       const dry=suitable(u,v,r,y)
       if (dry===undefined) return false
@@ -104,7 +104,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     if (!of.id || start && patch(start.x,start.z).of.id===of.id) return start
     if (clusters.has(of.id)) return clusters.get(of.id)
     const cells=[], i=Math.floor(of.x/cell), j=Math.floor(of.z/cell)
-    for (let a=i-2;a<=i+2;a++) for (let b=j-2;b<=j+2;b++) {
+    for (const [a,b] of grid(2,i,j)) {
       const here=patch((a+.5)*cell,(b+.5)*cell)
       if (here.of.id===of.id && here.edge>140) cells.push({a,b,edge:here.edge})
     }
@@ -239,7 +239,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     const lots = district(i,j)
     if (lots.accepted) return lots.accepted
     const nearby = villageLots(i,j,true).slice()
-    for (let a=i-1;a<=i+1;a++) for (let b=j-1;b<=j+1;b++) nearby.push(...district(a,b))
+    for (const [a,b] of grid(1,i,j)) nearby.push(...district(a,b))
     const accepted = lots.filter(s=>!nearby.some(t=>
       (t.village || t.priority>s.priority || (t.priority===s.priority && (t.x<s.x || t.x===s.x && t.z<s.z))) &&
       distance(t,s.x,s.z)<spacingFrom(t)))
@@ -285,7 +285,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,open,banks,ho
     if (!entry || entry.cx!==cx || entry.cz!==cz) {
       const lots=[]
       const i=Math.round((cx*16-1)/64), j=Math.round((cz*16-1)/64)
-      for (let a=i-1;a<=i+1;a++) for (let b=j-1;b<=j+1;b++) {
+      for (const [a,b] of grid(1,i,j)) {
         for (const s of sites(a,b)) if (distance(s,cx*16+8,cz*16+8)<45) lots.push(s)
       }
       entry=chunks[slot]={cx,cz,lots}

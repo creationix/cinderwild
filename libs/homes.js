@@ -2,6 +2,7 @@ import { blocks, foliage, ofKind } from './blocks.js'
 import { index } from './chunk-data.js'
 import { slotY } from './height.js'
 import { aim } from './ray.js'
+import { grid } from './noise.js'
 
 // Which homes have been wrecked, by whom, and who watched. A record is
 // { by, storm, night, saw, sorry, left, builder, mended }, kept by home.
@@ -45,7 +46,7 @@ export function makeHomes (game,world,gen,{ around,wrecked,changed }) {
     const list = shape(home), { x,y,z,r,tall } = home
     if (!list?.length || ![[-r,-r],[r,-r],[-r,r],[r,r]].every(([a,b]) => world.loaded(x+a,z+b))) return
     let now = 0
-    for (let a=x-r;a<=x+r;a++) for (let c=z-r;c<=z+r;c++) for (let b=y;b<y+tall;b++) {
+    for (const [a,c] of grid(r,x,z)) for (let b=y;b<y+tall;b++) {
       if (world.solid(a,b,c) && !wild.has(world.kindAt(a,b,c))) now++
     }
     return { whole:list.filter(p => world.solid(...p)).length/list.length, built:now/list.length }

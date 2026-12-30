@@ -1,4 +1,4 @@
-import { simplex2 } from './noise.js'
+import { simplex2, grid, compass } from './noise.js'
 import { ceiling, floorY, index, layers } from './height.js'
 import { realmBiomes } from './realm-biomes.js'
 import { geology } from './geology.js'
@@ -147,7 +147,7 @@ export function realmTerrain (random,tile,dx,dz) {
       for (let k=-1;k<=tall;k++) {
         const t = Math.max(0,k)/tall, r = wide*(1-t)+.3
         const ox = Math.sin(turn)*lean*t*t, oz = Math.cos(turn)*lean*t*t
-        for (let a=-6;a<=6;a++) for (let b=-6;b<=6;b++) {
+        for (const [a,b] of grid(6)) {
           if (Math.hypot(a-ox,b-oz)>r) continue
           put(x+a,h+k,z+b,tall-k<3 ? tile.crystal : (k+a+2*b)%5===0 || Math.hypot(a-ox,b-oz)<r-1.4 ? tile.quartz : tile.violet)
         }
@@ -156,7 +156,7 @@ export function realmTerrain (random,tile,dx,dz) {
     // A small cone with lava in its throat.
     function vent (x,h,z,size) {
       const tall = 3+Math.floor(size*3)
-      for (let a=-4;a<=4;a++) for (let b=-4;b<=4;b++) {
+      for (const [a,b] of grid(4)) {
         const d = Math.hypot(a,b), top = Math.min(tall,Math.round((4.6-d)*tall/3.4))
         for (let k=-3;k<=top;k++) if (a || b || k<tall) put(x+a,h+k,z+b,(a*3+b*5+k)%7===0 ? tile.ruby : tile.basalt)
       }
@@ -167,7 +167,7 @@ export function realmTerrain (random,tile,dx,dz) {
       }
     }
     function columns (x,h,z,size) {
-      for (let a=-3;a<=3;a++) for (let b=-3;b<=3;b++) {
+      for (const [a,b] of grid(3)) {
         if (Math.hypot(a,b)>3.2) continue
         const tall = Math.round((3.4-Math.hypot(a,b))*(1+size*2.4)*(.5+random(x+a,z+b,733)))
         for (let k=-2;k<=tall;k++) put(x+a,h+k,z+b,k===tall && tall>4 ? tile.gabbro : tile.basalt)
@@ -178,7 +178,7 @@ export function realmTerrain (random,tile,dx,dz) {
       const tall = 5+Math.floor(size*6)
       for (let k=1;k<=tall;k++) put(x,h+k,z,tile.spruce,true)
       for (let i=0;i<3;i++) {
-        const [a,b] = [[1,0],[0,1],[-1,0],[0,-1]][Math.floor(random(x,z,734+i)*4)], y = h+tall-1-i*2
+        const [a,b] = compass[Math.floor(random(x,z,734+i)*4)], y = h+tall-1-i*2
         for (let k=1;k<=2;k++) put(x+a*k,y,z+b*k,tile.spruce)
         put(x+a*2,y+1,z+b*2,i ? tile.spruce : tile.ruby)
       }
@@ -193,7 +193,7 @@ export function realmTerrain (random,tile,dx,dz) {
       const tall = 7+Math.floor(size*6)
       for (let k=1;k<=tall+1;k++) {
         const r = k<3 ? 0 : (tall+1-k)*.42+(k%2)*.7
-        for (let a=-4;a<=4;a++) for (let b=-4;b<=4;b++) {
+        for (const [a,b] of grid(4)) {
           if ((!a && !b && k<tall) || !r || Math.hypot(a,b)>Math.min(3.6,r)) continue
           put(x+a,h+k,z+b,tile.fir)
           // Snow lies on whatever the row above leaves open.
@@ -207,7 +207,7 @@ export function realmTerrain (random,tile,dx,dz) {
       const color = corals[Math.floor(random(x,z,714)*corals.length)], tall = 4+Math.floor(size*6)
       for (let k=0;k<=tall;k++) put(x,h+k,z,color)
       for (let i=0;i<5;i++) {
-        const [a,b] = [[1,0],[0,1],[-1,0],[0,-1],[1,1]][i], from = 1+Math.floor(random(x,z,734+i)*(tall-1)), up = 1+Math.floor(random(x,z,744+i)*4)
+        const [a,b] = [...compass,[1,1]][i], from = 1+Math.floor(random(x,z,734+i)*(tall-1)), up = 1+Math.floor(random(x,z,744+i)*4)
         put(x+a,h+from,z+b,color)
         if (a && b) put(x+a,h+from,z,color)
         put(x+a*2,h+from,z+b*(a ? 1 : 2),color)
@@ -216,7 +216,7 @@ export function realmTerrain (random,tile,dx,dz) {
     }
     function brain (x,h,z,size) {
       const r = 1.8+size*2.6, one = corals[Math.floor(random(x,z,714)*corals.length)], two = corals[Math.floor(random(x,z,715)*corals.length)]
-      for (let a=-5;a<=5;a++) for (let b=-5;b<=5;b++) for (let k=-1;k<=r;k++) {
+      for (const [a,b] of grid(5)) for (let k=-1;k<=r;k++) {
         if (Math.hypot(a,b,k*1.25)<=r) put(x+a,h+k,z+b,Math.sin(a*1.3+k)+Math.cos(b*1.3-k)>.3 ? one : two)
       }
     }
@@ -230,11 +230,14 @@ export function realmTerrain (random,tile,dx,dz) {
       }
     }
 
+    function trunk (x,h,z,tall) {
+      for (let k=1;k<tall;k++) put(x,h+k,z,tile.moonwood,true)
+      return h+tall
+    }
     function mushroom (x,h,z,tall,r,cap) {
-      const top = h+tall
-      for (let y=h+1;y<top;y++) put(x,y,z,tile.moonwood,true)
+      const top = trunk(x,h,z,tall)
       const n = Math.ceil(r)
-      for (let a=-n;a<=n;a++) for (let b=-n;b<=n;b++) {
+      for (const [a,b] of grid(n)) {
         const d = Math.hypot(a,b)
         if (d>r) continue
         // A dome one block thick, with a lip that hangs around the edge.
@@ -245,11 +248,10 @@ export function realmTerrain (random,tile,dx,dz) {
       }
     }
     function tree (x,h,z,tall) {
-      const top = h+tall
-      for (let y=h+1;y<top;y++) put(x,y,z,tile.moonwood,true)
+      const top = trunk(x,h,z,tall)
       for (let y=top-3;y<=top+1;y++) {
         const r = y>top ? 1.5 : y===top-3 ? 2.5 : 3.6
-        for (let a=-4;a<=4;a++) for (let b=-4;b<=4;b++) {
+        for (const [a,b] of grid(4)) {
           const d = Math.hypot(a,b)
           if (d>r || (d>r-1 && random(x+a,z+b,730+y)<.3)) continue
           put(x+a,y,z+b,tile.glowLeaves)
@@ -262,7 +264,7 @@ export function realmTerrain (random,tile,dx,dz) {
       }
     }
     function crystals (x,h,z,size) {
-      for (let a=-2;a<=2;a++) for (let b=-2;b<=2;b++) {
+      for (const [a,b] of grid(2)) {
         const tall = Math.round((2.5-Math.hypot(a,b))*(1.2+size*1.3)+random(x+a,z+b,733)*1.6-.6)
         for (let y=h-1;y<=h+tall;y++) if (tall>0) put(x+a,y,z+b,tile.crystal,y>h)
       }

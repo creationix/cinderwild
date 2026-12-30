@@ -2,7 +2,7 @@ import { skyMap } from './sky-map.js'
 import { geology } from './geology.js'
 import { stairRotation } from './orientation.js'
 import { cavePlanner, carve } from './caves.js'
-import { seededRandom, simplex2 } from './noise.js'
+import { seededRandom, simplex2, grid } from './noise.js'
 import { index, floorY, ceiling, layers, setHeight, isTall } from './height.js'
 import { blocks } from './blocks.js'
 import { tower, keep, library, targetTower, targetHeight } from './landmarks.js'
@@ -166,7 +166,7 @@ export default function terrain (seed, open = false) {
     if (!home) add(21,21,8,4.25)
     if (!home || !home.dry) add(-9,-7,8,3.7)
     const cx = Math.round(left/64), cz = Math.round(back/64)
-    for (let i=cx-1; i<=cx+1; i++) for (let j=cz-1; j<=cz+1; j++) {
+    for (const [i,j] of grid(1,cx,cz)) {
       if (grand(i,j) || (!i && !j) || random(i,j,80) > (shaped ? .42 : .68)) continue
       const x = i*64 + 8 + (random(i,j,1) < .5 ? 19 : -19)
       const z = j*64 + 8 + (random(i,j,2) < .5 ? 19 : -19)
@@ -445,7 +445,7 @@ export default function terrain (seed, open = false) {
             const crown = y<h+10 ? 0 : Math.min(6,Math.ceil(d/3)) - (d%4===0 ? 1 : 0)
             const trunk = y<=h+3 ? 2 : d>12 ? 1 : 0
             const radius = Math.max(trunk,crown)
-            for (let a=-radius;a<=radius;a++) for (let b=-radius;b<=radius;b++) {
+            for (const [a,b] of grid(radius)) {
               const r = a*a+b*b
               if (r>radius*radius || (r>9 && r>(radius-1)**2 && random(x+a,z+b,600+y)<.28) || (y<=h && data[index(x+a,y,z+b)])) continue
               if (d>1 && (r<=trunk*trunk || (d%4===3 && (!a || !b) && r<crown*crown))) {

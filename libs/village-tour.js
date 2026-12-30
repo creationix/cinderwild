@@ -1,5 +1,6 @@
 import { lands } from './lands.js'
 import { cities } from './cities.js'
+import { grid } from './noise.js'
 
 // Ordinary worlds chosen for a variety of streets, climates and roofs.
 // The tour uses the same town as a player walking out from home.
@@ -36,7 +37,7 @@ export function villageTour (params) {
       return
     }
     const squares=[]
-    for (let a=-3;a<=3;a++) for (let b=-3;b<=3;b++) {
+    for (const [a,b] of grid(3)) {
       for (const s of gen.sites(a,b)) if (s.type===-2 && gen.land(s.x,s.z).id===land.id)
         squares.push(s)
     }

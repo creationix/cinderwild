@@ -1,5 +1,5 @@
 import { surfaceSchematic } from '../schematics/build-field.js'
-import { box, sides, volume } from './roof.js'
+import { sides, section } from './roof.js'
 import { stairRotation } from './orientation.js'
 import { keyOf } from '../schematics/format.js'
 import { seededRandom } from './noise.js'
@@ -21,7 +21,7 @@ const goods = ['barrel','bookshelf','loom','craftingTable','barrel','hay']
 // their lot height and door so this only runs for houses the player sees.
 export function tower (kind,plan,paint=0) {
   const { building,parts,levels,id } = plan, n = id<0 ? -1-id : id+8, key = kind+'-'+n
-  const volumes = parts.map(([l,r,b,f,alongX,eave,pitch,shape]) => volume(box(l,r,b,f),!!alongX,eave,pitch,shape))
+  const volumes = parts.map(section)
   const p = colors[kind][paint]
   const { blocks,entry } = surfaceSchematic({ volumes,building,levels,land:kind,colors:p },key,'')
   // A household on every floor, each with a light and something to its name.

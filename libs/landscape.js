@@ -1,5 +1,5 @@
-import { simplex2, smooth } from './noise.js'
-import { waters } from './waters.js'
+import { simplex2, smooth, grid } from './noise.js'
+import { waters, dry, river as course } from './waters.js'
 import { makeLands, lands as every } from './lands.js'
 import { makeRelief } from './relief.js'
 import { isTall } from './height.js'
@@ -29,17 +29,15 @@ export function landscape (random, dx, dz, rivers, landmarks, start) {
     return Math.max(4, Math.min(rivers ? 60 : 53, rolling + (peak*(rivers ? 1.12 : 1)-rolling)*massif*foothills))
   }
 
-  // Rivers follow the zero line of a slow, bent field. Returns how far the
+  // Returns how far the
   // middle is, half the width, the water's own level and the bank's.
-  const course = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
   const steps = [6,9,12]
   function river (x,z) {
     if (!rivers) return
     if (water) return water(x,z)
     const X = x+dx, Z = z+dz, c = course(X,Z)
     if (Math.abs(c)>.42) return
-    let reach = 1
-    for (const [a,b,r] of dryland) reach = Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/40))
+    const reach = dry(dryland,x,z,40)
     if (!reach) return
     const slope = Math.hypot(course(X+2,Z)-c,course(X,Z+2)-c)/2
     const d = Math.abs(c)/Math.max(slope,.001)
@@ -71,7 +69,7 @@ export function landscape (random, dx, dz, rivers, landmarks, start) {
       // Look closely enough that no brook slips between. Castles
       // only need to look for rivers, as brooks go round them.
       const n = Math.ceil(r/(r>20 ? 8 : 3))
-      for (let a=-n;a<=n;a++) for (let b=-n;b<=n;b++) if (water(x+Math.round(a*r/n),z+Math.round(b*r/n))?.s<2.5) return true
+      for (const [a,b] of grid(n)) if (water(x+Math.round(a*r/n),z+Math.round(b*r/n))?.s<2.5) return true
       return false
     }
     for (const a of [-r,0,r]) for (const b of [-r,0,r]) if (river(x+a,z+b)?.d<14) return true

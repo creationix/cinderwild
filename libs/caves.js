@@ -1,6 +1,7 @@
 import { deepCave, carveDeep, escapeRoute } from './deep-caves.js'
 import { shelf } from './height.js'
 import { stairRotation } from './orientation.js'
+import { grid } from './noise.js'
 // A district fits exactly seven chunks per side. Build its branching paths
 // once, then sample the same floor and roof from either side of a chunk seam.
 const size = 112
@@ -137,7 +138,7 @@ function plan (left,back,rand,suitable) {
     const radius = 4+rand()*2
     const pool = n===hot || rand()<.23
     const seam = rand()<.5 ? crystal : copper
-    for (let a=-6;a<=6;a++) for (let b=-6;b<=6;b++) {
+    for (const [a,b] of grid(6)) {
       const d = Math.hypot(a,b)
       const s = slot(n.x+a,n.z+b)
       if (d>radius+rand()-.5) continue

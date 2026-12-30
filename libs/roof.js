@@ -24,3 +24,5 @@ export function volume (walls,alongX,eave,pitch,shape='gable') {
   const ridge=roof((walls.left+walls.right)/2,(walls.back+walls.front)/2)
   return { walls,bounds,alongX,eave,pitch,shape,roof,ridge }
 }
+// One roof section of a stored plan.
+export const section = ([l,r,b,f,alongX,eave,pitch,shape]) => volume(box(l,r,b,f),!!alongX,eave,pitch,shape)

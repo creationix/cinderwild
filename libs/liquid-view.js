@@ -1,4 +1,4 @@
-import { above, bit, ceiling, floorY, index, slotY, word } from './height.js'
+import { above, bit, ceiling, floorY, index, word, placeOf } from './height.js'
 import { createProgram, cubeCorner, instances, air, setAir } from './gl.js'
 import { liquidLimit } from './liquids.js'
 import { styled } from './style.js'
@@ -441,7 +441,7 @@ export function makeLiquidView (gl, game, world) {
       yield
       for (const slot of surface(c.pond)) {
         if (n+11>data.length) break
-        const x=c.x*16+(slot&15), y=slotY(slot), z=c.z*16+((slot>>4)&15)
+        const [x,y,z] = placeOf(slot,c.x,c.z)
         if (c.kinds[slot] || flow.missing(x,y,z)) continue
         quad({x,y,z,type:'water'},4,0,.9,banks(x,y,z)+land(x,y,z))
       }

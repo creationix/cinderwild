@@ -15,6 +15,8 @@ const hill = (u,v,half,back,front,tall = 6) => tall*(1-smooth(hypot(max(0,abs(u)
   2.6*max(0,1-(u/half)**2-((v*2-back-front)/(front-back))**2)
 const bowl = (u,v,r,deep) => -deep*max(0,1-(u*u+v*v)/(r*r))
 const base = 8
+// Every home in a city stands on the street.
+const cavern = { up:street-base,half:4,back:-17,front:-10,lamps:2 }
 
 // A box is [least U, most U, lowest, highest, least V, most V, block]. One with
 // no such block is a hole. Later ones go over earlier ones.
@@ -180,24 +182,24 @@ const homes = {
   // Under the ground, one in each kind of city.
   lamps:{
     below:true,
-    room:{ up:street-base,half:4,back:-17,front:-10,wall:'limestone',post:'slateBrick',floor:'oakPlanks',roof:'slateBrick',blanket:'teal',lamps:2,
+    room:{ ...cavern,wall:'limestone',post:'slateBrick',floor:'oakPlanks',roof:'slateBrick',blanket:'teal',
       extra:steps('patina',[[5,-18,-9],[4,-17,-10],[2,-15,-12]]) }
   },
   roots:{
     below:true,
-    room:{ up:street-base,half:4,back:-17,front:-10,wall:'strippedOak',post:'oakLog',floor:'mossBrick',roof:'oakPlanks',blanket:'lime',lamps:2,
+    room:{ ...cavern,wall:'strippedOak',post:'oakLog',floor:'mossBrick',roof:'oakPlanks',blanket:'lime',
       extra:[...steps('thatch',[[6,-19,-8],[5,-18,-9],[3,-16,-11],[1,-14,-13]]),[-5,-5,street+3,street+5,-9,-9,'leaves'],[5,5,street+3,street+5,-9,-9,'leaves']] }
   },
   kiln:{
     below:true,
-    room:{ up:street-base,half:4,back:-17,front:-10,wall:'redBrick',post:'copper',floor:'slateBrick',roof:'gabbro',blanket:'tangerine',lamps:2,
+    room:{ ...cavern,wall:'redBrick',post:'copper',floor:'slateBrick',roof:'gabbro',blanket:'tangerine',
       extra:[...steps('slateTile',[[5,-18,-9],[3,-16,-11]]),[3,4,street+6,street+12,-17,-16,'copper'],[3,3,street+13,street+13,-17,-17,'magma']] },
     // The ash heap where the glassmakers empty their ovens.
     build (u,v,put,t) { boxes(u,v,put,t,[[5,8,street,street,1,5,'ash'],[7,8,street+1,street+1,1,4,'ash'],[8,8,street+2,street+2,2,3,'ash']]) }
   },
   rime:{
     below:true,
-    room:{ up:street-base,half:4,back:-17,front:-10,wall:'marble',post:'spruce',floor:'spruce',roof:'spruce',blanket:'blue',lamps:2,
+    room:{ ...cavern,wall:'marble',post:'spruce',floor:'spruce',roof:'spruce',blanket:'blue',
       extra:steps('snow',[[5,-18,-9],[4,-17,-10],[3,-16,-11],[2,-15,-12],[1,-14,-13]]) }
   }
 }

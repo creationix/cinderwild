@@ -13,8 +13,12 @@ const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
 const dryland = [[12,15,46],[-376,8,60],[392,8,60],[8,392,60]]
 const size = 2048
 
+// Rivers follow the zero line of a slow, bent field.
+export const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
+// How near a place is to what must stay dry, from 0 to 1 over `soft` blocks.
+export const dry = (land,x,z,soft) => land.reduce((reach,[a,b,r]) => Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/soft)),1)
+
 export function waters (dx,dz,landmarks,lands,relief) {
-  const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
   const brook = (x,z) => simplex2(x/210+5,z/210+71)+.17*simplex2(x/46+11,z/46)+.035*simplex2(x/15,z/15+3)
   // Roughly how many blocks away a field's zero line is.
   function line (field,X,Z,most) {
@@ -23,8 +27,7 @@ export function waters (dx,dz,landmarks,lands,relief) {
     return Math.abs(c)/Math.max(Math.hypot(field(X+2,Z)-c,field(X,Z+2)-c)/2,.001)
   }
   function find (x,z) {
-    let reach = 1
-    for (const [a,b,r] of dryland) reach = Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/34))
+    let reach = dry(dryland,x,z,34)
     if (!reach) return
     reach *= smooth((lands.volcano(x,z)-120)/50)
     if (!reach || relief && relief.at(x,z).shore<0) return

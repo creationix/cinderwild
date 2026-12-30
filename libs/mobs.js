@@ -3,9 +3,9 @@ import { blastHarm, blastRadius } from './crater.js'
 import { aim } from './ray.js'
 import { dying } from './defeat.js'
 import { defuse, pursue, strike, provoke, foeOf, knock } from './combat.js'
-import { seededRandom } from './noise.js'
-import { directions, findTrail } from './fox.js'
-import { ceiling, index, surface as groundHeight, slotY } from './height.js'
+import { seededRandom, grid, beside, compass } from './noise.js'
+import { findTrail } from './fox.js'
+import { ceiling, index, surface as groundHeight, placeOf } from './height.js'
 import { makeGear, harm, slack } from './gear.js'
 import { blocks, turf, ofKind } from './blocks.js'
 import { makeSweep } from './player.js'
@@ -171,7 +171,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       // beside a cliff is fine if the fox has two ways out.
       if (type==='fox') {
         if (!highGround && Math.abs(y-eye[1])>6) return
-        const exits = directions.filter(([a,b])=>
+        const exits = compass.filter(([a,b])=>
           !solid(x+a,y+1,z+b) && solid(x+a,y-2,z+b))
         if (exits.length<(highGround ? 4 : 2)) return
       }
@@ -245,7 +245,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const slots = world.columns.get(id)?.pond
     if (!slots?.length || defeated.has('pond'+id) || animals.some(m=>m.home==='pond'+id)) return
     for (const slot of slots) {
-      const x = cx*16+(slot&15), z = cz*16+((slot>>4)&15), y = slotY(slot)
+      const [x,y,z] = placeOf(slot,cx,cz)
       if (!water(x,y,z) || water(x,y+1,z) || !water(x,y-2,z)) continue
       if (animals.some(m=>m.aquatic && Math.hypot(m.x-x,m.z-z)<12)) return
       if (Math.hypot(eye[0]-x-.5,eye[2]-z-.5)<6) continue
@@ -259,7 +259,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     if (!world.seed || animals.some(m=>m.type==='fox')) return
     // One small search area per 96-block region, away from the starter village.
     const cx = Math.floor(eye[0]/96), cz = Math.floor(eye[2]/96)
-    for (let i=cx-1;i<=cx+1;i++) for (let j=cz-1;j<=cz+1;j++) {
+    for (const [i,j] of grid(1,cx,cz)) {
       const x = i*96+16+Math.floor(random(i,j,452)*64)
       const z = j*96+16+Math.floor(random(i,j,453)*64)
       if (Math.hypot(x-eye[0],z-eye[2])>32 || Math.hypot(x-14,z-23)<55) continue
@@ -398,7 +398,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     }
     if (deep) {
       for (let n=0;n<10;n++) {
-        const a = Math.random()*tau, r = 8+Math.random()*18, x = Math.floor(eye[0]+Math.sin(a)*r), z = Math.floor(eye[2]+Math.cos(a)*r)
+        const a = Math.random()*tau, r = 8+Math.random()*18, [x,z] = beside(eye,a,r)
         if (!world.columns.get((x>>4)+','+(z>>4))?.kinds) continue
         for (let y=Math.floor(eye[1])+4;y>eye[1]-9;y--) {
           if (!solid(x,y-1,z) || solid(x,y,z) || solid(x,y+1,z)) continue

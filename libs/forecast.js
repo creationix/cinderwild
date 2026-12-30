@@ -1,4 +1,4 @@
-import { seededRandom } from './noise.js'
+import { seededRandom, grid } from './noise.js'
 import { month } from './day.js'
 
 // The weather follows from the seed and the clock alone, so a shared world
@@ -77,7 +77,7 @@ export function makeForecast (seed,forced,middle) {
     const rx = Math.round(x/region), rz = Math.round(z/region), id = rx+','+rz
     if (!near.has(id)) {
       const list = []
-      for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) list.push(...events(rx+i,rz+j))
+      for (const [i,j] of grid(1)) list.push(...events(rx+i,rz+j))
       if (calendars.size<=400) near.set(id,list)
       return list
     }

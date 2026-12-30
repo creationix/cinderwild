@@ -69,8 +69,7 @@ function lanterns (box,w,t,fade) {
     const px = x+Math.sin(a+t*.1)*r, py = y+.4+t*(.9+1.1*part(i,2))+out, pz = z+Math.cos(a+t*.1)*r, s = (.34+.2*part(i,3))*fade*out
     const warm = [0xffb14e,0xff8a5c,0xffd98a][i%3], turn = Math.sin(t+i)*.3
     box(px,py,pz,s,-s*1.15,s,warm,turn)
-    box(px,py+s*.62,pz,s*.7,s*.12,s*.7,0x7a3328,turn)
-    box(px,py-s*.62,pz,s*.7,s*.12,s*.7,0x7a3328,turn)
+    for (const d of [-.62,.62]) box(px,py+s*d,pz,s*.7,s*.12,s*.7,0x7a3328,turn)
     box(px,py-s*.95,pz,.03,s*.5,.03,0xffd98a,turn)
   }
 }

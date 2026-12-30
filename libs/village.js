@@ -1,5 +1,6 @@
 import { localStyles } from './house-styles.js'
 import { villagePlans } from '../schematics/village-plans.js'
+import { grid } from './noise.js'
 
 // Distances are in world blocks. A street is a string of centre points with
 // links back towards the market, so residents can walk the same curves.
@@ -163,7 +164,7 @@ export function village (square,land,random,clear) {
   nodes.delete(key(square))
   for (const p of queue) {
     const j=key(p)
-    for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) {
+    for (const [a,b] of grid(1)) {
       const q=nodes.get(j+a+b*span)
       if (!q || q.back) continue
       q.back=p
@@ -192,7 +193,7 @@ export function village (square,land,random,clear) {
 // A packed street plan. 1 is a doorstep path, 2 a lane, 3 the stone
 // market road, 4 a lamp. Larger values feather the verge into the hillside.
 const brush=[]
-for (let a=-7;a<=7;a++) for (let b=-7;b<=7;b++) {
+for (const [a,b] of grid(7)) {
   const distance=Math.round(Math.sqrt(a*a+b*b))
   if (distance<=7) brush.push({distance,offset:a+b*span})
 }

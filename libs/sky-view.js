@@ -325,8 +325,9 @@ export function skyView (q,now,anchor,box,merchant) {
     }
     for(let i=0;i<5;i++) {
       const a=-time+i*Math.PI*.4
-      box(3*Math.cos(a),1.6+.7*Math.sin(a*2),3*Math.sin(a),.62,.62,.62,basalt,a)
-      box(3*Math.cos(a),1.6+.7*Math.sin(a*2),3*Math.sin(a),.3,-.3,.66,color,a)
+      const at=[3*Math.cos(a),1.6+.7*Math.sin(a*2),3*Math.sin(a)]
+      box(...at,.62,.62,.62,basalt,a)
+      box(...at,.3,-.3,.66,color,a)
     }
     heart(1.75+y,1.13)
     bar(5.7)

@@ -1,6 +1,7 @@
 import { blocks, foliage, turf } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { lopsided, rotations } from './orientation.js'
+import { grid } from './noise.js'
 
 // Where something big that falls ends up. It always ends in a quarter turn, or
 // none, so each of its blocks comes down on one cell of the world.
@@ -115,7 +116,7 @@ export function makeRuins (game, world, random) {
 
   // A chest never breaks. It comes to rest on whatever is below it.
   function stow (x, y, z) {
-    for (let r=0;r<5;r++) for (let a=-r;a<=r;a++) for (let c=-r;c<=r;c++) {
+    for (let r=0;r<5;r++) for (const [a,c] of grid(r)) {
       if (Math.max(Math.abs(a),Math.abs(c))!==r || !world.loaded(x+a,z+c)) continue
       // Against a cliff, up on the cliff.
       const b = Math.min(top(x+a,y,z+c),world.roof(x+a,z+c))

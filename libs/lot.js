@@ -1,6 +1,6 @@
 import { blocks } from './blocks.js'
 import { lands, plant } from './lands.js'
-import { seededRandom, simplex2 } from './noise.js'
+import { seededRandom, simplex2, grid } from './noise.js'
 import { landscape } from './landscape.js'
 import { index, layers } from './height.js'
 
@@ -72,7 +72,7 @@ export function landLot ({land,left,right,back,front}) {
       const tall=room(x,z)>15 && x+z<0 ? 15+Math.floor(size*18) : 2+Math.floor(5*size)
       for (let k=1;k<=tall;k++) {
         const r=Math.floor(Math.min(4,(tall-k)*.19))
-        for (let i=-r;i<=r;i++) for (let j=-r;j<=r;j++) if (i*i+j*j<=r*r+1)
+        for (const [i,j] of grid(r)) if (i*i+j*j<=r*r+1)
           put(x+i,h+k,z+j,k>tall-3 ? t.crystal : k%6===1 ? t.gabbro : t.slateBrick)
       }
       continue
@@ -85,7 +85,7 @@ export function landLot ({land,left,right,back,front}) {
       const tall=land==='giants' && x+z<0 ? 22+Math.floor(size*9) : 7+Math.floor(size*5)
       for (let k=1;k<=tall;k++) {
         const ring=k<3 ? 0 : Math.max(0,Math.ceil((tall-k)/5)-(tall-k)%2)
-        for (let i=-ring;i<=ring;i++) for (let j=-ring;j<=ring;j++) if (i*i+j*j<=ring*ring)
+        for (const [i,j] of grid(ring)) if (i*i+j*j<=ring*ring)
           put(x+i,h+k,z+j,!i&&!j&&k<tall ? tree.log : tree.leaf)
       }
       if (land==='snows') put(x,h+tall+1,z,t.snow)

@@ -16,6 +16,9 @@ import { launcher } from './launchers.js'
 import { makeClock, makeTrack } from './playback.js'
 import { blastEdit, blastRadius, blastSize, cracks } from './crater.js'
 
+// What a spectator is told of each player.
+const shownOf = 't eye feet yaw viewYaw viewPitch look hands seat using burning survival strike comet torch lift'.split(' ')
+
 // Validate incoming work against the same coordinate domain as player poses.
 const coordinateLimit = 1e7
 const validImpact = r => Number.isInteger(r) && r > 0 && r <= craterRadius(coordinateLimit)
@@ -474,8 +477,9 @@ export async function connect (code, seed, observer, shared = true, open = false
       if (feeds.size>1) {
         const peers = []
         for (const [id,p] of players) {
-          const {t,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift} = p
-          peers.push({id,t,eye,feet,yaw,viewYaw,viewPitch,look,hands,seat,using,burning,survival,strike,comet,torch,lift})
+          const peer = {id}
+          for (const k of shownOf) peer[k] = p[k]
+          peers.push(peer)
         }
         mirror({...pose,peers})
       }

@@ -271,3 +271,9 @@ export function resizeView (gl, width, height, tv) {
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)
   return true
 }
+
+// Blend between the pixels of the bound texture, and stop at its edges.
+export function smoothTexture (gl,...more) {
+  for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
+    [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],...more]) gl.texParameteri(gl.TEXTURE_2D,k,v)
+}

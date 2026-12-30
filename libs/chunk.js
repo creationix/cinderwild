@@ -11,6 +11,7 @@ import { styled, paint, daylight } from './style.js'
 import { stride, unit } from './trim.js'
 import { panes } from './mesh.js'
 import { visible, createArrayTexture, createProgram, loadImage, air, setAir } from './gl.js'
+import { grid } from './noise.js'
 
 const sloping = ofKind(slopes)
 
@@ -350,7 +351,7 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
   }
   function confirmImpact (edit) {
     const cx=edit[0]>>4, cz=edit[2]>>4
-    for (let i=cx-1;i<=cx+1;i++) for (let j=cz-1;j<=cz+1;j++) {
+    for (const [i,j] of grid(1,cx,cz)) {
       openFloor(columns.get(i+','+j),edit)
     }
   }
