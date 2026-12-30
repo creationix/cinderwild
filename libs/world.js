@@ -5,6 +5,7 @@ import { lopsided } from './orientation.js'
 import terrain, { index } from './chunk-data.js'
 import { seededRandom } from './noise.js'
 import { roundMesh, flatParts, pondVoxel } from './round.js'
+import { lotColumn, landLot } from './lot.js'
 
 const wood = new Set([
   blocks.oakLog, blocks.strippedOak, blocks.oakPlanks, blocks.leaves, blocks.fir,
@@ -23,8 +24,8 @@ const grassy = ofKind(turf)
 const regrown = ((blocks.grass.index+1)<<5)|24
 const key = (x, z) => x + ',' + z
 
-export function createWorld (seed, mesh, changes = new Map(), open = false) {
-  const generate = terrain(seed, open), random = seededRandom(seed)
+export function createWorld (seed, mesh, changes = new Map(), open = false, lot = false) {
+  const generate = !lot ? terrain(seed, open) : lot===true ? lotColumn : landLot(lot), random = seededRandom(seed)
   // Each column keeps sparse slot maps interleaved with impact records.
   // Both live and restored columns use this history after eviction.
   const history = Array.isArray(changes) ? new Map() : changes

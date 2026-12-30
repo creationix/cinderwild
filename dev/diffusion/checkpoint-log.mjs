@@ -1,0 +1,117 @@
+// Assemble the case log from immutable EMA reports and the visual notes
+// written after examining each pair of contact sheets. No training loss.
+import {readFile,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import assert from 'node:assert/strict'
+
+const [root,out]=process.argv.slice(2)
+if (!out) throw Error('Usage: node dev/diffusion/checkpoint-log.mjs <experiment root> <runs.md>')
+const notes=JSON.parse(await readFile(new URL('./review-notes.json',import.meta.url)))
+const json=async (...parts)=>JSON.parse(await readFile(join(root,...parts)))
+const num=n=>Number(n).toLocaleString('en-US')
+const pct=n=>(100*n).toFixed(1)+'%'
+const models={
+  '10v':'10M with varied floors',
+  varied:'397k with varied floors',
+  neutral:'397k with varied floors, no vertical cycle',
+  uncued:'397k with even floors, no vertical cycle'
+}
+const groups=new Map()
+for (const [id,note] of Object.entries(notes)) {
+  const report=await json('reports',id,'report.json')
+  const {step,network,records,ema,passes,temperature,airBias}=report
+  assert.equal(id,network+'-'+step)
+  assert.deepEqual([records.length,ema,passes,temperature,airBias],[6,.998,12,.6,1])
+  if (!groups.has(network)) groups.set(network,[])
+  const scores=await json('scale-'+network,'scores-'+step+'.json')
+  assert.equal(scores.seeds.length,384)
+  assert.equal(scores.step,step)
+  assert.equal(scores.parameters,report.parameters)
+  assert.deepEqual(scores.seeds.slice(0,6),records.map(r=>r.seed))
+  let changed
+  try {
+    changed=await json('scale-'+network,'floors-scores-'+step+'.json')
+  } catch (error) {
+    if (error.code!=='ENOENT') throw error
+  }
+  if (changed) {
+    for (const key of ['step','parameters','seeds','fresh','orientations','ema','seed']) {
+      assert.deepEqual(changed[key],scores[key])
+    }
+  }
+  groups.get(network).push({report,note,f1:scores.scores.details.f1,changed:changed?.scores.details.f1})
+}
+const lines=[
+  '# Cinderwild voxel training log',
+  '',
+  '[Inspect the recorded samples](/schematics/?checkpoints=latest) · [Read the experiment](/blog/building-houses/#full-lot) · [Reproduce the runs](./methods.md#full-lot)',
+  '',
+  'Every 5,000 updates we freeze the moving average of the weights and render the same six unseen lots. Each starts from the same random draws across models. Choose a time in the tables to turn the houses together. The first checkpoint opens against the procedural target. Later checkpoints open against the previous one.',
+  '',
+  '## Reading the tables',
+  '',
+  '- **Edit F1** measures exact block changes across 384 unseen houses in their original orientation. One prediction per house, all cells hidden, with a bare shell for guidance. We pool the counts before calculating F1.',
+  '- **Varied floors** uses the same 384 plans and seeds. We rebuild both the shell and the target with different floor heights. Twenty single-storey controls happen to stay the same height. Compare models down a column using the same set of houses.',
+  '- **Removed** counts unsupported blocks discarded across six sampled lots. In a redraw, known blocks stay fixed. **Mirror** averages the better of two roof height reflections. An intentional wing can lower it.',
+  '- **Entry** and **room** count how many of six sampled houses pass. We check a framed doorway reachable from the lot edge and test for holes after plugging that doorway. These checks are independent. Blank lots have no planned entrance, so their door detector can miss a door or mistake a hole for one.',
+  '- **Sampling** uses 12 passes, temperature 0.60, air bias +1, FP32 arithmetic and no shell protection. The model can erase walls. All tasks use the same six seeds. The comments come from inspecting the renders.',
+  ''
+]
+function table (heads,rows) {
+  const line=cells=>'| '+cells.join(' | ')+' |'
+  lines.push(line(heads),line(heads.map((_,i)=>i?'---:':'---')),...rows.map(line),'')
+}
+for (const [network,items] of groups) {
+  items.sort((a,b)=>a.report.step-b.report.step)
+  const first=items[0].report
+  const open=(step,task,i=4,floors=false)=>{
+    const params=new URLSearchParams({checkpoints:network,step,task,seed:first.records[i].seed,
+      against:step===first.step ? 'original' : 'previous'})
+    if (floors) params.set('test','floors')
+    return '['+(step/1000)+'k](/schematics/?'+params+')'
+  }
+  assert.ok(['fresh-cinderwild-v1','fresh-varied-v1'].includes(first.data))
+  const stream=first.data==='fresh-varied-v1' ? 'varied floor heights' : 'six-block floors'
+  lines.push('## '+(models[network] || network+'M run'),'',
+    num(first.parameters)+' trainable parameters. Two fresh examples per update, '+num(items.at(-1).report.step*2)+
+    ' so far. The generated house examples use '+stream+'. EMA 0.998 after the initial running average.','')
+  for (const {report} of items) {
+    for (const key of ['parameters','data','records','orientations']) assert.deepEqual(report[key],first[key])
+  }
+  const variations=items.filter(item=>item.changed!==undefined)
+  if (variations.length) {
+    lines.push('### Moving the floors','',
+      'Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The scores cover the whole test set.','')
+    table(['Step','Even floors','Varied floors'],variations.map(({report,f1,changed})=>
+      [open(report.step,'details',1,true),pct(f1),pct(changed)]))
+  }
+  for (const [task,label] of [['details','Given a bare shell'],['whole','From an empty lot'],
+    ['roof','Redraw the roof'],['wing','Redraw one side']]) {
+    const paired=task==='details',free=task==='whole'
+    lines.push('### '+label,'')
+    table(['Step',...(paired?['Edit F1']:[]),'Removed','Mirror','Entry',...(free?[]:['Room'])],items.map(({report,f1})=>{
+      const t=report.totals[task]
+      assert.equal(t.n,6)
+      return [open(report.step,task),...(paired?[pct(f1)]:[]),num(t.removed),pct(t.symmetry),
+        t.allReachable+'/6',...(free?[]:[t.enclosed+'/6'])]
+    }))
+  }
+  lines.push('### What changed in the pictures','')
+  for (const {report,note} of items) lines.push('- '+open(report.step,'details')+' — '+note)
+  lines.push('')
+}
+lines.push('## The smaller controls','',
+  'The 5k controls used the same training stream, batch order, mask schedule and 12-pass samples. The upright control kept all houses facing their original direction. Local gates preserve the attention model’s parameter count but omit communication between its 48 coarse tokens. The plain convolution model omits that block entirely.','')
+const controls=[]
+for (const [id,name] of [['conv','Conv'],['local','Local'],['attention','Attention'],['upright','Upright'],['10','10M']]) {
+  const {scores}=await json('scale-'+id,'scores-5000.json')
+  const {totals:{details,whole}}=await json('reports',id+'-5000','report.json')
+  controls.push(['['+name+'](/schematics/?checkpoints='+id+'&step=5000&task=details&seed=lot-4&against=original)',
+    pct(scores.details.f1),pct(scores.reoriented.f1),details.allReachable+'/6',details.enclosed+'/6',whole.allReachable+'/6'])
+}
+table(['Run','Upright','Other 7','Entry','Room','Free entry'],controls)
+lines.push('The first two columns of scores show edit F1 on the 384 houses first as built, then pooled over their other seven rotations and reflections. The next two refer to the six shell samples. The final column covers blank lots. All five runs still produced broken buildings from scratch at this point.','',
+  'We held out whole houses before training. No exact occupied bare or finished shape in the test set appeared among the 100,000 training examples, including horizontal translations, rotations and reflections.','',
+  'The house plans derive from [© 3DBAG by tudelft3d and 3DGI](https://docs.3dbag.nl/en/copyright/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cinderwild groups roof dimensions, generates block examples and renders the outputs.','')
+await writeFile(out,lines.join('\n'))
+console.log('Reviewed',Object.keys(notes).length,'EMA checkpoints.')

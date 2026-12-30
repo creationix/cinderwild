@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cinderwild Schematic Workshop</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="./workshop.css">
+</head>
+<body>
+  <header class="masthead">
+    <div><a class="wordmark" href="/">Cinderwild</a><h1>Schematic Workshop</h1></div>
+    <nav aria-label="Workshop mode">
+      <button id="workshop-tab" type="button" aria-pressed="true">Workshop</button>
+      <button id="vote-tab" type="button" aria-pressed="false">Vote on builds</button>
+    </nav>
+  </header>
+  <main>
+    <section class="preview" aria-label="Live schematic preview">
+      <div class="preview-bar">
+        <h2 id="build-name">Live preview</h2>
+        <select id="cutaway" hidden aria-label="Inspect a floor" title="Inspect the same storey on both sides"></select>
+        <span id="build-size"></span>
+      </div>
+      <div class="stage">
+        <canvas tabindex="0" aria-label="3D building preview. Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to zoom."></canvas>
+        <div id="comparison-labels" class="comparison-labels" hidden aria-hidden="true"><div><span id="left-preview-label">A</span></div><div><span id="right-preview-label">B</span></div></div>
+      </div>
+      <div id="run-meter" hidden>
+        <div class="run-info">
+          <div><strong id="run-stage">Loading the model…</strong><span id="run-percent"></span></div>
+          <progress id="run-progress" aria-label="Voxel denoising progress"></progress>
+          <div class="run-stats"><span id="run-clock"></span><span id="run-workers"></span></div>
+        </div>
+        <button type="button" id="run-stop">Stop</button>
+      </div>
+      <div class="view-tools">
+        <span id="orbit-hint">Drag to orbit · Scroll or pinch to zoom</span>
+        <label id="land-toggle" class="check" hidden><input type="checkbox" id="show-land" checked>Scenery</label>
+        <div class="row">
+          <button id="street-view" type="button">Front</button>
+          <button id="roof-view" type="button">Roof</button>
+          <button id="reset-view" type="button">Reset view</button>
+        </div>
+      </div>
+    </section>
+    <aside id="workshop" class="panel" aria-label="Workshop controls">
+      <section>
+        <details id="invent">
+          <summary>Invent a building</summary>
+          <form id="field-form">
+            <p>The model draws a new outline and roof from noise. Each land has its own materials and building traditions.</p>
+            <fieldset id="field-settings" class="model-grid">
+              <label for="field-land">Land</label>
+              <select id="field-land"></select>
+              <small id="field-local"></small>
+              <label for="field-heights">Floor heights</label>
+              <select id="field-heights"></select>
+              <label id="field-hall" class="check" hidden><input id="field-tall" type="checkbox">Inn or guildhall · up to 3 storeys</label>
+              <label for="field-example">Try a design</label>
+              <select id="field-example"></select>
+              <label for="field-prompt">Describe the shape</label>
+              <textarea id="field-prompt" rows="2" maxlength="240" placeholder="Leave blank for a free draw"></textarea>
+              <div id="field-tags" aria-label="Shape words"></div>
+              <div id="field-picks" role="group" aria-label="Selected seeds" hidden><small>Try seed</small></div>
+              <label for="field-seed">Seed</label>
+              <div class="row"><input id="field-seed" maxlength="80" required><button id="field-shuffle" type="button">Shuffle</button></div>
+              <label class="check" id="field-match" hidden><input type="checkbox" id="field-search">On Shuffle, pick the closest of 4 seeds</label>
+              <label for="field-style">Materials</label>
+              <select id="field-style"><option value="">Let the seed choose</option></select>
+              <details>
+                <summary>Sampling and guidance</summary>
+                <div class="model-grid">
+                  <label for="field-roofs">Roof training data</label>
+                  <select id="field-roofs">
+                    <option value="local">Local choice</option><option value="survey">Original surveys</option>
+                    <option value="historic">Older towns · 1100–1750</option><option value="guild">Historic mix + game models</option>
+                  </select>
+                  <label for="field-passes">Denoising passes</label>
+                  <select id="field-passes"></select>
+                  <label for="field-guidance">Word guidance <output id="field-value" for="field-guidance"></output></label>
+                  <input type="range" id="field-guidance" min="0" max="3" step=".1" value="1.5">
+                  <div class="range-key"><span>Ignore words</span><span>Follow closely</span></div>
+                  <small>The model understands the highlighted shape words. High guidance can distort the roof.</small>
+                </div>
+              </details>
+              <label for="field-compare">Compare with</label>
+              <select id="field-compare">
+                <option value="none">Off</option><option value="surface">Predicted roof map</option>
+                <option value="structure">The bare structure</option><option value="learned">Voxel finish on this shell</option>
+                <option value="builder">Original builder on this map</option>
+                <option value="training">Original roof model</option>
+                <option value="seed">Another seed</option>
+              </select>
+              <div id="field-networks" class="model-grid" hidden>
+                <label for="field-network">Voxel finish model</label>
+                <select id="field-network"><option value="">281k pilot · 8,500 updates</option></select>
+              </div>
+              <label id="field-access" class="check" hidden><input id="field-stairs" type="checkbox">Fit stairs after voxel generation</label>
+              <div id="field-pair" hidden><label for="field-second">Second seed</label><input id="field-second" maxlength="80"></div>
+              <button type="submit" class="primary" id="field-run" disabled>Invent a building</button>
+            </fieldset>
+            <p id="field-summary" role="status"></p>
+            <a id="field-link" hidden>Link to this design</a>
+            <div id="field-rate" class="model-grid" hidden>
+              <strong id="field-question">Would you keep this design?</strong>
+              <div class="row">
+                <button type="button" id="field-keep">I like it</button>
+                <button type="button" id="field-pass">Not for me</button>
+              </div>
+              <small id="field-receipt" role="status"></small>
+            </div>
+            <button id="field-vote" type="button">Vote on new designs</button>
+            <p><a href="/blog/building-houses/#invention">How it learned the shapes</a></p>
+          </form>
+        </details>
+      </section>
+      <section>
+        <details id="checkpoints">
+          <summary>Compare training runs</summary>
+          <form id="report-form">
+            <p>Six fixed seeds. Rotate both models together or use the floor slider to look inside.</p>
+            <fieldset id="report-settings" class="model-grid" disabled>
+              <label for="report-set">Test buildings</label>
+              <select id="report-set"><option value="plan">Design a house</option><option value="floors">Varied floor heights</option><option value="invent">Invent a building</option></select>
+              <label for="report-network">Model</label>
+              <select id="report-network"></select>
+              <label for="report-step">Updates <output id="report-count" for="report-step"></output></label>
+              <div class="row">
+                <button type="button" id="report-back" aria-label="Earlier checkpoint">−</button>
+                <input type="range" id="report-step" min="0" max="0" value="0">
+                <button type="button" id="report-ahead" aria-label="Later checkpoint">+</button>
+              </div>
+              <label for="report-task">Task</label>
+              <select id="report-task">
+                <option value="details">Finish a bare shell</option>
+                <option value="whole">Build from scratch</option>
+                <option value="roof">Redraw the roof</option>
+                <option value="wing">Replace one side</option>
+              </select>
+              <label for="report-seed">Sample</label>
+              <div class="row">
+                <select id="report-seed"></select>
+                <button type="button" id="report-next">Next</button>
+              </div>
+              <label for="report-against">Compare with</label>
+              <select id="report-against"></select>
+              <button type="submit" class="primary">Show selected builds</button>
+            </fieldset>
+            <p role="status" id="report-note"></p>
+            <table id="report-stats" hidden></table>
+            <p id="report-total"></p>
+            <a id="report-link" hidden>Link to this comparison</a>
+            <p><a href="/blog/building-houses/#checkpoints">What the scores measure</a></p>
+          </form>
+        </details>
+      </section>
+      <section>
+        <details id="geometry">
+          <summary>Design a house</summary>
+          <form id="house-form">
+            <div class="example-heading">
+              <label for="house-example">Try a design</label>
+              <button id="house-browse" type="button" aria-haspopup="dialog" disabled>View gallery</button>
+            </div>
+            <select id="house-example"></select>
+            <label for="house-text">Describe the shape</label>
+            <textarea id="house-text" rows="2" maxlength="240" placeholder="Try a two-storey cottage with a cross wing"></textarea>
+            <label for="house-seed">Seed</label>
+            <div class="row"><input id="house-seed" maxlength="80" required><button type="button" id="house-shuffle">Shuffle</button></div>
+            <label for="house-style">Materials</label>
+            <select id="house-style"><option value="">Let the seed choose</option></select>
+            <label for="house-heights">Floor heights</label>
+            <select id="house-heights"></select>
+            <details>
+              <summary>Shape and variation</summary>
+              <div class="house-settings">
+                <label for="house-storeys">Storeys</label>
+                <select id="house-storeys"><option value="">Model choice</option><option>1</option><option>2</option><option>3</option></select>
+                <label for="house-roof">Main roof</label>
+                <select id="house-roof"><option value="">Model choice</option><option value="gable">Gable</option><option value="clipped">Clipped gable</option><option value="hip">Hip</option></select>
+                <label for="house-pitch">Roof pitch</label>
+                <select id="house-pitch"><option value="">Model choice</option></select>
+                <label for="house-wing">Attached wing</label>
+                <select id="house-wing"><option value="">Model choice</option><option value="none">None</option><option value="cross">Cross wing</option><option value="parallel">Parallel wing</option></select>
+                <label for="house-variation">Variation</label>
+                <select id="house-variation"><option value=".55">Low</option><option value="1" selected>Medium</option><option value="1.45">High</option></select>
+              </div>
+            </details>
+            <label for="house-compare">Compare with</label>
+            <select id="house-compare"><option value="">Off</option><option value="structure">The bare structure</option><option value="variation">Another seed</option><option value="heights">Same plan, even floors</option><option value="learned">Learned voxel details</option></select>
+            <button id="house-other" type="button" hidden>Open B</button>
+            <button type="submit" class="primary" id="house-submit" disabled>Build house</button>
+            <p id="house-dimensions"></p>
+            <a id="house-link" hidden>Link to this design</a>
+            <button id="house-vote" type="button">Vote on houses</button>
+            <p>Roof shapes learned from 3DBAG. The workshop adds windows, porches and planting in cubes.</p>
+          </form>
+        </details>
+      </section>
+      <section>
+        <details id="live-diffusion">
+          <summary>Live voxel diffusion</summary>
+          <label for="voxel-grid">Grid size</label>
+          <select id="voxel-grid"><option value="64">64 × 48 × 64 · Full lot</option><option value="32">32 × 24 × 32 · First pilot</option></select>
+          <form id="lot-form">
+            <p id="lot-info">The built-in model learned from 4,096 bare and finished pairs plus 1,200 earlier builds. <a href="?checkpoints=latest">See the larger training runs</a>.</p>
+            <fieldset id="lot-settings" class="model-grid">
+              <div id="lot-networks" class="model-grid" hidden>
+                <label for="lot-network">Voxel model</label>
+                <select id="lot-network"><option value="">281k pilot · 8,500 updates</option></select>
+                <small id="lot-download"></small>
+              </div>
+              <label for="lot-mode">Starting point</label>
+              <select id="lot-mode">
+                <option value="details">Detail a bare house</option><option value="whole">From scratch</option>
+                <option value="roof">Redraw above 12 blocks</option><option value="wing">Redraw one side</option>
+              </select>
+              <div id="lot-kind" hidden><label for="lot-family">Building type</label>
+                <select id="lot-family"><option value="house">Design a house</option><option value="cottage">Cottage</option><option value="roundhouse">Roundhouse</option><option value="stilt">Stilt lodge</option></select>
+              </div>
+              <div id="lot-shape" class="model-grid">
+                <label for="lot-example">Design a house</label>
+                <select id="lot-example"></select>
+                <label for="lot-prompt">Shape description</label>
+                <textarea id="lot-prompt" rows="2" maxlength="240" placeholder="Let the seed choose"></textarea>
+                <label for="lot-heights">Floor heights</label>
+                <select id="lot-heights"></select>
+              </div>
+              <label for="lot-seed">Seed</label>
+              <div class="row"><input id="lot-seed" maxlength="80" required><button id="lot-shuffle" type="button">Shuffle</button></div>
+              <label for="lot-style">Materials</label>
+              <select id="lot-style"></select>
+              <label for="lot-passes">Denoising passes</label>
+              <select id="lot-passes"></select>
+              <label for="lot-temperature">Temperature <output id="lot-value" for="lot-temperature"></output></label>
+              <input type="range" id="lot-temperature" min=".15" max="1.2" step=".05" value=".55">
+              <div class="range-key"><span>More predictable</span><span>Wilder</span></div>
+              <label id="lot-guard" class="check"><input id="lot-protect" type="checkbox" checked>Keep shell and door clear</label>
+              <label id="lot-access" class="check" hidden><input id="lot-stairs" type="checkbox">Fit stairs after voxel generation</label>
+              <details>
+                <summary>Sampling and model file</summary>
+                <div class="model-grid">
+                  <label for="lot-sampler">When to place blocks</label>
+                  <select id="lot-sampler">
+                    <option value="posterior">In random order</option>
+                    <option value="confident">Confident first</option>
+                    <option value="revise">Revisit uncertain blocks</option>
+                  </select>
+                  <label for="lot-air">Air bias <output id="lot-bias" for="lot-air"></output></label>
+                  <input id="lot-air" type="range" min="-1" max="3" step=".1" value="1.4">
+                  <small>Higher values leave more empty space. Too much can erase a building.</small>
+                  <input class="file-input" type="file" accept=".bin" id="lot-file">
+                  <label class="file-button" for="lot-file">Choose FP32 model…</label>
+                  <button type="button" id="lot-reset" hidden>Use built-in model</button>
+                  <small id="lot-model">281k pilot · 8,500 updates. Optional Cinderwild model files stay on this device.</small>
+                </div>
+              </details>
+              <label for="lot-compare">Compare with</label>
+              <select id="lot-compare">
+                <option value="none">Off</option><option value="source" selected>Bare structure</option>
+                <option value="original">Procedural finish</option><option value="raw">Raw prediction</option><option value="seed">Another seed</option>
+              </select>
+              <div id="lot-pair" hidden><label for="lot-second">Second seed</label><input id="lot-second" maxlength="80"></div>
+              <button type="submit" class="primary" id="lot-run" disabled>Run voxel diffusion</button>
+            </fieldset>
+            <p id="lot-summary" role="status"></p>
+            <a id="lot-link" hidden>Link to these settings</a>
+            <button id="lot-vote" type="button">Vote on pilot voxel details</button>
+            <p><a href="/blog/building-houses/#full-lot">Inside the larger model</a></p>
+          </form>
+          <form id="voxel-form" hidden>
+            <p>Watch a draft grow block by block. A second model can revisit the walls, roof and entrance. Both run on this device.</p>
+            <fieldset id="voxel-settings">
+              <label for="voxel-family">Building type</label>
+              <select id="voxel-family"><option value="cottage">Gabled cottage</option><option value="roundhouse">Roundhouse</option><option value="stilt">Stilt lodge</option></select>
+              <label for="voxel-mode">Starting point</label>
+              <select id="voxel-mode"><option value="whole">From scratch</option><option value="roof">Redraw a roof</option><option value="wing">Redraw a wing</option></select>
+              <label for="voxel-seed">Seed</label>
+              <div class="row"><input id="voxel-seed" value="42" maxlength="80" required><button type="button" id="voxel-shuffle">Shuffle</button></div>
+              <label for="voxel-passes">Denoising passes</label>
+              <select id="voxel-passes"><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option></select>
+              <label for="voxel-temperature">Temperature <output id="voxel-value" for="voxel-temperature">0.60</output></label>
+              <input type="range" id="voxel-temperature" min="0.3" max="1.2" step="0.05" value="0.6">
+              <div class="range-key"><span>More predictable</span><span>Wilder</span></div>
+              <label for="voxel-repair">Correct mistakes</label>
+              <select id="voxel-repair">
+                <option value="rooms" selected>Learned repairs + room check</option>
+                <option value="learned">Learned repairs only</option>
+                <option value="off">Off · original sampler</option>
+              </select>
+              <div id="voxel-correction">
+                <label for="voxel-rounds">Repair passes <output id="voxel-round-count" for="voxel-rounds">3</output></label>
+                <input type="range" id="voxel-rounds" min="1" max="8" step="1" value="3">
+                <small id="voxel-explain">The last pass separates indoor air from the street around a doorway.</small>
+              </div>
+              <div id="voxel-cosmetic" hidden>
+              <label for="voxel-finish">Roof finish</label>
+              <select id="voxel-finish"><option value="raw">As generated</option><option value="smooth">Smooth roof</option><option value="balanced">Smooth and align symmetry</option><option value="fit">Fit roof profile</option></select>
+              </div>
+              <label for="voxel-compare">Compare with</label>
+              <select id="voxel-compare"><option value="none">Off</option><option value="repair">Before corrections</option><option value="seed">Another seed</option><option value="passes">Same seed, different passes</option><option value="source">Original building</option><option value="raw">Before roof finish</option></select>
+              <div id="voxel-pair" hidden>
+                <label for="voxel-second">Second seed</label>
+                <input id="voxel-second" maxlength="80" value="43">
+              </div>
+              <div id="voxel-schedule" hidden>
+                <label for="voxel-passesB">Passes for B</label>
+                <select id="voxel-passesB"></select>
+              </div>
+              <button type="submit" class="primary" id="voxel-run" disabled>Run diffusion</button>
+            </fieldset>
+            <p id="voxel-summary" role="status"></p>
+            <a id="voxel-link" hidden>Link to these settings</a>
+            <button id="voxel-vote" type="button">Vote on voxel builds</button>
+            <p><a href="/blog/building-houses/#experiment">What did diffusion learn?</a></p>
+          </form>
+        </details>
+      </section>
+      <section>
+        <details id="prompt-model">
+          <summary>Describe a building</summary>
+          <form id="build-prompt">
+            <label for="description">Description</label>
+            <textarea id="description" maxlength="240" rows="2" required>Wide red brick hall with tall walls, a slate roof, a side wing, and a deep porch</textarea>
+            <label for="description-seed">Seed</label>
+            <input id="description-seed" maxlength="80" value="42" required>
+            <label for="description-creativity">Creativity</label>
+            <select id="description-creativity"><option value=".35">Low</option><option value=".7" selected>Medium</option><option value="1.2">High</option></select>
+            <label class="check"><input id="second-description" type="checkbox"> Compare another description</label>
+            <div id="comparison-description" hidden>
+              <label for="description-b">Second description</label>
+            <textarea id="description-b" maxlength="240" rows="2">White octagonal pavilion with jade tiles, large windows, and a wide cupola</textarea>
+            </div>
+            <button class="primary" type="submit" disabled>Generate from text</button>
+            <p>Experimental model trained on captioned synthetic plans. Try hall, rotunda, or gatehouse with roof and porch details.</p>
+            <p id="description-words" hidden></p>
+          </form>
+        </details>
+      </section>
+      <form id="generate">
+        <h2>Generate a build</h2>
+        <label for="design">Building type</label>
+        <select id="design"><option value="any">Any building</option></select>
+        <label for="seed">Seed</label>
+        <div class="row"><input id="seed" maxlength="80" value="bramble" required><button type="button" id="shuffle">Shuffle</button></div>
+        <label class="check"><input id="explore" type="checkbox" checked> Try experimental forms</label>
+        <button class="primary" id="generate-button" type="submit" disabled>Generate live</button>
+      </form>
+      <section>
+        <h2>Inspect</h2>
+        <label for="layer">Visible layers <output id="layer-value" for="layer">All</output></label>
+        <input type="range" id="layer" min="0" max="1" value="1">
+        <label for="light">Lighting</label>
+        <select id="light"><option value="8">Morning</option><option value="9.5" selected>Daylight</option><option value="17.5">Evening</option></select>
+        <label for="surface">Surface</label>
+        <select id="surface"><option value="cubes">Cubes</option><option value="rounded">Shaped blocks</option></select>
+      </section>
+      <section>
+        <details id="diffusion-controls">
+          <summary>Saved diffusion runs</summary>
+          <form id="diffusion-settings" hidden>
+            <p>Earlier runs sampled with PyTorch. Use Live voxel diffusion for new seeds.</p>
+            <label for="diffusion-family">Building type</label><select id="diffusion-family"></select>
+            <label for="diffusion-mode">Starting point</label><select id="diffusion-mode"></select>
+            <label for="diffusion-seed">Seed</label><select id="diffusion-seed"></select>
+            <label for="diffusion-weirdness">Weirdness <output id="diffusion-temperature" for="diffusion-weirdness"></output></label>
+            <input id="diffusion-weirdness" type="range" min="0" max="2" step="1" value="1">
+            <label for="diffusion-finish">Roof finish</label>
+            <select id="diffusion-finish"><option value="raw">As generated</option><option value="smooth" selected>Smooth roof</option><option value="balanced">Smooth and align symmetry</option><option value="fit">Fit roof profile</option></select>
+            <label for="diffusion-compare">Compare with</label>
+            <select id="diffusion-compare"><option value="raw">Raw output</option><option value="smooth">Smooth roof</option><option value="source">Procedural source</option><option value="none">Off</option></select>
+          </form>
+        </details>
+      </section>
+      <section>
+        <details id="diffusion-pilot">
+          <summary>Model samples</summary>
+          <label for="pilot-sample">Sample</label>
+          <select id="pilot-sample" disabled></select>
+          <div class="row">
+            <button id="open-draft" type="button" disabled>Open draft</button>
+            <button id="compare-draft" type="button" disabled>Compare with source</button>
+          </div>
+        </details>
+      </section>
+      <section>
+        <h2>Schematics</h2>
+        <div class="files">
+          <label class="file-button" for="import">Open file</label><input id="import" class="file-input" type="file" accept=".json,.schem">
+          <button id="save" type="button" disabled>Save JSON</button>
+          <button id="photo" type="button" disabled>Save PNG</button>
+        </div>
+        <details><summary>Watch a generator stream</summary>
+          <form id="stream"><label for="stream-url">NDJSON URL</label><input id="stream-url" inputmode="url" placeholder="https://…" required>
+            <div class="row"><button type="submit">Connect</button><button id="disconnect" type="button" disabled>Disconnect</button></div>
+          </form>
+        </details>
+      </section>
+    </aside>
+    <aside id="vote" class="panel" aria-label="Voting controls" hidden>
+      <section>
+        <h2>Vote on builds</h2>
+        <p id="review-source" hidden>AI review mode. Votes will be labeled as agent judgments.</p>
+        <label for="vote-family">Buildings</label>
+        <select id="vote-family"><option value="field">Invented buildings by land</option><option value="survey">Original inventions</option><option value="heights">Compare floor heights</option><option value="lot">Compare house finishes</option><option value="house">Design a house</option><option value="voxel">Pilot voxel diffusion</option><option value="repair">Test pilot repairs</option><option value="all">Generator collection</option></select>
+        <label id="vote-land-label" for="vote-land">Land</label>
+        <select id="vote-land"><option value="">Travel through all lands</option></select>
+        <div id="vote-finish" class="model-grid" hidden>
+          <label for="vote-network">Voxel model</label>
+          <select id="vote-network"><option value="">281k pilot · 8,500 updates</option></select>
+          <label for="vote-heights">Floor heights</label>
+          <select id="vote-heights"></select>
+        </div>
+        <p id="vote-source"></p>
+        <label for="vote-mode">How to vote</label>
+        <select id="vote-mode"><option value="pair">Compare two builds</option><option value="single">Rate one build</option></select>
+        <div id="compare-layout" class="compare-layout" hidden>
+          <label for="compare-view">Comparison view</label>
+          <select id="compare-view"><option value="split">Side by side</option><option value="single">One at a time</option></select>
+        </div>
+        <p id="prompt">Which one would you put in Cinderwild?</p>
+        <div id="choices" class="choices" hidden>
+          <button type="button" id="inspect-a" aria-pressed="true"><img alt="Preview of build A"><span>Inspect A</span></button>
+          <button type="button" id="inspect-b" aria-pressed="false"><img alt="Preview of build B"><span>Inspect B</span></button>
+        </div>
+        <p>Votes are saved here and shared with Cinderwild on Revision. <a href="/privacy">Privacy</a> · <a href="/blog/building-houses/agent-voting.md">Agent guide</a></p>
+        <div id="answers" class="answers"></div>
+        <button type="button" id="skip" disabled>Skip to another</button>
+      </section>
+      <section>
+        <h2>Your votes</h2><p id="vote-count">0 votes on this browser</p><p id="vote-sync" aria-live="polite"></p>
+        <div class="row"><button type="button" id="export-votes" disabled>Export votes</button><button type="button" id="retry-sync" hidden>Retry sync</button></div>
+        <details>
+          <summary>Shared vote collection</summary>
+          <a id="vote-sign-in" href="/_revision/user/signin?next=%2Fschematics%2F%3Fview%3Dvotes">Owner sign-in</a>
+          <button type="button" id="export-shared-votes" hidden>Export all votes</button>
+        </details>
+      </section>
+    </aside>
+    <footer>
+      <div>
+        <p id="status" role="status">Loading the Cinderwild renderer…</p>
+        <p id="build-source" hidden><a id="source-license"></a><span> · <a id="source-record">Source record</a></span></p>
+      </div>
+      <span id="block-count"></span>
+    </footer>
+  </main>
+  <dialog id="house-gallery" aria-labelledby="gallery-title">
+    <div class="gallery-heading">
+      <h2 id="gallery-title">Choose a house</h2>
+      <button type="button" id="house-close">Close</button>
+    </div>
+    <div id="house-cards"></div>
+    <p>Roof model trained on <a href="https://docs.3dbag.nl/en/copyright/">© 3DBAG by tudelft3d and 3DGI</a></p>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

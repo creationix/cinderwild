@@ -1,0 +1,54 @@
+// Workshop votes are append-only. Visitors can contribute without an account.
+// The preview table has a VisitorId column. Use a single collection key
+// for all new ballots so no visitor identifier is written or exported.
+newtype WorkshopId(String) where s => s.len() == 64 && s.split("").all(c => "0123456789abcdef".contains(c)) else "Invalid vote ID."
+newtype WorkshopPayload(String) where s => s.len() >= 40 && s.len() <= 48000 && s.starts_with("H4sI") else "Invalid vote geometry."
+newtype WorkshopReviewer(String) where s => s == "human" || s == "agent" else "Unknown reviewer source."
+
+table WorkshopBallot key id {
+  id: String
+  sequence: Int
+  visitor: VisitorId
+  received: Time
+  mode: String
+  answer: String
+  reviewer: String
+  payload: String
+  index by_sequence(sequence)
+  index by_visitor(visitor, received)
+}
+
+table WorkshopSequence key name {
+  name: String
+  last: Int
+}
+
+record WorkshopVoteExport {
+  sequence: Int
+  mode: String
+  answer: String
+  reviewer: String
+  payload: String
+}
+
+action submit_workshop_vote(visitor: Visitor, id: WorkshopId, mode: String, answer: String, reviewer: WorkshopReviewer, payload: WorkshopPayload) -> Result<Bool, Refused> {
+  let pair = mode == "pair" && (answer == "a" || answer == "b" || answer == "tie" || answer == "neither")
+  let single = mode == "single" && (answer == "good" || answer == "bad")
+  if !pair && !single { return refuse("Invalid vote choice.") }
+  if WorkshopBallot[id.value].is_some() { return Ok(true) }
+  let Some(collection) = VisitorId.from("workshop") else { return refuse("Cannot open the ballot collection.") }
+  if WorkshopBallot.by_visitor.where(b => b.visitor == collection && b.received > now - 1.day).count() >= 1000 { return refuse("That's enough votes for today.") }
+  let count = WorkshopSequence["votes"].map(row => row.last).or(0)
+  if count >= 10000 { return refuse("The vote collection is full.") }
+  insert WorkshopBallot { id: id.value, sequence: count + 1, visitor: collection, received: now, mode, answer, reviewer: reviewer.value, payload: payload.value }
+  put WorkshopSequence { name: "votes", last: count + 1 }
+  Ok(true)
+}
+
+query workshop_vote_access(owner: Owner) -> Bool { true }
+
+query workshop_vote_page(owner: Owner, after: Int) -> List<WorkshopVoteExport> {
+  WorkshopBallot.by_sequence.where(b => b.sequence > after).limit(24).map(b => WorkshopVoteExport {
+    sequence: b.sequence, mode: b.mode, answer: b.answer, reviewer: b.reviewer, payload: b.payload
+  })
+}

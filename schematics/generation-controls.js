@@ -1,0 +1,317 @@
+import { houseExamples } from './house-controls.js'
+import { houseStyles } from './build-house.js'
+import { shapeWords as tags,surfaceTags } from './field-sampler.js'
+import { regions,regionalOptions } from './regions.js'
+import { available,networkLabel } from './lot-weights.js'
+import { floorMenu } from './storeys.js'
+
+const tiered='irregular tiered hipped'
+const picks=['78','103','25','66','56','101']
+export const fieldExamples=[
+  ['7','Stepped ridges','sprawling steep irregular','slate'],
+  [picks[0],'Tiered hip roofs',tiered,''],
+  ['6','High courtyard','broad hipped','clay'],
+  ['1','Little workshop','compact steep','clay'],
+  ['10','Garden terraces','steep hipped','jade'],
+  ['15','Low rambling inn','sprawling steep irregular','straw'],
+  ['4','Tall townhouse','narrow tall','slate'],
+  ['11','Low pavilion','low broad irregular','jade']
+]
+const byId=id=>document.getElementById(id)
+let catalog
+export function liveModels () {
+  return catalog??=fetch(new URL('./checkpoints/index.json',import.meta.url)).then(response=>response.json())
+    .then(available).catch(()=>[])
+}
+
+export function generationControls (model,generate,fresh) {
+  const field=model==='field'
+  const get=id=>byId(model+'-'+id)
+  const form=get('form'), seed=get('seed'), example=get('example'), prompt=get('prompt')
+  const style=get('style'), passes=get('passes'), comparison=get('compare'), second=get('second')
+  const examples=field ? fieldExamples : houseExamples
+  const strength=get(field ? 'guidance' : 'temperature')
+  const fields=['seed','prompt','style','passes','compare','second','heights','stairs',...(
+    field ? ['guidance','land','roofs','tall'] : ['temperature','family','mode','protect','sampler','air'])]
+  const land=get('land')
+  const network=get('network')
+  let releases=[]
+  const ready=liveModels().then(list=>{
+    releases=list
+    for (const {step,id} of releases) {
+      const label=networkLabel(id)+' · '+step.toLocaleString()+' updates'
+      network.add(new Option(label,id))
+      if (!field) byId('vote-network').add(new Option(label,id))
+    }
+    updateWeights()
+  })
+  function updateWeights () {
+    get('networks').hidden=!releases.length || field && comparison.value!=='learned'
+    if (field) return
+    const file=releases.find(m=>m.id===network.value)
+    get('download').textContent=file ? 'FP32 moving average · '+(file.bytes/1e6).toFixed(1)+' MB on first use. Runs on this device.' :
+      'The pilot is included with the workshop.'
+    get('info').hidden=!!file || !!weightId
+    get('model').hidden=!!file
+    byId('lot-vote').textContent=file ? 'Vote on this model’s finishes' : 'Vote on pilot voxel details'
+    byId('lot-vote').hidden=!!weightId
+  }
+  const local=field && new Option('Local suggestion','local')
+  if (field) {
+    for (const [id,region] of Object.entries(regions)) {
+      land.add(new Option(region.name,id))
+      byId('vote-land').add(new Option(region.name,id))
+    }
+    land.add(new Option('Original workshop lot',''))
+    example.add(local)
+  }
+  const localModel=()=>get('roofs').value==='local' ? regions[land.value]?.roofs || 'survey' : get('roofs').value
+  let weightId,manualBias=false
+  floorMenu(get('heights'))
+  if (!field) {
+    const file=get('file'), reset=get('reset'), info=get('model'), initial=info.textContent
+    file.onchange=()=>{
+      weightId=file.files[0] ? crypto.randomUUID() : undefined
+      if (weightId) network.value=''
+      updateWeights()
+      reset.hidden=!weightId
+      info.textContent=weightId ? file.files[0].name+' · Local model. Links are off while using a file.' : initial
+      get('summary').textContent=''
+    }
+    reset.onclick=()=>{
+      file.value=''
+      file.onchange()
+      update()
+    }
+  }
+  for (const [id,title] of examples) example.add(new Option(title,id))
+  example.add(new Option('Custom',''))
+  for (const [id,p] of Object.entries(houseStyles)) style.add(new Option(p.name,id))
+  for (const item of byId('voxel-passes').options) passes.add(new Option(item.text,item.value))
+  passes.value=field ? '32' : '16'
+  function choose (id) {
+    if (field && id==='local' && land.value) {
+      seed.value=seed.value.trim() || fresh()
+      const options=regionalOptions(land.value,seed.value)
+      example.value='local'
+      prompt.value=options.prompt
+      get('tall').checked=options.building==='hall'
+      style.value=second.value=''
+      return
+    }
+    const selected=examples.find(row=>row[0]===id)
+    if (!selected) return
+    example.value=seed.value=selected[0]
+    prompt.value=selected[2]
+    style.value=field && land.value ? '' : selected[3]
+    second.value=''
+  }
+  const buttons=[]
+  function update () {
+    updateWeights()
+    get('access').hidden=field ? comparison.value!=='learned' : get('mode').value!=='details' || !get('protect').checked
+    get('value').value=Number(strength.value).toFixed(field ? 1 : 2)
+    if (field) {
+      get('rate').hidden=true
+      const words=surfaceTags(prompt.value,tags)
+      const region=regions[land.value], roofs=localModel()
+      get('heights').labels[0].hidden=get('heights').hidden=!region
+      local.hidden=local.disabled=!region
+      get('hall').hidden=region?.form!=='house'
+      style.options[0].text=region ? 'Local materials' : 'Let the seed choose'
+      get('local').textContent=(region ? region.hint : 'Unrestricted survey roofs')+' · '+
+        {survey:'Original surveys',guild:'Historic mix',historic:'Older towns'}[roofs]
+      const training=comparison.querySelector('[value=training]')
+      training.textContent=roofs==='survey' ? 'Older towns roof model' : 'Original roof model'
+      comparison.querySelector('[value=builder]').textContent=region ? 'Original builder on this map' : 'Village builder on this map'
+      get('match').hidden=!words.length || ['seed','training'].includes(comparison.value)
+      for (const button of buttons) button.setAttribute('aria-pressed',String(words.includes(button.textContent)))
+      const strip=get('picks')
+      strip.hidden=words.join(' ')!==tiered
+      for (const button of strip.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed',String(button.value===seed.value))
+      }
+    } else {
+      const mode=get('mode').value
+      if (!manualBias) get('air').value=mode==='details' ? '1.4' : '1'
+      get('bias').value=Number(get('air').value).toFixed(1)
+      get('kind').hidden=mode!=='whole'
+      get('shape').hidden=mode==='whole'
+      get('guard').hidden=mode!=='details'
+      const source=comparison.querySelector('[value=source]')
+      source.textContent=mode==='details' ? 'Bare structure' : 'Original house'
+      source.disabled=mode==='whole'
+      comparison.querySelector('[value=original]').disabled=mode!=='details'
+      if (comparison.selectedOptions[0].disabled) comparison.value='none'
+    }
+    get('pair').hidden=comparison.value!=='seed'
+    get('link').hidden=true
+  }
+  if (field) for (const tag of tags) {
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=tag
+    button.onclick=()=>{
+      const words=surfaceTags(prompt.value,tags)
+      if (words.includes(tag)) {
+        prompt.value=prompt.value.replace(/[a-z]+/gi,word=>surfaceTags(word,[tag]).length ? '' : word).trim()
+      } else {
+        prompt.value=(prompt.value.trim()+' '+tag).trim().slice(0,prompt.maxLength)
+      }
+      example.value=''
+      update()
+    }
+    buttons.push(button)
+    get('tags').append(button)
+  }
+  if (field) for (const id of picks) {
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=button.value=id
+    button.setAttribute('aria-label','Try seed '+id)
+    button.onclick=()=>{
+      example.value=id===picks[0] ? id : ''
+      seed.value=id
+      update()
+      run()
+    }
+    get('picks').append(button)
+  }
+  function run (shuffle=false) {
+    seed.value=seed.value.trim() || fresh()
+    const compare=comparison.value
+    if (compare==='seed') second.value=second.value.trim() || fresh()
+    const link=new URL(location.pathname,location.origin)
+    link.search=field ? '?invent='+encodeURIComponent(example.value || 'free') : '?diffusion=live&grid=64'
+    const mode=field ? 'whole' : get('mode').value
+    const options={seed:seed.value,style:style.value,passes:+passes.value,compare}
+    if (!get('access').hidden && get('stairs').checked) options.stairs=true
+    if (field || mode!=='whole') options.prompt=prompt.value.trim()
+    if (field) {
+      options.land=land.value
+      if (options.land) options.heights=get('heights').value
+      options.roofs=localModel()
+      options.building=!get('hall').hidden && get('tall').checked ? 'hall' : regions[land.value]?.form || 'survey'
+      options.guidance=+strength.value
+      if (shuffle && !get('match').hidden && get('search').checked)
+        options.candidates=[options.seed,fresh(),fresh(),fresh()]
+      if (compare==='learned') options.finishPasses=16
+    }
+    else {
+      Object.assign(options,{mode,temperature:+strength.value,protect:get('protect').checked,
+        heights:mode==='whole' ? undefined : get('heights').value,
+        sampler:get('sampler').value,airBias:+get('air').value,
+        family:mode==='whole' ? get('family').value : 'house',teacher:compare==='original'})
+      if (weightId) Object.assign(options,{weightId,weights:get('file').files[0]})
+    }
+    for (const name of fields) {
+      if (name==='second' && compare!=='seed' || name==='prompt' && !field && mode==='whole' ||
+        name==='stairs' && !options.stairs ||
+        name==='family' && mode!=='whole' || name==='protect' && mode!=='details' ||
+        name==='heights' && (field ? !land.value : mode==='whole')) continue
+      if (name==='tall' && get('hall').hidden) continue
+      link.searchParams.set(name,get(name).type==='checkbox' ? String(+get(name).checked) : get(name).value)
+    }
+    get('link').href=link
+    get('link').hidden=!!weightId
+    const requests=[options]
+    if (network.value && (!field || compare==='learned')) {
+      options.network=network.value
+      link.searchParams.set('network',network.value)
+      get('link').href=link
+    }
+    if (compare==='seed') requests.push({...options,seed:second.value,sourceSeed:seed.value})
+    if (compare==='training') requests.push({...options,roofs:options.roofs==='survey' ? 'historic' : 'survey'})
+    get('summary').textContent='Generating on this device…'
+    get('settings').disabled=true
+    if (matchMedia('(max-width:720px)').matches) document.querySelector('.preview').scrollIntoView()
+    generate(requests,compare,(message,chosenSeed)=>{
+      get('settings').disabled=false
+      if (options.candidates && chosenSeed) {
+        seed.value=chosenSeed
+        update()
+        link.searchParams.set('seed',chosenSeed)
+        get('link').href=link
+        get('link').hidden=false
+      }
+      get('summary').textContent=message
+    },model)
+  }
+  form.onsubmit=event=>{event.preventDefault(); run()}
+  form.oninput=event=>{
+    if (field && event.target===get('search')) return
+    if (!field && event.target===get('air')) manualBias=true
+    if ([prompt,seed].includes(event.target)) example.value=''
+    update()
+  }
+  form.onchange=event=>{
+    if (field && event.target===get('search')) return
+    if (!field && event.target===network && weightId) {
+      get('file').value=''
+      get('file').onchange()
+    }
+    if (field && event.target===land) {
+      get('tall').checked=false
+      style.value=''
+      if (land.value && example.value) choose('local')
+      if (!land.value && example.value==='local') example.value=''
+      update()
+      run()
+      return
+    }
+    if (event.target===example) choose(example.value)
+    update()
+    if (event.target===example && example.value) run()
+  }
+  get('shuffle').onclick=()=>{
+    seed.value=fresh()
+    if (field && example.value==='local' && !get('search').checked) choose('local')
+    else example.value=''
+    second.value=''
+    update()
+    run(true)
+  }
+  choose(field ? examples[0][0] : 'bramble')
+  get('run').disabled=false
+  update()
+  return async query=>{
+    const preset=field ? query.get('invent') : query.get('seed')
+    if (!field && !query.has('heights')) get('heights').value='fixed'
+    manualBias=query.has('air')
+    if (field) {
+      // Existing shared seeds reproduce the original model and palette.
+      const id=query.get('land')
+      land.value=Object.hasOwn(regions,id) ? id : ''
+      if (!land.value) choose(examples[0][0])
+    }
+    if (preset) choose(preset)
+    for (const key of fields) {
+      if (!query.has(key)) continue
+      const input=get(key), value=query.get(key)
+      if (input instanceof HTMLSelectElement) {
+        if ([...input.options].some(o=>o.value===value)) input.value=value
+      } else if (input.type==='checkbox') input.checked=value!=='0'
+      else if (input.type==='range') { if (Number.isFinite(+value)) input.value=value }
+      else input.value=value.slice(0,input.maxLength)
+    }
+    if (field && land.value && !query.has('prompt') && !examples.some(row=>row[0]===preset)) {
+      const options=regionalOptions(land.value,seed.value)
+      example.value='local'
+      prompt.value=options.prompt
+      if (!query.has('tall')) get('tall').checked=options.building==='hall'
+      style.value=query.has('style') ? style.value : ''
+    }
+    if (example.value!=='local' && !examples.some(row=>row[0]===seed.value && row[2]===prompt.value)) example.value=''
+    byId(field ? 'invent' : 'live-diffusion').open=true
+    if (query.get('network') && (!field || comparison.value==='learned')) {
+      await ready
+      network.value=query.get('network')==='latest' ? releases.at(-1)?.id || '' : query.get('network')
+      if (!network.value) {
+        get('summary').textContent='That checkpoint is unavailable here. Choose another model or import an FP32 file.'
+        return
+      }
+    }
+    update()
+    run()
+  }
+}

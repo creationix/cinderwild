@@ -1,0 +1,108 @@
+// Make a single shareable graphic from real game renders. A single
+// report contrasts the four tasks. Several reports compare networks.
+import assert from 'node:assert/strict'
+import { loadReport,makeCamera } from './lot-photo.mjs'
+
+const [preview,path,...folders]=process.argv.slice(2)
+if (!path || ![1,3,4].includes(folders.length))
+  throw Error('Usage: node dev/diffusion/post-lot.mjs <preview> <output.png> <one, three or four report folders>')
+const {chromium}=await import(process.env.PLAYWRIGHT_CORE_MODULE || 'playwright-core')
+const reports=await Promise.all(folders.map(loadReport))
+const {meta}=reports[0]
+const number=n=>n.toLocaleString('en-US')
+const percent=n=>Math.round(100*n)+'%'
+const parameters=n=>n<1e6 ? Math.round(n/1000)+'k' : Math.round(n/1e6)+'M'
+const one=reports.length===1
+const sameNetwork=reports.every(r=>r.meta.network===meta.network)
+const sameStep=reports.every(r=>r.meta.step===meta.step)
+const sweep=!one && sameNetwork && sameStep && reports.some(r=>r.meta.passes!==meta.passes)
+const policies={posterior:'Random reveal',confident:'Confident first',revise:'Reopen uncertain cells'}
+const sampler=!one && sameNetwork && sameStep && reports.some(r=>r.meta.sampler!==meta.sampler)
+if (sampler && sweep) throw Error('Vary passes or sampling method separately')
+if (sampler) for (const r of reports) assert.ok(Object.hasOwn(policies,r.meta.sampler))
+const acrossTime=!one && sameNetwork && !sameStep
+for (const report of reports) {
+  for (const key of ['records','temperature','airBias','ema','data','modes','generator'])
+    assert.deepEqual(report.meta[key],meta[key],'Unequal '+key)
+  if (!sweep) assert.equal(report.meta.passes,meta.passes)
+  if (!sameStep && !acrossTime) throw Error('Vary one factor at a time')
+}
+const runs={conv:'Convolutions',local:'Local gates',attention:'Attention',upright:'No transforms',pilot:'Pilot'}
+const cols=one ? ['Bare shell','Procedural target','Voxel finish','From scratch'] :
+  reports.map(({meta:m})=>sampler ? policies[m.sampler] : sweep ? m.passes+' passes' : acrossTime ? number(m.step)+' updates' :
+    parameters(m.parameters)+' · '+(runs[m.network] || 'Attention'))
+const rows=one ? [['',4],['',3]] : (sampler || sweep) ? [['details',4],['whole',4],['whole',1]] :
+  [['details',4],['roof',5],['whole',4]]
+const w=cols.length===4 ? 410 : 548,h=one ? 320 : 296
+const heading=one ? 'Can voxel diffusion build a house?' :
+  sampler ? 'Can it fix its mistakes?' : sweep ? 'Do more passes help?' :
+  acrossTime ? 'How much does training help?' : 'Does a bigger model build better houses?'
+const sub=one ? number(meta.step)+' updates  ·  '+parameters(meta.parameters)+' parameters' :
+  (sampler || sweep) ? parameters(meta.parameters)+' parameters · '+number(meta.step)+' updates' :
+  acrossTime ? parameters(meta.parameters)+' parameters  ·  Same seeds' : number(meta.step)+' updates  ·  Same seeds'
+const css=`
+  *{box-sizing:border-box}
+  html,body{margin:0;color:#fff7e5;background:#112423;font:25px Lato,sans-serif}
+  body{width:${(w+4)*cols.length+44}px;padding:27px 24px 19px}
+  header,footer,aside,article{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  header{margin:0 4px 24px;line-height:1.08}
+  h1{margin:8px 0 0;font-size:${one?58:51}px;letter-spacing:-1.3px;font-weight:900}
+  .brand{color:#ffbb79;letter-spacing:4px;font-size:19px;font-weight:900}
+  .brand:before{content:'';display:inline-block;width:13px;height:13px;background:#ffb76d;margin-right:14px;box-shadow:6px -6px #ffdeb2}
+  .run{text-align:right;font-size:26px;font-weight:700}
+  small{font:21px Lato,sans-serif;color:#c0d4ca;display:block;margin-top:8px}
+  main{display:grid;gap:4px;grid-template-columns:repeat(${cols.length},${w}px);overflow:hidden;border-radius:11px}
+  .tag{text-align:center;padding:10px 0 13px;font-weight:900;font-size:28px;background:#26423e}
+  .accent{background:#ffd296;color:#1d3028}
+  figure{margin:0;position:relative}
+  figure b{position:absolute;top:10px;left:10px;border-radius:4px;padding:4px 10px;background:#112423df;color:#ffeed0;font-size:21px}
+  img{display:block;width:100%}
+  aside{padding:18px 6px;line-height:1.25;color:#e5f1ea;font-size:27px;font-weight:700}
+  strong{color:#ffd296;font-weight:900}
+  article{font-size:24px;gap:0;justify-content:space-evenly;background:#203b37;padding:13px 4px}
+  footer{color:#bad0c7;font-size:19px;line-height:1.3;border-top:1px solid #46625b;padding:13px 6px 0}
+  footer div:last-child{text-align:right}
+`
+const html=['<!doctype html><meta charset=utf-8><style>'+css+'</style><header><div>',
+  '<div class=brand>CINDERWILD &nbsp;/&nbsp; VOXEL DIFFUSION</div><h1>'+heading+'</h1></div>',
+  '<div class=run>'+sub+'<small>64 × 48 × 64 &nbsp;·&nbsp; FP32 &nbsp;·&nbsp; EMA &nbsp;·&nbsp; '+
+    (sweep ? 'Same seeds' : meta.passes+' passes')+'</small></div></header><main>',
+  ...cols.map((c,i)=>'<div class="tag '+(one && i===2?'accent':'')+'">'+c+'</div>')]
+const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--num-raster-threads=1']})
+const errors=[]
+try {
+  const camera=await makeCamera(browser,preview,w,h,errors)
+  for (const [task,i] of rows) {
+    const modes=one ? ['bare','original','details','whole'] : cols.map(()=>task)
+    const shots=modes.map((mode,j)=>reports[one ? 0 : j].blocks(mode,i))
+    const guide=reports[0].blocks('original',i)
+    for (const [j,blocks] of shots.entries()) {
+      const free=modes[j]==='whole'
+      const image=await camera(blocks,free ? blocks : guide,free ? -100 : i===3 ? -108 : -167,'png')
+      const label={details:'Shell supplied',roof:'Roof erased',whole:'From scratch'}[task]+(sweep || sampler ? ' · '+meta.records[i].seed : '')
+      html.push('<figure><img src="data:image/png;base64,'+image.toString('base64')+'">'+
+        (!one && j===0 ? '<b>'+label+'</b>' : '')+'</figure>')
+    }
+  }
+  html.push('</main>')
+  if (one) {
+    const {details,whole}=meta.totals
+    html.push('<aside><div>Across '+details.n+' seeds</div><div>With a shell &nbsp; <strong>'+details.allReachable+'/'+details.n+
+      ' usable entrances</strong> &nbsp;·&nbsp; '+number(details.removed)+' floating blocks</div>'+
+      '<div>From scratch &nbsp; <strong>'+whole.allReachable+'/'+whole.n+' usable entrances*</strong> &nbsp;·&nbsp; '+number(whole.removed)+' floating blocks</div></aside>')
+  } else {
+    html.push('<aside><div>From scratch across '+meta.records.length+' seeds</div><div>Floating blocks removed &nbsp;·&nbsp; Roof mirror match &nbsp;·&nbsp; Usable entrances*</div></aside>')
+    html.push('<main>'+reports.map(({meta:{totals:{whole:r}}})=>'<article><strong>'+number(r.removed)+'</strong> · '+percent(r.symmetry)+' · '+r.allReachable+'/'+r.n+'</article>').join('')+'</main>')
+  }
+  const extra=meta.generator==='invent' || meta.network==='mixed' ?
+    '<br>Bayerische Vermessungsverwaltung – www.geodaten.bayern.de · CC BY 4.0 + Low Poly City Kit · CC0' : ''
+  html.push('<footer><div>* Doors inferred on blank lots. Missing doors fail. Floating blocks removed before rendering.</div>',
+    '<div>Plans derived from © 3DBAG by tudelft3d and 3DGI · CC BY 4.0'+extra+'</div></footer>')
+  const sheet=await browser.newPage({viewport:{width:1800,height:1550}})
+  await sheet.setContent(html.join(''))
+  await sheet.evaluate(()=>document.fonts.ready)
+  assert.deepEqual(errors,[])
+  assert.ok(await sheet.evaluate(()=>[...document.images].every(i=>i.complete && i.naturalWidth>0)))
+  console.log(path,await sheet.locator('body').boundingBox())
+  await sheet.locator('body').screenshot({path})
+} finally { await browser.close() }

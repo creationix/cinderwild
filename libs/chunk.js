@@ -273,18 +273,26 @@ const frag = `#version 300 es
     }
     // Alpha tells the glow pass what shines: 1 is nothing.
     outColor = vec4(air(color,position,elevation), shine>0. ? 1.-gleam*shine*exp(-away*.012) : 1.);
+#ifdef LOT
+    // The workshop camera can be outside the landscape. Hide the far
+    // edge of the display in the sky's own mist, measured from the lot.
+    highp vec2 here = mod(world.xz+256.,512.)-256.;
+    float veil = smoothstep(43.,64.,length(here))*smoothstep(-200.,300.,dot(position.xz,here));
+    outColor.rgb = mix(outColor.rgb,mist(position),veil);
+#endif
   }
 `
 
 /** Block textures image */
 const img = loadImage('../imgs/minecraft-block-textures.webp')
 
-export default async function makeWorld (gl, seed, open = false) {
+export default async function makeWorld (gl, seed, open = false, lot = false) {
   setHeight(open)
   const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
   const having = (text,word) => text.replace('#version 300 es','#version 300 es\n#define '+word)
   // `styled` says whether this is a slow television (LEAN); the shadow map is known here.
-  const source = styled(shadows ? having(shadows.wide ? having(frag,'WIDE') : frag,'SHADOWS') : frag), define = word => having(source,word)
+  const ground = lot ? having(frag,'LOT') : frag
+  const source = styled(shadows ? having(shadows.wide ? having(ground,'WIDE') : ground,'SHADOWS') : ground), define = word => having(source,word)
   const { program, attributes, uniforms } = createProgram(gl, vert, source)
   const glass = createProgram(gl, vert, define('PANES'))
   // Made only once someone asks for rounded shapes.
@@ -292,7 +300,7 @@ export default async function makeWorld (gl, seed, open = false) {
   const rounds = () => worn ??= createProgram(gl,roundVert,define('ROUND'))
   const blocks = createArrayTexture(gl, 16, 16, 32, await img)
   const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' })
-  const range = viewDistance(document.body.classList.contains('tv') ? '5' : new URLSearchParams(location.search).get('view'),
+  const range = lot ? () => lot===true ? 3 : 5 : viewDistance(document.body.classList.contains('tv') ? '5' : new URLSearchParams(location.search).get('view'),
     location.pathname.startsWith('/xr/'), navigator.hardwareConcurrency, navigator.deviceMemory)
   let radius = 5
   const columns = new Map()
@@ -337,8 +345,9 @@ export default async function makeWorld (gl, seed, open = false) {
   }
   // The haze draws back as distant ground arrives, never all at once.
   // A jump to another place closes it at once, before any gap can show.
-  let horizon = 68, seen = [0,0], looked = 0
+  let horizon = lot ? 360 : 68, seen = [0,0], looked = 0
   function lookOut (eye) {
+    if (lot) return
     setReach()
     far?.update(eye)
     const now = performance.now(), dt = Math.min(.1,(now-looked)/1000)
@@ -518,7 +527,7 @@ export default async function makeWorld (gl, seed, open = false) {
     rounding = near
     busy = true
     publish()
-    worker.postMessage({ radius, near, seed, open, eye, edits, reset, prediction, saved: api.saved, salvage: !api.remote && !!edits.length })
+    worker.postMessage({ radius, near, seed, open, lot, eye, edits, reset, prediction, saved: api.saved, salvage: !api.remote && !!edits.length })
     prediction=undefined
     api.saved = undefined
     api.save?.sent()
@@ -710,6 +719,10 @@ export default async function makeWorld (gl, seed, open = false) {
   }
   const api = { seed, open, cast:shadows && cast, get horizon () { return horizon }, distant:(x,z) => far?.height(x,z),
     // Whether all the land in view has been made.
-    get settled () { return !more && !uploads.length && !(far?.extent<reach) }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, still, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
+    get settled () { return (!lot || (!busy && !reset && !edits.length)) && !more && !uploads.length && !(far?.extent<reach) }, waterVersion:0, draw, update, dispose, solid, columns, edits, publish, predict, confirmImpact, rebuild, loaded, still, blocks, flammable, clearFuel, place, melt, kindAt, turnAt, roof }
+  if (lot) api.setLot = setting => {
+    lot = setting || true
+    rebuild()
+  }
   return api
 }

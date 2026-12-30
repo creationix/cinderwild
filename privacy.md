@@ -29,6 +29,27 @@ version. If Share play data is on, it also names the game you just played.
 There is nowhere to type. It is only sent when you press Send. It has no time
 limit yet.
 
+## Workshop votes
+
+When you pick a winner, mark a tie, reject both or rate a single building,
+this browser saves your choice, the time, the human or agent label, and the
+blocks and seeds of the buildings shown. Votes can also include generation
+settings such as floor heights, the land, building type, model version,
+highlighted shape tags and materials. If you choose your own seed
+under **Invent a building**, the vote includes that text. Keep it free of
+personal information. Other words from the description, imported files and
+the surrounding scenery stay out of the vote. Generating or skipping a
+design alone saves no vote.
+
+The workshop sends saved votes to Cinderwild on Revision. It retries pending
+votes when you open voting again. The server records the time it received
+the vote and limits submissions across the whole collection. New votes
+leave out your account and browser identifiers. Only the site owner can
+export the shared collection.
+Votes have no time limit yet. Clearing browser data removes the local copy
+and leaves any votes already sent on the server. You can use the workshop
+without voting.
+
 ## Worlds and players
 
 Worlds you build stay on your device, and so do players you make without

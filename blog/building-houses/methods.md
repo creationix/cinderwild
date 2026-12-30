@@ -1,0 +1,521 @@
+# How to reproduce the house experiments
+
+You can [build a house](/schematics/?geometry=bramble&compare=structure), [run voxel diffusion](/schematics/?diffusion=live&seed=42&passes=32), or [inspect the saved experiments](/schematics/?diffusion=1) without installing anything. The live models run on your device. The workshop uses the same block palette, terrain worker, WebAssembly mesher, lighting and WebGL 2 renderer as Cinderwild. Its 64 × 48 × 64 display lot is separate from saved game worlds.
+
+## Which generator am I looking at?
+
+- [**Invent a building**](/schematics/?invent=7&compare=surface) starts with noise. A model draws a roof map, then a builder fits intersecting planes and supplies the walls and details.
+- **Design a house** uses the masked plan model trained on Dutch roof geometry. Choose a preset, edit the words or lock dimensions. The builder supplies the individual blocks.
+- [**Compare training runs**](/schematics/?checkpoints=latest) opens recorded EMA samples. Choose any of six fixed seeds, four tasks, a checkpoint and a comparison. Drag one view to rotate both. Save JSON exports the left-hand blocks. Save PNG captures the current view.
+- [**Live voxel diffusion**](/schematics/?diffusion=live&grid=64&seed=bramble&mode=details&compare=original) runs the full-lot 3D model in a WebAssembly worker. It can start with a blank lot, use a bare structure or replace the top or side of an existing build. [The earlier pilot](/schematics/?diffusion=live&grid=32&seed=42) offers cottages, roundhouses and stilt lodges. Both grids offer 8 to 1,024 passes. Higher temperatures make less likely blocks more common. A longer run reveals smaller groups of blocks on each pass.
+- **Saved diffusion runs** loads 72 precomputed PyTorch samples. The controls cover four seeds, three temperatures, three families and two starting conditions. The browser can apply different roof finishes to these samples.
+- **Model samples** includes the [32 and 128 pass comparison](/schematics/?pilot=passes-cottage) and [the height-field fit](/schematics/?pilot=roof-field-latent-pitched-04). Both views use one camera. These are fixed examples.
+- **Describe a building** uses a separate model trained on synthetic plans for halls, rotundas and gatehouses. [Try a gatehouse](/schematics/?prompt=tall+stone+gatehouse+with+a+steep+roof&seed=42).
+- **Generate live** runs the selected building generator in stages. Sixteen families use procedural rules, from cottages to watermills. **Model house** uses the learned plan generator. The architectural surveys in `dev/building-references.md` informed several of the procedural designs.
+
+## Tools and source
+
+Start in a scratch checkout of [creationix/cinderwild](https://github.com/creationix/cinderwild). Run commands from its root. The code for the experiments is in `dev/diffusion/`. Browser code and trained weights live in `schematics/`. Use a spare machine for training and browser benchmarks. Keep the downloaded records, generated corpora, checkpoints and private ballot exports outside the public website.
+
+The recorded runs used Linux, Node 22.22.1, Python 3.14.4, CPU PyTorch 2.16.0 and Chrome 159. The scripts use standard Node modules and PyTorch. Browser automation additionally needs Chrome and Playwright Core in the development environment. The public site has no package installation or build step.
+
+```sh
+mkdir -p work
+python3 -m venv work/venv
+. work/venv/bin/activate
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+## Harvest and measure the roofs
+
+The harvester reads the pinned 3DBAG release `v20250903`. The first command queries six regions, the second another fourteen. It asks for up to 400 buildings per region, follows pagination, pauses between requests, retries failed pages and caches successful responses. Each manifest records the source URL, region, split and local filename. Run again from the same directory to reuse cached pages.
+
+```sh
+node dev/diffusion/harvest-city.mjs work/cities - 400
+node dev/diffusion/harvest-city.mjs work/towns dev/diffusion/towns.json 400
+node dev/diffusion/geometry-corpus.mjs work/roofs.json work/cities work/towns
+```
+
+The cache held 77 pages, about 53.1 MiB. We counted each building ID once. Of 7,495 records, 3,923 passed the pitched roof filters and 367 had a usable wing. We held out whole regions, with 591 examples from Leiden, Bloemendaal and Dwingeloo. The other 3,332 buildings yielded 1,146 distinct combinations of plan fields. Similar dimensions can occur on both sides of the split.
+
+The inputs are [CityJSON](https://docs.3dbag.nl/en/delivery/cityjson/) LoD2.2 solids and their [surface attributes](https://docs.3dbag.nl/en/schema/attributes/). The code in `measure-roofs.mjs` reads the ground surface and roof faces with slopes of 15° to 70°. It pairs faces that share an edge, point downhill in nearly opposite directions and rise to a nearly level ridge. Then it measures span, length, pitch, eaves and end taper in the ridge’s own coordinate frame. A compatible second ridge can become a parallel or perpendicular wing. Small, excessively narrow and implausibly tall shapes are filtered out.
+
+The [Giethoorn example](https://archive.3dbag.nl/v20250903/api/features/collections/pand/items/NL.IMBAG.Pand.1708100000011658) in the post uses the measured record directly. Its main section is 11.92 m by 7.93 m, with a slope of 43.85° and estimated eaves at 3.25 m. The wing projects about 5.66 m. We rotated and traced the roof faces in plan, then decoded the following zero-based choices for the block reconstruction.
+
+```json
+[3, 2, 0, 2, 0, 1, 3, 4, 1, 0, 2]
+```
+
+## Turn geometry into training examples
+
+The scale is usually two blocks per metre. Large roofs use a smaller scale down to 1.5. We round to the nearest supported value. The [plan field definitions](/schematics/house-plan.js) specify the order. Widths and lengths measure distances between outer post centres. Count both end blocks when reading the rendered dimensions.
+
+| Field | Possible values |
+| --- | --- |
+| Main span | 10 to 22 blocks in steps of 2 |
+| Main length | 14 to 38 in steps of 4 |
+| Storeys | 1, 2 or 3, estimated at eave thresholds of 4.5 m and 9.5 m |
+| Pitch | Rise per block of ½, ⅔, 1 or 1¼ |
+| Roof ends | Gable, clipped gable or hip |
+| Wing | None, cross or parallel |
+| Wing span | 8 to 16 in steps of 2 |
+| Reach beyond the main wall | 4 to 12 in steps of 2 |
+| Offset | Central, partway to an end or at an end |
+| Lower eaves | Yes if the measured difference exceeds 1.65 m |
+| Wing pitch | Same four choices as the main pitch |
+
+Absent wings carry five `-1` targets. The loss ignores them. The training split has 3,021 plain roofs, 207 cross wings and 104 parallel wings. Sampling with inverse group weights gives each group the same expected representation in a batch. The resulting mix deliberately overrepresents wings relative to this survey.
+
+Eight captions per building come from those measurements. Some are complete and others drop terms or use synonyms. We use 67 binary word indicators, without word order. Words outside that vocabulary are ignored. Captions describe coarse categories and leave some measurements ambiguous. Screenshots, voter preferences and descriptions people type in the workshop are separate from the training set.
+
+## Train and compare the plan models
+
+```sh
+python dev/diffusion/train-plans.py work/roofs.json work/house-model.js --steps 3400
+python dev/diffusion/train-plans.py work/roofs.json work/direct.json --steps 3400 --caption-only
+cmp work/house-model.js schematics/house-model.js
+node dev/diffusion/evaluate-geometry.mjs work/roofs.json work/direct.json
+node tests/house-geometry.mjs 2000
+node tests/schematics.mjs
+```
+
+The evaluator imports the [workshop weights](/schematics/house-model.js). The comparison above checks whether you reproduced them. Different libraries and hardware can change the last digits. To evaluate a new model, point the evaluator’s model import at your export in a scratch checkout.
+
+The denoiser takes the 67 word indicators and 57 plan inputs. Each field has one position per value and one for a mask. Two 96-unit layers use ReLU. The final layer produces 46 scores split across 11 categorical choices. That gives 25,774 trainable parameters. We used a PyTorch seed of 2027, AdamW at 0.002, batches of 96 and four CPU threads.
+
+A quarter of training rows are explicitly assigned a full mask. The rest use a randomly selected masking probability. Captions are dropped 8% of the time. Only hidden, applicable fields contribute to cross-entropy. The direct classifier gets words alone and predicts every applicable field in one call.
+
+At inference the [sampler](/schematics/plan-diffusion.js) pre-fills locked fields. It shuffles the six main choices ahead of the five wing choices. For each unknown it computes scores with the words and with a blank caption, keeping known fields the same. It uses 1.2 times the first score minus 0.2 times the second, plus seeded Gumbel noise. **Variation** scales that noise by 0.55, 1 or 1.45. The sampler stops after the main fields if no wing is present.
+
+## What the scores measure
+
+The held-out test draws three seeds per building. We use the last generated caption for the full test and the fourth caption, which keeps about half the terms on average, for the shorter test. Eleven shorter captions produced no search match. We exclude those for all methods. Retrieval chooses the closest training caption by cosine similarity of binary TF-IDF vectors, breaking ties between buildings. Both one-pass neural tests use the same guidance and per-field noise as the workshop at medium variation.
+
+| Method | Full captions | Short captions |
+| --- | --- | --- |
+| Nearest caption | 8,568 / 11,478 | 6,680 / 11,280 |
+| Direct classifier | 9,423 / 11,478 | 6,857 / 11,280 |
+| All masks at once | 9,403 / 11,478 | 6,896 / 11,280 |
+| Sequential workshop sampler | 9,380 / 11,478 | 6,969 / 11,280 |
+
+The denominator counts applicable target fields. A missing predicted wing loses its target fields. Matching every field of a whole plan is harder. The workshop matched 21.6% of complete plans on full captions and 4.2% on shorter captions. Respectively 16.8% and 21.6% of the sampled combinations were absent from the training split. This is a limited measure of recombination. It cannot establish visual novelty or preference.
+
+The training script also reports a separate, deterministic check. With all fields masked, one forward pass and the highest score for each field, accuracy was 83.2% with a full caption and 46.2% with no text. This check has no sampling noise or extra caption guidance.
+
+## Build and test ordinary blocks
+
+[House geometry](/schematics/house-geometry.js) intersects sloping planes, keeps a ridge centred on a block, limits the wing’s rise at the join and provides a one-block overhang. The [builder](/schematics/build-house.js) and [porch rules](/schematics/house-porch.js) add floors, walls, windows, stairs built from cubes, dormers, doors, trim and planting. The doorway remains open. Materials and decoration are procedural.
+
+The post shows the ground layer alone in the footprint view. Later views include all layers constructed by that point. Counts refer to occupied cells after overlapping edits have been resolved.
+
+| House and seed | Footprint | Walls | Roof | Details |
+| --- | --- | --- | --- | --- |
+| [Bramble](/schematics/?geometry=bramble) | 717 | 3,867 | 5,577 | 5,895 |
+| [June](/schematics/?geometry=june) | 337 | 1,345 | 2,183 | 2,409 |
+| [Sky](/schematics/?geometry=sky) | 403 | 3,136 | 3,862 | 4,238 |
+
+The geometry test rotates and translates a known survey, checks ideal roof symmetry and exercises extreme wing settings. Its larger sweep cycles seven prompts and 2,000 seeds at variation 1.35. It checks the lot bounds, unique cells, cube materials, ridge heights, entrance clearance and a face-connected route from every block to the ground. It plugs the doorway temporarily and flood-fills from inside, looking for leaks. All 2,000 passed. There were 1,398 distinct sampled field combinations before layout adjustments. These checks don’t prove that every room is reachable or pleasant to play in.
+
+## Reproduce the direct voxel pilot
+
+```sh
+node dev/diffusion/corpus.mjs work/data 400 48
+python dev/diffusion/pilot.py --threads 6 train work/data work/run --steps 3000 --batch 8
+for passes in 32 128
+do
+  python dev/diffusion/pilot.py --threads 6 --seed 42 sample work/data work/run/model.pt "work/step$passes" \
+    --mode whole --steps "$passes" --sampler posterior --air-bias 0 --temperature .60 --per-family 1
+done
+node dev/diffusion/compare-passes.mjs work/step32 work/step128 work/pairs.json
+python dev/diffusion/sweep.py work/data work/run/model.pt work/sweep
+node dev/diffusion/explorer.mjs work/data work/sweep work/settings.json
+```
+
+The corpus has 400 training and 48 validation buildings per family. It removes duplicate occupied shapes even when their materials differ. A 24 × 32 × 32 tensor in height, depth, width order has seven classes for air, stone, boards, timber, roof, glass and stairs. A separate token marks hidden cells.
+
+The network embeds the tokens, family and hidden fraction, then uses 3D convolutions at several scales, skip connections, group normalization and SiLU activations. Training masks the whole volume, roof, side or random cells. The AdamW learning rate falls from 0.002 to 0.0003 on a cosine schedule. Air receives a loss weight of 0.26. For background on absorbing masks, see [Austin and colleagues on discrete diffusion](https://arxiv.org/abs/2107.03006).
+
+At the last checkpoint, occupied-cell intersection over union inside the hidden region was 61.1% on mixed masks, 44.4% on roof cuts and 59.4% on side cuts. A cell counts as occupied whenever the highest scoring class is anything other than air. This is one-pass masked reconstruction. The pictures in the post are fresh draws from fully hidden volumes.
+
+## Run the models in browser workers
+
+[Try two seeds together](/schematics/?diffusion=live&passes=64&compare=seed&seed=42&second=43). Whole buildings reveal each remaining cell with probability one divided by the number of passes left. Roof and wing edits reveal the most confident cells first, with some random variation and a 0.7 bias toward air. A wing edit preserves x below 2. Roof edits preserve y below 4 for cottages, 3 for roundhouses and 8 for stilt lodges. Only components touching the ground and the protected source blocks survive. Optional roof smoothing, symmetry or profile fitting happens afterward.
+
+The [worker](/schematics/model-worker.js) runs the trained networks in two freestanding WebAssembly modules. The dense network uses double precision to preserve existing plan seeds. The 3D network uses 32-bit floats, SIMD instructions and a 3.75 MiB linear memory per instance, including weights and workspace. Its [packed checkpoint](/schematics/voxel-model.bin) is about 1 MiB. The JavaScript sampler in the worker uses Cinderwild’s seeded random stream. A matching seed in the original PyTorch batch has a different stream. Use **Saved diffusion runs** to see those exact outputs.
+
+The progress bar counts completed passes. Each new pass needs the preceding output. Independent runs can use two workers on devices reporting at least four logical processors. Other devices queue both in one worker. Try [32 versus 1,024 passes](/schematics/?diffusion=live&seed=42&passes=32&compare=passes&passesB=1024) with one seed. The percentage counts both runs together, so 32 passes on A and 496 on B make 528 of 1,056 passes, or 50%. The time estimate accounts for workers running in parallel. After sampling, the workshop waits for lighting and meshing. **Stop** terminates the active workers and restores the prior workshop preview. In voting it leaves the round unscored.
+
+To rebuild the checked-in modules use Clang and wasm-ld 21.1.8 with SIMD and bulk memory enabled. The export command uses a local checkpoint you trained. Keep the test tensors off the public site.
+
+```sh
+sh dev/diffusion/wasm.sh
+python dev/diffusion/export-voxel.py work/data work/run/model.pt schematics/voxel-model.bin --check work/check
+node dev/diffusion/check-voxel.mjs work/check
+```
+
+We compared 516,096 WebAssembly scores against PyTorch across three test inputs, one for each family. The largest absolute difference was about 0.000016. All 73,728 cells had the same top choice. The check covers the network. The final block draw still depends on randomness and the chosen finish.
+
+## Repair
+
+[Watch the pilot revise its draft](/schematics/?diffusion=live&grid=32&seed=42&passes=32&repair=rooms&rounds=3&compare=repair). The seven-role draft cannot tell an indoor void from the street. We added labels for room air and an entrance in the training targets. A second network looks at the entire vertical column at once and predicts nine roles for each of its 24 levels. Training includes damaged originals, drafts from the frozen pilot every third update and occasional clean buildings.
+
+At inference the model can both add and erase blocks. After the last round we select a door and use a minimum cut to separate the predicted room from outside air. Reopening the door gives the finished result. The 48-cottage enclosure result in the article includes this geometric step. It tests one room near the entrance. Players may still have trouble using the rest of the building.
+
+```sh
+node dev/diffusion/mark-rooms.mjs work/data
+python dev/diffusion/repair.py work/data work/run/model.pt work/repair --rooms --steps 4800 --threads 4
+python dev/diffusion/export-voxel.py work/data work/repair/repair.pt work/repair/net.bin --check work/repair/check
+node dev/diffusion/check-voxel.mjs work/repair/check repair work/repair/net.bin
+node dev/diffusion/assess-voxels.mjs 48 32 whole,roof,wing work/repairs.json rooms 3
+```
+
+The assessment uses the checked-in model files. To assess your own export, substitute its binary for `schematics/repair-model.bin` in a scratch copy. The full-lot model has a separate sampler for reopening uncertain cells.
+
+## Surfaces
+
+[Invent a building](/schematics/?invent=78&compare=surface) samples a 24 × 24 grid. The four channels are signed distance to the edge, height of the highest visible roof and the two components of the local slope. Each map position covers two blocks on each horizontal axis. Survey surfaces are aligned to the building and projected to a common scale. We discard glass roofs flagged by the survey, very small footprints, bad heights and maps missing more than 4% of their roof samples relative to the valid count. We deduplicate by source ID and by exact raster values before any random flips.
+
+Start with the two Dutch caches above. The Bavarian tool reads six tiles of [LoD2 building geometry](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2). The kit reader extracts geometry from [Low Poly City Kit](https://github.com/kayquer/kit-cidade-lowpoly/tree/7936e2e069c0dee5804eff67b023a3f982af415d). Only use assets you have permission to train on. Keep source archives and manifests with the experiment.
+
+```sh
+python dev/diffusion/harvest-bavaria.py work/bavaria --limit 6
+git clone https://github.com/kayquer/kit-cidade-lowpoly.git work/kit
+git -C work/kit checkout 7936e2e069c0dee5804eff67b023a3f982af415d
+node dev/diffusion/kit-surfaces.mjs work/kit/models work/stylized
+node dev/diffusion/field-corpus.mjs work/surfaces work/cities work/towns work/bavaria work/stylized
+python dev/diffusion/field.py work/surfaces work/survey --steps 10000 --threads 4
+python dev/diffusion/export-field.py work/survey/field.pt work/survey/net.bin --check work/survey/check
+node dev/diffusion/check-field.mjs work/survey/check work/survey/net.bin
+node dev/diffusion/evaluate-field.mjs work/surfaces work/outlines.json 192 work/survey/net.bin
+node dev/diffusion/field-passes.mjs work/pass-counts.json 64 "irregular tiered hipped" 4 8 16 32 64 128
+```
+
+The original map split contained 16,550 training examples and 1,930 held out. There are twelve independently measured tags, covering size, width, outline, height and roof shape. Only recognised terms affect the model. It has no general text encoder. The 215,896-parameter network learns a velocity prediction from noised maps. AdamW starts at 0.0015 with a cosine schedule, batch 16. We reflect the slope components with the shape. Uncommon outlines, jumps in height and hipped roofs receive extra sampling weight. For the geometry vocabulary see `field-corpus.mjs` and `schematics/shape-match.js`.
+
+We start at random noise and update the whole map each pass. At guidance 1.5 we interpolate past the conditional prediction using the difference from an unconditioned pass. After the last step we extract the largest connected region, fit rectangles and split them where the fit improves. The procedural builder fits roof planes, makes each entrance, joins floors, protects the roof and dresses the walls. The *Model prediction* view colours slopes so that a viewer can see what the fitting step changed.
+
+For novelty we compare occupied footprints after translation, reflection and quarter turns, before and after fitting. A single rectangle has a high chance of matching another rectangle. Footprint overlap divides the intersection area by the union area. The tag-matching experiment and the pass-count test use separate seed lists. The optional four-candidate search ranks only the requested geometry properties. It does not use votes.
+
+## Medieval roofs
+
+[Compare roof training sets](/schematics/?invent=free&land=snows&seed=66&compare=training). The additional harvest queried 20 Dutch town centres. Of 17,839 records, 2,676 carried a construction year between 1100 and 1750. A survey describes the roof standing at survey time. The date may refer to a building that has since been reroofed.
+
+We also used original game meshes under CC0. Start with the blue building OBJs from [KayKit Medieval Hexagon by Kay Lousberg](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38), the GLB zip for [Medieval Village by Quaternius](https://poly.pizza/bundle/Medieval-Village-Pack-NsHhjhlrfY) and the eight whole building OBJs from [Medieval Voxel Assets by Felix Muñoz](https://felixstrefter.itch.io/medieval-voxel-assets). The mesh reader retains one version of each design, skips loose props and estimates slope across nearby columns for stepped roofs. We used 11, 10 and 8 buildings respectively. Of these 29, we reserved five for evaluation. No Tripo gallery assets, screenshots or private ballots entered this corpus.
+
+```sh
+node dev/diffusion/harvest-city.mjs work/centres dev/diffusion/old-towns.json 900
+python dev/diffusion/medieval-surfaces.py work/kay/addons/kaykit_medieval_hexagon_pack/Assets/obj/buildings/blue work/poly.zip work/art --voxel work/felix
+node dev/diffusion/field-corpus.mjs work/mix work/cities work/towns work/bavaria work/stylized work/art --historic=work/centres
+python dev/diffusion/field.py work/mix work/guild --adapt work/survey/field.pt --steps 3000 --seed 941 --mix .18 .22 .04 --pitched --threads 3
+node dev/diffusion/field-corpus.mjs work/dated --through=1750 work/cities work/towns work/centres
+python dev/diffusion/field.py work/dated work/historic --steps 10000 --threads 3
+for model in guild historic
+do
+  python dev/diffusion/export-field.py "work/$model/field.pt" "work/$model/net.bin" --check "work/$model/check"
+  node dev/diffusion/check-field.mjs "work/$model/check" "work/$model/net.bin"
+done
+for model in survey guild historic
+do
+  node dev/diffusion/style-study.mjs work "$model" 192 survey
+done
+node dev/diffusion/region-study.mjs work/lands.json 32
+```
+
+The adapted model started from the original 10k moving average. Its 18,071 training maps include 285 early buildings through 1550, 1,524 from 1551–1750, 24 game models and 16,238 others. Its 2,628 validation maps include 251 early, 564 later, five game models and 1,808 others. Every source in the original corpus keeps its position in the combined file. We reserved 18%, 22% and 4% of the 48,000 adaptation draws for those three smaller groups. The remainder samples the original training distribution with a pitch preference. Some historic records are already in that distribution. The historic-only model started from scratch with 1,809 training and 815 held-out maps.
+
+| Training set | No pitched section | At least one flat section |
+| --- | ---: | ---: |
+| Original surveys and city kit | 13 | 94 |
+| Same model plus 3k more baseline updates | 16 | 104 |
+| Historic mix with pitch preference | 6 | 80 |
+| Dutch buildings dated through 1750 | 1 | 70 |
+
+Each row uses the same 192 seeds cycling through six prompts. We measure fitted roofs before imposing local rules. A house with a terrace and a gable contributes only to the last column. A fully flat house contributes to both. To reproduce the extra baseline updates use the adaptation command with a new destination, `--mix 0 0 0` and omit `--pitched`.
+
+## Local materials and terrain
+
+In the [land gallery](./#lands) the land chooses a default tag combination, a roof network and a set of construction rules. You can change the prompt or the roof model. The 11 surface lands come from the game. The underground city is an extra workshop setting. Terrain uses the game’s materials, noise, plants and block renderer with a levelled clearing for inspection. The cavern is an illustration. These scenes do not identify a location in a saved world.
+
+Each region test produces 32 pairs of different seeds for the same local brief. It checks 768 completed buildings, the shape and height constraints, grounded blocks, a clear threshold, air enclosure, a path to each inhabited floor and vote encoding. The walking test uses a two-block-high visitor who can step up or down one block. It requires a reachable floor tile on each level. It does not prove every room is reachable. No test ballots are sent. To regenerate the contact sheet and article thumbnails with a running workshop use `node dev/diffusion/post-lands.mjs https://your-preview.example/ work/gallery gallery`.
+
+## Full lot
+
+[Run the moving-average model with varied floors](/schematics/?diffusion=live&grid=64&network=varied-5000&mode=details&heights=grand&seed=bramble&passes=8&protect=0&compare=original) or [inspect trained checkpoints](/schematics/?checkpoints=latest). The first link downloads numeric weights and predicts new blocks on your own device. The second opens the actual blocks drawn on the training machine, with metrics and a shared camera. The caption gives the exact model and update count.
+
+### What the network sees
+
+A Cinderwild lot is 64 blocks wide, 48 high and 64 deep. The tensor is ordered height, depth, width. The model predicts one of twelve roles per cell. In the default palette these are air, wall, foundation, floor boards, beams, roof, glass, trim, foliage, light or furnace, ridge cap and parquet. A thirteenth input symbol hides a cell. The training target never includes that symbol. A special value in the stored data indicates an absent shell.
+
+The network embeds each cell and its optional shell hint. It reshapes each 2 × 2 × 2 group into eight separately addressable inputs. After a 3D convolutional encoder and decoder with skip connections, each group gets eight separate twelve-way distributions. The hidden fraction and its square, the requested task or building family and coordinates condition the prediction. A learned matrix adds a bias for copying the corresponding shell role.
+
+The 10M through 30M runs use the same 36, 60 and 96 local channels. The small controls use 24, 36 and 48. Four residual attention layers at the coarsest scale communicate across 48 positions in a 3 × 4 × 4 grid. Each head has width 48. The local control keeps those projections and the feed-forward layers while replacing attention with a gate at each position. The convolution-only control omits the exchange block.
+
+| Model | Parameters | Attention width | Feed-forward width |
+| --- | ---: | ---: | ---: |
+| Small convolution | 281,346 | — | — |
+| Small attention | 396,882 | 48 | 96 |
+| 10M | 9,995,490 | 432 | 1,548 |
+| 20M | 20,005,602 | 624 | 2,364 |
+| 30M | 30,006,162 | 768 | 2,988 |
+
+The original pilot used batch normalization, a static split and horizontal flips. The scale experiments use group normalization, FP32, AdamW with gradient norm clipping at 1, a warm-up of 800 updates, and cosine decay from 0.0005 to 0.00005. The mean weights use a running average at first and a decay of 0.998 after step 500. The pilot used 0.99. We keep the optimizer, training and average weights and random state for resuming a long run. No quantization or reduced-precision inference is used in these comparisons.
+
+### Data and orientation
+
+First prepare the three small pilot families above. The first lot corpus adds 4,096 paired houses, each built twice, once with the shell alone and once with the builder’s full finish. We set aside 48 examples per pilot family and another 384 houses. The large runs each use a new example at every batch position. We replay the same deterministic file sequence to compare networks.
+
+```sh
+node dev/diffusion/lot-corpus.mjs work/data work/lot-pairs 4096 384
+node dev/diffusion/fresh-lots.mjs work/data work/lot-pairs work/fresh 100000
+node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh
+node tests/lot-orientations.mjs
+node dev/diffusion/lot-fixtures.mjs work/lot-pairs work/fixtures 6 12
+```
+
+The larger stream retained 84,637 house pairs with 69,379 distinct bare occupied shapes, plus 10,852 cottages, 1,585 roundhouses and 2,926 stilt lodges. All 100,000 finished occupied masks were distinct at generation orientation after removing horizontal offset. The leakage audit compares both bare and finished masks with all eight horizontal rotations and reflections of held-out examples. A mask match ignores material. This filters exact geometric repeats. Related houses can still share roofs or other features.
+
+We apply a quarter turn and optional mirror to the paired record as a unit. In each group of eight successive examples all eight poses appear once in random order. Each example is used once. The twelve-role representation has no facing state. The separate source-schematic test checks directional stairs, logs and furnaces on an asymmetric example, including inverses.
+
+### Training and sampling
+
+```sh
+python dev/diffusion/lot.py work/lot-pairs work/pilot --steps 8500 --batch 4 --threads 6
+python dev/diffusion/lot.py work/lot-pairs work/scale-attention --small attention --fresh work/fresh --steps 50000 --batch 2 --threads 4 --stop 5000
+for size in 10 20 30
+do
+  python dev/diffusion/lot.py work/lot-pairs "work/scale-$size" --size "$size" --fresh work/fresh --steps 50000 --batch 2 --threads 7
+done
+```
+
+For the other 5k controls use `--small conv`, `--small local` or `--small attention --no-orientations`, with a different output directory for each. The early stop leaves the 50k learning rate schedule in place. The training seed is 121. Resume an interrupted run with its same settings and `--resume`. The [measured log](./runs.md) lists reviewed checkpoints. The commands give the full recipe, including sizes whose long runs may still be in progress.
+
+An eligible paired house receives its bare hint with probability 0.58. The training mask hides all cells in 22% of examples, the upper part in 12%, one side in 12%, or scattered cells in the rest. The loss uses masked positions. Training decodes every group containing a solid and samples 3.5% of all-air groups. It gives extra weight to changed cells. Inference evaluates the whole lot.
+
+For each 5k checkpoint, freeze the EMA, evaluate against every held-out house, then draw images using a fixed reveal schedule, categorical draws, 12 passes, temperature 0.60, air bias +1 and no shell protection. The six shown seeds are the first six in the held-out house list. To reproduce one checkpoint use the following commands. The renderer uses a running game preview and Playwright Core.
+
+```sh
+m=10
+step=5000
+d="work/scale-$m"
+out="work/reports/$m-$step"
+python dev/diffusion/score-lot.py work/lot-pairs "$d/lot-$step.pt" "$d/scores-$step.json" --threads 3
+python dev/diffusion/sample-lot.py work/lot-pairs work/fixtures "$d/lot-$step.pt" "$out" --threads 3
+node dev/diffusion/report-lot.mjs "$out"
+node dev/diffusion/render-lot.mjs https://your-preview.example/ "$out"
+```
+
+Each task uses the same held-out seed and random draws across checkpoints. **With shell** starts with the entire output masked and supplies a bare companion grid. **From scratch** receives only the family. **New roof** keeps the original below y = 12 and redraws everything higher, even upper walls. **New side** keeps x below 2. Raw samples and post-connectivity samples are both available on disk. The workshop comparison removes components that have no face-connected route to ground, preserving locked cells in edits.
+
+**Edit F1** is twice the number of correct changes divided by the total number of predicted plus required changes. Both change counts refer to differences from the bare input. A correct change has to match the target role exactly. We aggregate over houses and cells before dividing. This metric is computed with a single fully masked prediction. For side and upper edits we use occupied intersection over union inside the mask. Use `--native` to omit the seven extra orientation tests on intermediate checkpoints. The held-out set guides development, so it is not an untouched final test set.
+
+**Roof mirror match** reflects the highest roofing block or ridge cap in each roof column within the roof bounds and keeps the better horizontal axis. Intentional asymmetry can reduce it. **Entry** checks both a frame and a path from the lot edge. The visitor has two blocks of headroom and can step up or down one block. With an input plan we check the intended entrance. With no plan, a heuristic finds framed openings and requires at least one, with all detected portals reachable. **Room** checks air connectivity behind a temporarily plugged planned door. A small space may pass. None of the measures grades beauty.
+
+`compare-scores.mjs` uses 5,000 paired bootstrap resamples of the 384 houses. All rotations of a house stay together. At 5k, global attention gained 1.06 edit F1 points over the parameter-matched local control (95% interval 0.95 to 1.19). It scored 0.26 below the simpler convolution model. Moving from small attention to 10M gained 3.70 points (3.48 to 3.92). Augmentation cost 12.43 points on original orientations, gaining 3.37 on the seven others. These intervals capture test-house variation at one training seed. They cannot estimate variation between independent training runs.
+
+### Training on inventions
+
+[Compare the two 5k finishes on a new invention](/schematics/?checkpoints=mixed&test=invent&step=5000&task=details&seed=hold-2&against=attention). We kept the first 10,000 positions of the fresh stream, replacing alternate house pairs with 3,910 newly generated tag-conditioned inventions. These used the original survey roof map model, then the same builder for both input and answer. The 384 invented holdouts are disjoint from both training streams. These were regenerated examples, independent of the voting database.
+
+```sh
+node dev/diffusion/invent-pairs.mjs work/lot-pairs work/fresh work/invent-mix 10000 384
+node dev/diffusion/audit-lot.mjs work/lot-pairs work/invent-mix work/invent-mix
+python dev/diffusion/lot.py work/lot-pairs work/scale-mixed --small attention --fresh work/invent-mix --steps 50000 --stop 5000 --threads 4 --batch 2
+node dev/diffusion/lot-fixtures.mjs work/invent-mix work/invent-fixtures 6 12
+```
+
+Run the scorer with `--holdout work/invent-mix` and the sampler with that option and `work/invent-fixtures`. On the 384 inventions, edit F1 rose from 54.1% to 60.6%. On the original plans it fell by 0.67 points. Across 384 actual 12-pass inventions, the number of loose blocks fell from 19,340 to 15,751. Accessible entries fell from 338 to 193. Enclosed rooms went from 83 to 82. A model can get closer to the target on average while losing a highly important feature.
+
+## Varied floor heights
+
+[Compare the same geometry](/schematics/?geometry=sky&seed=sky&storeys=3&heights=grand&compare=heights) or [vote blind on floor proportions](/schematics/?view=votes&family=heights). A height is the distance in blocks from the walking surface of one level to the next. Storeys share elevations across wings. We draw the height before placing slabs, beam bands, windows, stairs, balconies, eaves or dormers.
+
+| Setting | Ground floor | First upper floor | Higher floors |
+| --- | ---: | ---: | ---: |
+| Even | 6 | 6 | 6 |
+| High ground floor | 9 | 5 | 4 |
+| High upper floor | 5 | 7 | 4 |
+| Varied | 5–9 | 4–7 | 4–6 |
+
+Varied heights exclude the preceding rise. A hall, lodge, forge or shrine starts at 7–9. Snow houses use 5–7. The plan builder has switchback flights. In the regional builder the stairs wind up within a small interior space. The original survey builder and previously shared plan links without a height setting preserve the old six-block layout.
+
+For the controlled experiment we rebuilt the 384 test plans with their original seed, prompt and wing. This produced 59 height sequences. Twenty single-storey controls happen to keep a rise of six. For training, each original plan passes the original acceptance checks before we change its elevations. We fingerprint the rebuilt bare and finished versions against both test sets. The 5k stream had 7,819 paired houses and 2,181 other buildings. The complete 100,000-example stream includes 84,637 paired houses with 82,804 distinct bare masks (up from 69,379), 60 height sequences and 100,000 distinct finished masks. No pair needed a fallback height. The family and seed sequences match. Generating the varied-height corpus took 15 minutes 14 seconds on the training machine. Independently verify both streams, including translated, rotated and mirrored shapes.
+
+```sh
+node tests/storeys.mjs 120
+node dev/diffusion/floor-corpus.mjs work/lot-pairs work/floors
+node dev/diffusion/fresh-lots.mjs work/data work/lot-pairs work/fresh-varied 100000 work/floors
+node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh work/floors
+node dev/diffusion/audit-lot.mjs work/lot-pairs work/fresh-varied work/floors
+python dev/diffusion/lot.py work/lot-pairs work/scale-varied --small attention --fresh work/fresh-varied --steps 50000 --stop 5000 --batch 2 --threads 5
+python dev/diffusion/lot.py work/lot-pairs work/scale-uncued --small attention --fresh work/fresh --steps 50000 --stop 5000 --batch 2 --threads 4 --no-floor-cycle
+python dev/diffusion/lot.py work/lot-pairs work/scale-neutral --small attention --fresh work/fresh-varied --steps 50000 --stop 5000 --batch 2 --threads 4 --no-floor-cycle
+python dev/diffusion/lot.py work/lot-pairs work/scale-varied --small attention --fresh work/fresh-varied --steps 50000 --batch 2 --threads 4 --resume
+python dev/diffusion/lot.py work/lot-pairs work/scale-10v --size 10 --fresh work/fresh-varied --steps 50000 --batch 2 --threads 6
+```
+
+The position input also has a shortcut. Three channels mark the vertical patch number modulo three. With two blocks per patch that repeats every six blocks. For the second control we set those channels to zero with `--no-floor-cycle` and left absolute coordinates intact. Both no-cycle runs used the same 10,000 examples as their respective controls. The exported projection ignores the three channels so the same browser kernel works.
+
+### A test that follows the windows
+
+```sh
+node dev/diffusion/lot-fixtures.mjs work/floors work/floor-fixtures 6 12
+node dev/diffusion/lot-fixtures.mjs work/floors work/floors-all 384 12
+for m in attention varied uncued neutral
+do
+  d="work/scale-$m"
+  python dev/diffusion/score-lot.py work/lot-pairs "$d/lot-5000.pt" "$d/scores-5000.json" --threads 3
+  python dev/diffusion/score-lot.py work/lot-pairs "$d/lot-5000.pt" "$d/floors-scores-5000.json" --holdout work/floors --native --threads 3
+  out="work/reports/floors-$m-5000"
+  python dev/diffusion/sample-lot.py work/lot-pairs work/floor-fixtures "$d/lot-5000.pt" "$out" --holdout work/floors --threads 3
+  node dev/diffusion/report-lot.mjs "$out"
+  out="work/reports/all-$m-floors"
+  python dev/diffusion/sample-lot.py work/lot-pairs work/floors-all "$d/lot-5000.pt" "$out" --holdout work/floors --threads 3 --tasks details
+  node dev/diffusion/report-lot.mjs "$out"
+done
+node dev/diffusion/compare-scores.mjs work work/old.json 5000 attention varied neutral uncued
+node dev/diffusion/compare-scores.mjs work work/moved.json 5000 --floors attention varied neutral uncued
+node dev/diffusion/storey-scores.mjs work work/floor-check.json attention varied neutral uncued
+node dev/diffusion/storey-access.mjs work work/access.json attention varied neutral uncued
+node dev/diffusion/post-floors.mjs work work/floors.png
+```
+
+The single-pass edit F1 gain was 14.77 points on the rebuilt houses (paired 95% interval 13.97 to 15.55). It cost 2.42 points on the original houses (−2.57 to −2.26). For the [wall pictures](./images/floors.png) and counts below we also sampled every house for 12 passes at each checkpoint with shell protection off. We removed unsupported components before counting.
+
+Of the 384 houses, 244 have more than one storey. We compare only locations that are walls in both bare shells and whose target material changed, up to the lower of the two attic levels. A new glass position is one that requires glass only after the floors move. An obsolete one requires it only before the move. For a beam we additionally require the relevant floor to have moved. We pool cells, so a wide house contributes more than a narrow house. These are conditional rates on the affected cells, not whole-window precision or the percentage of houses completed.
+
+| What the model placed | Cells checked | Even training | Varied training |
+| --- | ---: | ---: | ---: |
+| Glass where newly required | 27,898 | 11.3% | 76.6% |
+| Glass where obsolete | 32,324 | 39.9% | 6.2% |
+| Beams at new levels | 29,737 | 54.8% | 99.2% |
+| Beams at obsolete levels | 29,640 | 76.3% | 19.3% |
+
+[See the same three-storey shell under both models](/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=attention). Better alignment did not fix whole houses. All 384 procedural targets passed the enclosure and access checks. The original and varied networks respectively produced 302 and 236 accessible entries, 10 and 22 enclosed rooms, and 35,547 and 35,503 unsupported blocks.
+
+### Does the hard-coded position cue explain it?
+
+All four small runs use the same 396,882-parameter attention architecture. Each row shows the single-pass edit F1 on both sets of 384 houses, then the 12-pass results on the changed houses. The entrance and room tests count houses. The window columns count glass blocks on changed wall cells as above.
+
+| Training floors | Six-block cue | Even F1 | Varied F1 | New glass | Obsolete glass | Entry | Room |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Even](/schematics/?checkpoints=attention&test=floors&step=5000&task=details&seed=lot-1&against=original) | On | 50.8% | 33.2% | 11.3% | 39.9% | 302 | 10 |
+| [Even](/schematics/?checkpoints=uncued&test=floors&step=5000&task=details&seed=lot-1&against=attention) | Off | 52.4% | 33.7% | 23.8% | 49.6% | 193 | 7 |
+| [Varied](/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=attention) | On | 48.4% | 48.0% | 76.6% | 6.2% | 236 | 22 |
+| [Varied](/schematics/?checkpoints=neutral&test=floors&step=5000&task=details&seed=lot-1&against=varied) | Off | 49.7% | 48.7% | 73.3% | 6.2% | 289 | 7 |
+
+Varying the examples improved the changed-house score by 14.77 points with the cue and 14.94 without it. Removing the cue by itself added 0.55 and 0.71 points respectively. Each comparison resamples 384 matched houses 5,000 times. That measures uncertainty over houses. We used one training seed, so we cannot estimate how results vary between training runs.
+
+The longer varied-height runs retain the cue to isolate the data change. The 397k run resumed at step 5,001 after validating 384 examples at the stop point. Continuous runs check 12 at intermediate steps. This changes subsequent random draws for the resumed run. The two 10M runs follow the same uninterrupted schedule.
+
+### Can a player walk upstairs?
+
+The outside can look convincing even when a solid slab blocks the stairs. We start a one-block-wide, two-block-tall player at the lot edge. Each step goes to a neighbour, up or down at most one block, with clearance at both ends. On each inhabited level, at least four reachable floor tiles must be inside the original footprint. The attic and exterior ledges do not count. The test says nothing about furnishings or comfort.
+
+All 244 multi-storey targets passed. At 5k none of the four compact networks connected an upper floor in the 12-pass test. Restoring the shell and clearing the entrance still left every upstairs landing inaccessible.
+
+[Fit stairs after generation](/schematics/?diffusion=live&grid=64&mode=details&network=varied-5000&seed=bramble&heights=grand&stairs=1&compare=raw&passes=8) is a separate, optional construction step. It uses the planned elevations and walls, with no access to the reference finish. It supports each tread, clears the space above it and opens the landings. The workshop reports the number of changed cells. The regional builder uses spiral flights to fit narrow wings.
+
+Replaying this step on the saved, grounded samples with shell protection gave 244 of 244 walkable houses for the varied model with the cue. The stair pass changed 21 to 125 cells per house. The three other models passed on 238 to 243 houses. These are repair results. The checkpoint scores and pictures always exclude the repair. **Raw** in the live viewer also shows unsupported blocks before cleanup.
+
+## Browser models and passes
+
+The original full-lot WebAssembly model uses 281,346 parameters after 8,500 updates. A separate kernel runs the group-normalized and attention models. The workshop can load a verified FP32 binary on demand, or you can choose a local file in **Live voxel diffusion**. The browser does not upload that file. Model-specific links work only on a host that serves that exact set of weights. A local file cannot be shared by URL.
+
+```sh
+python dev/diffusion/export-lot.py work/lot-pairs work/scale-10/lot-5000.pt work/net.bin --check work/check-lot
+node dev/diffusion/check-lot.mjs work/check-lot work/net.bin schematics/lot-global.wasm
+node dev/diffusion/sample-samplers.mjs work/lot-pairs work/net.bin work/samplers 24 16 posterior confident revise
+```
+
+The parity check compares all 7,077,888 logits on a blank lot, a redraw and a partially revealed house with a shell. To reproduce a pass sweep, regenerate fixtures with 24 examples and 4, 8, 16, 32, 64 or 128 passes, using the 10M 10k checkpoint. The schedule and draw seed are deterministic. The sampler experiment holds the budget at 16 passes and switches how it chooses cells. Confidence-first waits longer on uncertain blocks. Revision spends the final quarter of passes reopening uncertain decisions. These are inference schedules and leave the trained weights unchanged.
+
+| 10M at 10k, 24 shells | Loose blocks | Accessible entries | Enclosed rooms |
+| --- | ---: | ---: | ---: |
+| Random reveal | 558 | 21 | 3 |
+| Confident first | 548 | 12 | 9 |
+| Reopen uncertain | 143 | 10 | 12 |
+
+The same three policies discarded 4,542, 14,388 and 16,755 blocks respectively on blank lots. They passed the door test on zero, one and one. We retained the ordinary random reveal as the default. In the interactive shell task, **Keep shell and door clear** explicitly restores missing shell cells, protects the approach and then removes unsupported fragments. Compare the raw output or turn that option off when assessing the network. The recorded 5k samples always leave it off.
+
+To stage full-precision weights on a dedicated preview, copy only public workshop assets into an isolated folder. Include each reviewed run and step in its `schematics/checkpoints/index.json`. Run `node dev/diffusion/stage-lot.mjs path/to/preview/schematics work/net.bin` with all requested binaries. It writes a local model list and 4 MiB parts. The game service worker skips the weight directory. Only the chosen model loads. Never serve the training working directory, PyTorch state, source archives or private votes.
+
+## Other experiments
+
+The earlier text generator trained on 7,500 unique synthetic plans and 600 held-out plans, each with three generated captions. Its ten fields include building family, size, materials, windows and porch. It uses a different vocabulary from the measured house model.
+
+```sh
+node dev/diffusion/plan-corpus.mjs work/plans.json
+python dev/diffusion/train-plans.py work/plans.json work/plan-model.json
+```
+
+The height-field experiment used only the first six regions. From 2,189 buildings it retained 1,448 training and 318 validation profiles, holding out Leiden. We aligned and rasterized footprints and roof heights on a 48 × 48 grid. We tried blending nearby points in a 32-dimensional principal component basis, denoising the grid directly and denoising coefficients in that basis. A fitting pass found up to three connected rectangles and inferred roof planes. Fitting can discard entire extensions. The fitted and raw versions in the article come from one sample.
+
+```sh
+node dev/diffusion/city-corpus.mjs work/cities work/profiles.json
+python dev/diffusion/roof-field.py train work/profiles.json work/field.pt
+python dev/diffusion/roof-field.py sample work/profiles.json work/field.pt --count 24 --output work/fields.json
+node dev/diffusion/build-roof-field.mjs work/fields.json work/gallery.json --compare-raw roof-field-latent-pitched-04
+```
+
+## Measuring compute and making pictures
+
+The training host was an AMD Ryzen AI 9 HX 370 running Linux. We timed whole processes with GNU time, including startup, loading, evaluation and export, after the data was local. Maximum resident set size measures peak process memory. The figures exclude installation and download time. They’re measurements on this host, not minimum hardware requirements.
+
+| Job | Wall times in seconds | Highest peak memory |
+| --- | --- | --- |
+| Measure and caption cached roofs | 0.48 | 137.2 MiB |
+| Voxel pilot, six threads | 158.50, 141.63, 140.44 | 446.8 MiB |
+| Plan denoiser, four threads | 3.76, 3.63, 3.68 | 412.5 MiB |
+| Caption-only classifier | 3.16 | 411.9 MiB |
+
+All three plan exports matched the workshop file byte for byte. The three reruns of the voxel trainer reproduced every tensor in the original checkpoint. The two trainers solve different tasks, so the times are useful for budgeting, not a controlled comparison of algorithms.
+
+For the warm JavaScript reference implementation, we discarded five batches and measured 25 batches of 24 houses, rotating through the eight example descriptions. The median batch mean was 0.81 ms for the plan and 0.72 ms for building blocks. The median combined time was 1.56 ms, measured separately. These figures exclude the worker boundary, rendering and downloads.
+
+In a separate Chrome worker benchmark the first 32-pass voxel cottage took 1.31 s including startup. A warm single run took about 0.59 s. Five alternating tests of two seeds gave a median 1.07 s in sequence and 0.54 s in parallel. Worker timings exclude the game renderer. The on-screen total includes the wait for the last mesh.
+
+With Chrome installed, set `PLAYWRIGHT_CORE_MODULE` to the absolute path of Playwright Core’s `index.mjs` if it is outside the checkout. Use a deployment matching the source, or substitute your preview address below.
+
+```sh
+site=https://cinderwild.com
+node dev/diffusion/bench-house.mjs "$site"
+node dev/diffusion/bench-worker.mjs "$site"
+node dev/diffusion/house-gallery.mjs "$site" work/houses
+node dev/diffusion/render-gallery.mjs "$site" work/gallery.json work/field-views
+node dev/diffusion/article-images.mjs "$site" work/illustrations
+```
+
+The gallery harness saves images and schematics. The article harness uses the same game renderer with fixed cameras. It stages three complete houses on one lot for the opening and adds paths and trees. The historical entrance comparison needs the original review export as an optional third argument. That private export is excluded from the website. The published pictures show both revisions.
+
+## Workshop files and streams
+
+**Save JSON** stores the actual blocks of the current design or the left-hand build in a generator comparison. **Save PNG** captures the visible scene. **Link to this design** puts the description and settings in a shareable URL, so read it before sharing. Voting uses independent generated candidates. A saved schematic remains useful even if the model changes. The importer also accepts Sponge v2 and v3 schematic files, approximating unsupported materials and shapes.
+
+A native schematic has `format` set to `cinderwild-schematic-1`, a `name`, a `blocks` array and optional `provenance` and `land`. The land ID restores the preview scenery. Only the building is in the block list. A row holds x, y, z, material and an optional rotation. X and z run from −32 through 31. Y runs from 0 through 47. To watch another generator, serve newline-delimited JSON over HTTPS, allow the workshop origin and flush each line. Use **Watch a generator stream**. The first record starts a new lot. Later records replace cells. A null material deletes a cell and `"reset":true` clears the lot first.
+
+```json
+{"name":"Test wall","stage":"Footing","blocks":[[0,0,0,"stoneBrick"],[1,0,0,"stoneBrick"]]}
+{"stage":"Wall","blocks":[[0,1,0,"oakPlanks"],[1,1,0,"glass"]]}
+```
+
+## Voting and future training
+
+[Invented buildings](/schematics/?view=votes&family=field) is the default. A pair shares a land, roof model and short shape cue. The seeds draw different roofs in 32 passes at guidance 1.5. [Original survey voting](/schematics/?view=votes&family=survey) still uses the unrestricted builder. [Compare house finishes](/schematics/?view=votes&family=lot) uses the same plan, seed and slate palette on both sides. One finish comes from the builder. The other comes from the selected voxel model, using 16 passes, temperature 0.55, air bias 1.4 and shell protection. Their order is random. A single rating draws one of those two versions at random.
+
+[Pilot voxel voting](/schematics/?view=votes&family=voxel) draws a single family per round with fresh seeds, 32 passes, temperature 0.60 and three repair passes. [Test pilot repairs](/schematics/?view=votes&family=repair) shows the same draft before and after repair in random order. [Design a house](/schematics/?view=votes&geometry=1) uses learned plans. [Generator collection](/schematics/?view=votes&family=all) cycles through the sixteen procedural families and the learned roof generator. [Agents should use the labeled review links](/blog/building-houses/agent-voting.md).
+
+[Floor height votes](/schematics/?view=votes&family=heights) use the same plan and materials for both candidates. We lock two or three storeys, then randomize which side gets a six-block repeat and which uses varied heights. A single rating shows one of the two at random. Finish votes record the selected height setting and model revision. Older pilot ballots without a setting used even floors. Uploaded local files cannot be used in a shared voting round.
+
+House votes use a blank description, the round’s random seed and the experimental setting. For plan and procedural pairs we compare top heights across the union of the two footprints. We try up to eight alternatives for B, aiming for at least 18% changed columns. A paired vote compares two displayed variants of one type. A single rating asks if that build is worth using. A skip writes nothing.
+
+The `cinderwild-building-votes-1` export contains a `votes` array. Each entry has `mode`, `answer`, `reviewer`, `at` and one or two `builds` in display order. Pairs use `a`, `b`, `tie` or `neither`. A tie leaves the ranking open. Neither records a rejection of both. Singles use `good` or `bad`. Entries include the generated seeds and geometry. The reviewer label is self-selected. Preserve it and keep older unlabeled data identifiable during analysis.
+
+The browser writes to IndexedDB and syncs to Revision. It compresses the ballots and uses stable IDs to avoid counting a retried submission twice. **Export votes** saves this browser’s history. **Retry sync** resends pending entries. Only the owner can export the shared collection. Previews and production have separate databases. The [privacy page](/privacy) describes storage.
+
+No current model trains on votes. A future ranking experiment could learn a score difference from paired choices and calibrate it with the single ratings. Group related designs into one split, reserve fresh human judgments for evaluation, measure ties separately and test agent agreement on identical hidden pairs before pooling any labels.
+
+## Credit
+
+[© 3DBAG by tudelft3d and 3DGI](https://docs.3dbag.nl/en/copyright/), release v20250903, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We measured ridges and wings, simplified and rasterized surfaces, grouped dimensions into block sizes, wrote captions and trained models from those derived examples. Cinderwild supplies the procedural details and renders the scenes.
+
+The map experiments also use LoD2 polygons from [Bayerische Vermessungsverwaltung – www.geodaten.bayern.de](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We projected and simplified the geometry into footprint, height and slope maps. The CC0 kits, individual mesh artists and source links appear in [Surfaces](#surfaces) and [Medieval roofs](#medieval-roofs).

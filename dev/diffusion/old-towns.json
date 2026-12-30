@@ -1,0 +1,22 @@
+[
+  {"name":"deventer","bbox":[207475,473725,208125,474375],"split":"train"},
+  {"name":"zwolle","bbox":[202525,502625,203175,503275],"split":"train"},
+  {"name":"kampen","bbox":[190575,507775,191225,508425],"split":"train"},
+  {"name":"maastricht","bbox":[175925,317425,176575,318075],"split":"train"},
+  {"name":"den-bosch","bbox":[148925,410825,149575,411475],"split":"train"},
+  {"name":"middelburg","bbox":[31375,391075,32025,391725],"split":"train"},
+  {"name":"haarlem","bbox":[103525,488125,104175,488775],"split":"train"},
+  {"name":"dordrecht","bbox":[105075,425325,105725,425975],"split":"train"},
+  {"name":"gouda","bbox":[108175,446925,108825,447575],"split":"validation"},
+  {"name":"zutphen","bbox":[209925,461475,210575,462125],"split":"validation"},
+  {"name":"amersfoort","bbox":[154825,462825,155475,463475],"split":"train"},
+  {"name":"hoorn","bbox":[132475,516625,133125,517275],"split":"train"},
+  {"name":"edam","bbox":[131725,502475,132375,503125],"split":"validation"},
+  {"name":"monnickendam","bbox":[130825,496625,131475,497275],"split":"train"},
+  {"name":"zierikzee","bbox":[53175,407425,53825,408075],"split":"train"},
+  {"name":"elburg","bbox":[185025,495425,185675,496075],"split":"train"},
+  {"name":"naarden","bbox":[139375,478375,140025,479025],"split":"train"},
+  {"name":"enkhuizen","bbox":[147775,523625,148425,524275],"split":"train"},
+  {"name":"alkmaar","bbox":[111575,515875,112225,516525],"split":"train"},
+  {"name":"doesburg","bbox":[205925,447275,206575,447925],"split":"validation"}
+]

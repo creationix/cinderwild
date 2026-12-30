@@ -1,0 +1,14 @@
+[
+  ["584_5470", "Rothenburg ob der Tauber", "train"],
+  ["656_5262", "Garmisch-Partenkirchen", "train"],
+  ["550_5266", "Lindau", "train"],
+  ["626_5268", "Füssen", "validation"],
+  ["634_5528", "Bamberg", "train"],
+  ["800_5282", "Berchtesgaden", "train"],
+  ["726_5434", "Regensburg", "train"],
+  ["690_5292", "Bad Tölz", "train"],
+  ["828_5388", "Passau", "validation"],
+  ["608_5410", "Nördlingen", "train"],
+  ["732_5380", "Landshut", "train"],
+  ["690_5334", "Munich", "train"]
+]

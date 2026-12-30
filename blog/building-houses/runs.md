@@ -1,0 +1,153 @@
+# Cinderwild voxel training log
+
+[Inspect the recorded samples](/schematics/?checkpoints=latest) · [Read the experiment](/blog/building-houses/#full-lot) · [Reproduce the runs](./methods.md#full-lot)
+
+Every 5,000 updates we freeze the moving average of the weights and render the same six unseen lots. Each starts from the same random draws across models. Choose a time in the tables to turn the houses together. The first checkpoint opens against the procedural target. Later checkpoints open against the previous one.
+
+## Reading the tables
+
+- **Edit F1** measures exact block changes across 384 unseen houses in their original orientation. One prediction per house, all cells hidden, with a bare shell for guidance. We pool the counts before calculating F1.
+- **Varied floors** uses the same 384 plans and seeds. We rebuild both the shell and the target with different floor heights. Twenty single-storey controls happen to stay the same height. Compare models down a column using the same set of houses.
+- **Removed** counts unsupported blocks discarded across six sampled lots. In a redraw, known blocks stay fixed. **Mirror** averages the better of two roof height reflections. An intentional wing can lower it.
+- **Entry** and **room** count how many of six sampled houses pass. We check a framed doorway reachable from the lot edge and test for holes after plugging that doorway. These checks are independent. Blank lots have no planned entrance, so their door detector can miss a door or mistake a hole for one.
+- **Sampling** uses 12 passes, temperature 0.60, air bias +1, FP32 arithmetic and no shell protection. The model can erase walls. All tasks use the same six seeds. The comments come from inspecting the renders.
+
+## 10M run
+
+9,995,490 trainable parameters. Two fresh examples per update, 80,000 so far. The generated house examples use six-block floors. EMA 0.998 after the initial running average.
+
+### Moving the floors
+
+Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The scores cover the whole test set.
+
+| Step | Even floors | Varied floors |
+| --- | ---: | ---: |
+| [5k](/schematics/?checkpoints=10&step=5000&task=details&seed=lot-1&against=original&test=floors) | 54.5% | 34.5% |
+| [10k](/schematics/?checkpoints=10&step=10000&task=details&seed=lot-1&against=previous&test=floors) | 62.2% | 40.8% |
+| [15k](/schematics/?checkpoints=10&step=15000&task=details&seed=lot-1&against=previous&test=floors) | 66.1% | 44.1% |
+| [20k](/schematics/?checkpoints=10&step=20000&task=details&seed=lot-1&against=previous&test=floors) | 68.7% | 44.6% |
+| [25k](/schematics/?checkpoints=10&step=25000&task=details&seed=lot-1&against=previous&test=floors) | 70.3% | 45.2% |
+| [30k](/schematics/?checkpoints=10&step=30000&task=details&seed=lot-1&against=previous&test=floors) | 71.4% | 44.9% |
+| [35k](/schematics/?checkpoints=10&step=35000&task=details&seed=lot-1&against=previous&test=floors) | 72.7% | 45.2% |
+| [40k](/schematics/?checkpoints=10&step=40000&task=details&seed=lot-1&against=previous&test=floors) | 73.6% | 45.0% |
+
+### Given a bare shell
+
+| Step | Edit F1 | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=10&step=5000&task=details&seed=lot-4&against=original) | 54.5% | 318 | 75.3% | 2/6 | 1/6 |
+| [10k](/schematics/?checkpoints=10&step=10000&task=details&seed=lot-4&against=previous) | 62.2% | 94 | 72.1% | 6/6 | 1/6 |
+| [15k](/schematics/?checkpoints=10&step=15000&task=details&seed=lot-4&against=previous) | 66.1% | 54 | 75.2% | 5/6 | 1/6 |
+| [20k](/schematics/?checkpoints=10&step=20000&task=details&seed=lot-4&against=previous) | 68.7% | 48 | 80.8% | 6/6 | 2/6 |
+| [25k](/schematics/?checkpoints=10&step=25000&task=details&seed=lot-4&against=previous) | 70.3% | 45 | 82.1% | 6/6 | 3/6 |
+| [30k](/schematics/?checkpoints=10&step=30000&task=details&seed=lot-4&against=previous) | 71.4% | 33 | 81.8% | 6/6 | 2/6 |
+| [35k](/schematics/?checkpoints=10&step=35000&task=details&seed=lot-4&against=previous) | 72.7% | 27 | 78.6% | 6/6 | 2/6 |
+| [40k](/schematics/?checkpoints=10&step=40000&task=details&seed=lot-4&against=previous) | 73.6% | 41 | 75.3% | 6/6 | 2/6 |
+
+### From an empty lot
+
+| Step | Removed | Mirror | Entry |
+| --- | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=10&step=5000&task=whole&seed=lot-4&against=original) | 9,624 | 12.7% | 0/6 |
+| [10k](/schematics/?checkpoints=10&step=10000&task=whole&seed=lot-4&against=previous) | 1,326 | 16.5% | 1/6 |
+| [15k](/schematics/?checkpoints=10&step=15000&task=whole&seed=lot-4&against=previous) | 1,382 | 15.3% | 0/6 |
+| [20k](/schematics/?checkpoints=10&step=20000&task=whole&seed=lot-4&against=previous) | 1,280 | 18.6% | 0/6 |
+| [25k](/schematics/?checkpoints=10&step=25000&task=whole&seed=lot-4&against=previous) | 1,258 | 15.8% | 0/6 |
+| [30k](/schematics/?checkpoints=10&step=30000&task=whole&seed=lot-4&against=previous) | 1,494 | 16.0% | 0/6 |
+| [35k](/schematics/?checkpoints=10&step=35000&task=whole&seed=lot-4&against=previous) | 1,138 | 17.8% | 0/6 |
+| [40k](/schematics/?checkpoints=10&step=40000&task=whole&seed=lot-4&against=previous) | 1,221 | 18.7% | 0/6 |
+
+### Redraw the roof
+
+| Step | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=10&step=5000&task=roof&seed=lot-4&against=original) | 650 | 44.4% | 6/6 | 1/6 |
+| [10k](/schematics/?checkpoints=10&step=10000&task=roof&seed=lot-4&against=previous) | 322 | 51.3% | 6/6 | 1/6 |
+| [15k](/schematics/?checkpoints=10&step=15000&task=roof&seed=lot-4&against=previous) | 254 | 50.4% | 6/6 | 1/6 |
+| [20k](/schematics/?checkpoints=10&step=20000&task=roof&seed=lot-4&against=previous) | 224 | 53.5% | 6/6 | 1/6 |
+| [25k](/schematics/?checkpoints=10&step=25000&task=roof&seed=lot-4&against=previous) | 212 | 53.6% | 6/6 | 1/6 |
+| [30k](/schematics/?checkpoints=10&step=30000&task=roof&seed=lot-4&against=previous) | 217 | 53.3% | 6/6 | 1/6 |
+| [35k](/schematics/?checkpoints=10&step=35000&task=roof&seed=lot-4&against=previous) | 174 | 50.3% | 6/6 | 1/6 |
+| [40k](/schematics/?checkpoints=10&step=40000&task=roof&seed=lot-4&against=previous) | 197 | 50.7% | 6/6 | 1/6 |
+
+### Redraw one side
+
+| Step | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=10&step=5000&task=wing&seed=lot-4&against=original) | 523 | 25.7% | 2/6 | 0/6 |
+| [10k](/schematics/?checkpoints=10&step=10000&task=wing&seed=lot-4&against=previous) | 391 | 28.2% | 5/6 | 0/6 |
+| [15k](/schematics/?checkpoints=10&step=15000&task=wing&seed=lot-4&against=previous) | 374 | 32.6% | 5/6 | 0/6 |
+| [20k](/schematics/?checkpoints=10&step=20000&task=wing&seed=lot-4&against=previous) | 381 | 33.6% | 5/6 | 0/6 |
+| [25k](/schematics/?checkpoints=10&step=25000&task=wing&seed=lot-4&against=previous) | 331 | 32.7% | 5/6 | 0/6 |
+| [30k](/schematics/?checkpoints=10&step=30000&task=wing&seed=lot-4&against=previous) | 233 | 37.6% | 5/6 | 0/6 |
+| [35k](/schematics/?checkpoints=10&step=35000&task=wing&seed=lot-4&against=previous) | 207 | 39.1% | 5/6 | 0/6 |
+| [40k](/schematics/?checkpoints=10&step=40000&task=wing&seed=lot-4&against=previous) | 183 | 43.5% | 5/6 | 0/6 |
+
+### What changed in the pictures
+
+- [5k](/schematics/?checkpoints=10&step=5000&task=details&seed=lot-4&against=original) — The clay and slate shells keep their silhouettes. Four blank lots stop close to ground level. The other two rise in broken clusters. The low roof is easier to restore than the tall slate gable.
+- [10k](/schematics/?checkpoints=10&step=10000&task=details&seed=lot-4&against=previous) — All six bare shells keep a recognisable roofline. Lot 5 has a convincing slate roof, but debris still crowds the porches. All six blank lots now rise above the foundation, with a lot of holes. On lot 3 the door detector passes a pile of rubble.
+- [15k](/schematics/?checkpoints=10&step=15000&task=details&seed=lot-4&against=previous) — The long red roof on lot 0 is almost intact even after erasing the top. The steep slate roof on lot 1 comes back squat and ragged. With walls supplied, lot 5 looks convincing at a glance but the porch blocks the doorway. None of the six blank lots is habitable.
+- [20k](/schematics/?checkpoints=10&step=20000&task=details&seed=lot-4&against=previous) — The low slate roof on lot 5 comes back in clean bands from the shell. On lot 0 the erased clay ridge is almost straight. The tall ridge on lot 1 is still a crumpled patch after erasure. The blank lots are starting to show layers of roof and timber but none has a usable entrance.
+- [25k](/schematics/?checkpoints=10&step=25000&task=details&seed=lot-4&against=previous) — All six shell finishes have a readable roofline. Look closer at the bulky entrances on lots 2–5. The long red ridge on lot 0 recovers even with its roof removed, but lot 1 loses its tall peak. None of the six blank starts gives a usable doorway.
+- [30k](/schematics/?checkpoints=10&step=30000&task=details&seed=lot-4&against=previous) — The two long ridges on lot 5 stay straight over the bare walls. The new side of lot 3 trails into a spur, and the rebuilt roof on lot 2 still has holes around the front gable. From scratch there are colored bands, with no convincing door or complete roof.
+- [35k](/schematics/?checkpoints=10&step=35000&task=details&seed=lot-4&against=previous) — The shell keeps a clean double ridge on lot-5 and recognisable window rows on lot-1. The new roof on lot-0 is almost continuous. Blank lots now have patches of tile above rough walls, but none passes the full entry check.
+- [40k](/schematics/?checkpoints=10&step=40000&task=details&seed=lot-4&against=previous) — Lot 0 gets a straight red ridge back, even starting with the entire roof erased. All six guided houses have a reachable entry, though the porch on lot 3 still looks like a stack of planks. The six blank starts each have an outline now. None passes the door check.
+
+## 397k with varied floors
+
+396,882 trainable parameters. Two fresh examples per update, 10,000 so far. The generated house examples use varied floor heights. EMA 0.998 after the initial running average.
+
+### Moving the floors
+
+Open a step to see the same steep house with floors 9, 4 and 6 blocks high. The scores cover the whole test set.
+
+| Step | Even floors | Varied floors |
+| --- | ---: | ---: |
+| [5k](/schematics/?checkpoints=varied&step=5000&task=details&seed=lot-1&against=original&test=floors) | 48.4% | 48.0% |
+
+### Given a bare shell
+
+| Step | Edit F1 | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=varied&step=5000&task=details&seed=lot-4&against=original) | 48.4% | 446 | 60.6% | 4/6 | 0/6 |
+
+### From an empty lot
+
+| Step | Removed | Mirror | Entry |
+| --- | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=varied&step=5000&task=whole&seed=lot-4&against=original) | 9,627 | 1.4% | 0/6 |
+
+### Redraw the roof
+
+| Step | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=varied&step=5000&task=roof&seed=lot-4&against=original) | 1,437 | 48.4% | 6/6 | 1/6 |
+
+### Redraw one side
+
+| Step | Removed | Mirror | Entry | Room |
+| --- | ---: | ---: | ---: | ---: |
+| [5k](/schematics/?checkpoints=varied&step=5000&task=wing&seed=lot-4&against=original) | 1,327 | 48.4% | 2/6 | 0/6 |
+
+### What changed in the pictures
+
+- [5k](/schematics/?checkpoints=varied&step=5000&task=details&seed=lot-4&against=original) — With the wall layout supplied, the slate house on lot 1 keeps a steep ridge but gains a tangle of blocks around the porch. After roof erasure only a few fragments come back on that lot. The blank starts look like patches of floor with scattered timber.
+
+## The smaller controls
+
+The 5k controls used the same training stream, batch order, mask schedule and 12-pass samples. The upright control kept all houses facing their original direction. Local gates preserve the attention model’s parameter count but omit communication between its 48 coarse tokens. The plain convolution model omits that block entirely.
+
+| Run | Upright | Other 7 | Entry | Room | Free entry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Conv](/schematics/?checkpoints=conv&step=5000&task=details&seed=lot-4&against=original) | 51.1% | 51.1% | 6/6 | 0/6 | 0/6 |
+| [Local](/schematics/?checkpoints=local&step=5000&task=details&seed=lot-4&against=original) | 49.8% | 50.1% | 6/6 | 0/6 | 0/6 |
+| [Attention](/schematics/?checkpoints=attention&step=5000&task=details&seed=lot-4&against=original) | 50.8% | 51.1% | 5/6 | 0/6 | 0/6 |
+| [Upright](/schematics/?checkpoints=upright&step=5000&task=details&seed=lot-4&against=original) | 63.3% | 47.7% | 6/6 | 1/6 | 0/6 |
+| [10M](/schematics/?checkpoints=10&step=5000&task=details&seed=lot-4&against=original) | 54.5% | 54.3% | 2/6 | 1/6 | 0/6 |
+
+The first two columns of scores show edit F1 on the 384 houses first as built, then pooled over their other seven rotations and reflections. The next two refer to the six shell samples. The final column covers blank lots. All five runs still produced broken buildings from scratch at this point.
+
+We held out whole houses before training. No exact occupied bare or finished shape in the test set appeared among the 100,000 training examples, including horizontal translations, rotations and reflections.
+
+The house plans derive from [© 3DBAG by tudelft3d and 3DGI](https://docs.3dbag.nl/en/copyright/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cinderwild groups roof dimensions, generates block examples and renders the outputs.

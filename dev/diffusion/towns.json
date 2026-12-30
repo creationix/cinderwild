@@ -1,0 +1,16 @@
+[
+  { "name":"wassenaar", "bbox":[84150,460900,86150,462900], "split":"train" },
+  { "name":"blaricum", "bbox":[146300,476150,148300,478150], "split":"train" },
+  { "name":"laren", "bbox":[142400,472250,144400,474250], "split":"train" },
+  { "name":"oisterwijk", "bbox":[142150,396500,144150,398500], "split":"train" },
+  { "name":"zeist", "bbox":[144700,454550,146700,456550], "split":"train" },
+  { "name":"bergen", "bbox":[107000,518850,109000,520850], "split":"train" },
+  { "name":"vorden", "bbox":[219350,456500,221350,458500], "split":"train" },
+  { "name":"abcoude", "bbox":[125700,475000,127700,477000], "split":"train" },
+  { "name":"valkenburg", "bbox":[184750,318550,186750,320550], "split":"train" },
+  { "name":"lunteren", "bbox":[169850,456000,171850,458000], "split":"train" },
+  { "name":"hindeloopen", "bbox":[155000,549600,157000,551600], "split":"train" },
+  { "name":"veere", "bbox":[34350,395450,36350,397450], "split":"train" },
+  { "name":"bloemendaal", "bbox":[101550,490700,103550,492700], "split":"validation" },
+  { "name":"dwingeloo", "bbox":[220000,537900,222000,539900], "split":"validation" }
+]

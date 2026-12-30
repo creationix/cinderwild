@@ -1,0 +1,53 @@
+// Freeze the test inputs and sampling random numbers independently from
+// PyTorch so all model sizes see exactly the same masks and random draws.
+import assert from 'node:assert/strict'
+import { mkdir,readFile,writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { seededRandom } from '../../libs/noise.js'
+import { lotSize,lotTokens } from '../../schematics/lot-roles.js'
+import { designHouse } from '../../schematics/house-geometry.js'
+import { housePair } from '../../schematics/lot-sampler.js'
+import { fieldNetwork } from '../../schematics/wasm-models.js'
+import { diffuseField } from '../../schematics/field-sampler.js'
+import { surfaceLayout } from '../../schematics/field-layout.js'
+import { surfaceSchematic } from '../../schematics/build-field.js'
+
+const [data,out,countText='6',passText='12']=process.argv.slice(2)
+if (!data || !out) throw Error('Usage: node dev/diffusion/lot-fixtures.mjs <pairs> <fixtures> [count] [passes]')
+const passes=+passText, count=+countText
+const cases=JSON.parse(await readFile(join(data,'validation.json'))).slice(0,count)
+const bytes=gunzipSync(await readFile(join(data,'validation.bin.gz')))
+const manifest=JSON.parse(await readFile(join(data,'lot.json')))
+const offset=manifest.splits.validation.total-manifest.splits.validation.counts[3]
+assert.ok(count===cases.length && passes>=1 && passes<=1024)
+const frames=new Uint16Array(cases.length*lotSize), draws=new Float64Array(frames.length)
+const records=[]
+const generator=manifest.generator
+const net=generator==='invent' ?
+  await fieldNetwork(await readFile('schematics/field.wasm'),await readFile('schematics/field-model.bin')) : null
+for (const [i,{seed,prompt,wing}] of cases.entries()) {
+  let pair
+  if (net) {
+    const layout=surfaceLayout(diffuseField(net,{seed,prompt,passes:32,guidance:1.5}).field)
+    const bare=surfaceSchematic(layout,seed,'slate',4)
+    pair={bare:bare.blocks,entry:bare.entry,full:()=>surfaceSchematic(layout,seed,'slate').blocks}
+  } else pair=housePair(designHouse(prompt,seed,1.45,{wing},manifest.heights))
+  const bare=lotTokens(pair.bare), full=lotTokens(pair.full())
+  const group=(offset+i)*(1+lotSize)
+  assert.equal(bytes[group],3)
+  const random=seededRandom(seed)
+  for (let n=0;n<lotSize;n++) {
+    if ((bare[n]*16+full[n])!==bytes[group+1+n]) throw Error('Held-out plan changed for '+seed)
+    let step=1
+    while (step<passes && random(n,step,661)>=1/(passes-step+1)) step++
+    frames[lotSize*i+n]=step
+    draws[lotSize*i+n]=random(n,step,662)
+  }
+  records.push({seed,prompt,wing,entry:pair.entry,heights:manifest.heights,levels:cases[i].levels})
+}
+await mkdir(out,{recursive:true})
+await writeFile(join(out,'frames.bin'),Buffer.from(frames.buffer))
+await writeFile(join(out,'draws.bin'),Buffer.from(draws.buffer))
+await writeFile(join(out,'cases.json'),JSON.stringify({generator,records,passes,offset},null,2)+'\n')
+console.log('Verified both halves of',count,'held-out pairs and froze',passes,'sampling passes for each.')

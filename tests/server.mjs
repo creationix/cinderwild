@@ -171,6 +171,28 @@ test('anyone can send a play, within its limits; only the owner reads them', () 
   assert.deepEqual(owner.call('plays', { after: 0 }).map(r => r.id), ['play-late'])
 })
 
+test('workshop ballots are idempotent across browsers and only the owner can export them', () => {
+  const { app, ann, tv }=world()
+  const visitor=app.as({ visitor:'another-browser' })
+  const ballot={ id:'a'.repeat(64), mode:'pair', answer:'b', reviewer:'human', payload:'H4sI'+'x'.repeat(40) }
+  assert.deepEqual(app.call('submit_workshop_vote',ballot),{ ok:true })
+  assert.deepEqual(visitor.call('submit_workshop_vote',ballot),{ ok:true })
+  assert.deepEqual(tv.call('submit_workshop_vote',{ ...ballot,id:'b'.repeat(64),mode:'single',answer:'good',reviewer:'agent' }),{ ok:true })
+  assert.match(refused(app.call('submit_workshop_vote',{ ...ballot,id:'c'.repeat(64),answer:'good' })),/choice/)
+  fails(()=>app.call('submit_workshop_vote',{ ...ballot,payload:'plain text' }),/geometry/)
+  fails(()=>app.call('workshop_vote_page',{ after:0 }),/401|sign/i)
+  fails(()=>ann.call('workshop_vote_access'),/403|owner/i)
+  const owner=app.as({ user:'tim',owner:true })
+  assert.equal(owner.call('workshop_vote_access'),true)
+  const rows=owner.call('workshop_vote_page',{ after:0 })
+  assert.deepEqual(rows.map(({ sequence,answer,reviewer })=>[sequence,answer,reviewer]),[[1,'b','human'],[2,'good','agent']])
+  assert.deepEqual(Object.keys(rows[0]).sort(),['answer','mode','payload','reviewer','sequence'])
+  assert.deepEqual(owner.call('workshop_vote_page',{ after:1 }),rows.slice(1))
+  assert.deepEqual(visitor.call('submit_workshop_vote',{...ballot,id:'d'.repeat(64),answer:'neither'}),{ok:true})
+  assert.equal(owner.call('workshop_vote_page',{after:2})[0].answer,'neither')
+  assert.match(refused(app.call('submit_workshop_vote',{...ballot,id:'e'.repeat(64),mode:'single',answer:'neither'})),/choice/)
+})
+
 test('500 new plays a day at most', () => {
   const { app } = world()
   for (let i = 0; i < 500; i++) app.call('submit_play', { id: 'play-' + String(i).padStart(4, '0'), build: 'b', channel: 'web', log: play() })

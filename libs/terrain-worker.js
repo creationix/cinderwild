@@ -4,7 +4,7 @@ import { loadMesher } from './mesh.js'
 let world, mesh
 self.onmessage = async ({ data }) => {
   if (!mesh) mesh = await loadMesher()
-  if (!world || data.reset) world = createWorld(data.seed, mesh, data.saved, data.open)
+  if (!world || data.reset) world = createWorld(data.seed, mesh, data.saved, data.open, data.lot)
   const salvage = data.salvage ? [] : null
   // Send the center as soon as it's ready. Stop at a bounded amount of
   // queued geometry so a slow client can catch up before we produce more.
@@ -22,7 +22,8 @@ self.onmessage = async ({ data }) => {
     }
     // In fast flight, ground comes a few columns at a time instead of one a
     // frame, but never for so long that an edit has to wait.
-    const streaming = bytes<4*1024*1024 && (!!result?.remesh && i<15 || result?.hurry && performance.now()-start<20)
+    const landscape = data.lot?.land && result?.more && i<5 && performance.now()-start<16
+    const streaming = bytes<4*1024*1024 && (landscape || !!result?.remesh && i<15 || result?.hurry && performance.now()-start<20)
     self.postMessage({result, streaming, salvage:i ? null : salvage}, buffers)
     if (!streaming) break
   }

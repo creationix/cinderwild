@@ -10,6 +10,9 @@
     "jsconfig.json",
     "code-budget.mjs",
     "code-budget.json",
+    "cinderwild-building-votes.json",
+    "cinderwild-invented-votes.json",
+    "cinderwild-shared-votes.json",
     "revision.d.ts",
     ".vscode"
   ],

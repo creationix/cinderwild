@@ -6,3 +6,8 @@ node_modules/
 
 agent.mjs
 verso.mjs
+
+# This checkout is served directly by the Revision preview.
+.DS_Store
+/*votes*.json
+/.out/

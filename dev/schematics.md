@@ -1,0 +1,66 @@
+# Schematic Workshop
+
+Open `/schematics/` in the Cinderwild preview. The workshop uses the game’s terrain worker, WebAssembly mesher, block palette, and WebGL renderer. The workshop stays separate from game worlds and saves.
+
+## Invent a building
+
+[Pick a land](https://cinderwild---deep.revision.site/schematics/?invent=free&land=dunes&seed=25) to get a local suggestion or supply your own combination of tags. Each seed begins with noise on a 24 × 24 grid. The four-channel roof model predicts an outline and surface. The builder fits planes, adds the floors and dresses the building in local materials. The recognizable words, model and fitting controls are in the link. **On Shuffle, pick the closest of 4 seeds** tests the requested tags against each fitted result.
+
+Both halves of a split preview share one camera and one clearing. **Scenery** toggles the environment. It stays out of the saved block list. A saved land ID restores it on import. The [article gallery](../blog/building-houses/index.html#lands) covers all eleven lands and an underground city. [Original workshop lot](https://cinderwild---deep.revision.site/schematics/?invent=78) keeps the original unrestricted survey rules.
+
+## Floor spacing
+
+[Compare floor heights](https://cinderwild---deep.revision.site/schematics/?geometry=sky&seed=sky&storeys=3&heights=grand&compare=heights) on a fixed three-storey plan. Each rise measures from one slab to the next. **Vary each storey** draws a 5–9 block ground floor and 4–7 above, adjusted by building type, without repeating the preceding height. The high ground and high upper presets use 9/5/4 and 5/7/4. The even option uses six throughout. Adjacent wings share landing heights. Historical shared URLs without the new parameter keep their old plan spacing.
+
+## Design a house
+
+Start in the [gallery](https://cinderwild---deep.revision.site/schematics/?geometry=gallery). Pick a house, edit the shape description or shuffle its seed. Try “long two storey house with a parallel wing” or “compact gabled cottage with a steep roof.” **Shape and variation** lets you set the storey count, main roof, pitch and wing. **Model choice** leaves an attribute to the generator. Pick the materials separately.
+
+**Another seed** compares two arrangements of the same brief. **Open B** makes the second one the current design. **The bare structure** shows the main roof and wing without the finishing details. Use **Front** or **Roof** to check the entrances and junctions. **Save JSON** exports the first house while **Save PNG** captures the displayed view. **Link to this design** contains the description, seed and options. The exported JSON preserves the blocks even if the model later changes.
+
+The house model learns geometry from surveyed 3DBAG roofs. Facades, stairs made of full blocks, porches, and planting come from construction rules. [Training and evaluation](./diffusion/README.md#design-houses-from-measured-geometry)
+
+## Inspect voxel training
+
+[Recorded comparisons](https://cinderwild---deep.revision.site/schematics/?checkpoints=latest) use six fixed held-out cases per test set. Scrub the checkpoint, pick a seed and switch between finishing a bare shell, starting from noise, or redrawing the top or side. [Compare the height training sets](https://cinderwild---deep.revision.site/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=attention). The architecture, metrics and sample policy are in the [reproduction guide](../blog/building-houses/methods.md#full-lot).
+
+[Run new samples](https://cinderwild---deep.revision.site/schematics/?diffusion=live&grid=64&network=varied-5000&heights=grand&mode=details&passes=8&seed=bramble&compare=original) in a browser worker. A checkpoint with the same number of updates can be trained on different examples. Keep the model name in links. On a dedicated preview with FP32 weights, `network=latest` selects the last staged release. The progress bar includes weight loading, sampling and final lighting. Local weight files stay on the device and disable link sharing.
+
+[Inspect access to the upper floor](https://cinderwild---deep.revision.site/schematics/?diffusion=live&grid=64&mode=details&network=varied-5000&seed=bramble&heights=grand&stairs=1&compare=raw&passes=8). **Fit stairs after voxel generation** is optional in the protected shell mode and the invented-house voxel comparison. The builder only gets the shell layout. It reports its edit count separately. Remove `stairs=1` to keep the original guard or use `protect=0` to disable both. Vote rounds and recorded samples omit the stair pass.
+
+## Other generators
+
+Generate a design by seed, inspect its layers, or import a Cinderwild JSON file or Sponge v2/v3 `.schem` file. Minecraft materials and shapes outside Cinderwild’s palette are approximated or omitted. Choose a building family or **Any building** to pick the family by seed. Experimental forms include barns with silos, roofed gatehouses, taller stilt lodges, and multi-tier shrines.
+
+Open **Model samples** to inspect saved experiments with the same renderer. **Compare with source** puts an edited draft beside its procedural source at a shared angle and scale. [Correction experiments](https://cinderwild---deep.revision.site/schematics/?pilot=repair-rooms-1) include three methods on the same four first drafts. Lower **Visible layers** to inspect the entrances.
+
+**Live voxel diffusion** runs WebAssembly on a worker. Try an arbitrary seed, a temperature between 0.30 and 1.20 and 8 to 1,024 denoising passes. For **Redraw a wing** and **Redraw a roof**, protected cells include empty space. **Stop** restores the previous preview. **Saved diffusion runs** compares earlier PyTorch results from a fixed grid of settings. See the [training and reproduction guide](../blog/building-houses/methods.md).
+
+The covered bridge, watermill, glasshouse and lighthouse are procedural families inspired by measured architectural records. [Architectural sources](./building-references.md)
+
+## Connecting another generator
+
+Use **Watch a generator stream** with an HTTP endpoint that sends one JSON record per line. A remote endpoint must allow the workshop origin through CORS. Use HTTPS when the workshop itself is on HTTPS. Flush after each record to see progress. The first record starts a fresh build, and subsequent records modify it.
+
+```ndjson
+{"name":"Hillside workshop","stage":"Footing","blocks":[[0,0,0,"stoneBrick"],[1,0,0,"stoneBrick"]]}
+{"stage":"Entry","blocks":[[0,1,0,"stair",10],[1,0,0,null]]}
+```
+
+Coordinates are relative to the display lot. X and Z range from −32 to 31, and Y ranges from 0 to 47. A block row is `[x,y,z,material,rotation]`. Material names come from `libs/blocks.js`. Rotation is optional and uses `libs/orientation.js`. Use `null` for material to erase a cell, or send `"reset":true` to clear the build before applying the record. The workshop’s JSON exports use the same block rows under `{"format":"cinderwild-schematic-1","name":"…","blocks":[…]}`.
+
+## Votes
+
+[Vote by land](https://cinderwild---deep.revision.site/schematics/?view=votes&family=field) compares two inventions with the same brief. [Floor votes](https://cinderwild---deep.revision.site/schematics/?view=votes&family=heights) compare one plan at two different floor spacings. [Finish votes](https://cinderwild---deep.revision.site/schematics/?view=votes&family=lot&network=varied-5000&heights=varied) compare a voxel model with the builder. Select the model and height setting before voting. A custom weight file cannot be used in this shared experiment.
+
+Choose **Vote on houses** or open [model house voting](https://cinderwild---deep.revision.site/schematics/?view=votes&geometry=1) to get a fresh stream of houses. This stream samples new seeds independently of your workshop prompt. Choose **All building types** to include the procedural families. House votes preserve the generated blocks and source credit, without sending the text you entered into the workshop. Server payloads store compact coordinate differences and a material palette. Exports contain ordinary block rows.
+
+A browser saves each vote on-device first and syncs it to the Revision database for that workshop address. Old votes saved by that browser sync when **Vote on builds** is next opened. The owner can use **Shared vote collection → Export all votes**. Different previews and deployed addresses have separate collections. **Export votes** still saves this browser's history, including votes waiting to sync.
+
+The `cinderwild-building-votes-1` JSON export includes each response and the complete geometry, type, and seed of each presented candidate. In a comparison, `a` and `b` refer to the two builds in display order, and `tie` records no preference. In land, floor and finish comparisons, `neither` rejects both. Single ratings are `good` or `bad`. Skips create no training label. The generator collection cycles through every building family before reshuffling and pairs variants of the same family. Keep raw vote exports outside the served checkout.
+
+In **Side by side**, orbiting or zooming in either half moves the shared camera. Choose **One at a time** to give a variant the full viewport.
+
+Use comparisons to train a preference ranker and single ratings to train an acceptability score. Keep closely related designs together when splitting data into training and evaluation sets.
+
+For automated visual reviews, follow the [agent voting guide](./agent-voting.md).

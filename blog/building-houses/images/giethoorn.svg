@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 670" width="864" height="670" role="img" aria-labelledby="title desc">
+  <title id="title">Roof plan of the Giethoorn example</title>
+  <desc id="desc">Two highlighted ridges meet at a right angle in a larger group of roof surfaces. Adapted from 3DBAG record NL.IMBAG.Pand.1708100000011658, © 3DBAG by tudelft3d and 3DGI, CC BY 4.0. Rotated and traced in plan.</desc>
+  <defs>
+    <pattern id="grid" width="27" height="27" patternUnits="userSpaceOnUse" x="2" y="22">
+      <path d="M27 0H0V27" fill="none" stroke="#45366e" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect width="864" height="670" fill="#191438"/>
+  <rect width="864" height="670" fill="url(#grid)"/>
+  <g stroke="#c0b6df" stroke-width="2" stroke-linejoin="round">
+    <polygon points="481,225 472,225 475,293 366,293 341,293 341,412 303,426 314,516 314,519 485,520 485,417 569,417 569,224 485,224 485,184 482,184" fill="#423963"/>
+    <polygon points="314,516 133,508 118,508 96,501 95,605 310,607 310,519 314,519" fill="#514371"/>
+    <polygon points="256,444 250,442 228,436 215,435 163,403 163,414 96,413 96,501 118,508 133,508 314,516 303,426 282,434" fill="#443565"/>
+    <polygon points="164,184 482,184 485,184 485,80 165,79" fill="#7c4b2a"/>
+    <polygon points="251,225 278,225 341,293 366,293 359,240 366,225 472,225 481,225 482,184 164,184 164,276 207,236 220,225" fill="#a06a30"/>
+    <polygon points="251,225 220,225 207,236 212,347 163,368 163,403 215,435 228,436 250,442" fill="#256665"/>
+    <polygon points="278,225 251,225 250,442 256,444 282,434 303,426 341,412 341,293" fill="#33847a"/>
+    <polygon points="212,347 207,236 164,276 163,368" fill="#544874"/>
+    <polygon points="472,225 366,225 359,240 366,293 475,293" fill="#544874"/>
+    <polygon points="267,105 275,139 277,141 385,141 395,90 354,89" fill="#946e37"/>
+  </g>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M164 184H483" stroke="#ffd166" stroke-width="9"/>
+    <path d="M250 224V443" stroke="#6ff2cf" stroke-width="9"/>
+    <path d="M483 184H525L574 130H594" stroke="#ffd166" stroke-width="3"/>
+    <path d="M250 356H431L473 314H594" stroke="#6ff2cf" stroke-width="3"/>
+    <path d="M249 537H411L457 583H594" stroke="#c0b6df" stroke-width="3"/>
+    <path d="M164 57V42M164 49H486M486 57V42" stroke="#e8ddfa" stroke-width="2"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="31" font-weight="700">
+    <text x="612" y="140" fill="#ffd166">Main ridge</text>
+    <text x="612" y="324" fill="#6ff2cf">Cross wing</text>
+    <text x="612" y="593" fill="#d6d1ec">Left out</text>
+    <text x="503" y="59" fill="#e8ddfa" font-size="28">11.92 m</text>
+  </g>
+</svg>
