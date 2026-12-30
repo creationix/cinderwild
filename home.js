@@ -162,7 +162,6 @@ async function showPlayers (choices, picking = !!choices) {
         const updated = await call('customize',{slot:p.slot,look:{...appearance(p),name}})
         if (active === p.slot) usePlayer(updated)
         else rememberPlayer(owner,p.slot,updated)
-        celebrate(p,updated)
         Object.assign(p,updated)
         if (party.open) {
           await showPlayers(profiles, picking)
@@ -251,8 +250,9 @@ $('#look').onsubmit = async e => {
   finally { save.disabled=false }
 }
 
+// Only a new player gets fireworks for the name, not one who is renamed.
 function celebrate (before,after) {
-  if (isBen(after) && !isBen(before)) fireworks()
+  if (creating && isBen(after) && !isBen(before)) fireworks()
 }
 function addRename (line, title, value, limit, save) {
   const rename = document.createElement('button')
