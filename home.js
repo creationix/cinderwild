@@ -2,8 +2,9 @@ import { updateWhenIdle } from './update.js'
 import { showVersion } from './phone.js'
 import { feedbackForm, answers, heard } from './libs/player-notes.js'
 import { sharingSwitch, askToShare, explain } from './libs/sharing.js'
-import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, isBen, benTall, special } from './libs/profile.js'
+import { call, identity, guestPlayers, editGuest, choosePlayer, rememberPlayer, appearance, colors, colorNames, styles, outfits, packs, isHarrison, tallness, tallest, special } from './libs/profile.js'
 import { fireworks } from './app/fireworks.js'
+import { watchers } from './app/watchers.js'
 
 updateWhenIdle()
 showVersion()
@@ -77,8 +78,8 @@ async function preview () {
   const model = makeMobView(gl)
   const vp = mat.ortho(mat.create(),-1.18,1.18,-1.18,1.18,.1,20)
   mat.multiply(vp,vp,mat.lookAt(mat.create(),[0,1.63,5],[0,1.1,0],[0,1,0]))
-  // Ben needs a step back to fit: the feet stay put and everything shrinks.
-  const far = mat.scale(mat.create(),mat.translate(mat.create(),vp,[0,.03,0]),[1/benTall,1/benTall,1/benTall])
+  // The tall ones need a step back to fit: the feet stay put and everything shrinks.
+  const far = mat.scale(mat.create(),mat.translate(mat.create(),vp,[0,.03,0]),[1/tallest,1/tallest,1/tallest])
   gl.enable(gl.DEPTH_TEST)
   gl.enable(gl.CULL_FACE)
   let latest
@@ -87,7 +88,7 @@ async function preview () {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     const avatar = {feet:[0,0,0],eye:[0,1.62,0],seat:0,look,yaw,stride:{phase:0,amount:0},...pose}
     portrait.style.setProperty('--foot', (50+avatar.feet[0]*100/2.36)+'%')
-    model.draw(isBen(look) ? far : vp,{eyePos:[0,0,0],avatar},{tint:[1,1,1],fog:[0,0,0],ember:[0,0,0],sun:[0,1,0]})
+    model.draw(tallness(look)>1 ? far : vp,{eyePos:[0,0,0],avatar},{tint:[1,1,1],fog:[0,0,0],ember:[0,0,0],sun:[0,1,0]})
   }
   paint()
   animatePortrait(portrait,pose=>render(draft,turn,pose))
@@ -252,7 +253,7 @@ $('#look').onsubmit = async e => {
 
 // Only a new player gets fireworks for the name, not one who is renamed.
 function celebrate (before,after) {
-  if (creating && special(after) && !special(before)) fireworks()
+  if (creating && special(after) && !special(before)) (isHarrison(after) ? watchers : fireworks)()
 }
 function addRename (line, title, value, limit, save) {
   const rename = document.createElement('button')

@@ -2,7 +2,8 @@
 const colors = ['#ffe26b','#ffa526','#ff5a14','#ff6fae','#7dffe0','#a99bff']
 const lasts = 5200, rockets = 13
 
-export function fireworks (canvas = document.createElement('canvas')) {
+// A canvas over the whole page that lets every touch through.
+export function overlay (canvas) {
   // Nobody who asked for less motion gets a flashing screen.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;pointer-events:none;z-index:99'
@@ -13,7 +14,15 @@ export function fireworks (canvas = document.createElement('canvas')) {
     canvas.popover = 'manual'
     canvas.showPopover()
   }
-  const ctx = canvas.getContext('2d'), w = canvas.width = innerWidth, h = canvas.height = innerHeight
+  canvas.width = innerWidth
+  canvas.height = innerHeight
+  return canvas.getContext('2d')
+}
+
+export function fireworks (canvas = document.createElement('canvas')) {
+  const ctx = overlay(canvas)
+  if (!ctx) return
+  const { width:w,height:h } = canvas
   const shells = Array.from({ length:rockets },(_,i) => ({
     at:i<3 ? i*140 : 300+Math.random()*(lasts-2300), x:w*(.12+.76*Math.random()), top:h*(.14+.36*Math.random()),
     size:Math.min(w,h)*(.2+.16*Math.random()), color:colors[i%colors.length],

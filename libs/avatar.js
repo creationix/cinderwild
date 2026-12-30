@@ -1,38 +1,41 @@
 import { heldTool } from './held-tool.js'
-import { colors, skinColors, isBen, isNora } from './profile.js'
+import { colors, skinColors, isBen, isNora, isHarrison } from './profile.js'
 
 // Draw the explorer in the same instanced box batch as the creatures.
 // Body coordinates are in blocks, with +Z forward and +X to the left.
+const bone = 0xd9d3bd, black = 0x0b0910
 const purple = 0x7a35c9, orange = 0xff7a1c
 const navy = 0x21344a, boot = 0x182433, cream = 0xffefbf
 
 export function explorer (box, body, time, first, stride) {
   const nora = isNora(body.look)
   // Scales instead of clothes: a blue body with purple bands.
-  const look = nora ? { ...body.look,coat:4,trim:2,outfit:5,pack:2,skin:0 } : body.look
+  const creepy = isHarrison(body.look)
+  const look = creepy ? { ...body.look,coat:9,trim:9,outfit:4,pack:2 } : nora ? { ...body.look,coat:4,trim:2,outfit:5,pack:2,skin:0 } : body.look
   const coat = colors[look?.coat ?? body.seat % 7]
   const gold = colors[look?.trim] ?? 0xffb737
   // What the body is doing in the air: flying, falling or just landed.
   const { fly = 0, fall = 0, crouch = 0 } = body.pose || {}
   const height = Math.max(.55, body.eye[1]-body.feet[1]-crouch)
   const h = height/1.62
-  const swing = Math.sin(stride.phase)*stride.amount*(1-fly)*(1-.7*fall)+.16*fly*Math.sin(time*.012)
+  // Harrison does not walk. Harrison glides.
+  const swing = creepy ? 0 : Math.sin(stride.phase)*stride.amount*(1-fly)*(1-.7*fall)+.16*fly*Math.sin(time*.012)
   const bob = .035*Math.abs(swing)
   const back = first ? -.28 : 0
   const hip = .72*h + bob
   const shoulder = 1.29*h + bob
   const chest = (hip+shoulder)/2
   const outfit = look?.outfit || 0
-  const skin = nora ? coat : skinColors[look?.skin]
-  const dark = nora ? purple : navy
+  const skin = creepy ? bone : nora ? coat : skinColors[look?.skin]
+  const dark = creepy ? black : nora ? purple : navy
   const steel = 0x91a7bf
   if (body.armOnly) {
     arm(-1,0)
     return
   }
-  const pants = outfit===2 ? steel : outfit===3 ? gold : outfit===5 ? coat : 0x364f70
+  const pants = outfit===2 ? steel : outfit===3 ? gold : outfit===5 || creepy ? coat : 0x364f70
   box(0,chest,back,.51,shoulder-hip+.10,.33,coat)
-  box(0,hip,back,.53,.095,.35,outfit===1 || outfit===6 ? gold : navy)
+  box(0,hip,back,.53,.095,.35,outfit===1 || outfit===6 ? gold : dark)
   box(0,hip,back+.18,.135,.086,.025,gold)
   if (!first) {
     if (outfit===1 || outfit===6 || outfit===4) {
@@ -103,10 +106,23 @@ export function explorer (box, body, time, first, stride) {
       box(0,chest+.285,-.25,.53,.13,.15,0x447174)
       for (const side of [-1,1]) box(side*.145,chest+.285,-.25,.045,.14,.16,cream)
     }
+    if (creepy) {
+      // Shreds of the robe, and shadow that leaks upwards out of it.
+      for (let i=0;i<8;i++) {
+        const a = i*Math.PI/4, age = (time*.0003+i*.37)%1, sway = .03*Math.sin(time*.002+i*2)
+        box(.27*Math.sin(a)+sway,.3+.05*(i%3),.23*Math.cos(a),.13,.5,.05,black,a)
+        box(.42*Math.sin(i*2.4+age),.1+age*2.3,.42*Math.cos(i*2.4+age),.13*(1-age),.2*(1-age),.13*(1-age),black,time*.001+i)
+      }
+      // Other eyes open in the dark of it, a pair at a time, front and back.
+      for (let i=0;i<6;i++) {
+        const open = Math.max(0,Math.sin(time*.0011+i*1.9)-.45)
+        if (open) for (const d of [-.05,.05]) box((i%3-1)*.13+d,hip-.12+.13*i,i%2 ? .27 : -.27,.045,-.09*open,.03,0xffd9a0)
+      }
+    }
     const glance = body.glance
     if (glance) {
       const c = Math.cos(glance), s = Math.sin(glance)
-      head((x,y,z,w,h,d,color)=>box(c*x+s*z,y,c*z-s*x,w,h,d,color,glance),look,height+bob,coat,gold,skin)
+      head((x,y,z,w,h,d,color,yaw = 0,tilt = 0)=>box(c*x+s*z,y,c*z-s*x,w,h,d,color,glance+yaw,tilt),look,height+bob,coat,gold,skin)
     } else head(box,look,height+bob,coat,gold,skin)
   }
   for (const side of [-1,1]) {
@@ -126,7 +142,7 @@ export function explorer (box, body, time, first, stride) {
   function arm (side,step) {
     const hand = body.hands?.[side > 0 ? 0 : 1]
     if (first && !hand) return
-    let ax = side*.358, ay = shoulder-.61*h, az = back+.09-.22*step
+    let ax = side*.358, ay = shoulder-(creepy ? .86 : .61)*h, az = back+.09-.22*step
     let yaw = 0, tilt = 0
     const striking = side<0 && body.phase!=null
     // Quick downstroke followed by a longer, eased recovery.
@@ -175,7 +191,13 @@ export function explorer (box, body, time, first, stride) {
     const ez = (back+az)*.5 - flex*.6
     limb(box,side*.32,shoulder,back,ex,ey,ez,.168,coat)
     limb(box,ex,ey,ez,ax,ay,az,.139,outfit===2 ? steel : dark)
-    box(ax,ay,az,.148,.15,.195,look?.skin ? skin : coat,yaw,tilt)
+    // Fingers far too long, that are never quite still.
+    if (creepy) for (let i=-1;i<2;i++) {
+      const curl = .05*Math.sin(time*.004+i*1.7+side)
+      limb(box,ax+.05*i,ay-.05,az+.03,ax+.075*i,ay-.2,az+.09+curl,.035,bone)
+      limb(box,ax+.075*i,ay-.2,az+.09+curl,ax+.06*i,ay-.36,az+.03+2*curl,.024,black)
+    }
+    box(ax,ay,az,.148,.15,.195,creepy || look?.skin ? skin : coat,yaw,tilt)
     box(ax,ay,az,.156,.064,.209,gold,yaw,tilt)
     box(ax-side*.073*Math.cos(yaw),ay+.018,az+side*.073*Math.sin(yaw),.067,.079,.11,look?.skin ? skin : cream,yaw,tilt)
   }
@@ -216,7 +238,33 @@ function limb (box, x,y,z, a,b,d, width, color) {
     Math.atan2(dx,dz),Math.atan2(horizontal,dy))
 }
 
+// A long skull that jerks, with small lights deep in the sockets and a grin
+// that every so often opens much too far.
+function stare (box,y) {
+  const t = performance.now()*.001, gape = .05+.26*Math.max(0,Math.sin(t*.55))**12
+  const jerk = Math.sin(t*1.3)>.93 ? .035*Math.sin(t*71) : 0
+  y += .04
+  box(0,y-.4,-.06,.12,.5,.12,bone)
+  box(jerk,y+.03,0,.43,.5,.43,bone)
+  box(jerk,y-.23-gape,.02,.33,.1,.37,bone)
+  box(jerk,y-.18-gape/2,.02,.37,gape+.05,.4,black)
+  for (let i=-3;i<4;i++) {
+    box(jerk+i*.052,y-.185,.225,.027,.07,.02,0xf4eed6)
+    box(jerk+i*.052+.012,y-.175-gape,.225,.022,.06,.02,0xf4eed6)
+  }
+  for (const d of [-1,1]) {
+    box(jerk+d*.105,y+.06,.206,.145,.19,.03,black)
+    // Now and then the lights go out.
+    if (Math.sin(t*.8)<.96) box(jerk+d*.105,y+.05,.226,.04,-.04,.02,0xff3b20)
+    // Lank hair hangs down past the jaw.
+    for (let i=0;i<4;i++) limb(box,jerk+d*.18,y+.27,.13-.11*i,d*(.25+.015*Math.sin(t+i)),y-.3-.07*(i%3),.12-.13*i,.075,black)
+  }
+  box(jerk,y+.29,-.02,.46,.07,.45,black)
+  box(jerk,y,-.23,.44,.6,.05,black)
+}
+
 function head (box,look,y,coat,trim,skin) {
+  if (isHarrison(look)) return stare(box,y)
   const ben = isBen(look), nora = isNora(look), bare = ben || nora, hair = !bare && look?.hair, hat = bare ? 3 : look?.hat || 0
   const dye = colors[look?.dye] ?? 0x48291f
   const pair = (x,dy,z,w,h,d,c) => {

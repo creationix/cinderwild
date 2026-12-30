@@ -30,10 +30,13 @@ export function appearance (data) {
 
 // Anyone called Ben is a head taller than the rest, with hair of fire.
 export const isBen = look => /^ben$/i.test(look?.name)
-export const benTall = 1.35
-// Nora is a dragon, whatever is picked: blue and purple, with orange wings.
-export const isNora = look => /^nora$/i.test(look?.name)
-export const special = look => isBen(look) || isNora(look)
+// Norah is a dragon, whatever is picked: blue and purple, with orange wings.
+export const isNora = look => /^norah?$/i.test(look?.name)
+// Harrison is something else, that only looks like a player from far off.
+export const isHarrison = look => /^harrison$/i.test(look?.name)
+export const special = look => isBen(look) || isNora(look) || isHarrison(look)
+export const tallest = 1.35
+export const tallness = look => isBen(look) || isHarrison(look) ? tallest : 1
 
 // Calls one of Craft's Verso entries (_server/*.ver). A refusal, or a guest
 // device asking for what only a full one may do, throws an Error with

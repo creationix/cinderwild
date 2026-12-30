@@ -16,7 +16,7 @@ import { friendId, coats } from './friend.js'
 import { kins, drawKin } from './land-mobs.js'
 import { materialSound } from './mining.js'
 import { explorer, scarf } from './avatar.js'
-import { isBen, benTall, isNora } from './profile.js'
+import { isNora, isHarrison, tallness } from './profile.js'
 import { makePose, updatePose, updateScarves, updateTrail, emberLife, embersKept, scarfLinks } from './pose.js'
 import { createProgram, cubeCorner, instances, air, setAir, visible } from './gl.js'
 import { mobLimit, hostileLimit, enemyHealth, furious } from './mobs.js'
@@ -435,7 +435,9 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       y = feet[1]-eyePos[1]
       z = feet[2]-eyePos[2]
       if (Math.hypot(x,z) > 48 || (!casting && !first && !body.armOnly && Math.hypot(x,z) < .44 && Math.abs(body.eye[1]-eyePos[1]) < .55)) return
-      if (isBen(body.look) && !first && !body.armOnly) body = {...body,eye:[body.eye[0],feet[1]+(body.eye[1]-feet[1])*benTall,body.eye[2]]}
+      if (!first && !body.armOnly) body = {...body,eye:[body.eye[0],feet[1]+(body.eye[1]-feet[1])*tallness(body.look),body.eye[2]]}
+      // Whichever way Harrison walks, the face is turned to whoever is looking.
+      if (isHarrison(body.look)) body.glance = Math.atan2(-x,.001-z)-yaw
       c = Math.cos(yaw)
       s = Math.sin(yaw)
       let stride = strides.get(id)
@@ -480,7 +482,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
         if (down) within([0,.16,-.1],-Math.PI/2*topple(now-stride.fell),0,0,act)
         else if (still || pose.pitch<.02) act()
         else within([0,.95,0],pose.pitch,0,pose.roll,act)
-        if (!still && !down && !casting && !body.look?.outfit && !isNora(body.look)) {
+        if (!still && !down && !casting && !body.look?.outfit && !isNora(body.look) && !isHarrison(body.look)) {
           // The neck, wherever the lean has carried it.
           const up = body.eye[1]-feet[1]-.33-.95, sway = up*Math.sin(pose.pitch)
           const neck = [feet[0]+s*sway,feet[1]+.95+up*Math.cos(pose.pitch),feet[2]+c*sway]
@@ -526,7 +528,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       for (const key of strides.keys()) if (key !== 'self' && !game.coop.players.has(key)) strides.delete(key)
       for (const [id, remote] of game.coop.players) {
         const { feet,hands,yaw,eye } = remote.shown(now)
-        if (!casting) remote.head = [feet[0]-eyePos[0],eye[1]+(isBen(remote.look) ? 1.64 : .64)-eyePos[1],feet[2]-eyePos[2]]
+        if (!casting) remote.head = [feet[0]-eyePos[0],eye[1]+(tallness(remote.look)>1 ? 1.64 : .64)-eyePos[1],feet[2]-eyePos[2]]
         player(id, { ...remote, feet, hands, yaw, eye }, false)
       }
     }
