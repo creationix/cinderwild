@@ -276,6 +276,8 @@ node tests/lot-orientations.mjs
 node dev/diffusion/lot-fixtures.mjs work/lot-pairs work/fixtures 6 12
 ```
 
+One test house uses 196,608 mask times and the same number of 64-bit sampling draws. For a large test, add `--stream` after the pass count. Instead of keeping a 720 MiB array pair on disk for 384 houses, the fixture records one SHA-256 digest per seed. During sampling a Node process replays the original JavaScript draws and checks each digest before sending that house to PyTorch. We compared the bytes across all 384 plan seeds and all 384 Custom seeds. Both matched the original files exactly. The six-house review runs also returned identical blocks on all four tasks using either format.
+
 The larger stream retained 84,637 house pairs with 69,379 distinct bare occupied shapes, plus 10,852 cottages, 1,585 roundhouses and 2,926 stilt lodges. All 100,000 finished occupied masks were distinct at generation orientation after removing horizontal offset. The leakage audit compares both bare and finished masks with all eight horizontal rotations and reflections of held-out examples. A mask match ignores material. This filters exact geometric repeats. Related houses can still share roofs or other features.
 
 We apply a quarter turn and optional mirror to the paired record as a unit. In each group of eight successive examples all eight poses appear once in random order. Each example is used once. The twelve-role representation has no facing state. The separate source-schematic test checks directional stairs, logs and furnaces on an asymmetric example, including inverses.
@@ -360,8 +362,8 @@ do
   node dev/diffusion/audit-lot.mjs work/invent-varied "work/$stream" work/floors
 done
 python dev/diffusion/lot.py work/lot-pairs work/scale-mixedv --small attention --fresh work/invent-varied --steps 50000 --stop 5000 --threads 3 --batch 2
-node dev/diffusion/lot-fixtures.mjs work/invent-mix work/invent-all 384 12
-node dev/diffusion/lot-fixtures.mjs work/invent-varied work/custom-all 384 12 work/invent-all
+node dev/diffusion/lot-fixtures.mjs work/invent-mix work/invent-all 384 12 --stream
+node dev/diffusion/lot-fixtures.mjs work/invent-varied work/custom-all 384 12 --stream
 for run in attention mixed varied mixedv
 do
   d="work/scale-$run"
@@ -432,7 +434,7 @@ The position input also has a shortcut. Three channels mark the vertical patch n
 
 ```sh
 node dev/diffusion/lot-fixtures.mjs work/floors work/floor-fixtures 6 12
-node dev/diffusion/lot-fixtures.mjs work/floors work/floors-all 384 12
+node dev/diffusion/lot-fixtures.mjs work/floors work/floors-all 384 12 --stream
 for m in attention varied uncued neutral
 do
   d="work/scale-$m"

@@ -2,12 +2,46 @@
 import argparse
 import gzip
 import json
+import math
 from pathlib import Path
+import subprocess
 import time
 
 import torch
 
 from lot import LotModel, MASK, PAIRED, HOUSE, SHAPE, patches, voxels, test_data
+
+
+def frozen_batches(folder, settings, batch_size):
+    """Read frozen masks and 64-bit draws for one batch at a time."""
+    count = len(settings["records"])
+    cells = math.prod(SHAPE)
+    if "drawHashes" not in settings:
+        def fixed(name, dtype, width):
+            path = folder/(name+".bin")
+            if path.stat().st_size != count*cells*width:
+                raise ValueError("Incorrect size for " + str(path))
+            return torch.from_file(str(path), size=count*cells, dtype=dtype).view(count, *SHAPE)
+
+        frames = fixed("frames", torch.int16, 2)
+        draws = fixed("draws", torch.float64, 8)
+        for i in range(0, count, batch_size):
+            batch = slice(i, i+batch_size)
+            yield batch, frames[batch], draws[batch]
+        return
+    runner = Path(__file__).with_name("lot-draws.mjs")
+    with subprocess.Popen(["node", runner, folder/"cases.json"], stdout=subprocess.PIPE) as proc:
+        for i in range(0, count, batch_size):
+            n = min(batch_size, count-i)
+            raw = bytearray(n*cells*10)
+            if proc.stdout.readinto(raw) != len(raw):
+                raise ValueError("Incomplete fixture stream")
+            rows = torch.frombuffer(raw, dtype=torch.uint8).view(n, -1)
+            frames = rows[:, :2*cells].view(torch.int16).view(n, *SHAPE)
+            draws = rows[:, 2*cells:].view(torch.float64).view(n, *SHAPE)
+            yield slice(i, i+n), frames, draws
+        if proc.stdout.read(1) or proc.wait():
+            raise ValueError("Invalid fixture stream")
 
 
 @torch.no_grad()
@@ -91,12 +125,6 @@ def main():
         for chunk in grids.split(args.batch):
             file.write(bytes(chunk.flatten().tolist()))
 
-    def fixed(name, dtype):
-        contents = bytearray((args.fixtures/(name+".bin")).read_bytes())
-        return torch.frombuffer(contents, dtype=dtype).view(count, *SHAPE)
-
-    frames = fixed("frames", torch.int16)
-    draws = fixed("draws", torch.float64)
     args.out.mkdir(parents=True, exist_ok=True)
     if settings.get("generator") in ("invent", "custom"):
         with gzip.open(args.out/"bare.bin.gz", "wb") as file:
@@ -105,9 +133,8 @@ def main():
     with gzip.open(args.out/"raw.bin.gz", "wb", compresslevel=2) as file:
         write_grids(file, target)
         for mode in modes[1:]:
-            for i in range(0, count, args.batch):
-                batch = slice(i, i+args.batch)
-                result = draw(model, bare[batch].long(), target[batch].long(), frames[batch], draws[batch], mode, args)
+            for batch, frames, draws in frozen_batches(args.fixtures, settings, args.batch):
+                result = draw(model, bare[batch].long(), target[batch].long(), frames, draws, mode, args)
                 write_grids(file, result)
             print(mode, round(time.monotonic()-tic, 1), "seconds", flush=True)
     settings.update(modes=modes, temperature=args.temperature, airBias=args.air,

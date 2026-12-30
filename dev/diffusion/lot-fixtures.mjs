@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { link,mkdir,readFile,rename,stat,writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { seededRandom } from '../../libs/noise.js'
+import { noise } from './lot-draws.mjs'
 import { lotSize,lotTokens } from '../../schematics/lot-roles.js'
 import { designHouse } from '../../schematics/house-geometry.js'
 import { housePair } from '../../schematics/lot-sampler.js'
@@ -13,8 +13,9 @@ import { diffuseField } from '../../schematics/field-sampler.js'
 import { surfaceLayout } from '../../schematics/field-layout.js'
 import { surfaceSchematic } from '../../schematics/build-field.js'
 
-const [data,out,countText='6',passText='12',reuse]=process.argv.slice(2)
-if (!data || !out) throw Error('Usage: node dev/diffusion/lot-fixtures.mjs <pairs> <fixtures> [count] [passes] [matching fixture folder]')
+const [data,out,countText='6',passText='12',option]=process.argv.slice(2)
+if (!data || !out) throw Error('Usage: node dev/diffusion/lot-fixtures.mjs <pairs> <fixtures> [count] [passes] [--stream | matching fixture folder]')
+const stream=option==='--stream', reuse=stream ? null : option
 const passes=+passText, count=+countText
 const cases=JSON.parse(await readFile(join(data,'validation.json'))).slice(0,count)
 const bytes=gunzipSync(await readFile(join(data,'validation.bin.gz')))
@@ -28,7 +29,8 @@ if (reuse) {
   assert.equal(fixed.passes,passes)
   assert.deepEqual(fixed.records.map(r=>r.seed),cases.map(r=>r.seed))
 }
-const frames=new Uint16Array(reuse ? 0 : cases.length*lotSize), draws=new Float64Array(frames.length)
+const frames=new Uint16Array(reuse || stream ? 0 : cases.length*lotSize), draws=new Float64Array(frames.length)
+const drawHashes=stream ? [] : undefined
 const records=[]
 const generator=manifest.generator
 const net=['invent','custom'].includes(generator) ?
@@ -44,19 +46,22 @@ for (const [i,{seed,prompt,wing}] of cases.entries()) {
   const bare=lotTokens(pair.bare), full=lotTokens(pair.full())
   const group=(offset+i)*(1+lotSize)
   assert.equal(bytes[group],3)
-  const random=seededRandom(seed)
   for (let n=0;n<lotSize;n++) {
     if ((bare[n]*16+full[n])!==bytes[group+1+n]) throw Error('Held-out plan changed for '+seed)
-    if (reuse) continue
-    let step=1
-    while (step<passes && random(n,step,661)>=1/(passes-step+1)) step++
-    frames[lotSize*i+n]=step
-    draws[lotSize*i+n]=random(n,step,662)
+  }
+  if (!reuse) {
+    const sample=noise(seed,passes)
+    if (stream) drawHashes.push(sample.hash)
+    else {
+      frames.set(sample.frames,i*lotSize)
+      draws.set(sample.draws,i*lotSize)
+    }
   }
   records.push({seed,prompt,wing,entry:pair.entry,heights:manifest.heights,levels:cases[i].levels})
 }
 await mkdir(out,{recursive:true})
 for (const [name,array] of [['frames.bin',frames],['draws.bin',draws]]) {
+  if (stream) break
   const file=join(out,name)
   if (reuse) {
     const src=join(reuse,name),original=await stat(src)
@@ -73,5 +78,5 @@ for (const [name,array] of [['frames.bin',frames],['draws.bin',draws]]) {
     await rename(file+'.tmp',file)
   }
 }
-await writeFile(join(out,'cases.json'),JSON.stringify({generator,records,passes,offset},null,2)+'\n')
+await writeFile(join(out,'cases.json'),JSON.stringify({generator,records,passes,offset,drawHashes},null,2)+'\n')
 console.log('Verified both halves of',count,'held-out pairs and froze',passes,'sampling passes for each.')
