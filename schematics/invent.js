@@ -50,7 +50,7 @@ export function invent (net,options,progress) {
     elapsed,trainingSteps,tried,raw,source,caption}
   if (options.compare==='builder') {
     const alternate=layout.building==='survey' ? 'house' : 'survey'
-    const other=surfaceLayout(prediction.field,alternate,land)
+    const other=surfaceLayout(prediction.field,alternate,land,{seed,heights:options.heights})
     result.alternate=surfaceSchematic(other,seed,style).blocks
     result.otherLevels=other.levels
   }

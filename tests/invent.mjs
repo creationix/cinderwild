@@ -115,6 +115,14 @@ const trial=invent(nets.survey,free)
 assert.deepEqual(trial.alternate,a.blocks)
 assert.equal(trial.levels[1],9)
 assert.deepEqual(trial.otherLevels,a.levels)
+// Switching builders must keep the selected floor spacing on both sides.
+for (const heights of ['varied',free.heights]) {
+  const pair=invent(nets.survey,{...terms,heights})
+  const village=invent(nets.survey,{...terms,heights,building:'house',compare:''})
+  assert.deepEqual(pair.otherLevels,village.levels)
+  assert.deepEqual(pair.alternate,village.blocks)
+  if (heights===free.heights) assert.equal(pair.otherLevels[1],9)
+}
 // Comparing two networks fits the same shell as a builder vs network run.
 const finishes=invent(nets.survey,{...free,compare:'finishes'})
 const learned=invent(nets.survey,{...free,compare:'learned'})
