@@ -22,7 +22,7 @@ const source=cells('original',i),raw=cells('details',i)
 assert.ok(source.equals(lotTokens(pair.full())))
 const repaired=new Uint8Array(raw)
 protectShell(repaired,hint,pair.entry)
-const edits=fitStairs(repaired,hint,pair.treads())
+const edits=fitStairs(repaired,hint,pair.treads(),pair.entry)
 const supportedCells=supported(repaired)
 for (let j=0;j<repaired.length;j++) if (!supportedCells[j]) repaired[j]=0
 const {back,left,right}=layout.main.walls

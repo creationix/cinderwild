@@ -58,10 +58,43 @@ export function protectShell (tokens,hint,{x,z}) {
   }
 }
 
+// A tall hall can have a clear door and stairwell with a pile of blocks
+// between them. Search inside the footprint, charging one per cell removed.
+// Each tile costs the same from all directions, so the first visit from a
+// cheapest predecessor is enough. Never cut the shell or a new tread.
+function approach (changes,tokens,hint,steps,entry) {
+  const bottom=new Set(steps.filter(i=>i>=area && i<2*area).map(i=>i-area))
+  if (!bottom.size) return
+  const first=keyOf(entry.x,0,entry.z-1)
+  if (hint[first]!==11) return
+  const previous=new Int16Array(area).fill(-1), queue=[[first]]
+  previous[first]=first
+  const solid=i=>(changes.get(i) ?? tokens[i])!==0
+  for (let cost=0;cost<queue.length;cost++) for (const i of queue[cost] || []) {
+    for (const j of [i-width,i-1,i+1,i+width]) {
+      if (j<0 || j>=area || Math.abs(j%width-i%width)>1) continue
+      if (bottom.has(j)) {
+        for (let p=i;p!==first;p=previous[p]) {
+          changes.set(p+area,0)
+          changes.set(p+2*area,0)
+        }
+        return
+      }
+      if (previous[j]!==-1 || hint[j]!==11) continue
+      const feet=j+area, head=feet+area
+      if (hint[feet] || hint[head] || changes.get(feet) || changes.get(head)) continue
+      previous[j]=i
+      const next=cost+Number(solid(feet))+Number(solid(head))
+      const layer=queue[next]??=[]
+      layer.push(j)
+    }
+  }
+}
+
 // Optional, after sampling. Use only the floor plan, never the target.
 // Put a block below each tread so it joins its neighbour. Leave three
 // cells clear above it, including the hole through the landing.
-export function fitStairs (tokens,hint,treads) {
+export function fitStairs (tokens,hint,treads,entry) {
   const changes=new Map()
   const steps=Array.from(treads,([x,y,z])=>keyOf(x,y,z))
   // Clear the approach and landing before placing the next flight.
@@ -78,6 +111,7 @@ export function fitStairs (tokens,hint,treads) {
     for (let j=i-area;j<=i;j+=area) changes.set(j,tokens[j] || 7)
     for (let j=i+area;j<=i+3*area;j+=area) changes.set(j,0)
   }
+  if (entry) approach(changes,tokens,hint,steps,entry)
   let edits=0
   for (const [j,t] of changes) if (tokens[j]!==t) {
     tokens[j]=t
@@ -171,7 +205,7 @@ export function lotSample (net,options,progress,pair) {
   if (missing) throw Error('Full-lot sampling left unresolved cells.')
   const raw=lotRows(tokens,materials)
   if (details && protect) protectShell(tokens,hint,pair.entry)
-  const stairs=details && protect && options.stairs ? fitStairs(tokens,hint,pair.treads()) : undefined
+  const stairs=details && protect && options.stairs ? fitStairs(tokens,hint,pair.treads(),pair.entry) : undefined
   const keep=supported(tokens)
   const changes={added:0,removed:0,replaced:0}
   for (let i=0;i<lotSize;i++) {

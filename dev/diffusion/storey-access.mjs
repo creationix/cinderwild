@@ -59,7 +59,7 @@ for (const [i,{levels,entry,seed}] of rows.entries()) {
     const keep=supported(guarded)
     for (let j=0;j<lotSize;j++) if (!keep[j]) guarded[j]=0
     test(label+'-protected',guarded)
-    report[label+'-edits']=fitStairs(guarded,hint,houseTreads(layout,false))
+    report[label+'-edits']=fitStairs(guarded,hint,houseTreads(layout,false),entry)
     const joined=supported(guarded)
     for (let j=0;j<lotSize;j++) if (!joined[j]) guarded[j]=0
     test(label+'-stairs',guarded)

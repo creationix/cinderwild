@@ -46,6 +46,28 @@ assert.deepEqual(example.entry,grand.entry)
 assert.deepEqual(housePair(example).full(),housePair(layoutHouse(example.plan,'sky','fixed')).full())
 assert.notDeepEqual(housePair(example).bare,housePair(grand).bare)
 
+// A shelf blocking the only approach to the ground-floor stair. The
+// cheapest breach is one cell off centre. Leave every other block intact.
+{
+  const pair=housePair(designHouse('steep','sky',1,{storeys:3,wing:'none'},'grand'))
+  const hint=lotTokens(pair.bare), tokens=hint.slice()
+  protectShell(tokens,hint,pair.entry)
+  fitStairs(tokens,hint,pair.treads())
+  const z=0, opening=keyOf(3,2,z)
+  for (let x=-31;x<32;x++) if (hint[keyOf(x,0,z)]===11) {
+    tokens[keyOf(x,2,z)]=7
+    if (x!==3) tokens[keyOf(x,1,z)]=7
+  }
+  const landing=keyOf(0,10,0)
+  assert.equal(groundAccess(tokens)[landing],0)
+  const expected=tokens.slice()
+  expected[opening]=0
+  assert.equal(fitStairs(tokens,hint,pair.treads(),pair.entry),1)
+  assert.ok(tokens.every((t,i)=>t===expected[i]))
+  assert.equal(groundAccess(tokens)[landing],1)
+  assert.equal(fitStairs(tokens,hint,pair.treads(),pair.entry),0)
+}
+
 function check (layout) {
   const {levels,main,seed,heights}=layout
   const id=seed+' '+heights+' '+rises(levels).join('/')
@@ -58,8 +80,8 @@ function check (layout) {
   const guarded=new Uint8Array(shell)
   protectShell(guarded,shell,pair.entry)
   const blocked=groundAccess(guarded)
-  assert.ok(fitStairs(guarded,shell,pair.treads())>0)
-  assert.equal(fitStairs(guarded,shell,pair.treads()),0)
+  assert.ok(fitStairs(guarded,shell,pair.treads(),pair.entry)>0)
+  assert.equal(fitStairs(guarded,shell,pair.treads(),pair.entry),0)
   assert.deepEqual(shell,lotTokens(bare))
   const fitted=groundAccess(guarded)
   const {left,right,back}=main.walls

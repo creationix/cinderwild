@@ -20,7 +20,7 @@ Start in the [gallery](https://cinderwild---deep.revision.site/schematics/?geome
 
 The house model learns geometry from surveyed 3DBAG roofs. Facades, stairs made of full blocks, porches, and planting come from construction rules. [Training and evaluation](./diffusion/README.md#design-houses-from-measured-geometry)
 
-Choose **Set each floor** in the floor height menu to pick the rises in blocks. The ground storey can be 5–9 blocks, the second 4–7 and higher ones 4–6. [Try 8, 4 and 6 blocks](https://cinderwild---deep.revision.site/schematics/?geometry=sky&seed=sky&storeys=3&heights=8-4-6&compare=heights&floor=1). Design links remember up to three rises. Regional inventions remember five, including the upper levels of underground buildings. Only the levels in the generated plan get built.
+Choose **Set each floor** in the floor height menu to pick the rises in blocks. The ground storey can be 5–9 blocks, the second 4–7 and higher ones 4–6. [Try 8, 4 and 6 blocks](https://cinderwild---deep.revision.site/schematics/?geometry=sky&seed=sky&storeys=3&heights=8-4-6&compare=heights&floor=1). Use **Same plan, different heights** to pick the floor heights for both houses. [Move just the middle floor](https://cinderwild---deep.revision.site/schematics/?geometry=sky&seed=lot-1&text=steep&wing=parallel&variation=1.45&style=slate&heights=5-7-6&compare=heights&againstHeights=8-4-6&floor=1) with the roofline held still. Design links remember up to three rises per side. Regional inventions remember five, including the upper levels of underground buildings. Only the levels in the generated plan get built.
 
 ## Inspect voxel training
 
@@ -28,7 +28,7 @@ Choose **Set each floor** in the floor height menu to pick the rises in blocks. 
 
 [Run new samples](https://cinderwild---deep.revision.site/schematics/?diffusion=live&grid=64&network=varied-15000&heights=grand&mode=details&passes=8&seed=bramble&compare=original) in a browser worker. A checkpoint with the same number of updates can be trained on different examples. Keep the model name in links. On a dedicated preview with FP32 weights, `network=latest` selects the last staged release. The progress bar includes weight loading, sampling and final lighting. Local weight files stay on the device and disable link sharing.
 
-[Inspect access to the upper floor](https://cinderwild---deep.revision.site/schematics/?diffusion=live&grid=64&mode=details&network=varied-15000&seed=bramble&heights=grand&stairs=1&compare=raw&passes=8). **Fit stairs after voxel generation** is optional in the protected shell mode and the invented-house voxel comparison. The builder only gets the shell layout. It reports its edit count separately. Remove `stairs=1` to keep the original guard or use `protect=0` to disable both. Vote rounds and recorded samples omit the stair pass.
+[Inspect access to the upper floor](https://cinderwild---deep.revision.site/schematics/?diffusion=live&grid=64&mode=details&network=varied-15000&seed=bramble&heights=grand&stairs=1&compare=raw&passes=8). **Fit stairs after voxel generation** is optional in the protected shell mode and the invented-house voxel comparison. The fitter uses the shell layout and the sampled blocks. It clears an interior route to the first step if the way is blocked, then reports its edit count separately. Remove `stairs=1` to keep the original guard or use `protect=0` to disable both. Vote rounds and recorded samples omit the stair pass.
 
 ## Other generators
 

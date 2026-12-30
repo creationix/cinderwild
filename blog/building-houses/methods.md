@@ -309,6 +309,14 @@ Each task uses the same held-out seed and random draws across checkpoints. **Wit
 
 `compare-scores.mjs` uses 5,000 paired bootstrap resamples of the 384 houses. All rotations of a house stay together. At 5k, global attention gained 1.06 edit F1 points over the parameter-matched local control (95% interval 0.95 to 1.19). It scored 0.26 below the simpler convolution model. Moving from small attention to 10M gained 3.70 points (3.48 to 3.92). Augmentation cost 12.43 points on original orientations, gaining 3.37 on the seven others. These intervals capture test-house variation at one training seed. They cannot estimate variation between independent training runs.
 
+### The 10M control at 50k
+
+[See 5k, 25k and 50k side by side](./images/10m-50k.png). The fixed-height 10M network used 12,038.82 seconds and a peak of 983,000 KiB on seven CPU threads, including validation. On 384 held-out houses at 50k the EMA gave 74.85% edit F1 in the original view and 75.20% over the seven other views. It scored 44.73% on the same plans with new floor elevations. With 12 passes on six ordinary shells, the 45k checkpoint discarded 47 floating blocks and the 50k checkpoint discarded 71. Each had six accessible entrances and two enclosed rooms. The last checkpoint is a useful comparison point even when an individual picture was better earlier.
+
+```sh
+node dev/diffusion/post-lot.mjs https://your-preview.example/ work/10m-50k.png work/reports/10-5000 work/reports/10-25000 work/reports/10-50000
+```
+
 ### Training on inventions
 
 [Compare the two 5k finishes on a new invention](/schematics/?checkpoints=mixed&test=invent&step=5000&task=details&seed=hold-2&against=attention). We kept the first 10,000 positions of the fresh stream, replacing alternate house pairs with 3,910 newly generated tag-conditioned inventions. These used the original survey roof map model, then the same builder for both input and answer. The 384 invented holdouts are disjoint from both training streams. These were regenerated examples, independent of the voting database.
@@ -470,7 +478,7 @@ We repeated the 397k varied-height run with `--emphasize-stairs`. A plank in the
 
 [Fit stairs after generation](/schematics/?diffusion=live&grid=64&mode=details&network=varied-5000&seed=bramble&heights=grand&stairs=1&compare=raw&passes=8) is a separate, optional construction step. It uses the planned elevations and walls, with no access to the reference finish. It supports each tread, clears the space above it and opens the landings. The workshop reports the number of changed cells. The regional builder uses spiral flights to fit narrow wings.
 
-Replaying this step on the saved, grounded samples with shell protection gave 244 of 244 walkable houses for the varied model with the cue. The stair pass changed 21 to 125 cells per house. The three other models passed on 238 to 243 houses. These are repair results. The checkpoint scores and pictures always exclude the repair. **Raw** in the live viewer also shows unsupported blocks before cleanup.
+Replaying this step on the saved, grounded samples with shell protection gave 244 of 244 walkable houses for the varied model with the cue. The stair pass changed 21 to 125 cells per house. On the other three compact controls the first version passed on 238 to 243 houses. In three of the 10M varied-height houses, the stairs and doorway were individually clear but model-generated blocks cut off the approach. The fitter now searches the interior floor for a path from just inside the door to the bottom step. It charges one for each block it must remove, protects planned walls and treads, and leaves a clear path alone. Four extra edits across those three houses restored all three routes. We repeated the test on the same 244 houses for each of the seven 5k checkpoints (the four compact controls, stair weighting and both 10M models). All seven reached all 361 upper floors after fitting. These are repair results. The checkpoint scores and pictures always exclude the repair. **Raw** in the live viewer also shows unsupported blocks before cleanup.
 
 To reproduce the [three cutaways](./#stairs), keep only the rear five rows of the same test house up to its attic floor. The script counts reachable tiles on the complete samples before cutting away the front. It uses the game renderer for all three pictures.
 

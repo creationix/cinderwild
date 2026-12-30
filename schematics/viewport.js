@@ -79,6 +79,7 @@ export async function makeViewport (canvas) {
   const focus = [0,lotFloor+4,0], eye = [0,0,0], angle = [0,0,0]
   const positions = { eyePos:eye, light1Pos:origin, light2Pos:origin }
   const pointers = new Map(), captures = [], waiting = []
+  let fullHeight=focus[1], section=0
   let yaw=.66, pitch=.43, distance=34, extent=20, span=20, depth=20, hour=9.5
   let frame, held, until=0, split=false, second, opening, wanted, failure
 
@@ -103,6 +104,8 @@ export async function makeViewport (canvas) {
     main.update()
     second?.update()
     const settled = main.settled && (!split || second?.settled)
+    const busy=String(!settled && !failure)
+    if (canvas.getAttribute('aria-busy')!==busy) canvas.setAttribute('aria-busy',busy)
     if (!settled && !failure) until=now+440
     const w=canvas.clientWidth, h=canvas.clientHeight
     if (w && h) {
@@ -189,17 +192,27 @@ export async function makeViewport (canvas) {
       focus.splice(0,3,0,lotFloor+4,0)
       span=depth=extent=20
     }
+    fullHeight=focus[1]
     reset()
   }
   function aspect () {
     return clamp(canvas.clientWidth/((canvas.clientHeight || 1)*(split ? 2 : 1)),.12,1)
   }
-  function reset (view,cut) {
-    yaw = view ? 0 : .66
-    pitch = view==='front' ? .09 : view==='roof' ? 1.48 : .43
-    // Top-down cutaways need room for the footprint and the highest
-    // visible wall. The hidden height of a steep roof should not count.
-    const fit=cut ? Math.max((span+2)/aspect(),depth+3)*1.35+cut+lotFloor-focus[1] : extent*1.18/aspect()
+  function reset (view,cut=view ? section : 0) {
+    section=cut
+    focus[1]=cut ? lotFloor+cut/2 : fullHeight
+    yaw = view==='cut' ? .31 : view ? 0 : .66
+    pitch = view==='front' ? .09 : view==='roof' ? 1.48 : view==='cut' ? .91 : .43
+    // Use the visible box for both sides of a cutaway. Tilting the camera
+    // exposes the walls as well as the plan. Roof still gives a plan view.
+    let fit=extent*1.18/aspect()
+    if (cut) {
+      const across=span*Math.cos(yaw)+depth*Math.sin(yaw)
+      const along=depth*Math.cos(yaw)+span*Math.sin(yaw)
+      const rise=along*Math.sin(pitch)+cut*Math.cos(pitch)
+      const toward=along*Math.cos(pitch)+cut*Math.sin(pitch)
+      fit=Math.max((across+2)/aspect(),rise+2)*1.16+toward/2
+    }
     distance = clamp(fit,18,280)
     wake()
   }

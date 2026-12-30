@@ -81,6 +81,23 @@ if (groups.has('10') && groups.has('10v')) {
     table(['Even test','Even training','Varied training','Varied test','Even training','Varied training'],matched)
   }
 }
+const sizes=['varied','10v','20v','30v'].filter(id=>groups.has(id))
+if (sizes.length>1) {
+  lines.push('## Does a larger network follow moved floors?', '',
+    'Each cell is edit F1 on the same 384 houses with varied heights. Open a score to compare the same sample with the model one column to its left. The first column compares with the builder. A dash means no reviewed sample yet.', '',
+    'These models use the same sequence of training houses. The three large models differ in their attention layers. The small model also changes the local convolution layers and was resumed after a longer validation at 5k, so its later random masks differ.', '')
+  const steps=[...new Set(sizes.flatMap(id=>groups.get(id).map(item=>item.report.step)))].sort((a,b)=>a-b)
+  table(['Updates',...sizes.map(id=>id==='varied' ? '397k' : id.slice(0,-1)+'M')],
+    steps.map(step=>[num(step),...sizes.map((id,i)=>{
+      const row=groups.get(id).find(item=>item.report.step===step)
+      if (!row?.changed) return '—'
+      const previous=i && groups.get(sizes[i-1]).find(item=>item.report.step===step)
+      if (previous) assert.deepEqual(previous.report.records,row.report.records)
+      const against=previous?.changed ? sizes[i-1] : 'original'
+      return '['+pct(row.changed)+'](/schematics/?checkpoints='+id+'&test=floors&step='+step+
+        '&task=details&seed=lot-1&against='+against+')'
+    })]))
+}
 for (const [network,items] of groups) {
   items.sort((a,b)=>a.report.step-b.report.step)
   const first=items[0].report

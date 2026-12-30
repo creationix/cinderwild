@@ -24,6 +24,7 @@
       </div>
       <div class="stage">
         <canvas tabindex="0" aria-label="3D building preview. Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to zoom."></canvas>
+        <span class="scene-progress">Drawing blocks…</span>
         <div id="comparison-labels" class="comparison-labels" hidden aria-hidden="true"><div><span id="left-preview-label">A</span></div><div><span id="right-preview-label">B</span></div></div>
       </div>
       <div id="run-meter" hidden>
@@ -188,7 +189,11 @@
               </div>
             </details>
             <label for="house-compare">Compare with</label>
-            <select id="house-compare"><option value="">Off</option><option value="structure">The bare structure</option><option value="variation">Another seed</option><option value="heights">Same plan, even floors</option><option value="learned">Learned voxel details</option></select>
+            <select id="house-compare"><option value="">Off</option><option value="structure">The bare structure</option><option value="variation">Another seed</option><option value="heights">Same plan, different heights</option><option value="learned">Learned voxel details</option></select>
+            <div id="house-second" class="model-grid" hidden>
+              <label for="house-against">B · Floor heights</label>
+              <select id="house-against"><option value="">Automatic · Even floors</option></select>
+            </div>
             <div id="house-networks" class="model-grid" hidden>
               <label for="house-network">Voxel finish model</label>
               <select id="house-network"><option value="">281k pilot · 8,500 updates</option></select>

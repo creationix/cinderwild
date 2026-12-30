@@ -101,7 +101,7 @@ cutaway.onchange=()=>{
   layer.value=floor ? state.floors.left[floor]-1 : layer.max
   updatePreview()
   shareFloor()
-  if (floor) viewport.reset('roof',Math.max(state.floors.left[floor],state.floors.right[floor]))
+  if (floor) viewport.reset('cut',Math.max(state.floors.left[floor],state.floors.right[floor]))
   else viewport.reset()
 }
 function describe () {
@@ -860,7 +860,10 @@ get('street-view').onclick = () => viewport?.reset('front')
 get('roof-view').onclick = () => viewport?.reset('roof')
 get('light').onchange = e => viewport?.light(+e.target.value)
 layer.oninput = () => {
-  if (state.floors) cutaway.value='0'
+  if (state.floors && +cutaway.value) {
+    cutaway.value='0'
+    viewport.reset()
+  }
   shareFloor()
   if (viewport) updatePreview()
 }
@@ -945,6 +948,7 @@ try {
   promptButton.disabled=false
   const openHouse=houseControls((...args)=>{
     get('vote-family').value='house'
+    if (state.floors?.link===get('house-link')) requestedFloor=+cutaway.value
     explorerView=undefined
     showDiffusion(...args)
     shareFloor(get('house-link'))

@@ -40,7 +40,8 @@ export function houseControls (show,fresh,start,generateVoxels) {
   for (const pitch of houseFields.pitch) get('pitch').add(new Option(degrees(pitch),String(pitch)))
   const fields=['storeys','roof','wing','pitch']
   const settings=[...fields,'variation','style','compare','heights']
-  const floorSizes=floorMenu(get('heights'))
+  const floorSizes=floorMenu(get('heights')), against=get('against')
+  const otherSizes=floorMenu(against)
   const network=get('network'), ready=modelChoices(network)
   function choose (id) {
     const [value,,text,style]=houseExamples.find(row=>row[0]===id) || houseExamples[0]
@@ -70,8 +71,12 @@ export function houseControls (show,fresh,start,generateVoxels) {
     const { plan,main,words,entry }=layout
     floorSizes(undefined,plan.storeys)
     const draft=houseSchematic(layout,style)
-    const alternate=compare==='heights' && layoutHouse(plan,seed.value,heights==='fixed' ? 'varied' : 'fixed')
-    get('compare').querySelector('[value=heights]').textContent=heights==='fixed' ? 'Same plan, varied floors' : 'Same plan, even floors'
+    get('second').hidden=compare!=='heights'
+    get('heights').labels[0].textContent=compare==='heights' ? 'A · Floor heights' : 'Floor heights'
+    otherSizes(undefined,plan.storeys)
+    against.options[0].textContent=heights==='fixed' ? 'Automatic · Varied floors' : 'Automatic · Even floors'
+    const alternate=compare==='heights' && layoutHouse(plan,seed.value,against.value ||
+      (heights==='fixed' ? 'varied' : 'fixed'))
     const other=b ? houseSchematic(b,style)
       : alternate ? houseSchematic(alternate,style)
       : compare==='structure' ? houseSchematic(layout,style,true) : null
@@ -96,6 +101,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
     link.searchParams.set('text',prompt)
     link.searchParams.set('seed',seed.value)
     for (const key of settings) link.searchParams.set(key,get(key).value)
+    if (alternate && against.value) link.searchParams.set('againstHeights',against.value)
     if (compare==='learned' && network.value) link.searchParams.set('network',network.value)
     get('link').href=link
     get('link').hidden=false
@@ -158,6 +164,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
   return async query=>{
     choose(query.get('geometry'))
     floorSizes(query.get('heights') || 'fixed')
+    otherSizes(query.get('againstHeights'))
     for (const key of ['text','seed']) if (query.has(key)) get(key).value=query.get(key).slice(0,get(key).maxLength)
     for (const key of settings) {
       if ([...get(key).options].some(o=>o.value===query.get(key))) get(key).value=query.get(key)
