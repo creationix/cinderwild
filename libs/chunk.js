@@ -510,6 +510,8 @@ export default async function makeWorld (gl, seed, open = false, lot = false) {
     if (!near) for (const column of columns.values()) dress(column)
     busy = true
     publish()
+    // Water may run in where a block goes, however it went.
+    if (api.dug) for (const e of edits) if (e.length===4 && !e[3]) api.dug(e[0],e[1],e[2])
     worker.postMessage({ radius, near, seed, open, lot, eye, edits, reset, prediction, saved: api.saved, salvage: !api.remote && !!edits.length })
     prediction=undefined
     api.saved = undefined

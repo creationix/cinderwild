@@ -75,11 +75,8 @@ export function makeLiquids (world) {
       }
     }
     version++
-    // Wherever the hole meets the sea, it comes in.
-    if (world.still) for (let i = 0; i < 48; i++) {
-      const up = 1 - (i + .5) / 24, flat = Math.sqrt(1 - up * up), way = [Math.cos(i * 2.4) * flat, up, Math.sin(i * 2.4) * flat]
-      breach(...way.map((n, k) => Math.round(edit[k] + n * (r - .7))), nextSave)
-    }
+    // Wherever the hole meets the sea, it comes in. See flood.
+    if (world.still && !world.remote) holes.push({ x, y, z, r, within, looks: 0 })
     return { lost, near, molten }
   }
   // Pools to look at again, by any of their cells.
@@ -99,19 +96,44 @@ export function makeLiquids (world) {
   const get = (x, y, z) => cells.get(key(x, y, z)) ||
     (world.still?.(x, y, z) ? { x, y, z, type: 'water', level: full, source: true, natural: true, still: true } : undefined)
   const breaches = new Map()
+  let holes = []
+  // Beside the sea or under it, so that it runs in here.
+  const shore = (x, y, z) => !!world.still && (world.still(x, y + 1, z) || horizontal.some(([a, , c]) => world.still(x + a, y, z + c)))
+  const roomy = () => cells.size < liquidLimit * .85
   function breach (x, y, z, now) {
-    if (world.remote || !neighbors.some(([a, b, c]) => b >= 0 && world.still?.(x + a, y + b, z + c))) return
-    if (breaches.size >= 60) breaches.delete(breaches.keys().next().value)
-    breaches.set(key(x, y, z), { x, y, z, until: now + 5000 })
+    if (world.remote || !world.still) return
+    // It may uncover the sea, or be what kept it from an empty place behind.
+    for (const [a, b, c] of [[0, 0, 0], ...horizontal, [0, -1, 0]]) {
+      if (breaches.size >= 2000) breaches.delete(breaches.keys().next().value)
+      breaches.set(key(x + a, y + b, z + c), { x: x + a, y: y + b, z: z + c, until: now + 5000 })
+    }
   }
+  let clock = 0
+  world.dug = (x, y, z) => breach(x, y, z, clock)
   function flood (now) {
-    if (!breaches.size || now < nextFlood) return
+    clock = now
+    if (!breaches.size && !holes.length || now < nextFlood) return
     nextFlood = now + 250
+    // Look round a new crater a few times, as its ground goes and the sea sinks
+    // into its bed a moment later. Water that has come in is topped up by `run`.
+    holes = holes.filter(hole => {
+      const { x, y, z, r, within } = hole
+      hole.due ??= now
+      if (now < hole.due) return true
+      hole.due = now + 250 * 2 ** hole.looks
+      for (let a = x - r; a <= x + r; a++) for (let c = z - r; c <= z + r; c++) {
+        if (!world.loaded(a, c)) continue
+        for (let b = y - r; b <= y + r && roomy(); b++) {
+          if (!world.solid(a, b, c) && shore(a, b, c) && within(a, b, c) && editable(b) && !get(a, b, c)) wake(fill(a, b, c, full))
+        }
+      }
+      return ++hole.looks < 6
+    })
     for (const [id, b] of breaches) {
       const { x, y, z } = b, cell = get(x, y, z)
       // The ground is still there until the edit has gone round.
-      if (cell?.still || !world.loaded(x, z) || world.solid(x, y, z) && now > b.until) breaches.delete(id)
-      else if (!world.solid(x, y, z) && !(cell?.level >= full) && cells.size < liquidLimit*.85) add(x, y, z, full)
+      if (cell?.still || pooled(cell) || !world.loaded(x, z) || now > b.until) breaches.delete(id)
+      else if (!world.solid(x, y, z) && editable(y) && roomy() && shore(x, y, z)) wake(fill(x, y, z, full))
     }
   }
   const lava = makeLava(world,{ cells,get,key,name,drained,unsaved,limit:liquidLimit,bump:()=>version++,
@@ -300,7 +322,7 @@ export function makeLiquids (world) {
       }
     }
   }
-  function level (body, units) {
+  function level (body, units, fed) {
     const low = new Map()
     let h = Infinity
     const seen = new Set()
@@ -330,7 +352,8 @@ export function makeLiquids (world) {
     }
     const from = surface(body), reached = new Map()
     let moved = false
-    let left = Math.max(4, Math.min(48, Math.ceil(units / drainTicks)))
+    // The sea has any amount to give, so it pours in.
+    let left = fed ? Math.min(400, 40 + fed * full) : Math.max(4, Math.min(48, Math.ceil(units / drainTicks)))
     while (left && low.size) {
       const list = low.get(h)
       if (!list?.length) {
@@ -405,11 +428,29 @@ export function makeLiquids (world) {
       }
       const { body, units } = gather(first, seen)
       work += body.length
-      if (!level(body, units)) rest(body)
+      // Whatever has run off from beside the sea comes back from it.
+      const mouths = []
+      let more = 0
+      if (world.still && roomy()) for (const c of body) {
+        const { x, y, z } = c, over = c.level >= full - 1 && open(x, y + 1, z) && shore(x, y + 1, z)
+        if (over || shore(x, y, z)) {
+          mouths.push(c)
+          if (c.level < full) { more += full - c.level; fill(x, y, z, full) }
+        }
+        // As it rises, it meets the sea again a block higher.
+        if (over) {
+          const next = fill(x, y + 1, z, full)
+          seen.add(next)
+          body.push(next)
+          more += full
+        }
+      }
+      if (!level(body, units + more, mouths.length)) rest(body, mouths.length)
+      else for (const { x, y, z } of mouths) if (!(get(x, y, z)?.level >= full)) wake(fill(x, y, z, full))
     }
     nextWater = now + 100 * Math.max(1, work / 500)
   }
-  function rest (body) {
+  function rest (body, fed) {
     const near = springs.size && body.every(c => c.level >= full - 1 || !inBed(c.x, c.y, c.z)) &&
       body.some(c => springs.get(key(c.x, c.y, c.z))?.alive)
     for (const c of body) {
@@ -417,6 +458,8 @@ export function makeLiquids (world) {
         delete c.flow
         version++
       }
+      // Beside the sea it ends up level with it.
+      if (fed && c.level === full - 1) fill(c.x, c.y, c.z, full)
       if (!inBed(c.x, c.y, c.z)) continue
       // The current carries off what is over the brim. Once a fed river is
       // all but full, it makes up the last ripple.
@@ -507,7 +550,7 @@ export function makeLiquids (world) {
   // A cell that would move if somebody looked.
   function uneasy ({ x, y, z, level }) {
     const under = get(x, y - 1, z)
-    if (open(x, y - 1, z) || (pooled(under) && under.level < full) || level > full) return true
+    if (open(x, y - 1, z) || (pooled(under) && under.level < full) || level > full || level < full && shore(x, y, z)) return true
     return horizontal.some(([a, , c]) => {
       const n = get(x + a, y, z + c)
       if (pooled(n)) return Math.abs(n.level - level) > 1
@@ -742,6 +785,7 @@ export function makeLiquids (world) {
     unsaved.clear()
     basins.clear()
     breaches.clear()
+    holes = []
     beds.clear()
     springs.clear()
     falls.clear()

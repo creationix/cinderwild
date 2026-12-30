@@ -99,7 +99,8 @@ to Y=159. `libs/relief.js` lifts the country by up to 64 blocks and lays the
 seas, `libs/underworld.js` digs the passages and lava rivers and says where the
 cities lie, `libs/cities.js` builds them, and `libs/height.js` says how tall a world is. The sea is not kept
 cell by cell: `world.still` says where it stands, and it floods any hole that
-opens into it. Run `node tests/underworld.mjs`.
+opens into it, up to its own level. Run `node tests/underworld.mjs` and
+`node tests/lakeside.mjs`.
 
 There are four kinds of underground city, each in a cavern with its own rock,
 plants, light and building style, beside a lake hall about 150 blocks across:
