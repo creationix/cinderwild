@@ -37,6 +37,7 @@ for (const dir of reports) {
     const start=(offset+i)*(1+lotSize)+1
     assert.equal(packed[start-1],3)
     const row=counts(),bands=[]
+    let errors=0
     const {levels}=validation[i]
     if (records[i].levels) assert.deepEqual(records[i].levels,levels)
     if (levels) for (let k=1;k<levels.length;k++) {
@@ -49,6 +50,7 @@ for (const dir of reports) {
     for (let j=0;j<lotSize;j++) {
       const value=packed[start+j],hint=value>>4,a=target[j],b=grid[j]
       if (a!==(value&15)) throw Error('Wrong reference for '+seed)
+      if (a!==b) errors++
       if (a!==hint) row.required++
       if (b!==hint) {
         row.placed++
@@ -63,7 +65,8 @@ for (const dir of reports) {
       }
     }
     for (const k of Object.keys(edit)) edit[k]+=row[k]
-    houses.push({seed,...row})
+    const {allReachable,enclosed}=meta.stats.details[i]
+    houses.push({seed,...row,errors,entry:allReachable,enclosed})
   }
   for (const k of Object.keys(perRise)) perRise[k]=metrics(perRise[k])
   const {n,removed,allReachable,enclosed}=totals.details

@@ -18,6 +18,7 @@ const sameStep=reports.every(r=>r.meta.step===meta.step)
 const sweep=!one && sameNetwork && sameStep && reports.some(r=>r.meta.passes!==meta.passes)
 const policies={posterior:'Random reveal',confident:'Confident first',revise:'Reopen uncertain cells'}
 const sampler=!one && sameNetwork && sameStep && reports.some(r=>r.meta.sampler!==meta.sampler)
+const finishes=sampler && meta.modes.length===2 && meta.modes[1]==='details'
 if (sampler && sweep) throw Error('Vary passes or sampling method separately')
 if (sampler) for (const r of reports) assert.ok(Object.hasOwn(policies,r.meta.sampler))
 const acrossTime=!one && sameNetwork && !sameStep
@@ -33,10 +34,12 @@ const runs={conv:'Convolutions',local:'Local gates',attention:'Attention',uprigh
 const cols=one ? ['Bare shell','Procedural target','Voxel finish','From scratch'] :
   reports.map(({meta:m})=>sampler ? policies[m.sampler] : sweep ? m.passes+' passes' : acrossTime ? number(m.step)+' updates' :
     parameters(m.parameters)+' · '+(runs[m.network] || 'Attention'))
-const rows=one ? [['',4],['',3]] : (sampler || sweep) ? [['details',4],['whole',4],['whole',1]] :
+const rows=finishes ? [1,2,4].map(i=>['details',i]) :
+  one ? [['',4],['',3]] : (sampler || sweep) ? [['details',4],['whole',4],['whole',1]] :
   [['details',4],['roof',5],['whole',4]]
 const w=cols.length===4 ? 410 : 548,h=one ? 320 : 296
-const heading=one ? 'Can voxel diffusion build a house?' :
+const heading=finishes ? 'When should the model place a block?' :
+  one ? 'Can voxel diffusion build a house?' :
   sampler ? 'Can it fix its mistakes?' : sweep ? 'Do more passes help?' :
   acrossTime ? 'How much does training help?' : 'Does a bigger model build better houses?'
 const sub=one ? number(meta.step)+' updates  ·  '+parameters(meta.parameters)+' parameters' :
@@ -80,8 +83,10 @@ try {
     const guide=reports[0].blocks('original',i)
     for (const [j,blocks] of shots.entries()) {
       const free=modes[j]==='whole'
-      const image=await camera(blocks,free ? blocks : guide,free ? -100 : i===3 ? -108 : -167,'png')
-      const label={details:'Shell supplied',roof:'Roof erased',whole:'From scratch'}[task]+(sweep || sampler ? ' · '+meta.records[i].seed : '')
+      const image=await camera(blocks,free ? blocks : guide,finishes ? -66 : free ? -100 : i===3 ? -108 : -167,'png')
+      const {seed,levels}=meta.records[i]
+      const label=finishes && levels ? 'Heights · '+levels.slice(1).map((y,k)=>y-levels[k]).join(' / ') :
+        {details:'Shell supplied',roof:'Roof erased',whole:'From scratch'}[task]+(sweep || sampler ? ' · '+seed : '')
       html.push('<figure><img src="data:image/png;base64,'+image.toString('base64')+'">'+
         (!one && j===0 ? '<b>'+label+'</b>' : '')+'</figure>')
     }
@@ -92,13 +97,16 @@ try {
     html.push('<aside><div>Across '+details.n+' seeds</div><div>With a shell &nbsp; <strong>'+details.allReachable+'/'+details.n+
       ' usable entrances</strong> &nbsp;·&nbsp; '+number(details.removed)+' floating blocks</div>'+
       '<div>From scratch &nbsp; <strong>'+whole.allReachable+'/'+whole.n+' usable entrances*</strong> &nbsp;·&nbsp; '+number(whole.removed)+' floating blocks</div></aside>')
+  } else if (finishes) {
+    html.push('<aside><div>Across '+meta.records.length+' bare shells</div><div>Floating blocks removed &nbsp;·&nbsp; Walkable entrances &nbsp;·&nbsp; Enclosed rooms</div></aside>')
+    html.push('<main>'+reports.map(({meta:{totals:{details:r}}})=>'<article><strong>'+number(r.removed)+'</strong> · '+r.allReachable+'/'+r.n+' · '+r.enclosed+'/'+r.n+'</article>').join('')+'</main>')
   } else {
     html.push('<aside><div>From scratch across '+meta.records.length+' seeds</div><div>Floating blocks removed &nbsp;·&nbsp; Roof mirror match &nbsp;·&nbsp; Usable entrances*</div></aside>')
     html.push('<main>'+reports.map(({meta:{totals:{whole:r}}})=>'<article><strong>'+number(r.removed)+'</strong> · '+percent(r.symmetry)+' · '+r.allReachable+'/'+r.n+'</article>').join('')+'</main>')
   }
   const extra=['invent','custom'].includes(meta.generator) || ['mixed','mixedv'].includes(meta.network) ?
     '<br>Bayerische Vermessungsverwaltung – www.geodaten.bayern.de · CC BY 4.0 + Low Poly City Kit · CC0' : ''
-  html.push('<footer><div>* Doors inferred on blank lots. Missing doors fail. Floating blocks removed before rendering.</div>',
+  html.push('<footer><div>'+(finishes ? 'Same seeds. No shell protection or fitted stairs.' : '* Doors inferred on blank lots. Missing doors fail.')+' Floating blocks removed before rendering.</div>',
     '<div>Plans derived from © 3DBAG by tudelft3d and 3DGI · CC BY 4.0'+extra+'</div></footer>')
   const sheet=await browser.newPage({viewport:{width:1800,height:1550}})
   await sheet.setContent(html.join(''))

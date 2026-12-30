@@ -129,7 +129,9 @@ if (groups.has('mixedv')) {
     try {
       result=await json('reports','final-'+id+'-custom','report.json')
     } catch (error) {
-      if (error.code!=='ENOENT') continue
+      // The 384-house Custom sampling job can finish after the six
+      // review lots. Only a pending report may be omitted.
+      if (error.code==='ENOENT') continue
       throw error
     }
     const scored=await json('scale-'+id,'custom-scores-50000.json')

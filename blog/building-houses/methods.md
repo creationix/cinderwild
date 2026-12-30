@@ -493,6 +493,22 @@ Both missed all 361 upper floors. The move to varied training improved alignment
 
 These are 12-pass samples before shell protection or stair fitting. The window and beam columns cover 244 multi-storey plans. The last three columns cover all 384 samples. The two raw models provided a route to all floors in two and zero multi-storey cases respectively. Stair fitting succeeded in all 244 with each model.
 
+### More attention capacity on varied floors
+
+We kept the stream of 100,000 examples, seed, batches of two, augmentation and 50,000-update schedule. The 10M, 20M and 30M configurations use the same local layers. We widened the attention layers and their feed-forward networks. The 397k reference uses smaller local layers as well. [Every step, with links to rotate each pair](./runs.md#does-a-larger-network-follow-moved-floors).
+
+| Parameters | Even plans | Other poses | Varied plans | Varied Custom | First slab | Upper slab |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 396,882 | 66.71% | 66.70% | 66.55% | 58.00% | 92.9% | 92.5% |
+| 9,995,490 | 71.75% | 72.10% | 71.49% | 57.91% | 94.8% | 90.5% |
+| 20,005,602 | 70.69% | 70.89% | 70.85% | 59.19% | 93.8% | 91.8% |
+
+All columns use one prediction per cell. The first four report edit F1 on 384 plans and the separate 384 Custom buildings. The other poses column uses the seven remaining orientations of each even plan. The final two columns check whether glass follows a single moved slab in matched pairs, described below. [Plan comparison at 50k](/schematics/?checkpoints=20v&step=50000&test=floors&task=details&seed=lot-1&against=10v) and [Custom comparison](/schematics/?checkpoints=20v&step=50000&test=custom&task=details&seed=hold-2&against=10v).
+
+Going from 10M to 20M cost 0.63 points on the varied plans (paired 95% interval −0.79 to −0.47) and gained 1.28 points on the new roofs (+1.05 to +1.51). The 20M run took 13,339.35 seconds with seven threads, peaking at 1,337,364 KiB. Its FP32 file is 80,025,884 bytes. The largest WebAssembly logit difference from PyTorch was 0.000058 or less, with zero changes to the winning class across the three test grids.
+
+With 12 passes on the varied plans, the 20M model found 88.1% of the new glass and kept 1.6% of the obsolete glass. It found 99.4% of the new beams and kept 8.6% of the obsolete ones. The complete sample discarded 3,973 unsupported blocks. After sampling, [the entry and enclosure counts](#finishing-the-same-houses-twice) moved in opposite directions on the Custom buildings.
+
 ### Windows at each storey height
 
 A long strip of extra glass can make a window hit rate look good. Here we count every missing **and** misplaced pane. The glass F1 score is twice the number of exactly matched glass blocks divided by the number predicted plus the number required. Each row counts cells strictly above that storey’s walking surface and below the next one, anywhere in the lot. The row labelled 4 covers 103 storeys on the 384 test plans and 186 on the separate set of 384 Custom buildings.
@@ -548,7 +564,7 @@ do
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-5000.pt" "$d/slabs-5000.json"
 done
 node dev/diffusion/post-slabs.mjs work/slabs.png work/scale-10/slabs-5000.json work/scale-10v/slabs-5000.json
-for m in varied 10 10v
+for m in varied 10 10v 20v
 do
   d="work/scale-$m"
   python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-50000.pt" "$d/slabs-50000.json"
@@ -638,15 +654,17 @@ We replayed the two workshop switches on the exact same 12-pass samples at 50k. 
 | 397k varied | Plans | 371 | 116 | 0/244 | 38 |
 | 10M even | Plans | 341 | 120 | 2/244 | 37 |
 | 10M varied | Plans | 384 | 134 | 0/244 | 48 |
+| 20M varied | Plans | 376 | 121 | 1/244 | 51 |
 | 397k varied | Custom | 365 | 223 | 0/272 | 70 |
 | 10M even | Custom | 328 | 201 | 0/272 | 65 |
 | 10M varied | Custom | 365 | 197 | 0/272 | 39 |
+| 20M varied | Custom | 315 | 249 | 0/272 | 61 |
 
 The table shows each model **before either switch**, on 384 buildings per row. With the first switch on, all 384 had reachable entrances and enclosed rooms in every row. Only the single-storey homes passed all three checks. With both switches on, all 384 passed in every row. A pass requires a way in, an enclosed room and at least four reachable tiles on each inhabited floor. A house can still have an awkward staircase, a blocked side room or ugly windows.
 
 ```sh
 # Use the streamed fixtures from the window and Custom roof tests.
-for m in varied 10 10v
+for m in varied 10 10v 20v
 do
   model="work/scale-$m/lot-50000.pt"
   out="work/reports/final-$m-floors"
@@ -656,8 +674,8 @@ do
   python dev/diffusion/sample-lot.py work/lot-pairs work/custom-all "$model" "$out" --holdout work/invent-varied --tasks details
   node dev/diffusion/report-lot.mjs "$out"
 done
-node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors
-node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom
+node dev/diffusion/finish-study.mjs work/floors work/study-floors.json work/reports/final-varied-floors work/reports/final-10-floors work/reports/final-10v-floors work/reports/final-20v-floors
+node dev/diffusion/finish-study.mjs work/invent-varied work/study-custom.json work/reports/final-varied-custom work/reports/final-10-custom work/reports/final-10v-custom work/reports/final-20v-custom
 ```
 
 ### The 397k browser checkpoint at 50k
@@ -691,6 +709,47 @@ The parity check compares all 7,077,888 logits on a blank lot, a redraw and a pa
 The same three policies discarded 4,542, 14,388 and 16,755 blocks respectively on blank lots. They passed the door test on zero, one and one. We retained the ordinary random reveal as the default. In the interactive shell task, **Keep shell and door clear** explicitly restores missing shell cells, protects the approach and then removes unsupported fragments. Compare the raw output or turn that option off when assessing the network. The recorded 5k samples always leave it off.
 
 To stage full-precision weights on a dedicated preview, copy only public workshop assets into an isolated folder. Include each reviewed run and step in its `schematics/checkpoints/index.json`. Run `node dev/diffusion/stage-lot.mjs path/to/preview/schematics work/net.bin` with all requested binaries. It writes a local model list and 4 MiB parts. The game service worker skips the weight directory. Only the chosen model loads. Never serve the training working directory, PyTorch state, source archives or private votes.
+
+### Does revisiting a block correct mistakes?
+
+[Freeze a run before the last four passes](/schematics/?diffusion=live&grid=64&network=varied-50000&mode=details&passes=16&seed=sky&heights=9-4-6&compare=revision&protect=0). The right side shows a copy of the grid at pass 12, when every cell has a value. The left side finishes four more passes. The first twelve passes favour confident choices. Each later pass masks a new subset, weighted toward uncertain blocks, and samples the missing cells again at 60% of the starting temperature. This offers a chance to correct a misplaced pane after its neighbours appear. The sampler sees no final answer.
+
+The worker takes the copy before grounding or shell protection, then runs the same finishing steps independently on each copy. A separate 12-pass confident run reproduces the early grid. We tested both sides against separate runs with fitted stairs in `tests/lot-browser.mjs`. The counter in the live view measures visible cell differences between the two buildings. It cannot know which ones are improvements.
+
+We also ran the actual 397k browser model at 50k updates in Node, using the same WebAssembly and JavaScript sampler. Each row covers 384 held-out shells with varied storeys. Temperature was 0.55 and air bias was +1.4, with shell protection and stairs off. We used the first 96 buildings from each set as a pilot, then included them in the full count. These are edit and glass F1 **on the sampled result** after dropping unsupported components. The single-prediction checkpoint scores use a different test.
+
+| Test set | Sampling | Edit F1 | Glass F1 | Removed | Entry | Room |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Plans | 16 random | 67.72% | 76.13% | 6,621 | 378 | 144 |
+| Plans | 16 confident | 67.50% | 76.21% | 3,717 | 368 | 305 |
+| Plans | 12 confident | 68.03% | 76.59% | 4,100 | 368 | 305 |
+| Plans | 12 + 4 revisits | 68.94% | 77.28% | 1,296 | 372 | 347 |
+| Custom | 16 random | 57.89% | 70.82% | 5,057 | 367 | 239 |
+| Custom | 16 confident | 57.85% | 67.83% | 2,410 | 355 | 319 |
+| Custom | 12 confident | 57.93% | 67.99% | 2,874 | 362 | 325 |
+| Custom | 12 + 4 revisits | 58.88% | 69.04% | 876 | 358 | 349 |
+
+Compare the two 16-pass policies to the last row for each set to hold compute fixed. To isolate the last four passes, start at 12 confident. On the plans, 362 samples finished with fewer wrong cells, 19 had more, and three were tied. On Custom roofs, those counts were 340, 41 and three. Across both sets 72 rooms became enclosed and six opened up. The model gained 12 usable entrances and lost 12 others. We count cell disagreements with the procedural finish. It can be a perfectly good creative choice to differ from that example.
+
+[Look at the plans](./images/sampling-plans.jpg) or [inspect the Custom buildings](./images/sampling-custom.jpg). The smoother result can also erase a porch. The regular sampler is still available as **In random order**. Choose **Revisit uncertain blocks** or select the before-and-after comparison to spend the final quarter of the pass budget on revision. This uses four of 16 passes, or eight of 32. We round down for uneven budgets.
+
+```sh
+weights=schematics/weights/varied-50000/0.bin
+for set in floors invent-varied
+do
+  r="work/sampling-$set"
+  node dev/diffusion/sample-samplers.mjs "work/$set" "$weights" "$r/16" 384 16 --live-details posterior confident revise
+  node dev/diffusion/sample-samplers.mjs "work/$set" "$weights" "$r/12" 384 12 --live-details confident
+  for run in 16/posterior 16/confident 12/confident 16/revise
+  do
+    node dev/diffusion/report-lot.mjs "$r/$run"
+  done
+  node dev/diffusion/finish-scores.mjs "work/$set" "$r/scores.json" "$r/16/posterior" "$r/16/confident" "$r/12/confident" "$r/16/revise"
+  node dev/diffusion/post-lot.mjs https://cinderwild.com "$r/compare.jpg" "$r/16/posterior" "$r/16/confident" "$r/16/revise"
+done
+```
+
+In `scores.json`, match each item of `houses` by seed. A decrease in `errors` means the new result is closer to the reference. Check `entry` and `enclosed` independently so that gains on some houses cannot hide losses on others.
 
 ## Other experiments
 
