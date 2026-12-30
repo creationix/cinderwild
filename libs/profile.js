@@ -102,6 +102,18 @@ export function guestPlayer () {
   return players[slot-1] || players[0]
 }
 
+// The player this device last saw, without asking anybody.
+function remembered () {
+  try {
+    const localOwner = localStorage.getItem('craft.offline-owner')
+    const key = 'craft.active.'+localOwner
+    const slot = Number(sessionStorage.getItem(key) || localStorage.getItem(key) || 1)
+    const look = JSON.parse(localStorage.getItem('craft.look.'+localOwner+'.'+slot))
+    if (localOwner && look) return {localOwner,slot,look:appearance(look)}
+  } catch {}
+}
+export const lastLook = () => remembered()?.look ?? guestPlayer()
+
 export async function identity () {
   try {
     if (navigator.onLine === false) throw new Error('Offline')
@@ -134,13 +146,8 @@ export async function identity () {
     }
     try { localStorage.removeItem('craft.offline-owner') } catch {}
   } catch {
-    try {
-      const localOwner = localStorage.getItem('craft.offline-owner')
-      const key = 'craft.active.'+localOwner
-      const slot = Number(sessionStorage.getItem(key) || localStorage.getItem(key) || 1)
-      const look = JSON.parse(localStorage.getItem('craft.look.'+localOwner+'.'+slot))
-      if (localOwner && look) return {localOwner,slot,look:appearance(look),offline:true}
-    } catch {}
+    const known = remembered()
+    if (known) return {...known,offline:true}
     const guest = guestPlayer()
     return { look:appearance(guest),slot:guest.slot,offline:true }
   }

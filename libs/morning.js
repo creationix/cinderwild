@@ -98,6 +98,15 @@ const stories = {
     keep:['🔵','A bead with a sky in it','There’s a cloud in it, and the cloud moves'], gifts:[['Log',8],['Leaves',6],lanterns],
     said:'Blue! We’ve tried to make blue for two hundred years. There’s more of it at the top of the long stair, so they say.'
   },
+  // Nobody but Harrison ever reads this one.
+  hollow:{
+    open:['Nothing fell from the sky on the night you came. Something climbed up from underneath.','All the lamps in the hollow went out. When they came back on, you were sitting in the chair.','A black fox walked in and lay down at your feet. It has never blinked.'],
+    task:'Follow the fox to the end of the pier · Something is waiting', reach:[10,28],
+    done:['The skull has been looking at you the whole time. It knows you.','Up there, they sleep with the lights on. The long stair goes all the way.'],
+    keep:['👁️','An eye that stays open','It looks wherever you are not looking'], gifts:[['Log',8],['Leaves',6],lanterns],
+    said:'Please put that away. It’s looking at me. You came up the long stair? Nobody comes up the long stair.',
+    alone:true, outside:['So much light. It hurts a little.','They all have faces here, and every one of them is warm.','The fox is smiling. You didn’t know it could.']
+  },
   rime:{
     open:['One night a light came down and melted a hole in the lake. You climbed out of it.','It was the first open water in a thousand years. People brought their children to see it.','A pale blue fox came up behind you, shook itself, and stayed.','The hole froze over again. Since then the ice has been creeping up the streets.'],
     task:'Cross the ice with the fox · Find where you came up', reach:[18,32],
@@ -182,7 +191,7 @@ export function makeMorning (game,world,home) {
     }
     if (home.below && !record.sky && record.morning===2 && feet[1]>0) {
       record.sky = true
-      say(outside,now)
+      say(story.outside ?? outside,now)
       gear.save()
     }
     if (!record.morning) {
@@ -210,7 +219,7 @@ export function makeMorning (game,world,home) {
     // Somebody in the city knows the way up. Then it's a long climb.
     if (!home.below || record.sky || here[1]>0) return
     const { x,z,stair } = home.city()
-    return record.shown ? { title:'Climb the long stair · See where you came from',p:[stair.x+.5,floor,stair.z+.5] } : { title:'Talk to somebody in the square',p:[x+.5,floor,z-2.5] }
+    return record.shown || story.alone ? { title:'Climb the long stair · See where you came from',p:[stair.x+.5,floor,stair.z+.5] } : { title:'Talk to somebody in the square',p:[x+.5,floor,z-2.5] }
   }
   function open (p,now) {
     if (!p || home.chest.some((n,i) => n!==p[i])) return false

@@ -1,13 +1,16 @@
 import { hearths } from './hearths.js'
 import { lands } from './lands.js'
-import { cities } from './cities.js'
+import { cities, lair, underground } from './cities.js'
+import { lastLook, special } from './profile.js'
 
-const last = 'craft.lastSeed'
+// Harrison comes from somewhere else, and keeps worlds apart from everybody's.
+const creepy = () => special(lastLook())==='harrison'
+const last = () => 'craft.lastSeed'+(creepy() ? '.hollow' : '')
 
 export function lastSeed () {
   try {
-    const saved = localStorage.getItem(last)
-    if (saved) return saved
+    const saved = localStorage.getItem(last())
+    if (saved || creepy()) return saved
     // Before random worlds, Play always opened the craft seed.
     if (Object.keys(localStorage).some(k=>k.startsWith('craft.player.1.["craft","solo"') ||
       k.startsWith('craft.build.1.["craft",false]'))) return 'craft'
@@ -36,8 +39,8 @@ export function markOpen (seed,shared,start = pickStart()) {
 }
 
 function pickStart (id) {
-  const pick = beginnings.find(l => l.id===id) ?? beginnings[Math.floor(Math.random()*beginnings.length)]
-  const city = cities.indexOf(pick)
+  const pick = creepy() ? lair : beginnings.find(l => l.id===id) ?? beginnings[Math.floor(Math.random()*beginnings.length)]
+  const city = underground.indexOf(pick)
   return city<0 ? lands.indexOf(pick) : (city+1)*lands.length+Math.floor(Math.random()*lands.length)
 }
 
@@ -56,7 +59,7 @@ export function worldSeed (params) {
   params.set('seed',seed)
   if (location.protocol!=='file:') history.replaceState(history.state,'','?'+params+location.hash)
   if (!role) {
-    try { localStorage.setItem(last,seed) } catch {}
+    try { localStorage.setItem(last(),seed) } catch {}
   }
   return seed
 }

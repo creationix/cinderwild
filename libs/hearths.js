@@ -197,6 +197,12 @@ const homes = {
     // The ash heap where the glassmakers empty their ovens.
     build (u,v,put,t) { boxes(u,v,put,t,[[5,8,street,street,1,5,'ash'],[7,8,street+1,street+1,1,4,'ash'],[8,8,street+2,street+2,2,3,'ash']]) }
   },
+  // Harrison's own.
+  hollow:{
+    below:true,
+    room:{ ...cavern,wall:'slateBrick',post:'marble',floor:'slateBrick',roof:'basalt',blanket:'ruby',
+      extra:[...steps('basalt',[[5,-18,-9],[3,-16,-11]]),...[-4,4].map(u => [u,u,street+7,street+10,-9,-9,'marble'])] }
+  },
   rime:{
     below:true,
     room:{ ...cavern,wall:'marble',post:'spruce',floor:'spruce',roof:'spruce',blanket:'blue',

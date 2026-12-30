@@ -26,6 +26,8 @@ for (const { id,name,icon } of [...beginnings].reverse()) {
 $('#new-world').onclick = () => $('#lands').showModal()
 window.addEventListener('pageshow',showWorld)
 window.addEventListener('storage',showWorld)
+// Not everybody plays in the same world.
+window.addEventListener('player',showWorld)
 showWorld()
 let immersive = false, entering = false
 setBusy(() => entering || !!$('dialog[open]'))

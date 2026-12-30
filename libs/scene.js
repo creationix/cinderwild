@@ -325,6 +325,7 @@ export default async function makeScene (gl, observer) {
       day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ dark,count:level.fires })
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
+      day.haunted = positions.eyePos[1]<0 && blast.city?.(positions.eyePos[0],positions.eyePos[2])?.kind==='hollow'
       let seen = airAt(day,positions.eyePos[1],overhead(positions.eyePos))
       seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0) }
       // No sky shows through the far side of a deep cavern, only its dusk.

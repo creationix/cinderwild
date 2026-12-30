@@ -128,6 +128,7 @@ function usePlayer (p) {
   active = p.slot
   saved = appearance(p)
   if (owner) rememberPlayer(owner,active,saved)
+  window.dispatchEvent(new Event('player'))
   draft = {...saved}
   $('#name').textContent = saved.name
   turn = .38

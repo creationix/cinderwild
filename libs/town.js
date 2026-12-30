@@ -4,6 +4,7 @@ import { blocks } from './blocks.js'
 import { villagers, households, hermits, nameOf, projects, supplies, costText, request, conversation } from './council.js'
 import { atlas, hash, placeKinds } from './places.js'
 import { makeHomes, enough } from './homes.js'
+import { lair } from './cities.js'
 
 const front=['Hearth','Rowan','Mist','Copper','Fox','Cloud','Star','West','Amber','Birch','Clover','Dawn',
   'Elder','Fern','Heron','Juniper','Kestrel','Linden','Maple','Otter','Quarry','Raven','Thistle','Willow']
@@ -342,7 +343,7 @@ export function settlementLife (game,world,gen) {
       if ((open || visitor[1]>0 && visitor[1]<48) && !near(visitor)) {
         const c=gen.city?.(visitor[0],visitor[2]), id=c && 'city:'+c.x+','+c.z
         if (c && visitor[1]<c.y+45) {
-          if (Math.hypot(visitor[0]-c.x,visitor[2]-c.z)<50 && !gone(id) && !townAt(id) && room()) settle(c.x,c.y+1,c.z,id,now)
+          if (c.kind!==lair.id && Math.hypot(visitor[0]-c.x,visitor[2]-c.z)<50 && !gone(id) && !townAt(id) && room()) settle(c.x,c.y+1,c.z,id,now)
         } else if (open) {
           if (gen.market) {
             const s=gen.market(visitor[0],visitor[2]),key=s && 'village:'+s.x+','+s.z

@@ -1,5 +1,5 @@
 import { simplex2 } from './noise.js'
-import { cities, makeCities, middle, span, street } from './cities.js'
+import { underground, makeCities, middle, span, street } from './cities.js'
 
 // Everything under the old caves: passages, rivers of lava, and where the
 // cities lie. `start` puts one of them under the start, for people who live there.
@@ -17,7 +17,7 @@ export function underworld ({ random,dx,dz,t,relief,height,clear,start }) {
       if (Z>z+6 || Z<z-44 || [[-37,-30],[37,-30],[-46,6],[46,6]].some(([p,q]) => Math.hypot(X-x-p,Z-z-q)<13) || slack<9 && !clear(X,Z,9)) continue
       const y = height(X,Z)
       if ([[7,0],[-7,0],[0,7],[0,-7]].some(([p,q]) => Math.abs(height(X+p,Z+q)-y)>3+slack)) continue
-      return { x,z,y:street,kind:cities[n].id,stair:{ x:X,y,z:Z } }
+      return { x,z,y:street,kind:underground[n].id,stair:{ x:X,y,z:Z } }
     }
   }
   function first () {
