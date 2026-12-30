@@ -105,7 +105,9 @@ There are four kinds of underground city, each in a cavern with its own rock,
 plants, light and building style, beside a lake hall about 150 blocks across:
 the city of lamps, the city in the roots, the city of kilns with its fall of
 lava, and the city on the ice. Neighboring cities always differ. Run
-`node tests/cities.mjs`, or name one kind to test only that.
+`node tests/cities.mjs`, or name one kind to test only that. Their tall houses
+are plans in `libs/towers.js`, four a kind in two sets of colors, built by the
+workshop's `surfaceSchematic`. `node tests/towers.mjs` climbs every floor.
 
 Run `node tests/lands.mjs` and `node tests/rivers.mjs`. `node dev/flight.mjs <preview> <folder>` flies out and back,
 and reports frame times, memory and any ground left uncovered. `dev/eyes.mjs`
@@ -118,8 +120,8 @@ weather. `dev/shots.mjs` takes them from a preview, or times them with `--time`.
 
 In Survival, open Quests from Craft or press J. In XR press Y then X.
 A new world starts at home, in any of the eleven lands or the four kinds of
-underground city: pick one, or have one
-picked for you (`libs/hearths.js`). You are a star that fell there. The fox that dug you out follows you, naps at home and
+underground city: pick one, or have one picked for you (`libs/hearths.js`). You
+are a star that fell there. The fox that dug you out follows you, naps at home and
 growls when something hunts nearby, and nothing can hurt it (`libs/friend.js`).
 Pet it with a pumpkin or a gem in your pack and it fights monsters beside you for
 ten minutes. Every third bite throws back all of them around it.

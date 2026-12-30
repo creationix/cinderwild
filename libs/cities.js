@@ -1,6 +1,7 @@
 import { simplex2 } from './noise.js'
 import { index } from './height.js'
 import { smooth } from './relief.js'
+import { count, tower } from './towers.js'
 
 // Four kinds of city under the ground, each in a cavern with a life of its own
 // and beside a lake hall about 150 blocks across. `u` and `v` run from the
@@ -11,15 +12,16 @@ export const cities = [
   { id:'kiln',name:'The city of kilns',icon:'🏺' }, { id:'rime',name:'The city on the ice',icon:'🧊' }
 ]
 // From the square to the middle of the whole cave, and how far that reaches.
-export const middle = 55, span = 122
+export const middle = 55, span = 128
+const range = Array.from({ length:count },(_,i) => i)
 const { abs, hypot, floor, round, min, max, sqrt, sin } = Math
-const size = 62, block = 15, hall = { v:92,a:78,b:80 }
+const size = 68, block = 17, hall = { v:92,a:78,b:80 }
 const isles = [[-38,86,11],[40,104,13],[2,140,9]]
 // Great pillars hold up the roof, clear of the streets. One stands on an island.
-const pillars = [[-37,-30],[37,-30],[-46,6],[46,6],isles[0]]
+const pillars = [[-39,-33],[39,-33],[-47,8],[47,8],isles[0]]
 const boats = [[-18,25],[6,25],[30,25],[-10,60],[20,72]]
 // Where a new world's home stands, in place of a house.
-export const homeLot = [-30,-8]
+export const homeLot = [-34,-8]
 
 export function makeCities ({ random,t,cottage }) {
   const kit = (wall,trim,roof,low = trim) => ({ ...t,oakPlanks:t[wall],strippedOak:t[wall],oakLog:t[trim],spruce:t[trim],cobblestone:t[low],roof:t[roof],wall:t[wall],trim:t[trim] })
@@ -42,10 +44,13 @@ export function makeCities ({ random,t,cottage }) {
   // Which lot a place is on: its middle, what stands there and which way it faces.
   function lot (c,u,v) {
     const a = round(u/block), b = round((v+8)/block), x = a*block, z = b*block-8
-    if (b>0 || hypot(x,z)>47 || !a && !b || pillars.some(([p,q]) => hypot(x-p,z-q)<12) ||
+    if (b>0 || hypot(x,z)>52 || !a && !b || pillars.some(([p,q]) => hypot(x-p,z-q)<12) ||
       c.home && x===homeLot[0] && z===homeLot[1] || hypot(c.x+x-c.stair.x,c.z+z-c.stair.z)<15) return
     const pick = random(c.x+x,c.z+z,847), { kits } = looks[c.kind]
-    return { x,z,tall:pick<.55 ? 2+floor(random(c.x+x,c.z+z,848)*4) : 0,turn:floor(random(c.x+x,c.z+z,849)*4),
+    // The first tower that fits under the roof here, from a different place in the list for each lot.
+    const from = floor(random(c.x,c.z,848)*count)+3*a+5*b+99, room = 37*sqrt(1-((hypot(x,z)+6)/size)**2)
+    const n = pick<.72 ? range.map(i => (from+i)%count).find(i => tower(c.kind,i).high<room) : undefined
+    return { x,z,tower:n===undefined ? undefined : tower(c.kind,n),turn:floor(random(c.x+x,c.z+z,849)*4),
       variant:floor(pick*97)%4,kit:kits[floor(pick*31)%kits.length] }
   }
   // The cottages and houses of a city, for its people.
@@ -165,48 +170,14 @@ export function makeCities ({ random,t,cottage }) {
     const s = lot(c,u,v)
     if (!s) return
     const a = u-s.x, b = v-s.z
-    if (a===7 && b===7) return post(look,place)
+    if (a===8 && b===8) return post(look,place)
     const p = [a,-b,-a,b][s.turn], q = [b,a,-b,-a][s.turn]
-    if (!s.tall) return cottage(p,q,place,s.kit,s.variant)
-    house(p,q,s,look,place)
-    top[c.kind](p,q,s.tall*5,s.kit,place)
+    if (!s.tower) return cottage(p,q,place,s.kit,s.variant)
+    for (const [y,name] of s.tower.columns.get(p*32+q) ?? []) place(y,t[name])
   }
   function post (look,place) {
     for (let y=1;y<=3;y++) place(y,look.post)
     place(4,look.lamp)
-  }
-  // What each city puts on a tall house, so its outline shows from the lake.
-  const pitch = (a,b,from,steep,tile,place) => {
-    const n = max(abs(a),abs(b))
-    if (n<=5) for (let y=1;y<=(6-n)*steep;y++) if (y>(5-n)*steep-1) place(from+y,tile)
-  }
-  const top = {
-    lamps (a,b,y,kit,place) { if (max(abs(a),abs(b))===5) place(y+1,(a+b)%2 ? kit.trim : 0) },
-    roots (a,b,y,kit,place) { pitch(a,b,y,1,kit.roof,place) },
-    kiln (a,b,y,kit,place) {
-      const r = max(abs(a-2),abs(b+1))
-      if (r<2) for (let k=1;k<=7;k++) place(y+k,r ? kit.trim : k<7 ? t.magma : 0)
-    },
-    rime (a,b,y,kit,place) { pitch(a,b,y,2,kit.roof,place) }
-  }
-  // A town house: a room on every floor, with steps along the back wall.
-  function house (u,v,{ tall,kit },look,place) {
-    const a = abs(u), b = abs(v), top = tall*5
-    if (a>5 || b>5) return
-    const wall = a===5 || b===5
-    for (let y=0;y<=top;y++) {
-      const level = y%5===0, up = y%5
-      if (wall) {
-        const door = v===5 && !u && (y===1 || y===2), pane = (up===2 || up===3) && (a===5 ? b===2 : a===2)
-        if (!door) place(y,a===5 && b===5 || level ? kit.trim : pane ? t.glass : kit.wall)
-      } else if (level) {
-        // Leave the way up open.
-        if (!y || y===top || v!==-4 || u<-2) place(y,y===top ? kit.roof : look.plank)
-        if (y && !u && !v) place(y-1,look.lamp)
-      }
-    }
-    if (!wall && v===-4) for (let n=0;n<tall-1;n++) if (u>=-3 && u<=1) for (let y=1;y<=u+4;y++) if (n*5+y<=n*5+5) place(n*5+y,t.stoneBrick)
-    if (!wall && a===4 && v===3) place(1,u>0 ? t.barrel : t.bookshelf)
   }
   return { cavern,lots,soil:kind => looks[kind].wild }
 }

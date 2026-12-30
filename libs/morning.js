@@ -79,14 +79,14 @@ const stories = {
   },
   lamps:{
     open:['One night something fell through the roof of the world and into the lake. It was you.','Nobody here has ever seen a star. They thought you were a lamp that had come loose.','They pulled you out, and a violet fox moved in with you. Down here, that’s how you get a family.','Lately the great lamps are going out, one by one. You’re the only light that’s getting brighter.'],
-    task:'Follow the fox to the end of the pier', reach:[6,28],
+    task:'Follow the fox to the end of the pier', reach:[10,28],
     done:['Another lamp goes out, far across the water. The fox looks up, not out.','That’s where you came from. Somebody in the square must know a way.'],
     keep:['🏮','A lamp that was never lit','It fell with you, and it has never gone out'], gifts:[['Log',8],['Leaves',6],lanterns],
     said:'That lamp! I was on the pier the night you fell. The long stair goes up to where you came from. None of us ever dared to look.'
   },
   roots:{
     open:['The great root shook one night, and something bright came sliding down it. It was you.','A mossy fox found you curled up in a hollow, with new leaves all around you.','Things grow where you sleep. The people here noticed, and they gave you a house.','But the oldest root has begun to wither, from the top down.'],
-    task:'Catch the fox · It has your breakfast', run:[[0,-5],[6,1],[-5,3],[-9,-5]], food:true,
+    task:'Catch the fox · It has your breakfast', run:[[0,-5],[6,1],[-5,3],[-6,-3]], food:true,
     done:['The fox drops your breakfast beside the root. A shoot comes up between the crumbs.','Whatever is hurting the tree is up there. Ask in the square how to climb.'],
     keep:['🌱','A leaf from the top of the tree','Nobody here has ever seen one so green'], gifts:[['Log',4],['Pumpkin',2],lanterns],
     said:'A leaf from the top! We only know the tree by its feet. Take the long stair, and tell us what it looks like.'
@@ -100,7 +100,7 @@ const stories = {
   },
   rime:{
     open:['One night a light came down and melted a hole in the lake. You climbed out of it.','It was the first open water in a thousand years. People brought their children to see it.','A pale blue fox came up behind you, shook itself, and stayed.','The hole froze over again. Since then the ice has been creeping up the streets.'],
-    task:'Cross the ice with the fox · Find where you came up', reach:[14,32],
+    task:'Cross the ice with the fox · Find where you came up', reach:[18,32],
     done:['The ice is thinner here, and warm under your hand. It remembers you.','If one of you made a hole that big, what’s up there where the rest are?'],
     keep:['💧','A drop that never froze','It has been in this chest for years, and it’s still warm'], gifts:[['Log',8],['Leaves',6],lanterns],
     said:'It’s wet! It’s really wet! You have to take the long stair. Whatever thawed the lake came down from there.'

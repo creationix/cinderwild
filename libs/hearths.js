@@ -7,7 +7,7 @@ import { street } from './cities.js'
 // morning. `u` and `v` run from the gate, and +V is the way out of the door.
 export const gate = [11,18]
 // A home in a city faces the lake. Its square lies this far from the gate.
-export const square = [30,-5]
+export const square = [34,-5]
 const { abs, max, min, hypot, sin, cos, round } = Math
 const smooth = t => { const n = max(0,min(1,t)); return n*n*(3-2*n) }
 // The home is a room under a hill, so the ground rises over it.
@@ -185,12 +185,12 @@ const homes = {
   },
   roots:{
     below:true,
-    room:{ up:street-base,half:4,back:-17,front:-10,wall:'strippedOak',post:'oakLog',floor:'mossBrick',roof:'oakPlanks',blanket:'lime',
+    room:{ up:street-base,half:4,back:-17,front:-10,wall:'strippedOak',post:'oakLog',floor:'mossBrick',roof:'oakPlanks',blanket:'lime',lamps:2,
       extra:[...steps('thatch',[[6,-19,-8],[5,-18,-9],[3,-16,-11],[1,-14,-13]]),[-5,-5,street+3,street+5,-9,-9,'leaves'],[5,5,street+3,street+5,-9,-9,'leaves']] }
   },
   kiln:{
     below:true,
-    room:{ up:street-base,half:4,back:-17,front:-10,wall:'redBrick',post:'copper',floor:'slateBrick',roof:'gabbro',blanket:'tangerine',
+    room:{ up:street-base,half:4,back:-17,front:-10,wall:'redBrick',post:'copper',floor:'slateBrick',roof:'gabbro',blanket:'tangerine',lamps:2,
       extra:[...steps('slateTile',[[5,-18,-9],[3,-16,-11]]),[3,4,street+6,street+12,-17,-16,'copper'],[3,3,street+13,street+13,-17,-17,'magma']] },
     // The ash heap where the glassmakers empty their ovens.
     build (u,v,put,t) { boxes(u,v,put,t,[[5,8,street,street,1,5,'ash'],[7,8,street+1,street+1,1,4,'ash'],[8,8,street+2,street+2,2,3,'ash']]) }

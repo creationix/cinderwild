@@ -69,7 +69,7 @@ export function surfaceStyle (seed,style) {
   const options=Object.keys(houseStyles)
   return options[Math.floor(seededRandom(seed)(1,0,366)*options.length)]
 }
-export function surfaceSchematic ({volumes,building='survey',land='',levels},seed,style,stage=3) {
+export function surfaceSchematic ({volumes,building='survey',land='',levels,colors},seed,style,stage=3) {
   const bare=stage===4
   const village=building!=='survey', stone=building==='keep'
   // Original survey samples also decorated high gables on the six-block
@@ -78,7 +78,7 @@ export function surfaceSchematic ({volumes,building='survey',land='',levels},see
   const bases=legacy ? [0,6,12,18,24,30] : levels.slice(0,-1)
   const masonry=['keep','terrace','mesa','city','forge'].includes(building)
   const cells=new Map(),random=seededRandom(seed)
-  const p=land && !style ? regions[land].p : houseStyles[surfaceStyle(seed,style)]
+  const p=colors || (land && !style ? regions[land].p : houseStyles[surfaceStyle(seed,style)])
   const entry=doorway(volumes,random)
   if (village) entry.porch=masonry && !stone ? 'portico' : 'gable'
   const put=(x,y,z,material)=>cells.set(keyOf(x,y,z),[x,y,z,material])
