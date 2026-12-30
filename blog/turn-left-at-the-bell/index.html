@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0b26">
+  <title>Turn left at the bell · How Cinderwild builds a village</title>
+  <meta name="description" content="What made it from the diffusion experiments into Cinderwild? Follow three villagers home and see how 176 roof plans became walkable villages.">
+  <meta property="og:title" content="Turn left at the bell">
+  <meta property="og:description" content="How 176 house plans made it from our diffusion experiments into the villages of Cinderwild. Follow three paths through Heronstead.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://cinderwild.com/blog/turn-left-at-the-bell/">
+  <meta property="og:image" content="https://cinderwild.com/blog/turn-left-at-the-bell/market.webp">
+  <meta property="og:image:width" content="1300">
+  <meta property="og:image:height" content="810">
+  <meta property="og:image:alt" content="A stone road leads between striped market stalls to the bell tower in Heronstead.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://cinderwild.com/blog/turn-left-at-the-bell/">
+  <link rel="prev" href="/blog/moving-the-floor/">
+  <link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/landing/style.css">
+  <link rel="stylesheet" href="../building-houses/article.css">
+  <link rel="stylesheet" href="walks.css">
+  <script type="module" src="/update.js"></script>
+</head>
+<body id="top">
+  <header>
+    <a class="brand" href="/"><img class="logo" src="/icons/logo.svg" width="40" height="40" alt="">Cinderwild</a>
+    <nav aria-label="In this post">
+      <a href="#plans">What shipped</a>
+      <a href="#walks">Three walks</a>
+      <a href="#visit">Other villages</a>
+    </nav>
+    <a class="play" href="/fly/?village=meadow&amp;at=street">Visit the market ↗</a>
+  </header>
+  <main>
+    <article>
+      <section class="opening" aria-labelledby="title">
+        <div>
+          <small>Workshop notes · Part 3 of 3</small>
+          <h1 id="title">Turn left <span>at the bell</span></h1>
+          <p>Take the stone road between the striped stalls. Turn left under the bell, keep the well on your left and look for a low gable tucked under a much taller roof. That’s Fen the shepherd’s house.</p>
+          <p>When we <a href="/blog/building-houses/#experiment">started this experiment</a>, I wanted to give directions like that. Now you can try them in Heronstead.</p>
+          <div class="links"><a href="/fly/?village=meadow&amp;at=street">Start on the stone road ↗</a> <a href="#walks">Trace Fen’s walk ↓</a></div>
+        </div>
+        <figure>
+          <a href="/fly/?village=meadow&amp;at=street"><img src="market.webp" width="1300" height="810" fetchpriority="high" alt="The bell hangs over the road between blue and red striped stalls. A villager stands beneath it."></a>
+          <figcaption>Heronstead, in the home meadows. Tours start in creative flight. Edits are temporary.</figcaption>
+        </figure>
+      </section>
+
+      <section class="story" id="plans">
+        <small>What shipped</small>
+        <h2>The model drew the roofs</h2>
+        <p>Our 30-million-parameter voxel model still struggled to build a house from scratch. A smaller diffusion model did well at drawing roofs from above. Each square on its 24 × 24 grid records a height.</p>
+        <p>Before release we generated <strong>704 roof maps</strong>, running 32 passes on each. We fitted straight ridges and overlapping wings to them, then built test houses. Could you get in, reach the workbench and climb the stairs without hitting your head?</p>
+        <p>Votes helped us settle on local styles. We wrote code to pick 16 distinct silhouettes for each of eleven lands, favouring wings and hipped roofs. <strong>All 176 plans fit in 50 kB.</strong></p>
+        <p>As you explore, the <a href="/schematics/?invent=local&amp;land=meadow">workshop’s builder</a> turns those plans into ordinary blocks. It measures window positions from <a href="/blog/moving-the-floor/">each floor</a>, even when the storeys vary in height. Your browser never downloads a model to build a village.</p>
+      </section>
+
+      <section class="story" id="streets">
+        <small>Heronstead · 14 houses</small>
+        <h2>How does Fen get to work?</h2>
+        <p>The old villages had at most eight houses. Heronstead has fourteen, each with a different plan. There’s room for sixteen if the ground stays dry.</p>
+        <p>Fen’s door sits five blocks off centre. Aim for the middle and you walk into a stone wall. So the game lays out looping streets, then works back from each porch to the nearest lane.</p>
+        <figure class="spread" id="walks">
+          <fieldset>
+            <legend>Whose walk will you follow?</legend>
+            <input type="radio" id="fen" name="walk" checked aria-describedby="fen-walk">
+            <label for="fen">Fen <span>Shepherd</span></label>
+            <input type="radio" id="bea" name="walk" aria-describedby="bea-walk">
+            <label for="bea">Bea <span>Weaver</span></label>
+            <input type="radio" id="nico" name="walk" aria-describedby="nico-walk">
+            <label for="nico">Nico <span>Engineer</span></label>
+            <div class="walk">
+              <div class="map">
+                <img src="lanes.webp" alt="Heronstead from above. A road runs north through the bell tower. Side paths loop past fourteen thatched houses." width="1180" height="960" loading="lazy">
+                <svg viewBox="0 0 1180 960" aria-hidden="true">
+                  <g transform="translate(590 480) scale(5.05032)">
+                    <g class="fen">
+                      <polyline id="fen-route" pathLength="1" points="0,0 -12,0 -16,-4 -17,-4 -18,-5 -22,-5 -23,-4 -24,-4 -28,0 -29,0 -30,-1 -33,-1 -34,-2 -36,-2 -37,-3 -40,-3 -41,-2 -41,0 -40,1 -40,3 -41,4 -42,4 -43,5 -50,5"/>
+                      <use href="#fen-route"/>
+                      <circle r="3" cx="-50" cy="5"/>
+                    </g>
+                    <g class="bea">
+                      <polyline id="bea-route" pathLength="1" points="0,0 0,-15 1,-16 1,-22 0,-23 1,-24 1,-32 0,-33 0,-37 -1,-38 -1,-41 -2,-42 -1,-43 1,-43 2,-44 2,-45 3,-46 3,-51"/>
+                      <use href="#bea-route"/>
+                      <circle r="3" cx="3" cy="-51"/>
+                    </g>
+                    <g class="nico">
+                      <polyline id="nico-route" pathLength="1" points="0,0 0,11 1,12 2,12 3,11 9,11 10,12 12,12 13,11 15,11 16,10 17,10 18,9 19,9 20,8 22,8 23,7 27,7 28,6 40,6 41,7 43,7 44,6 44,4 43,3 43,1 44,0 53,0"/>
+                      <use href="#nico-route"/>
+                      <circle r="3" cx="53" cy="0"/>
+                    </g>
+                    <circle r="2.5"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="stop fen">
+                <a href="fen.webp"><img src="fen.webp" width="960" height="660" loading="lazy" alt="A pig stands on the lane outside Fen’s house. The lanterns and little porch sit left of centre."></a>
+                <p id="fen-walk"><b>Past the well</b> Look for the porch left of centre. Fen’s upstairs floor is seven blocks up. The pig may have moved.</p>
+              </div>
+              <div class="stop bea">
+                <a href="bea.webp"><img src="bea.webp" width="960" height="660" loading="lazy" alt="Hay bales sit below Bea’s broad gable at the north end of the high street."></a>
+                <p id="bea-walk"><b>Straight ahead</b> Follow the stone road north to the hay bales. Bea’s upstairs floor is five blocks up, two lower than Fen’s.</p>
+              </div>
+              <div class="stop nico">
+                <a href="nico.webp"><img src="nico.webp" width="960" height="660" loading="lazy" alt="A sheep stands by the front walk to Nico’s house, with a woodpile to the right of the porch."></a>
+                <p id="nico-walk"><b>The winding lane</b> Head south from the bell and take the first left. Follow the lane to the woodpile outside Nico’s door.</p>
+              </div>
+            </div>
+          </fieldset>
+          <figcaption>These are the routes the villagers follow each morning. <a href="/fly/?village=meadow&amp;at=map&amp;view=9">See the street plan in the game ↗</a></figcaption>
+        </figure>
+        <p>Compare Bea’s house with Nico’s. Both started with the words <em>tiered, steep, broad</em>. Bea got one great span. Nico got three intersecting roofs.</p>
+        <p>We simulated a working day in <strong>44 villages</strong>, each with six residents. All 264 reached their morning stops and found their way back to the bell in the afternoon.</p>
+        <figure class="spread" id="visit">
+          <a href="/fly/?village=moor"><img src="moor.webp" width="1240" height="805" loading="lazy" alt="A wooden crossing and a winding lane connect the market to steep thatched houses on the purple moor."></a>
+          <figcaption><a href="/fly/?village=moor">Cross the moor ↗</a> or try <a href="/fly/?village=dunes">the sandstone terraces of the dunes</a> and <a href="/fly/?village=blossom">the jade roofs of the blossom hills</a>. Pause to visit another village in the same land.</figcaption>
+        </figure>
+        <p class="note">The new plans are for surface villages. Starter homes, isolated buildings and underground cities have their own builders.</p>
+        <div class="links"><a href="https://github.com/creationix/cinderwild/blob/ce5fd9d92f6b33d15ef6a0980deafd000683f909/dev/diffusion/village-plans.mjs">Plan selection</a> <a href="https://github.com/creationix/cinderwild/blob/ce5fd9d92f6b33d15ef6a0980deafd000683f909/tests/villages.mjs">Walking test</a> <a href="/blog/building-houses/#sources">Roof data and credits</a></div>
+      </section>
+    </article>
+  </main>
+  <footer><a href="/">Cinderwild</a><a href="/blog/building-houses/">Part 1 · Building houses</a><a href="/blog/moving-the-floor/">Part 2 · Moving the floor</a><a href="/schematics/?view=votes&amp;family=field">Vote on houses</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

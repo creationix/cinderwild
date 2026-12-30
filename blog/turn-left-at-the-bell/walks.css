@@ -1,0 +1,57 @@
+.opening img { object-position:center }
+#walks { --route:#ffda55 }
+#walks fieldset {
+  min-width:0; margin:0; padding:0;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem;
+  border:0;
+}
+#walks legend {
+  margin:0 auto .8rem; padding:0; color:#fffaf0; font-weight:800;
+  text-align:center; line-height:1.4;
+}
+#walks input { position:absolute; opacity:0; height:1px; width:1px; margin:0 }
+#walks label {
+  min-height:48px; padding:.5rem .15rem; border-radius:.5rem;
+  display:flex; justify-content:center; align-items:center; gap:.15em .5em;
+  font-weight:850; font-size:1rem; line-height:1.2;
+  background:var(--panel); color:#fffaf0; border:1px solid #70609d;
+  cursor:pointer; touch-action:manipulation;
+}
+#walks label span { font-size:.8em; font-weight:500 }
+#walks label:hover { border-color:var(--sun) }
+#walks input:checked+label { color:var(--ink); border-color:var(--route); background:var(--route) }
+#walks input:focus-visible+label { outline:3px solid white; outline-offset:3px }
+.walk {
+  grid-column:1/-1; display:grid; grid-template-columns:1.5fr 1fr; gap:1.15rem;
+  align-items:center; margin-top:.45rem;
+}
+.map { position:relative; isolation:isolate }
+.map svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.map svg g g { fill:none; stroke:var(--ink); stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round }
+.map use { stroke:var(--route); stroke-width:1.35 }
+.map circle { fill:white; stroke:var(--ink); stroke-width:1 }
+.map circle[cx] { fill:var(--route) }
+.stop p { font-size:.92rem; margin:1rem 0 0; line-height:1.48 }
+.stop b { display:block; font-size:1.15em; margin-bottom:.25em; color:var(--sun) }
+.stop a { display:block; border-radius:.6rem }
+#fen:not(:checked)~.walk .fen,
+#bea:not(:checked)~.walk .bea,
+#nico:not(:checked)~.walk .nico { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .map polyline { stroke-dasharray:1; animation:trace .9s ease-out }
+  @keyframes trace { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+}
+@media (max-width:760px) {
+  #walks fieldset { gap:.45rem }
+  #walks label { flex-direction:column; font-size:.9rem }
+  .walk { grid-template-columns:auto; gap:1rem }
+  .stop { display:grid; grid-template-columns:1fr 1.2fr; gap:.85rem; align-items:center }
+  .stop p { margin:0; font-size:.84rem }
+  .map svg g g { stroke-width:3.4 }
+  .map use { stroke-width:1.8 }
+}
+@media (max-width:480px) {
+  .stop { grid-template-columns:1fr 1.3fr; gap:.7rem }
+  .stop img { aspect-ratio:1; object-fit:cover }
+  .stop p { font-size:.8rem }
+}

@@ -16,8 +16,8 @@ function remember (t,text) {
   t.news.unshift(text)
   t.news.length=Math.min(t.news.length,6)
 }
-function found (x,y,z,name) {
-  return {x,y,z,name,key:'village:'+x+','+z,level:0,given:0,orders:0,startOrders:0,defenses:0,letters:0,
+function found (x,y,z,name,key='village:'+x+','+z) {
+  return {x,y,z,name,key,level:0,given:0,orders:0,startOrders:0,defenses:0,letters:0,
     completed:0,favor:null,festival:0,lost:false,gone:[],news:[],path:[]}
 }
 // Keep only what a village still uses. Older saves also hold stores,
@@ -44,7 +44,8 @@ export function settlementLife (game,world,gen) {
   const alive=t=>t && !t.lost
   const gone=key=>lost.includes(key)
   function inside (t,p) {
-    if (!gen.market || t.y<0) return range(t,p)<36
+    if (t.y<0) return Math.abs(t.y-p[1])<45 && flat(t,p)<50
+    if (!gen.market) return range(t,p)<36
     if (Math.abs(t.y-p[1])>32 || flat(t,p)>100) return false
     const square=gen.market(p[0],p[2])
     return square?.x===t.x && square.z===t.z
@@ -318,7 +319,7 @@ export function settlementLife (game,world,gen) {
     return gen.home && best && flat(gen.home,p)<flat(best,p) ? null : best
   }
   function settle (x,y,z,key,now) {
-    const town=found(x,y,z,townName(key))
+    const town=found(x,y,z,townName(key),key)
     towns.push(town)
     remember(town,towns.length>1 ? 'We joined the road to '+towns[0].name+'.' : 'A traveler found our village.')
     gear.notice(town.name+(towns.length>1 ? ' joined the road' : ' · Tap someone to talk')+' · Open Town',now)

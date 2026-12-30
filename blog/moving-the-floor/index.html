@@ -17,10 +17,12 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://cinderwild.com/blog/moving-the-floor/windows.png">
   <link rel="canonical" href="https://cinderwild.com/blog/moving-the-floor/">
+  <link rel="next" href="/blog/turn-left-at-the-bell/">
   <link rel="prev" href="/blog/building-houses/">
   <link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/landing/style.css">
   <link rel="stylesheet" href="../building-houses/article.css">
+  <script type="module" src="/update.js"></script>
   <script type="module" src="../building-houses/learning.js"></script>
 </head>
 <body id="top">
@@ -39,7 +41,7 @@
     <article>
       <section class="opening" aria-labelledby="title">
         <div>
-          <small>Workshop notes · Part 2 of 2</small>
+          <small>Workshop notes · Part 2 of 3</small>
           <h1 id="title">Why our model put windows <span>every six blocks</span></h1>
           <p>We built every storey six blocks high. Our voxel model could put windows in the right place without ever finding the floor.</p>
           <p>We varied floor heights in training. On houses with uneven storeys, the edit score jumped from <strong>44.7% to 71.5%</strong>. Tripling the model size didn’t improve it.</p>
@@ -145,8 +147,10 @@
       </section>
 
       <aside class="story onward">
-        <small>Lab notebook</small>
-        <h2>Inside the runs</h2>
+        <small>Next · Part 3</small>
+        <h2><a href="/blog/turn-left-at-the-bell/">Turn left at the bell →</a></h2>
+        <p>In <a href="/fly/?village=meadow&amp;at=street">the village of Heronstead</a>, the weaver’s upstairs floor is five blocks up. The shepherd’s is seven. Follow both paths and see how the game builds their houses.</p>
+        <h3>Inside the runs</h3>
         <p>Open a comparison below, <a href="../building-houses/runs.md">read the checkpoint log</a> or <a href="../building-houses/methods.md#full-lot">repeat the experiments</a>. The workshop loads recorded blocks for the large models. You can run the smaller ones on your device.</p>
       </aside>
       <details class="story extra">
@@ -340,6 +344,6 @@
       </section>
     </article>
   </main>
-  <footer><a href="/">Cinderwild</a><a href="/blog/building-houses/">← Part 1 · Building houses</a><a href="/schematics/">Schematic Workshop</a><a href="../building-houses/agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
+  <footer><a href="/">Cinderwild</a><a href="/blog/building-houses/">← Part 1 · Building houses</a><a href="/blog/turn-left-at-the-bell/">Part 3 · The villages →</a><a href="/schematics/">Schematic Workshop</a><a href="../building-houses/agent-voting.md">Agent voting guide</a><a href="#top">Back to top ↑</a></footer>
 </body>
 </html>

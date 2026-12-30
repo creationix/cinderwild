@@ -13,6 +13,8 @@ Read [how the houses are made](../../blog/building-houses/index.html), [the floo
 
 Open [a meadow village](/fly/?village=meadow) or [the street plan of the moor](/fly/?village=moor&at=map) on a running checkout. The tour loads an ordinary seeded world in creative flight. It skips saves and hosting. Pause to switch views, cycle through four villages in the same land, visit the next land or invent another house. Add `&visit=2` to share a particular example. The workshop's **Invent a building** view links back to the village for the chosen land.
 
+For a different builder, tour [the underground city](/fly/?village=underground). The same controls switch between the lake overlook, docks and square. These four cities use the existing cavern generator. `node tests/city-tour.mjs` checks the camera positions and town discovery.
+
 The game uses the workshop's **roof diffusion** experiment. The heavier full-volume voxel models are still research. There are two stages.
 
 1. On ryze, [village-plans.mjs](village-plans.mjs) samples 64 roofs per surface land with the shipped WebAssembly networks. The [land settings](../../schematics/regions.js) choose the training mix, building type and prompt. Each 24 × 24 sample takes 32 passes. Reproduce a candidate with `regionalOptions(land,'travel-'+id,'cue-'+(id>>1))`. The fitter scales the resulting planes, keeps the pitches, limits the height to two storeys and varies the floor spacing. The selector checks enclosure, the street entrance, stairs, usable upstairs space and access to furnishings. It chooses 16 different silhouettes per land across three lot sizes. Votes inform the design choices. The script reads no votes or private exports.

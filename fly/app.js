@@ -71,10 +71,10 @@ makeScene(gl).then(scene => {
   })
   invite.onclick = hostByCode
   if (scene.tour) {
-    const {visit,visits,land,next}=scene.tour
+    const {visit,visits,land,next,city}=scene.tour
     const nav=document.createElement('nav')
-    nav.setAttribute('aria-label','Village tour')
-    nav.textContent='Village '+visit+' of '+visits+' · Edits are temporary'
+    nav.setAttribute('aria-label',city ? 'City tour' : 'Village tour')
+    nav.textContent=(city ? 'City ' : 'Village ')+visit+' of '+visits+' · Edits are temporary'
     function link (name,key,value) {
       const a=document.createElement('a'),url=new URL(location.href)
       url.searchParams.set(key,value)
@@ -84,7 +84,9 @@ makeScene(gl).then(scene => {
     }
     const views=document.createElement('div')
     const at=new URL(location.href).searchParams.get('at') || 'air'
-    for (const [view,label] of [['street','Market'],['air','Rooftops'],['map','Street plan']]) {
+    const cameras=city ? [['street','Docks'],['air','Overlook'],['map','Square']] :
+      [['street','Market'],['air','Rooftops'],['map','Street plan']]
+    for (const [view,label] of cameras) {
       const a=link(label,'at',view)
       if (at===view) a.setAttribute('aria-current','page')
       views.append(a)
@@ -92,7 +94,7 @@ makeScene(gl).then(scene => {
     const invent=document.createElement('a')
     invent.textContent='Invent a house in the workshop'
     invent.href='/schematics/?invent=local&land='+land.id
-    nav.append(views,link('Another village in this land →','visit',visit%visits+1),
+    nav.append(views,link(city ? 'Another underground city →' : 'Another village in this land →','visit',visit%visits+1),
       link('Visit '+next.name.toLowerCase()+' →','village',next.id),invent)
     document.getElementById('resume').after(nav)
   }
