@@ -493,7 +493,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
           z = -eyePos[2]
           c = 1
           s = 0
-          scarf(box,links,yaw,body.look)
+          scarf(box,links,yaw,dressed(body.look))
           ;[x,y,z,c,s] = saved
         }
       }

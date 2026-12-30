@@ -35,10 +35,6 @@ const gl = ctx
 const P = mat4.create()
 const V = mat4.create()
 
-gl.clearColor(0, 0, 0, 1)
-gl.enable(gl.DEPTH_TEST)
-gl.enable(gl.CULL_FACE)
-gl.cullFace(gl.BACK)
 
 makeScene(gl).then(scene => {
   if (!scene) return

@@ -271,5 +271,70 @@ const lily = {
   }
 }
 
-export const creatures = { ben,norah,harrison,molly,lily }
+// Peter is an explorer, all in yellow, and has the right tool for everything.
+const sun = 0xffcf33, straw = 0xf2b01e, leather = 0x8a5230, strap = 0x5d3620, iron = 0xb9c4cf, wood = 0x9c6a3c
+const peter = {
+  look:{ outfit:0,pack:2,trim:1 },coat:sun,trim:0xe8761f,skin:0xf4bf95,dark:0xc98f2a,boot:strap,
+  head (box,y) {
+    const t = performance.now()*.001, pair = pairs(box,y), open = t%4.1<.13 ? .12 : 1
+    box(0,y,0,.51,.45,.47,0xf4bf95)
+    pair(.12,.015,.24,.085,.115*open,.02,0x3b2a20)
+    pair(.105,.045,.252,.03,.04*open,.02,0xffffff)
+    pair(.12,.1,.24,.11,.03,.025,0x6b3f22)
+    box(0,y-.03,.25,.07,.07,.05,0xe7a67c)
+    box(0,y-.12,.24,.17,.035,.02,0xffffff)
+    box(0,y-.145,.24,.13,.02,.022,0xb5533c)
+    pair(.255,.05,-.02,.06,.24,.34,0x6b3f22)
+    box(0,y+.02,-.23,.54,.32,.08,0x6b3f22)
+    // A wide sun hat, with goggles pushed up on it.
+    box(0,y+.19,0,.86,.06,.82,sun)
+    box(0,y+.29,-.01,.54,.18,.52,sun)
+    box(0,y+.39,-.02,.42,.08,.4,straw)
+    box(0,y+.235,-.01,.56,.06,.54,strap)
+    for (const d of [-1,1]) {
+      box(d*.12,y+.3,.27,.19,.15,.07,strap)
+      box(d*.12,y+.3,.305,.13,-.09,.03,0x8fe6ff)
+    }
+  },
+  body (box,{ time,hip,shoulder }) {
+    const mid = (hip+shoulder)/2, swing = .05*Math.sin(time*.003)
+    // Straps in front, a belt of pouches and a brass compass.
+    for (const d of [-1,1]) {
+      box(d*.17,mid+.05,.175,.07,shoulder-hip,.03,strap)
+      box(d*.21,hip-.02,.2,.13,.14,.08,leather)
+      box(d*.21,hip+.03,.245,.14,.05,.02,strap)
+    }
+    box(0,mid,.19,.13,.13,.04,0xd9a441)
+    box(0,mid,.215,.08,.08,.02,0xfdf6df)
+    box(0,mid+.01,.228,.018,.06,.01,0xd23a2a)
+    // The pack itself, with a bedroll on top and pockets on every side.
+    box(0,mid+.04,-.33,.56,.7,.32,leather)
+    box(0,mid+.27,-.35,.6,.2,.36,0xa9683c)
+    box(0,mid+.17,-.54,.1,.09,.03,0xd9a441)
+    box(0,mid-.12,-.52,.36,.26,.1,0xa9683c)
+    box(0,mid-.02,-.53,.38,.06,.11,strap)
+    box(0,shoulder+.22,-.33,.74,.2,.2,0x3f8f86)
+    for (const d of [-1,1]) box(d*.22,shoulder+.22,-.33,.06,.22,.22,strap)
+    // A pickaxe and a spade stand up behind the shoulders.
+    limb(box,-.33,hip-.02,-.42,-.37,shoulder+.5,-.42,.05,wood)
+    limb(box,-.58,shoulder+.4,-.42,-.37,shoulder+.53,-.42,.07,iron)
+    limb(box,-.37,shoulder+.53,-.42,-.14,shoulder+.42,-.42,.07,iron)
+    limb(box,.34,hip+.02,-.42,.38,shoulder+.42,-.42,.05,wood)
+    box(.385,shoulder+.52,-.42,.17,.24,.05,iron)
+    // A coil of rope, a hammer, a rolled map and a lantern that swings.
+    for (let i=0;i<8;i++) {
+      const a = i*Math.PI/4
+      box(.33,mid+.02+.12*Math.cos(a),-.33+.12*Math.sin(a),.07,.09,.09,0xe0c48a,0,a)
+    }
+    limb(box,-.33,mid-.2,-.26,-.33,mid+.1,-.26,.045,wood)
+    box(-.33,mid+.13,-.26,.1,.1,.2,iron)
+    limb(box,.12,shoulder+.02,-.5,.2,shoulder+.42,-.5,.09,0xf5e6c0)
+    box(.2,shoulder+.4,-.5,.1,.04,.1,0xd23a2a)
+    limb(box,-.2,mid-.28,-.5,-.2+swing,mid-.4,-.52,.025,strap)
+    box(-.2+swing,mid-.5,-.52,.13,.17,.13,0x4a3a30)
+    box(-.2+swing,mid-.5,-.52,.09,-.12,.15,0xffd873)
+  }
+}
+
+export const creatures = { peter,ben,norah,harrison,molly,lily }
 export const dressed = look => ({ ...look,...creatures[special(look)]?.look })

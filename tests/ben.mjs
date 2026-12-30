@@ -47,6 +47,11 @@ const lily = draw({ name:'Lily' },1.62*tallness({ name:'Lily' }),900)
 assert.ok(lily.length<=136 && lily.flat().every(Number.isFinite))
 assert.ok(wide(lily)>.8)
 
+// Peter carries everything, and wears a scarf like any explorer.
+const peter = draw({ name:'Peter' })
+assert.deepEqual(draw({ name:'Peter',hair:5,hat:5,pack:4,outfit:6,skin:3,coat:2,trim:7 }),peter)
+assert.ok(peter.length<=140 && peter.length>=80 && peter.flat().every(Number.isFinite))
+
 // Fireworks tidy up after themselves, and stay away when motion is unwelcome.
 let next, reduced = false, now = 0
 const canvas = { style:{},setAttribute () {},remove () { this.gone = true },getContext:() => new Proxy({},{ get:() => () => {},set:() => true }) }

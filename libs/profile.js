@@ -29,7 +29,7 @@ export function appearance (data) {
 }
 
 // Some names turn whoever has them into somebody else: see creatures.js.
-const names = new Map([['ben','ben'],['nora','norah'],['norah','norah'],['harrison','harrison'],['molly','molly'],['lily','lily']])
+const names = new Map([['ben','ben'],['nora','norah'],['norah','norah'],['harrison','harrison'],['molly','molly'],['lily','lily'],['peter','peter']])
 export const special = look => names.get(look?.name?.toLowerCase())
 export const tallest = 1.35
 export const tallness = look => ({ ben:tallest,harrison:tallest,molly:.7,lily:.88 })[special(look)] ?? 1

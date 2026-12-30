@@ -67,10 +67,6 @@ export async function onSessionStarted (session) {
   // be displayed on the XRDevice.
   session.updateRenderState({ baseLayer: new window.XRWebGLLayer(session, gl) })
 
-  gl.clearColor(0, 0, 0, 1)
-  gl.enable(gl.DEPTH_TEST)
-  gl.enable(gl.CULL_FACE)
-  gl.cullFace(gl.BACK)
 
   const ready = await makeScene(gl)
   if (session !== xrSession) return ready?.dispose()
