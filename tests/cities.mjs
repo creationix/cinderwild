@@ -1,5 +1,6 @@
 // The four kinds of city under the ground, each as the place a new world starts.
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import terrain from '../libs/chunk-data.js'
 import { cities, street, middle } from '../libs/cities.js'
 import { lands } from '../libs/lands.js'
@@ -10,7 +11,13 @@ import { makeMorning } from '../libs/morning.js'
 import { manners } from '../libs/manners.js'
 import { coats } from '../libs/friend.js'
 
-const only = process.argv[2], worlds = ['valley','q7'].flatMap((seed,i) => cities.map(({ id },n) => ({ seed,id,n,land:(n*3+i*5)%lands.length })))
+const only = process.argv[2]
+// All four at once, each on its own, as they take a while.
+if (!only) {
+  const codes = await Promise.all(cities.map(({ id }) => new Promise(done => spawn(process.execPath,[process.argv[1],id],{ stdio:'inherit' }).on('close',done))))
+  process.exit(codes.every(code => code===0) ? 0 : 1)
+}
+const worlds = ['valley','q7'].flatMap((seed,i) => cities.map(({ id },n) => ({ seed,id,n,land:(n*3+i*5)%lands.length })))
 for (const { seed,id,n,land } of worlds) {
   if (only && only!==id) continue
   const gen = terrain(seed,5+(3+n)*lands.length+land), { home } = gen, name = id+' '+seed, columns = new Map(), edits = new Set()
@@ -100,4 +107,4 @@ for (const { seed,id,n,land } of worlds) {
   morning.tick(now += 100,out)
   assert.ok(record.sky && morning.line && !morning.lead(),name+' comes out under the sky')
 }
-console.log('Every city has a home, a great lake, a way up and nothing hanging in the air')
+console.log(only+': both cities have a home, a great lake, a way up and nothing hanging in the air')
