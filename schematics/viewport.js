@@ -1,7 +1,7 @@
 import makeWorld from '../libs/chunk.js'
 import makeSky from '../libs/sky.js'
 import { makeDay } from '../libs/day.js'
-import { rate, shapes } from '../libs/graphics.js'
+import { rate } from '../libs/graphics.js'
 import { blocks } from '../libs/blocks.js'
 import { lotFloor } from '../libs/lot.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
@@ -66,7 +66,6 @@ export async function makeViewport (canvas) {
   const gl = canvas.getContext('webgl2',{ antialias:true })
   if (!gl) throw Error('This viewer needs WebGL 2.')
   rate(gl)
-  shapes.cubes = true
   gl.enable(gl.DEPTH_TEST)
   gl.enable(gl.CULL_FACE)
   let site
@@ -257,6 +256,5 @@ export async function makeViewport (canvas) {
   return { fit,reset,setSplit,pairWith,scenery, light (value) { hour=value; wake() },
     show (next,layer) { main.show(next,layer); wake() },
     ready () { return new Promise((resolve,reject) => { waiting.push({ resolve,reject }); wake() }) },
-    surface (rounded) { shapes.cubes=!rounded; wake() },
     photograph () { return new Promise(resolve => { captures.push(resolve); wake() }) } }
 }

@@ -28,11 +28,10 @@ the view instead, and pushing against a screen edge keeps turning.
 ## Graphics
 
 The world is cubes, and `libs/style.js` paints every surface from its place in
-the world instead of from pixels. With Rounded shapes on in the Pause menu the
-ground near a player is drawn worn round: `libs/round.js` moves its corners, in
-the terrain worker, by what each block is made of. Turf and snow melt into
-slopes, stone breaks in facets, and anything built keeps its crisp edges. Tree
-crowns get leaves too. Collision, building and saves use the cubes either way.
+the world instead of from pixels. On Beautiful and Cinematic `libs/trim.js`
+dresses the cubes near a player, in the terrain worker: tufts of leaves break up
+the outline of a tree's crown, and a wandering line runs where two kinds of
+ground meet. It only adds to the plain mesh.
 
 Explosions are drawn by `libs/boom-view.js`: a flash, fire that cools into
 climbing smoke, dust, a shock wave and sparks. Rock throws dust and ice throws
@@ -42,9 +41,7 @@ frost. `libs/booms.js` only keeps their times. Damage stays in `libs/blast.js`.
 headset or a device with four cores or less starts on Classic, the rest on
 Beautiful. The Pause menu changes it at once, and `?graphics=classic` picks one
 for a visit. On Automatic, two slow stretches in a row step down a level until
-the next visit. Rounded shapes, also under Pause, is off at first. It wears
-the cubes round and back without rebuilding anything, and on a television with
-a small chip it more than doubles a frame's time. Hide controls (F1) clears the screen for a picture.
+the next visit. Hide controls (F1) clears the screen for a picture.
 Every outdoor shader fades color
 through `air` in `libs/gl.js`, so the ground, water and sky meet without a seam,
 and `setAir` beside it hands each one the light, haze and lamps of the moment.

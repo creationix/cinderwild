@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { makePlayer } from '../libs/player.js'
-import { shapes } from '../libs/graphics.js'
 import { stairRotation } from '../libs/orientation.js'
 
-shapes.cubes = false
 // Land as steps: `ground(x,z)` is the height of its top.
 function land (ground, natural = true, roof = Infinity) {
   const solid = (x,y,z) => y<ground(x,z) || y>=ground(x,z)+roof
@@ -22,19 +20,20 @@ function walk (solid, y, speed, fps, seconds, { from = .5, auto = true } = {}) {
   }
   return { p,path }
 }
-// How far the eyes stray from a straight line, and the sharpest change of pace.
+// How far the eyes stray from a straight line, and how far they go each frame.
 function bumps (path, slope) {
   const off = path.map(([x,y]) => y-slope*x), rate = path.slice(1).map(([,y],i) => y-path[i][1])
-  return { sway:Math.max(...off)-Math.min(...off),jolt:Math.max(...rate.slice(1).map((v,i) => Math.abs(v-rate[i]))),rate }
+  return { sway:Math.max(...off)-Math.min(...off),rate }
 }
 for (const fps of [30,60,90]) for (const speed of [3,5.5,10.5]) for (const run of [1,2,3]) for (const way of [1,-1]) {
   const solid = land(x => 40+way*Math.floor(x/run)), { p,path } = walk(solid,40,speed,fps,2,{ from:.5 })
   const name = [fps,speed,run,way].join()
   assert.ok(Math.abs(p.feet[0]-.5-2*speed)<.01,name+' keeps its pace')
   assert.ok(path.every(q => q[2]===0),name+' never leaves the ground')
-  const { sway,jolt,rate } = bumps(path.slice(fps/2),way/run)
-  assert.ok(sway<(run<3 ? .22 : .5),name+' sways '+sway)
-  assert.ok(jolt<.6*speed/fps/run+.01,name+' jolts '+jolt)
+  const { sway,rate } = bumps(path.slice(fps/2),way/run)
+  // The eyes trail each step by less than its height and ease over it.
+  assert.ok(sway<.8,name+' sways '+sway)
+  assert.ok(Math.max(...rate.map(Math.abs))<.3+speed/fps/run,name+' jumps '+Math.max(...rate.map(Math.abs)))
   assert.ok(rate.every(v => v*way>-1e-6),name+' never goes back')
 }
 // Built walls still take a hop, cliffs still stop you, and a drop of two is a fall.
@@ -70,12 +69,10 @@ assert.ok(walk(land(() => 5),5,5.5,60,1).path.every(q => Math.abs(q[1]-5)<1e-9))
 }
 // Among cubes the walk stays as easy, and the body comes to rest on top of them.
 {
-  shapes.cubes = true
   const solid = land(x => 40+Math.floor(x/2)), { p,path } = walk(solid,40,5.5,60,2)
   assert.ok(Math.abs(p.feet[0]-11.5)<.01 && path.every(q => q[2]===0))
   for (let i=0;i<60;i++) p.move(1/60,0,0,false)
   assert.ok(Math.abs(p.stance[1]-p.feet[1])<.01,'stands on the cube '+p.stance)
-  shapes.cubes = false
 }
 // At the edge of a ledge that isn't land, the body stays on it until it falls.
 for (const high of [1,2,3]) for (const slow of [.4,5.5]) {

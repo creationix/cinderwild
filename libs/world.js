@@ -4,7 +4,7 @@ import { blocks, turf, ofKind } from './blocks.js'
 import { lopsided } from './orientation.js'
 import terrain, { index } from './chunk-data.js'
 import { seededRandom } from './noise.js'
-import { roundMesh, flatParts, pondVoxel } from './round.js'
+import { trimMesh } from './trim.js'
 import { lotColumn, landLot } from './lot.js'
 
 const wood = new Set([
@@ -241,42 +241,24 @@ export function createWorld (seed, mesh, changes = new Map(), open = false, lot 
     const c=column(x,z)
     return preview.get(c) || c.data
   }
-  // Worn shapes for the columns around the player, made after the plain ones.
+  // Tufts and seams for the columns around the player, made after the ground
+  // itself. `trim` is 0 for none, 1 for right and -1 for out of date.
   let near = 0
-  function worn (c, meshes) {
-    c.round = wanted(c)
-    const around = []
-    for (let j=-1;j<2;j++) for (let i=-1;i<2;i++) {
-      const o = column(c.x+i,c.z+j)
-      around.push(meshData(c.x+i,c.z+j),o.wet ??= new Set(o.pond))
-    }
-    const round = roundMesh((x,y,z) => {
-      const i = ((x>>4)+1+((z>>4)+1)*3)*2, slot = index(x&15,y,z&15)
-      return around[i][slot] || (around[i+1].has(slot) ? pondVoxel : 0)
-    },c.x,c.z,c.round===1)
-    return { round, flat:flatParts(meshes) }
-  }
-  // 2 is fully worn, 1 is the lighter shape for farther off. Full wear is
-  // dear in memory and in time, four patches where the rest have one, so only
-  // the two nearest rings of columns take it, whatever the level asks for.
-  function wanted (c) {
-    const far = Math.hypot(c.x-cx,c.z-cz)
-    return far<=Math.min(near,2) ? 2 : 1
+  const wanted = c => Math.hypot(c.x-cx,c.z-cz)<=near
+  function dress (c) {
+    const on = wanted(c), around = []
+    c.trim = on ? 1 : 0
+    if (on) for (let j=-1;j<2;j++) for (let i=-1;i<2;i++) around.push(meshData(c.x+i,c.z+j))
+    const read = (x,y,z) => y<floorY || y>=ceiling ? 0 : around[(x>>4)+1+((z>>4)+1)*3][index(x&15,y,z&15)]
+    return { x:c.x, z:c.z, refine:true, trim:on ? trimMesh(around[4],read,c.x,c.z) : null, more:true }
   }
   function plain () {
     let best, d = Infinity
     if (near) for (const c of columns.values()) {
       const far = Math.hypot(c.x-cx,c.z-cz)
-      if (c.drawn && far<d && c.round!==wanted(c)) { d = far; best = c }
+      if (c.drawn && far<d && (wanted(c) ? c.trim!==1 : c.trim)) { d = far; best = c }
     }
     return best
-  }
-  function slabs (c) {
-    let slices = 0
-    const data = preview.get(c) || c.data, meshes = []
-    for (let i=0;i<data.length;i++) if (data[i]) slices |= 1<<(i>>12)
-    for (let y=floorY; y<ceiling; y+=16) meshes.push(slices&(1<<(index(0,y,0)>>12)) ? build(c,y) : null)
-    return meshes
   }
   function build (c, base) {
     return mesh(input => {
@@ -314,6 +296,8 @@ export function createWorld (seed, mesh, changes = new Map(), open = false, lot 
   }
 
   return function next (eye, edits, range = 5, salvage, prediction, close = 0) {
+    // Whoever draws lets go of it all at once.
+    if (!close && near) for (const c of columns.values()) c.trim = 0
     near = close
     pace(eye)
     const x = Math.floor(eye[0] / 16), z = Math.floor(eye[2] / 16)
@@ -344,15 +328,14 @@ export function createWorld (seed, mesh, changes = new Map(), open = false, lot 
     }
     if (c && (!job || job.d>4 || nearest<=job.d)) dirty.delete(c)
     else if (job) {
-      // Shape the ground underfoot before going on to the horizon.
+      // Dress the ground nearby before going on to the horizon.
       const rough = job.d>16 && !hurry && plain()
-      if (rough) return { x:rough.x, z:rough.z, refine:true, ...worn(rough,slabs(rough)), more:true }
+      if (rough) return dress(rough)
       queue.pop()
       c = column(job.x, job.z)
     } else {
       const rough = plain()
-      if (!rough) return null
-      return { x:rough.x, z:rough.z, refine:true, ...worn(rough,slabs(rough)), more:true }
+      return rough ? dress(rough) : null
     }
     // Let the worker stream consecutive remeshes without accelerating
     // ordinary terrain generation or delaying nearby unloaded columns.
@@ -411,9 +394,9 @@ export function createWorld (seed, mesh, changes = new Map(), open = false, lot 
       const present = slices & (1 << (index(0,y,0) >> 12))
       meshes.push(present ? build(c,y) : null)
     }
-    const shape = near ? worn(c,meshes) : c.round = null
+    if (c.trim) c.trim = -1
     const fragments = c.fragments
     c.fragments = null
-    return { x: c.x, z: c.z, still, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, ...shape, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }
+    return { x: c.x, z: c.z, still, pond, river, lava, flowers, growth, treasures, stairs, turns, occupancy, kinds, fuel, fragments, meshes, remesh, edited:history.has(c.id), hurry:hurry && queue.length>0, more: !!(dirty.size || queue.length || near) }
   }
 }

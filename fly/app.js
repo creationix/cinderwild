@@ -6,7 +6,7 @@ import { touchControls } from './touch.js'
 import { makeGamepad } from './gamepad.js'
 import { makePlayer, moveSpeed, cruise, wakeHeat } from '../libs/player.js'
 import makeScene from '../libs/scene.js'
-import { graphics, nextGraphics, nextPicture, shapes, toggleShapes, toggleLean } from '../libs/graphics.js'
+import { graphics, nextGraphics, nextPicture, toggleLean } from '../libs/graphics.js'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
 import * as vec3 from '../vendor/gl-matrix-3.3.0/vec3.js'
 import * as quat from '../vendor/gl-matrix-3.3.0/quat.js'
@@ -223,16 +223,6 @@ makeScene(gl).then(scene => {
     const { level,automatic } = graphics(), name = level[0].toUpperCase()+level.slice(1)
     look.textContent = 'Graphics · '+(automatic ? 'Automatic ('+name+')' : name)
   }
-  const rounded = document.getElementById('rounded')
-  const showShapes = () => {
-    const on = !shapes.cubes, slow = on && graphics().lean
-    // Worn edges more than double a frame's time on a television's chip.
-    rounded.textContent = 'Rounded shapes · '+(on ? 'On' : 'Off')+(slow ? ' (slow here)' : '')
-    rounded.title = slow ? 'Rounded edges take more than twice the time to draw on this device' : ''
-    rounded.ariaPressed = on
-  }
-  rounded.onclick = () => { toggleShapes(); showShapes() }
-  showShapes()
   // On a television the picture is its own choice, 1080p or 720p.
   const picture = document.getElementById('picture'), plain = document.getElementById('plain')
   const showPicture = () => {

@@ -484,7 +484,7 @@
     #rate { position:fixed; top:calc(64px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:3; padding:10px 18px;
       border-radius:999px; border:2px solid #ffd75e; background:#162028f0; color:#ffd75e; font:bold 16px system-ui; cursor:pointer }
     #rate[hidden] { display:none }
-    #pause.confirming #update-now,#pause.confirming #auto-jump,#pause.confirming #monsters,#pause.confirming #graphics,#pause.confirming #rounded,#pause.confirming #photo,#pause.confirming #share-play,#pause.confirming #share-words,#pause.noting #share-words { display:none }
+    #pause.confirming #update-now,#pause.confirming #auto-jump,#pause.confirming #monsters,#pause.confirming #graphics,#pause.confirming #photo,#pause.confirming #share-play,#pause.confirming #share-words,#pause.noting #share-words { display:none }
     /* Nothing but the picture. The pause button stays, faintly, on a touch screen. */
     #tools,#tool-hint,#camera,#craft,#pack,#update,#mouse-mode,#players,#gamepad,#touch-pause { transition:opacity .15s }
     .calm-bar #tools,.calm-top :is(#camera,#craft,#pack,#update,#mouse-mode,#players,#gamepad) { opacity:0; transition-duration:.6s }
@@ -672,7 +672,6 @@
     <button id="graphics" type="button">Graphics</button>
     <button id="picture" type="button" hidden>Picture · Automatic (1080p)</button>
     <button id="plain" type="button">Plain picture · Off</button>
-    <button id="rounded" type="button">Rounded shapes · Off</button>
     <button id="photo" type="button">Hide controls</button>
     <button id="share-play" type="button" aria-pressed="false">Share play data</button>
     <small id="share-words"></small>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chosen, density, levels, graphics, nextGraphics, makePace, stepDown, shapes, toggleShapes } from '../libs/graphics.js'
+import { chosen, density, levels, graphics, nextGraphics, makePace, stepDown } from '../libs/graphics.js'
 import { makeDay, dayLength } from '../libs/day.js'
 
 const desktop = { tv:false, xr:false, cores:12, memory:16 }
@@ -37,11 +37,6 @@ assert.equal(graphics().level,'cinematic')
 assert.equal(nextGraphics().automatic,true)
 assert.equal(graphics().level,'beautiful')
 assert.deepEqual(store,{})
-// Rounded shapes switch off and on, apart from the level.
-toggleShapes()
-assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[false,'false'])
-toggleShapes()
-assert.deepEqual([shapes.cubes,store['craft.cubes']+''],[true,'true'])
 // Classic can only draw fewer pixels, and only while that helps.
 nextGraphics()
 assert.equal(graphics().level,'classic')

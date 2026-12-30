@@ -858,7 +858,6 @@ get('reset-view').onclick = () => {
 get('street-view').onclick = () => viewport?.reset('front')
 get('roof-view').onclick = () => viewport?.reset('roof')
 get('light').onchange = e => viewport?.light(+e.target.value)
-get('surface').onchange = e => viewport?.surface(e.target.value==='rounded')
 layer.oninput = () => {
   if (state.floors) cutaway.value='0'
   shareFloor()
