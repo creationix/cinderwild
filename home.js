@@ -40,11 +40,18 @@ preset.onchange = () => {
   if (choice) {
     customLook ??= {...draft}
     Object.assign(draft,choice[1])
-  } else if (customLook) draft = {...customLook}
+  } else if (customLook) draft = {...customLook,name:draft.name}
   if (!manualTurn) turn=.38
   paint()
 }
 part.onchange = () => paint()
+// The preview goes by the name as it is typed, since some names are special.
+$('#nickname').oninput = () => {
+  const before = {...draft}
+  draft.name = $('#nickname').value.trim()
+  celebrate(before,draft)
+  paint()
+}
 function paint () {
   for (const key of Object.keys(styleChoices)) {
     const select = $('#'+key)
@@ -229,7 +236,7 @@ $('#look').onsubmit = async e => {
   const save = $('#look .primary')
   if (save.disabled) return
   save.disabled=true
-  const before = creating ? null : saved
+  const before = draft // Typing it has already set them off.
   try {
     if (owner) {
       const p = await (creating ? call('addPlayer',{look}) : call('customize',{slot:active,look}))
