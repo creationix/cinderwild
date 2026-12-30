@@ -11,11 +11,9 @@ const draw = (look,eye = 1.62,time = 0) => {
   return boxes
 }
 const glowing = boxes => boxes.filter(b=>b[4]<0).length, top = boxes => Math.max(...boxes.map(b=>b[1]+Math.abs(b[4])/2))
-for (let hair=0;hair<9;hair++) for (let hat=0;hat<9;hat++) {
-  const look = { hair,hat,pack:4,outfit:6 }, ben = draw({ ...look,name:'Ben' })
-  assert.equal(glowing(ben),glowing(draw({ ...look,name:'Pip' }))+10,'fire for hair, whatever is worn')
-  assert.ok(ben.length<=58 && ben.flat().every(Number.isFinite))
-}
+const ben = draw({ name:'Ben' },1.62*benTall)
+assert.deepEqual(draw({ name:'Ben',hair:6,hat:1,pack:4,outfit:6,dye:2 },1.62*benTall),ben,'a lumberjack, whatever is worn')
+assert.ok(ben.length<=90 && ben.flat().every(Number.isFinite))
 assert.ok(top(draw({ name:'Ben' },1.62*benTall))>top(draw({ name:'Pip' }))+.5)
 
 // Norah is one dragon, whatever is worn, with wings that beat.
@@ -69,4 +67,4 @@ const dark = { ...canvas,gone:false,shown:false }
 watchers(dark)
 for (let k=0;k<600 && !dark.gone;k++) next(now += 16)
 assert.ok(dark.shown && dark.gone)
-console.log('Ben is on fire, Norah is a dragon, and Harrison is watching')
+console.log('Ben is a lumberjack, Norah is a dragon, and Harrison is watching')

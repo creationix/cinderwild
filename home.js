@@ -92,7 +92,7 @@ async function preview () {
   }
   paint()
   animatePortrait(portrait,pose=>render(draft,turn,pose))
-  // Hair of fire and dragon wings never hold still.
+  // Wings, hearts and shadows never hold still.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
     if (special(draft) && !document.hidden && !location.pathname.startsWith('/xr/')) render(draft,turn,latest)
   },1000/20)

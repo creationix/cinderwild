@@ -108,7 +108,8 @@ export function explorer (box, body, time, first, stride) {
   function arm (side,step) {
     const hand = body.hands?.[side > 0 ? 0 : 1]
     if (first && !hand) return
-    let ax = side*.358, ay = shoulder-(creature?.reach ?? .61)*h, az = back+.09-.22*step
+    const socket = .32+(creature?.wide ?? 0), thick = creature?.thick ?? 1
+    let ax = side*(socket+.038), ay = shoulder-(creature?.reach ?? .61)*h, az = back+.09-.22*step
     let yaw = 0, tilt = 0
     const striking = side<0 && body.phase!=null
     // Quick downstroke followed by a longer, eased recovery.
@@ -150,13 +151,13 @@ export function explorer (box, body, time, first, stride) {
     }
     if (side < 0 && body.torch && !striking) flame(box,ax,ay+.1,az,time)
     if (striking && body.tool) heldTool(box,body.tool,ax,ay,az,yaw+(hand ? 0 : .52*(1-stroke)),tilt,stroke,!!hand)
-    const reach = Math.hypot(ax-side*.32,ay-shoulder,az-back)
+    const reach = Math.hypot(ax-side*socket,ay-shoulder,az-back)
     const flex = Math.sqrt(Math.max(0,.34**2-(reach*.5)**2))
-    const ex = (side*.32+ax)*.5 + side*flex*.48
+    const ex = (side*socket+ax)*.5 + side*flex*.48
     const ey = (shoulder+ay)*.5 - flex*.64
     const ez = (back+az)*.5 - flex*.6
-    limb(box,side*.32,shoulder,back,ex,ey,ez,.168,coat)
-    limb(box,ex,ey,ez,ax,ay,az,.139,outfit===2 ? steel : dark)
+    limb(box,side*socket,shoulder,back,ex,ey,ez,.168*thick,coat)
+    limb(box,ex,ey,ez,ax,ay,az,.139*thick,outfit===2 ? steel : creature?.forearm ?? dark)
     creature?.hand?.(box,ax,ay,az,time,side)
     box(ax,ay,az,.148,.15,.195,look?.skin || creature ? skin : coat,yaw,tilt)
     box(ax,ay,az,.156,.064,.209,gold,yaw,tilt)
@@ -192,8 +193,8 @@ export function scarf (box,scarves,yaw,look) {
 }
 
 function head (box,look,y,coat,trim,skin) {
-  const kind = special(look), ben = kind==='ben', hair = !ben && look?.hair, hat = ben ? 3 : look?.hat || 0
-  if (creatures[kind]) return creatures[kind].head(box,y,skin)
+  const creature = creatures[special(look)], hair = look?.hair, hat = look?.hat || 0
+  if (creature) return creature.head(box,y)
   const dye = colors[look?.dye] ?? 0x48291f
   const pair = (x,dy,z,w,h,d,c) => {
     box(-x,y+dy,z,w,h,d,c)
@@ -208,11 +209,6 @@ function head (box,look,y,coat,trim,skin) {
     box(0,y-.02,.237,.46,.17,.045,0x0c2236)
     pair(.109,-.02,.264,.065,.087,.018,0xacffff)
     if (!hair && hat!==7) pair(.26,-.025,0,.073,.19,.18,trim)
-  }
-  // Tongues of fire, tallest in the middle. A negative height glows.
-  if (ben) for (let i=0;i<10;i++) {
-    const t = performance.now()*.008, h = .62-.04*i+.12*Math.sin(t+i*2.1), r = .025*i, a = i*2.4
-    box(r*Math.sin(a)+.03*Math.sin(t*.7+i),y+.16+h/2,r*Math.cos(a)-.02,.2,-h,.2,[0xffe26b,0xffa526,0xff5a14][i>>2])
   }
   if (hair) {
     box(0,y+.185,0,.545,.16,.509,dye)

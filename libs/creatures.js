@@ -16,6 +16,52 @@ export function limb (box, x,y,z, a,b,d, width, color) {
 // The same box on the left and the right.
 const pairs = (box,y) => (x,dy,z,...rest) => { for (const d of [-x,x]) box(d,y+dy,z,...rest) }
 
+// Ben is a lumberjack: a head taller than anyone, twice as broad, with red
+// hair, a beard to match and the sleeves rolled up.
+const tan = 0xf2b48c, flannel = 0xc62f2f, soot = 0x2a1518, ginger = 0xd2491c, flame = 0xe8682a
+const ben = {
+  look:{ coat:10,trim:18,outfit:3,pack:2 },skin:tan,forearm:tan,thick:1.6,wide:.13,
+  head (box,y) {
+    const pair = pairs(box,y), t = performance.now()*.001, open = t%4.7<.13 ? .15 : 1
+    box(0,y-.25,-.01,.34,.2,.32,tan)
+    box(0,y,0,.51,.45,.47,tan)
+    pair(.115,.03,.24,.075,.08*open,.02,0x24445c)
+    pair(.115,.11,.25,.14,.045,.035,ginger)
+    box(0,y-.02,.265,.09,.12,.07,0xe59d76)
+    // A thick head of hair, swept back and to one side.
+    box(0,y+.21,-.02,.57,.17,.54,ginger)
+    box(-.05,y+.32,.02,.44,.1,.4,flame)
+    box(-.13,y+.24,.23,.3,.13,.12,flame,.2)
+    box(0,y+.03,-.22,.57,.36,.13,ginger)
+    pair(.265,-.02,.02,.06,.32,.2,ginger)
+    // The beard, wider than it is long, under a big moustache.
+    box(0,y-.2,.12,.55,.2,.34,ginger)
+    box(0,y-.33,.14,.42,.16,.27,ginger)
+    box(0,y-.43,.15,.24,.1,.18,flame)
+    pair(.085,-.105,.275,.17,.07,.08,flame)
+    box(0,y-.165,.295,.12,.03,.02,0x7c2a22)
+  },
+  body (box,{ hip,shoulder }) {
+    // A chest like a barrel, in checked flannel, with braces over it.
+    const tall = shoulder-hip, chest = shoulder-tall*.3
+    box(0,chest,.01,.76,tall*.62,.46,flannel)
+    box(0,hip+tall*.22,0,.6,tall*.4,.38,flannel)
+    for (const d of [-1,1]) {
+      box(d*.18,chest+.03,.235,.31,tall*.36,.05,0xd23a38)
+      box(d*.46,shoulder-.01,0,.3,.28,.36,flannel)
+      box(d*.46,shoulder-.01,0,.07,.29,.37,soot)
+      box(d*.21,chest-.05,.02,.075,tall*.85,.53,0x183060)
+      box(d*.31,chest,.01,.045,tall*.63,.485,soot)
+    }
+    for (const up of [-.15,.08]) box(0,chest+up,.01,.775,.045,.5,soot)
+    box(0,hip+.2,.21,.44,.24,.06,0x183060)
+    // The axe rides on the back.
+    limb(box,-.26,hip-.08,-.3,.24,shoulder+.24,-.3,.07,0x8a5a34)
+    box(.27,shoulder+.16,-.3,.34,.2,.07,0xb9c4cf,0,0)
+    box(.45,shoulder+.16,-.3,.06,.28,.05,0xeef4f8)
+  },
+  hand (box,x,y,z) { box(x,y+.03,z,.21,.2,.23,tan) }
+}
 const norah = {
   look:{ coat:4,trim:2,outfit:5,pack:2 },skin:blue,dark:purple,
   head (box,y) {
@@ -208,5 +254,5 @@ const lily = {
   }
 }
 
-export const creatures = { norah,harrison,molly,lily }
+export const creatures = { ben,norah,harrison,molly,lily }
 export const dressed = look => ({ ...look,...creatures[special(look)]?.look })
