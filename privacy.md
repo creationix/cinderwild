@@ -46,6 +46,9 @@ votes when you open voting again. The server records the time it received
 the vote and limits submissions across the whole collection. New votes
 leave out your account and browser identifiers. Only the site owner can
 export the shared collection.
+The owner uses votes to test building generators and train experimental
+models that predict which designs people prefer. Human and agent reviews
+are evaluated separately.
 Votes have no time limit yet. Clearing browser data removes the local copy
 and leaves any votes already sent on the server. You can use the workshop
 without voting.

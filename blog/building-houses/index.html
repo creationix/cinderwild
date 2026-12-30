@@ -399,7 +399,7 @@
         </div>
         <p>Have your own prompt? <a href="/schematics/?invent=78">Open Invent a building</a>, change the highlighted words and rate a single result. The workshop keeps the recognised tags and settings so we can replay it. Unrecognised prompt text stays in your browser.</p>
         <p>Votes are saved in this browser and synced to Revision with the exact blocks, seeds, choice, time and a human or agent label. Skipping saves no rating. You can <b>Export votes</b> for your own copy. <a href="/privacy">How Cinderwild stores votes</a></p>
-        <p><strong>Votes haven’t trained the roof model.</strong> So far they’ve helped us spot things to change by hand. A next experiment is to train a separate model to rank several candidates for one description, then ask people to judge fresh pairs. We’d want to measure where agents agree with people before giving their votes any weight.</p>
+        <p><strong>Can we learn what people like?</strong> We tried a small model that sees nine measurements, including the shape of the outline and how much of the top is level. We hid each pair and every related design while predicting its winner. For human choices, a rule as simple as “pick the one with more blocks” beat the model. Training on agent choices didn’t solve it. The workshop still draws fresh candidates without consulting the votes. <a href="./methods.md#learning-from-votes">How to run the ranking test</a></p>
       </section>
 
       <section class="story references" id="sources">

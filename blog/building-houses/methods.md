@@ -616,7 +616,25 @@ The `cinderwild-building-votes-1` export contains a `votes` array. Each entry ha
 
 The browser writes to IndexedDB and syncs to Revision. It compresses the ballots and uses stable IDs to avoid counting a retried submission twice. **Export votes** saves this browser’s history. **Retry sync** resends pending entries. Only the owner can export the shared collection. Previews and production have separate databases. The [privacy page](/privacy) describes storage.
 
-No current model trains on votes. A future ranking experiment could learn a score difference from paired choices and calibrate it with the single ratings. Group related designs into one split, reserve fresh human judgments for evaluation, measure ties separately and test agent agreement on identical hidden pairs before pooling any labels.
+### Learning from votes
+
+The live generators and vote order are independent of the vote collection. We tested a small ranking model offline. To repeat it on your own votes, save a private export outside the served repository. Run the following in a scratch checkout. Only the summaries go to the terminal.
+
+```sh
+node dev/diffusion/rank-votes.mjs /private/path/votes.json
+node dev/diffusion/rank-votes.mjs /private/path/votes.json a.json b.json
+node tests/preferences.mjs
+```
+
+Each candidate contributes nine measurements. We use log block count, log aspect ratio, height relative to footprint width, outline coverage, occupied volume fraction, the fraction of columns sharing the most common top height, mean height change between neighbouring columns, glass fraction and material entropy. Scenery stays out. The model sees the whole building including trim, chimneys and plants.
+
+The pair model uses the difference between the two vectors. It fits logistic regression without an intercept, so swapping the views swaps their estimated chances. Ties and rejections of both options are counted separately. A different logistic model with an intercept learns from single ratings once there are both good and bad examples. We scale features on the training split and penalise the squared weights with a coefficient of 0.125 on the gradient. We train on one reviewer group at a time.
+
+If two votes share a seed or an occupied shape under translation, rotation or reflection, they belong to one group. The rule is transitive. We hold out one group at a time, switching to ten folds above 128 groups. Each group stays together when we test whether a model trained on agent choices predicts human ones. This tests transfer. Measuring agreement directly would require both groups to judge identical pairs.
+
+Read `points` out of `tested`, with half a point for an exact model tie. A Brier score measures mean squared probability error. Lower is better and a constant 50% chance scores 0.25. Check both the larger-building and left-side baselines. Within each collection, `trainedWithinDeck` uses only votes for that kind of task. Small counts are especially uncertain. A null score means we couldn’t fit a model without using the held-out examples.
+
+Give the command one or two new schematic files for a keep or preference estimate fitted to all eligible votes of that kind. These exploratory scores have no effect on live generation. The initial ranking model failed to beat a block-count rule on held-out human choices. We need more human comparisons on inventions, especially within the same land, before using it to shortlist candidates.
 
 ## Credit
 

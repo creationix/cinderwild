@@ -65,6 +65,6 @@ The `cinderwild-building-votes-1` JSON export includes each response and the com
 
 In **Side by side**, orbiting or zooming in either half moves the shared camera. Choose **One at a time** to give a variant the full viewport.
 
-Use comparisons to train a preference ranker and single ratings to train an acceptability score. Keep closely related designs together when splitting data into training and evaluation sets.
+Run `node dev/diffusion/rank-votes.mjs /private/path/votes.json` on a private export to [test a preference model](../blog/building-houses/methods.md#learning-from-votes). Optionally pass one schematic JSON for a keep estimate or two for a comparison. This local experiment holds out related designs and separates human choices, agent choices and single ratings. It prints aggregate checks and optional estimates. It saves no ballots or model file. Keep the source file outside the site.
 
 For automated visual reviews, follow the [agent voting guide](./agent-voting.md).
