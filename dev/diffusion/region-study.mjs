@@ -16,8 +16,10 @@ import { fingerprint } from './lot-fingerprint.mjs'
 import { keyOf,height,width } from '../../schematics/format.js'
 
 const [out,count='16',...only]=process.argv.slice(2)
+const extremes=only[0]==='--extremes'
+if (extremes) only.shift()
 if (!out || !(+count>0 && +count<=500 && Number.isInteger(+count)))
-  throw Error('Usage: node dev/diffusion/region-study.mjs <results.json> [pairs per land] [lands...]')
+  throw Error('Usage: node dev/diffusion/region-study.mjs <results.json> [pairs per land] [--extremes] [lands...]')
 const wasm=await readFile('schematics/field.wasm'), nets={}
 const results={}
 const failed=[]
@@ -30,6 +32,7 @@ for (const land of only.length ? only : Object.keys(regions)) {
     const builds=[]
     for (let j=0;j<2;j++) {
       const options=regionalOptions(land,'travel-'+(2*i+j),'cue-'+i)
+      if (extremes) options.heights=['5-4-4-4-4','9-7-6-6-6','5-7-4-6-4','9-4-6-4-6'][i%4]
       const {field,words,trainingSteps}=diffuseField(net,options)
       const layout=surfaceLayout(field,options.building,land,options)
       if (!layout) {

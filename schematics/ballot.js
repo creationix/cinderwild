@@ -3,7 +3,7 @@ import { designs } from './generate.js'
 import { houseSource } from './house-geometry.js'
 import { roofSource } from './build-field.js'
 import { regions,roofSteps } from './regions.js'
-import { floorPatterns } from './storeys.js'
+import { validHeights } from './storeys.js'
 import { shapeWords,surfaceTags } from './field-sampler.js'
 import { houseStyles } from './build-house.js'
 import { lotSource } from './lot-sampler.js'
@@ -40,7 +40,7 @@ function checkedInvention (settings,regional) {
       !Number.isInteger(passes) || passes<1 || passes>1024 || !Number.isFinite(guidance) ||
       guidance<0 || guidance>3 || !Object.hasOwn(roofSteps,roofs) || trainingSteps!==roofSteps[roofs] ||
       typeof land!=='string' || typeof building!=='string' || typeof roofs!=='string' ||
-      heights!==undefined && (!land || typeof heights!=='string' || !Object.hasOwn(floorPatterns,heights)) ||
+      heights!==undefined && (!land || !validHeights(heights,true)) ||
       (land ? !form || building!==form && !(building==='hall' && form==='house') : building!=='survey') ||
       regional && (!land || style || passes!==32 || guidance!==1.5 || roofs!==regions[land].roofs))
     throw Error('Invalid invented building settings.')
@@ -74,7 +74,7 @@ export function readBallot (data) {
     if (design==='house') {
       result.provenance=houseSource
       if (build.heights!==undefined) {
-        if (typeof build.heights!=='string' || !Object.hasOwn(floorPatterns,build.heights))
+        if (!validHeights(build.heights))
           throw Error('Invalid plan heights.')
         result.heights=build.heights
       }
@@ -106,7 +106,7 @@ export function readBallot (data) {
       } else if (![3000,5000,8500].includes(trainingSteps)) throw Error('Invalid model revision.')
       // Older pilot ballots omitted heights. Their source was always fixed.
       if (heights!==undefined || network!==undefined) {
-        if (typeof heights!=='string' || !Object.hasOwn(floorPatterns,heights)) throw Error('Invalid finish heights.')
+        if (!validHeights(heights)) throw Error('Invalid finish heights.')
         expected.heights=heights
       }
       result.name='House finish'

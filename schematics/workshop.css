@@ -113,6 +113,9 @@ details form { display: grid; gap: 6px; margin-top: 9px; }
   #run-progress:indeterminate { animation: waiting 1.15s ease-in-out alternate infinite; }
   @keyframes waiting { to { background-position: 100% 0; } }
 }
+.floor-sizes { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+.floor-sizes label { display: grid; gap: 3px; min-width: 0; }
+.floor-sizes select { min-width: 0; padding-inline: 7px; }
 .house-settings { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 6px; padding-top: 8px; }
 #house-dimensions { color: #ffe0b2; }
 .example-heading,.gallery-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

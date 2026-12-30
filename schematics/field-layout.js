@@ -82,7 +82,7 @@ const profiles=[
 // Measure the discrepancy between the predicted slopes and each set of
 // straight planes. Fit height at the same time. A noisy high spot only
 // costs a few blocks and cannot pull the entire ridge up with it.
-const floors={survey:4,house:2,hall:3,keep:4,terrace:2,mesa:3,city:5,snow:2,shrine:3,forge:2,steppe:1,lodge:3}
+export const floors={survey:4,house:2,hall:3,keep:4,terrace:2,mesa:3,city:5,snow:2,shrine:3,forge:2,steppe:1,lodge:3}
 const stairs=new Set(['terrace','mesa','city'])
 function fit (rect,field,mask,building,levels) {
   const {left,right,back,front}=rect

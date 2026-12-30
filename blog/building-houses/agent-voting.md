@@ -11,7 +11,7 @@ Use the origin requested for the review. The production address is `https://cind
 | [Invented buildings by land](/schematics/?view=votes&family=field&reviewer=agent) | Two seeds with the same land, building type, shape words, roof model, local materials and scenery. |
 | [Original inventions](/schematics/?view=votes&family=survey&reviewer=agent) | Two independent prompts on the original survey model and plain grass lot. |
 | [Compare floor heights](/schematics/?view=votes&family=heights&reviewer=agent) | The same house with two floor profiles. Check headroom, facade proportions, window heights and how the side wings meet the main roof. |
-| [Varied-height voxel finishes](/schematics/?view=votes&family=lot&network=varied-5000&heights=varied&reviewer=agent) | The 397k varied-height network and the builder on a common shell. Check window rows, blocked doors and stray blocks. |
+| [Varied-height voxel finishes](/schematics/?view=votes&family=lot&network=varied-15000&heights=varied&reviewer=agent) | The 397k varied-height network and the builder on a common shell. Check window rows, blocked doors and stray blocks. |
 | [Compare house finishes](/schematics/?view=votes&family=lot&reviewer=agent) | A procedural finish and a learned finish on the same shell and palette. Look at windows, porches, eaves and clutter near the door. |
 | [Design a house](/schematics/?view=votes&geometry=1&reviewer=agent) | Two learned plans from the Dutch roof model. |
 | [Pilot voxel diffusion](/schematics/?view=votes&family=voxel&reviewer=agent) | Two fresh voxel builds from one family, each with three repair passes. |

@@ -76,7 +76,7 @@ for (const other of [results.meadow,results.mesas,results.dunes]) {
   assert.throws(()=>readBallot({...vote,builds:[results.dunes,other]}),/regional brief/)
 }
 for (const bad of [{land:'constructor'},{land:'meadow'},{land:''},{style:'slate'},{passes:1},
-  {trainingSteps:42},{roofs:'historic'},{tags:['unknown']},{tags:['hipped','hipped']}]) {
+  {heights:'8-4-6'},{heights:'9-7-6-7-5'},{trainingSteps:42},{roofs:'historic'},{tags:['unknown']},{tags:['hipped','hipped']}]) {
   const other={...second,diffusion:{...second.diffusion,...bad}}
   assert.throws(()=>readBallot({...vote,builds:[results.dunes,other]}),/settings/)
 }
@@ -84,6 +84,9 @@ const custom=customInvention(invent(nets.survey,options),{...options,prompt:'a p
 const single={mode:'single',reviewer:'human',at,answer:'good',builds:[custom]}
 assert.deepEqual(readBallot(single).builds[0].diffusion.tags,['tiered'])
 assert.ok(!JSON.stringify(custom).includes('private'))
+const picked={...options,heights:'9-7-6-6-6'}
+const tuned={...single,builds:[customInvention(invent(nets.survey,picked),picked)]}
+assert.deepEqual((await decodeBallot(await encodeBallot(tuned))).builds[0].diffusion.heights,picked.heights)
 assert.throws(()=>readBallot({...single,answer:'neither'}))
 assert.equal(readSchematic(JSON.stringify({format,land:'unknown',blocks:[]})).land,undefined)
 assert.throws(()=>invent(nets.guild,{...options,land:'meadow'}),/tradition/)

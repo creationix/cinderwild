@@ -22,8 +22,17 @@ for (const path of paths) {
   const directory=join(target,'weights',id)
   await mkdir(directory,{recursive:true})
   let parts=0
-  for (let i=0;i<data.length;i+=shardSize)
-    await writeFile(join(directory,(parts++)+'.bin'),data.subarray(i,i+shardSize))
+  for (let i=0;i<data.length;i+=shardSize) {
+    const target=join(directory,(parts++)+'.bin'), chunk=data.subarray(i,i+shardSize)
+    // A seed link and a vote both identify the weights by run and step.
+    // Stage new IDs alongside them without changing an existing release.
+    try {
+      await writeFile(target,chunk,{flag:'wx'})
+    } catch (error) {
+      if (error.code!=='EEXIST') throw error
+      if (!(await readFile(target)).equals(chunk)) throw Error('Weights changed for '+id)
+    }
+  }
   console.log(id,data.length,'bytes in',parts,'parts')
 }
 await writeFile(file,JSON.stringify(index)+'\n')

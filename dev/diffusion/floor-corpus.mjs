@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {designHouse} from '../../schematics/house-geometry.js'
 import {housePair} from '../../schematics/lot-sampler.js'
-import {lotTokens,lotSize} from '../../schematics/lot-roles.js'
+import {lotTokens,lotSize,lotMaterials} from '../../schematics/lot-roles.js'
 import {readBlocks} from '../../schematics/format.js'
 import {checkShell} from './check-shell.mjs'
 import {rises} from '../../schematics/storeys.js'
@@ -16,28 +16,55 @@ const [reference,out,pattern='varied']=process.argv.slice(2)
 if (!out) throw Error('Usage: node dev/diffusion/floor-corpus.mjs <pairs> <out> [pattern]')
 const meta=JSON.parse(await readFile(join(reference,'lot.json')))
 const original=JSON.parse(await readFile(join(reference,'validation.json')))
-const bytes=Buffer.alloc((lotSize+1)*original.length)
+const isolate=pattern==='slabs'
+const bytes=Buffer.alloc((lotSize+1)*original.length*(isolate ? 2 : 1))
 const rows=[],profiles={},stats={grounded:0,closed:0,clear:0,step:0}
-for (const [i,{seed,prompt,wing}] of original.entries()) {
-  const plan=designHouse(prompt,seed,1.45,{wing},pattern)
+function pack (plan,{seed,prompt,wing}) {
   const pair=housePair(plan)
   const full=readBlocks(pair.full()),bare=readBlocks(pair.bare)
   const check=checkShell(full,pair.entry)
   for (const key of Object.keys(stats)) stats[key]+=Number(check[key])
   const a=lotTokens(bare),b=lotTokens(full)
-  const start=i*(lotSize+1)
+  const start=rows.length*(lotSize+1)
   bytes[start]=3
   for (let j=0;j<lotSize;j++) bytes[start+j+1]=16*a[j]+b[j]
   const profile=rises(plan.levels).join('/')
   profiles[profile]=(profiles[profile]||0)+1
   rows.push({seed,prompt,wing,entry:pair.entry,levels:plan.levels,profile})
+  return a
+}
+const plank=lotMaterials.indexOf('oakPlanks')
+for (const row of original) {
+  const {seed,prompt,wing}=row
+  const plan=designHouse(prompt,seed,1.45,{wing},isolate ? 'fixed' : pattern)
+  if (!isolate) {
+    pack(plan,row)
+    continue
+  }
+  // A lower wing ending on this floor would give its location away in
+  // the roofline. Exclude those roofs and the single-storey houses.
+  if (plan.levels.length<3 || plan.volumes.some(v=>v.eave===7)) continue
+  const [low,high]=[5,8].map(y=>pack({...plan,levels:[0,y,...plan.levels.slice(2)]},row))
+  let moved=0
+  for (let j=0;j<lotSize;j++) {
+    if (low[j]===high[j]) continue
+    const y=j>>12
+    assert.ok(y===5 || y===8,'Change outside the moved floor for '+seed)
+    assert.equal(low[j],y===5 ? plank : 0,seed)
+    assert.equal(high[j],y===8 ? plank : 0,seed)
+    if (y===5) {
+      assert.equal(high[j+3*4096],plank,seed)
+      moved++
+    } else assert.equal(low[j-3*4096],plank,seed)
+  }
+  assert.ok(moved>0,seed)
 }
 console.log(rows.length,'houses',Object.keys(profiles).length,'floor profiles',stats)
 for (const [k,n] of Object.entries(stats)) assert.equal(n,rows.length,k)
-meta.generator='floors'
+meta.generator=isolate ? 'slabs' : 'floors'
 meta.heights=pattern
 meta.splits.validation={total:rows.length,counts:[0,0,0,rows.length]}
 await mkdir(out,{recursive:true})
-await writeFile(join(out,'validation.bin.gz'),gzipSync(bytes,{level:1}))
+await writeFile(join(out,'validation.bin.gz'),gzipSync(bytes.subarray(0,rows.length*(lotSize+1)),{level:1}))
 await writeFile(join(out,'validation.json'),JSON.stringify(rows)+'\n')
 await writeFile(join(out,'lot.json'),JSON.stringify(meta,null,2)+'\n')

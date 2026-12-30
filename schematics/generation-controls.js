@@ -3,6 +3,7 @@ import { houseStyles } from './build-house.js'
 import { shapeWords as tags,surfaceTags } from './field-sampler.js'
 import { regions,regionalOptions } from './regions.js'
 import { modelChoices,selectRelease } from './lot-weights.js'
+import { floors } from './field-layout.js'
 import { floorMenu } from './storeys.js'
 
 const tiered='irregular tiered hipped'
@@ -58,7 +59,7 @@ export function generationControls (model,generate,fresh) {
   }
   const localModel=()=>get('roofs').value==='local' ? regions[land.value]?.roofs || 'survey' : get('roofs').value
   let weightId,manualBias=false
-  floorMenu(get('heights'))
+  const floorSizes=floorMenu(get('heights'),field)
   if (!field) {
     const file=get('file'), reset=get('reset'), info=get('model'), initial=info.textContent
     file.onchange=()=>{
@@ -109,6 +110,7 @@ export function generationControls (model,generate,fresh) {
       get('heights').labels[0].hidden=get('heights').hidden=!region
       local.hidden=local.disabled=!region
       get('hall').hidden=region?.form!=='house'
+      floorSizes(undefined,floors[!get('hall').hidden && get('tall').checked ? 'hall' : region?.form])
       style.options[0].text=region ? 'Local materials' : 'Let the seed choose'
       get('local').textContent=(region ? region.hint : 'Unrestricted survey roofs')+' · '+
         {survey:'Original surveys',guild:'Historic mix',historic:'Older towns'}[roofs]
@@ -267,7 +269,7 @@ export function generationControls (model,generate,fresh) {
   update()
   return async query=>{
     const preset=field ? query.get('invent') : query.get('seed')
-    if (!field && query.has('seed') && !query.has('heights')) get('heights').value='fixed'
+    floorSizes(query.get('heights') || (!field && query.has('seed') ? 'fixed' : 'varied'))
     manualBias=query.has('air')
     if (field) {
       // Existing shared seeds reproduce the original model and palette.

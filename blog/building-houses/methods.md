@@ -236,7 +236,7 @@ Each row uses the same 192 seeds cycling through six prompts. We measure fitted 
 
 In the [land gallery](./#lands) the land chooses a default tag combination, a roof network and a set of construction rules. You can change the prompt or the roof model. The 11 surface lands come from the game. The underground city is an extra workshop setting. Terrain uses the game’s materials, noise, plants and block renderer with a levelled clearing for inspection. The cavern is an illustration. These scenes do not identify a location in a saved world.
 
-Each region test produces 32 pairs of different seeds for the same local brief. It checks 768 completed buildings, the shape and height constraints, grounded blocks, a clear threshold, air enclosure, a path to each inhabited floor and vote encoding. The walking test uses a two-block-high visitor who can step up or down one block. It requires a reachable floor tile on each level. It does not prove every room is reachable. No test ballots are sent. To regenerate the contact sheet and article thumbnails with a running workshop use `node dev/diffusion/post-lands.mjs https://your-preview.example/ work/gallery gallery`.
+Each region test produces 32 pairs of different seeds for the same local brief. It checks 768 completed buildings, the shape and height constraints, grounded blocks, a clear threshold, air enclosure, a path to each inhabited floor and vote encoding. The walking test uses a two-block-high visitor who can step up or down one block. It requires a reachable floor tile on each level. It does not prove every room is reachable. To test hand-picked extremes run `node dev/diffusion/region-study.mjs work/extremes.json 32 --extremes`. The two buildings in each pair share a height choice. No test ballots are sent. To regenerate the contact sheet and article thumbnails with a running workshop use `node dev/diffusion/post-lands.mjs https://your-preview.example/ work/gallery gallery`.
 
 ## Full lot
 
@@ -413,6 +413,35 @@ We repeated the test with two 9,995,490-parameter networks. Both used 5,000 upda
 | Varied | 78.6% | 7.7% | 98.6% | 19.2% | 181 | 29 | 22,116 |
 
 Both missed all 361 upper floors. The move to varied training improved alignment but slightly reduced the number of reachable entries. For the larger size comparison we use the same varied stream as `10v` for `20v` and `30v`. The even-height 10M run remains the control for changing the training set.
+
+### Moving only the interior floor
+
+The taller roof and changed wing in a varied shell might hint at the storey heights. We isolated the effect of the floor itself. We kept 225 of the 244 multi-storey houses. The other 19 had a wing whose roof ended on the floor we needed to move. The two versions have first and second storeys of 5 and 7 blocks, then 8 and 4 blocks. An optional third storey stays at 6. The input grids match everywhere except for one interior plank surface lifted three blocks. Both the data generator and the scorer verify that. We checked both training streams against all 450 bare and finished shapes in all eight orientations. Neither training stream contained a match.
+
+We hide every target block. Each network makes one most-likely prediction per cell, with no sampling, structural repair or cleanup. We look at wall locations where the builder puts glass in exactly one version. A hit requires glass in the correct version and no glass at that location in the other. A beam hit uses the same rule at elevations 5 and 8. All 66,946 glass changes and 33,521 beam changes count equally. To reveal oversized windows, we separately measure **precision**, the share of all predicted glass on the common walls that belongs there, and **recall**, the share of target glass found. Both include positions that stay the same.
+
+| Network at 5k | Glass moves correctly | Beam moves correctly | Glass precision | Glass recall |
+| --- | ---: | ---: | ---: | ---: |
+| 397k, even | 22.8% | 49.6% | 46.8% | 70.1% |
+| 397k, varied | 94.4% | 93.0% | 51.2% | 95.6% |
+| 10M, even | 25.6% | 38.0% | 51.9% | 63.8% |
+| 10M, varied | 87.5% | 92.7% | 53.4% | 94.9% |
+
+[See the rear elevations](./images/slabs-10m-5k.png). The reported counts use every wall. A whole strip of glass at the correct height can score very well for movement and poorly for precision.
+
+```sh
+node dev/diffusion/floor-corpus.mjs work/lot-pairs work/slabs-probe slabs
+for stream in fresh fresh-varied
+do
+  node dev/diffusion/audit-lot.mjs work/lot-pairs "work/$stream" work/slabs-probe
+done
+for m in attention varied 10 10v
+do
+  d="work/scale-$m"
+  python dev/diffusion/score-slabs.py work/slabs-probe "$d/lot-5000.pt" "$d/slabs-5000.json"
+done
+node dev/diffusion/post-slabs.mjs work/slabs.png work/scale-10/slabs-5000.json work/scale-10v/slabs-5000.json
+```
 
 ### Does the hard-coded position cue explain it?
 

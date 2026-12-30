@@ -40,7 +40,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
   for (const pitch of houseFields.pitch) get('pitch').add(new Option(degrees(pitch),String(pitch)))
   const fields=['storeys','roof','wing','pitch']
   const settings=[...fields,'variation','style','compare','heights']
-  floorMenu(get('heights'))
+  const floorSizes=floorMenu(get('heights'))
   const network=get('network'), ready=modelChoices(network)
   function choose (id) {
     const [value,,text,style]=houseExamples.find(row=>row[0]===id) || houseExamples[0]
@@ -68,6 +68,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
     const b=compare==='variation' ? await variation(layout,sample) : undefined
     if (!task.current()) return
     const { plan,main,words,entry }=layout
+    floorSizes(undefined,plan.storeys)
     const draft=houseSchematic(layout,style)
     const alternate=compare==='heights' && layoutHouse(plan,seed.value,heights==='fixed' ? 'varied' : 'fixed')
     get('compare').querySelector('[value=heights]').textContent=heights==='fixed' ? 'Same plan, varied floors' : 'Same plan, even floors'
@@ -156,7 +157,7 @@ export function houseControls (show,fresh,start,generateVoxels) {
   }
   return async query=>{
     choose(query.get('geometry'))
-    if (!query.has('heights')) get('heights').value='fixed'
+    floorSizes(query.get('heights') || 'fixed')
     for (const key of ['text','seed']) if (query.has(key)) get(key).value=query.get(key).slice(0,get(key).maxLength)
     for (const key of settings) {
       if ([...get(key).options].some(o=>o.value===query.get(key))) get(key).value=query.get(key)

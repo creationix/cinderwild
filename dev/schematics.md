@@ -20,6 +20,8 @@ Start in the [gallery](https://cinderwild---deep.revision.site/schematics/?geome
 
 The house model learns geometry from surveyed 3DBAG roofs. Facades, stairs made of full blocks, porches, and planting come from construction rules. [Training and evaluation](./diffusion/README.md#design-houses-from-measured-geometry)
 
+Choose **Set each floor** in the floor height menu to pick the rises in blocks. The ground storey can be 5–9 blocks, the second 4–7 and higher ones 4–6. [Try 8, 4 and 6 blocks](https://cinderwild---deep.revision.site/schematics/?geometry=sky&seed=sky&storeys=3&heights=8-4-6&compare=heights&floor=1). Design links remember up to three rises. Regional inventions remember five, including the upper levels of underground buildings. Only the levels in the generated plan get built.
+
 ## Inspect voxel training
 
 [Recorded comparisons](https://cinderwild---deep.revision.site/schematics/?checkpoints=latest) use six fixed held-out cases per test set. Scrub the checkpoint, pick a seed and switch between finishing a bare shell, starting from noise, or redrawing the top or side. [Compare the height training sets](https://cinderwild---deep.revision.site/schematics/?checkpoints=varied&test=floors&step=5000&task=details&seed=lot-1&against=attention). The architecture, metrics and sample policy are in the [reproduction guide](../blog/building-houses/methods.md#full-lot).

@@ -898,10 +898,11 @@ get('workshop-tab').onclick = () => switchMode(false)
 get('vote-tab').onclick = () => switchMode(true)
 get('house-vote').onclick = () => { get('vote-family').value='house'; switchMode(true) }
 get('voxel-vote').onclick = () => { get('vote-family').value='voxel'; switchMode(true) }
+let voteFloors
 get('lot-vote').onclick=()=>{
   get('vote-family').value='lot'
   get('vote-network').value=get('lot-network').value
-  get('vote-heights').value=get('lot-heights').value
+  voteFloors(get('lot-heights').value)
   switchMode(true)
 }
 get('field-vote').onclick=()=>{
@@ -950,7 +951,7 @@ try {
   },fresh,startPlan,generateVoxels)
   const openVoxels=liveControls(generateVoxels,fresh)
   const openField=generationControls('field',generateVoxels,fresh)
-  floorMenu(get('vote-heights'))
+  voteFloors=floorMenu(get('vote-heights'))
   const openLot=generationControls('lot',generateVoxels,fresh)
   const openReports=checkpointControls(startPlan,(draft,other,left,right,view,caption)=>{
     const fit=explorerView!==view
@@ -976,8 +977,7 @@ try {
     if (Object.hasOwn(regions,query.get('land'))) get('vote-land').value=query.get('land')
     let available=true
     if (get('vote-family').value==='lot') {
-      const select=get('vote-heights')
-      if ([...select.options].some(o=>o.value===query.get('heights'))) select.value=query.get('heights')
+      voteFloors(query.get('heights'))
       const models=await liveModels()
       if (query.has('network') && !selectRelease(get('vote-network'),models,query.get('network'))) {
         await build()

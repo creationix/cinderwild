@@ -6,12 +6,21 @@ import {housePair,fitStairs,protectShell} from '../schematics/lot-sampler.js'
 import {lotTokens} from '../schematics/lot-roles.js'
 import {encodeBallot,decodeBallot,readBallot,lotBallot} from '../schematics/ballot.js'
 import {readBlocks,keyOf,format} from '../schematics/format.js'
-import {floorPatterns,rises,storeys} from '../schematics/storeys.js'
+import {floorPatterns,rises,storeys,validHeights} from '../schematics/storeys.js'
 
 assert.throws(()=>storeys('seed',3,'missing'),/Unknown floor heights/)
 assert.deepEqual(storeys('seed',3),[0,6,12,18])
 assert.deepEqual(storeys('seed',3,'upper'),[0,5,12,16])
 assert.deepEqual(storeys('seed',3,'grand'),[0,9,14,18])
+assert.deepEqual(storeys('seed',3,'5-7-6'),[0,5,12,18])
+assert.deepEqual(storeys('seed',3,'8-4-6'),[0,8,12,18])
+assert.deepEqual(storeys('other',2,'8-4-6'),[0,8,12])
+assert.deepEqual(storeys('seed',5,'9-7-6-6-6'),[0,9,16,22,28,34])
+assert.throws(()=>storeys('seed',4,'8-4-6'),/Unknown/)
+assert.equal(validHeights('8-4-6-5-4',true),true)
+assert.equal(validHeights('8-4-6-5-4'),false)
+for (const bad of ['custom',5,null,['8-4-6'],'4-4-6','9-8-5','9-7-7','9-7-5-9','constructor','8-4-6 '])
+  assert.throws(()=>storeys('seed',3,bad),/Unknown/)
 const seen=new Set()
 for (let k=0;k<160;k++) {
   const seed='floors-'+k
@@ -72,13 +81,14 @@ function check (layout) {
   }
 }
 const count=Number(process.argv[2] || 24)
+const patterns=[...Object.keys(floorPatterns),'5-7-6','8-4-6','9-7-6','5-4-4']
 for (let i=0;i<count;i++) {
   const wing=['cross','parallel','none'][i%3],storeys=i%4===0 ? 2 : 3
   const seed='storey-check-'+i
   const {plan}=designHouse('',seed,1.2,{wing,storeys})
-  for (const pattern of Object.keys(floorPatterns)) check(layoutHouse(plan,seed,pattern))
+  for (const pattern of patterns) check(layoutHouse(plan,seed,pattern))
 }
-console.log(count*Object.keys(floorPatterns).length,'matched houses reached on every inhabited floor')
+console.log(count*patterns.length,'matched houses reached on every inhabited floor')
 
 const ballot={mode:'pair',answer:'neither',reviewer:'agent',at:'2026-12-30T00:00:00Z'}
 const row={seed:'sky',format,experimental:true}
@@ -92,6 +102,7 @@ const compare=options=>({...ballot,builds:builds.map((b,i)=>({...row,blocks:b.bl
   design:i ? 'lot-reference' : 'lot-house',diffusion:{...lotBallot,...options}}))})
 for (const options of [{trainingSteps:8500},{trainingSteps:8500,heights:'varied'},
   {trainingSteps:35000,heights:'grand',network:'10-35000'},
+  {trainingSteps:15000,heights:'5-7-6',network:'varied-15000'},
   {trainingSteps:25000,heights:'upper',network:'20v-25000'},
   {trainingSteps:50000,heights:'varied',network:'30v-50000'},
   {trainingSteps:5000,heights:'upper',network:'varied-5000'}]) {
