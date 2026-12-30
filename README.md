@@ -856,8 +856,9 @@ Rebuilding clears them.
 Bows, cannons, wands and staffs each throw something you can watch fly.
 In Survival craft them like any other tool. Each holds a number of shots,
 then breaks. In Creative they come first in the pack and never run out.
-Mine or use shoots, and holding it keeps shooting. Within arm's reach, use
-still talks to people and pets animals.
+Mine or use shoots, and holding it keeps shooting. A press on somebody
+friendly talks to them or pets them instead, unless you were already firing.
+A shot at a distance still flies past the fox, so it can fight beside you.
 
 | Launcher | Survival cost | Shots | Range | Effect |
 |---|---|---|---|---|

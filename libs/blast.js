@@ -16,6 +16,7 @@ import { materials } from './materials.js'
 import { makeFire } from './fire.js'
 import { makeSweep, overlapsPlayer } from './player.js'
 import { makeVolley } from './volley.js'
+import { friendId } from './friend.js'
 import { held as launcherOf } from './launchers.js'
 
 // Fall distance comes from actual impact speed. Each doubling of speed
@@ -217,7 +218,7 @@ export function makeBlast (world, sound = () => {}) {
   const volley = game.volley = makeVolley(game,world,{ liquids,fire,mobs,gear,occupied,explode,chargeAt:p=>chargeAt(p),apply,sound })
   const splash = game.splash = makeSplash(game,world,liquids,sound)
   const updatePiles = salvage(world,game)
-  let lastMine = null, interacting = false
+  let lastMine = null, interacting = false, cast = -Infinity
   function reset () {
     stores?.reset()
     pendingMines.clear()
@@ -225,6 +226,7 @@ export function makeBlast (world, sound = () => {}) {
     booms.reset()
     wonders.reset()
     interacting = false
+    cast = -Infinity
     mobs.reset()
     fire.reset()
     liquids.reset()
@@ -493,7 +495,7 @@ export function makeBlast (world, sound = () => {}) {
       // eyes. A camera peeking around a corner cannot reach through the wall.
       const target = spell ? aim(camera, direction, volley.sight, spell.range+8) : aim(camera, direction, solid)
       const body = (mine || use) && mobs.target(camera, direction, target, 24, slack)
-      const creature = body && (mine || tapped(body.nearest)) ? body : null
+      const creature = body && (mine || spell || tapped(body.nearest)) ? body : null
       let range = spell ? spell.range+8 : 24
       if (creature) range = creature.limit
       else if (target?.distance != null) range = target.distance
@@ -508,9 +510,17 @@ export function makeBlast (world, sound = () => {}) {
     if (spell) {
       game.looking = Math.asin(Math.max(-1,Math.min(1,direction[1])))
       game.target = game.mining = null
-      // A click still talks to a neighbor or pets an animal in arm's reach.
-      if (use && !mine && mobs.interact(origin,direction,aim(origin,direction,solid,4.5),now,interacting,4.5,m=>!m.hostile,slack)) interacting = true
-      else if ((mine || use) && !interacting) volley.shoot(now,spell,origin,direction,eye)
+      if (!(mine || use) || interacting) return
+      // A press on somebody friendly talks to them or pets them. Fire that is
+      // already going keeps on, and so does a shot past the fox in a fight.
+      const body = now-cast>400 && mobs.target(origin,direction,aim(origin,direction,solid),24,slack)
+      if (body && !body.nearest.hostile && (body.limit<5 || body.nearest.home!==friendId)) {
+        interacting = mobs.interact(origin,direction,null,now,false,gear.survival ? reach(origin,direction,eye) : 24)
+        if (!interacting) gear.notice('Come closer',now)
+        return
+      }
+      cast = now
+      volley.shoot(now,spell,origin,direction,eye)
       return
     }
     const limit = gear.survival ? reach(origin,direction,eye) : 24

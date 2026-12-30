@@ -157,13 +157,41 @@ m = monster([12.5,9,.5],{type:'ember',fuse:9e9})
 s.game.mobs.animals.push(m)
 shoot(s,'frost',[12,-1,0],1,1)
 assert.ok(m.hp<10 && !m.fuse && m.frozen>s.game.now)
-// An animal is never a target.
+// A press on somebody friendly pets them, from the eyes or from behind them.
+const tap = (stage,p,more) => {
+  const { game } = stage, from = more?.camera || eye, way = [p[0]-from[0],p[1]+.5-from[1],p[2]-from[2]], size = Math.hypot(...way)
+  game.update((game.now || 0)+1000,{ origin:eye,direction:way.map(n=>n/size),build:true,...more },feet,eye)
+  return game.volley.shots.length
+}
+const pig = (x,extra) => monster([x,9,.5],{hostile:false,type:'pig',...extra})
+for (const more of [{},{build:false,mine:true},{camera:[-4,13,2.5]}]) for (const x of [4.5,12.5]) {
+  s = arena()
+  m = pig(x)
+  s.game.mobs.animals.push(m)
+  s.game.gear.hold('meteor')
+  assert.equal(tap(s,m.p,more),0,JSON.stringify(more))
+  assert.ok(m.petUntil>s.game.now,x+JSON.stringify(more))
+}
+// Survival has to walk up to it, and still doesn't fire.
+s.game.gear.toggleMode(0)
+s.game.gear.durability.meteor = 3
+s.game.gear.hold('meteor')
+m.petUntil = 0
+assert.equal(tap(s,m.p),0)
+assert.ok(!m.petUntil && /closer/.test(s.game.gear.message))
+// A monster is shot at, and so is what lies beyond the fox.
+for (const extra of [{hostile:true},{home:'friend',type:'fox'}]) {
+  s = arena()
+  s.game.mobs.animals.push(m = pig(9.5,extra))
+  s.game.gear.hold('bow')
+  assert.equal(tap(s,m.p),1)
+}
+// Fire that is already going passes an animal without hurting it.
 s = arena()
-m = monster([8.5,9,.5],{hostile:false,type:'pig'})
-s.game.mobs.animals.push(m)
-shoot(s,'bow',[8,-1.1,0],1,1)
-assert.equal(m.hp,10)
-assert.ok(s.game.volley.shots.every(q=>q.p[0]>9))
+shoot(s,'bow',[8,-1.1,0],1,.1)
+s.game.mobs.animals.push(m = pig(8.5))
+for (let i=0;i<120;i++) s.game.update(s.game.now+1000/60,{ origin:eye,direction:[.99,-.13,0],mine:true },feet,eye)
+assert.ok(m.hp===10 && !m.petUntil && s.sounds.filter(n=>n==='bow').length>1)
 
 // A gust at the feet lifts the player, and the landing after it is soft.
 s = arena()
