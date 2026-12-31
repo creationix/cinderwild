@@ -72,6 +72,21 @@ export function waters (dx,dz,landmarks,lands,relief) {
   return remembered(find)
 }
 
+// How ponds shape the ground around them: its height, and how deep the water
+// stands on it. `pond` is the one whose water or beach this is.
+export function dip (ponds,x,z,h) {
+  let depth = 0, pond
+  for (const p of ponds) {
+    const distance = p.away(x,z), { size } = p
+    if (distance >= size+5.7) continue
+    pond = distance < size + .95 ? p : undefined
+    const t = Math.max(0,(distance-size-1.2)/4.5)
+    depth = Math.min(4,Math.max(0,Math.ceil(size-distance)))
+    h = Math.round(p.y + (h-p.y)*t*t*(3-2*t)) - depth
+  }
+  return { h,depth,pond }
+}
+
 // A pond's outline: how far a point is from its middle, stretched so that
 // `p.size` is the shore. Some are crescents, some have an arm or two.
 export function shapePond (p,random) {

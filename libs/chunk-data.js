@@ -13,7 +13,7 @@ import { settlements } from './settlements.js'
 import { seaLevel } from './relief.js'
 import { underworld } from './underworld.js'
 import { landscape, entranceDistance } from './landscape.js'
-import { shapePond } from './waters.js'
+import { shapePond, dip } from './waters.js'
 import { lands as every, first, layoutOf, plant, shapeTop, crater } from './lands.js'
 import { realmTerrain } from './realm.js'
 import { inRealm } from './realm-place.js'
@@ -52,7 +52,7 @@ export default function terrain (seed, open) {
   const fromHome = (x,z) => !below ? Math.hypot(x-home.x,z-home.z) : Infinity
   const dx = random(0, 0, 73) * 10000
   const dz = random(0, 0, 91) * 10000
-  const { lands, relief, ridge, river, banks, woodland, flower, bank } = landscape(random,dx,dz,grandNear,start)
+  const { lands, relief, ridge, river, banks, sunk, hold, woodland, flower, bank } = landscape(random,dx,dz,grandNear,start)
 
   // Where the large landmark of a district really stands, as settlements.js puts it.
   const castle = (i,j) => [i*64-15+Math.floor(random(i,j,515)*47),j*64-15+Math.floor(random(i,j,516)*47)]
@@ -110,8 +110,6 @@ export default function terrain (seed, open) {
   generate.open = open
   generate.home = home
   generate.height = height
-  // How far below the sea the ground lies here, or 0 on land.
-  const sunk = (h,x,z) => h<seaLevel && relief.at(x,z).shore<12 ? seaLevel-h : 0
   generate.snow = (x,z) => 58+relief.at(x,z).base
   // Rock and snow start higher where the mountains do.
   const bare = (h,x,z) => { const up = h-relief.at(x,z).base; return up>=58 ? tile.snow : up>=34 ? stone : 0 }
@@ -298,7 +296,7 @@ export default function terrain (seed, open) {
   // `still` is the sea, which stands wherever nothing solid is.
   // `running` repeats the slots of `water` that belong to a river.
   function generate (cx, cz, water, flowers, lava, running, still) {
-    if (inRealm(cx*16)) return realm.build(cx,cz,water,lava)
+    if (inRealm(cx*16)) return realm.build(cx,cz,water,lava,running,still)
     const data = new Uint16Array(layers*256)
     const left = cx * 16
     const back = cz * 16
@@ -320,16 +318,10 @@ export default function terrain (seed, open) {
         const foundation=basin || site.plan && aside(site,x,z)<=site.plan.r
         let h = bank(height(x,z),x,z,caves)
         const grade=paved || basin ? town.y : site.y
-        let depth = 0, beach = false
-        for (const pond of ponds) {
-          const distance = pond.away(x,z), { size } = pond
-          if (distance >= size+5.7) continue
-          beach = distance < size + .95
-          const t = Math.max(0,(distance-size-1.2)/4.5)
-          depth = Math.min(4,Math.max(0,Math.ceil(size-distance)))
-          h = Math.round(pond.y + (h-pond.y)*t*t*(3-2*t)) - depth
-          for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
-        }
+        const low = dip(ponds,x,z,h)
+        let { depth } = low, beach = !!low.pond
+        h = low.h
+        for (let y=h+1; y<=h+depth; y++) water.push(index(x,y,z))
         const stream = foundation ? undefined : river(x,z)
         const bridge=paved && stream?.depth && stream.level<grade
         const pier=bridge && (x+z)%5===0
@@ -343,13 +335,8 @@ export default function terrain (seed, open) {
             running?.push(index(x,y,z))
           }
         }
-        // Whatever stands right beside water holds it in, on the tightest bends too.
         if (foundation || paved && !bridge) h=grade
-        else if (!depth) for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-          const next = river(x+p,z+q)
-          if (next?.s<0) h = Math.max(h,next.bank)
-          for (const pond of ponds) if (pond.away(x+p,z+q)<pond.size) h = Math.max(h,pond.y)
-        }
+        else if (!depth) h=hold(h,x,z,ponds)
         const under = sunk(h,x,z)
         if (under || h<=seaLevel+1 && relief.at(x,z).shore<9) beach = true
         for (let y=h+1;y<=h+under;y++) {
@@ -406,10 +393,7 @@ export default function terrain (seed, open) {
           else if (site.type === 6) monuments[every[lands.land(site.x,site.z).n].id](u,v,stack,kit)
           else arch(u, v, stack)
         }
-        // Caves go on under a lake, well below its bed.
-        const sealed = f => f && ((x,y,z,t) => { if (y<h-4) f(x,y,z,t) })
-        if (under) carve(x,z,caves,sealed(put),tile,sealed(pool))
-        else carve(x,z,caves,put,tile,pool,water)
+        carve(x,z,caves,put,tile,pool,water,under ? h : undefined)
         deep.carve(x,z,h,put,water,pool,still)
         home.build(x,z,h,(y,value) => put(x,y,z,value),tile,y => water?.push(index(x,y,z)))
         if (flowers && grassy.has(data[index(x,h,z)]) && !path && !depth) {

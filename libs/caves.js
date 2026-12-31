@@ -155,8 +155,13 @@ function plan (left,back,rand,suitable) {
   return {vault,exit,x:start.x,z:start.z,dx,dz,slot,floor,clearance,kind,uphill}
 }
 
-export function carve (x,z,cave,put,tile,lava,water) {
+// Caves go on under the sea, well below its `bed`.
+export function carve (x,z,cave,put,tile,lava,water,bed) {
   if (!cave) return
+  if (bed!==undefined) {
+    const below = f => f && ((a,y,b,t) => { if (y<bed-4) f(a,y,b,t) })
+    return carve(x,z,cave,below(put),tile,below(lava))
+  }
   const u = (x-cave.x)*cave.dz-(z-cave.z)*cave.dx
   if (Math.abs(u)<=2 && (x-cave.x)*cave.dx+(z-cave.z)*cave.dz===0) {
     if (Math.abs(u)===2) for (let y=9;y<=12;y++) put(x,y,z,y===10 ? tile.crystal : tile.oakLog)

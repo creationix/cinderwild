@@ -1,28 +1,12 @@
-import { simplex2, smooth, grid } from './noise.js'
+import { simplex2, smooth, grid, compass } from './noise.js'
 import { waters } from './waters.js'
 import { makeLands, lands as every } from './lands.js'
-import { makeRelief } from './relief.js'
+import { makeRelief, seaLevel } from './relief.js'
 
-export function landscape (random, dx, dz, landmarks, start) {
-  const lands = makeLands(random,dx,dz,hills,start), relief = makeRelief(random,dx,dz,lands)
-  const river = waters(dx,dz,landmarks,lands,relief)
-  // Large-scale masks are sampled in world space. Smaller noise breaks up
-  // their edges without changing the forest or mountain at chunk seams.
-  function hills (x,z) {
-    const X = x+dx, Z = z+dz
-    const rolling = 9 + 5*simplex2(X/57,Z/57) + 2*simplex2(X/21,Z/21)
-    // Blend out of the original village terrain into broader regions.
-    const blend = smooth((Math.hypot(x-12,z-15)-48)/72)
-    const ranges = (1-blend)*simplex2(X/106+8,Z/106) + blend*simplex2(X/330+8,Z/330)
-    const foothills = smooth((Math.hypot(x-12,z-15)-22)/17)
-    const massif = Math.max(smooth((ranges-.12)/.52), smooth(1-Math.hypot(x+31,z+18)/24))
-    const spine = 1-Math.abs(simplex2(X/32,Z/32))
-    const rib = 1-Math.abs(simplex2(X/15+7,Z/15))
-    const peak = 19 + 10*spine + 2*simplex2(X/12,Z/12) +
-      blend*(14*spine*spine + 9*rib + 3*simplex2(X/7,Z/7))
-    return Math.max(4, Math.min(60, rolling + (peak*1.12-rolling)*massif*foothills))
-  }
-
+// The lie of the land that rivers, lakes and the sea are cut into, whatever
+// `lands` stand on it. The spirit world has its own lands on the same country.
+export function country (random,dx,dz,landmarks,lands) {
+  const relief = makeRelief(random,dx,dz,lands), river = waters(dx,dz,landmarks,lands,relief)
   const ridge = (x,z) => relief.coast(slope(relief.raise(lands.land(x,z).h,x,z),x,z),x,z)
   function slope (h,x,z) {
     const r = river(x,z)
@@ -38,6 +22,38 @@ export function landscape (random, dx, dz, landmarks, start) {
     const n = Math.ceil(r/(r>20 ? 8 : 3))
     for (const [a,b] of grid(n)) if (river(x+Math.round(a*r/n),z+Math.round(b*r/n))?.s<2.5) return true
     return false
+  }
+  // How far below the sea ground this high lies here, or 0 on land.
+  const sunk = (h,x,z) => h<seaLevel && relief.at(x,z).shore<12 ? seaLevel-h : 0
+  // Whatever stands right beside water holds it in, on the tightest bends too.
+  function hold (h,x,z,ponds) {
+    for (const [p,q] of compass) {
+      const next = river(x+p,z+q)
+      if (next?.s<0) h = Math.max(h,next.bank)
+      for (const pond of ponds) if (pond.away(x+p,z+q)<pond.size) h = Math.max(h,pond.y)
+    }
+    return h
+  }
+  return { relief,river,ridge,banks,sunk,hold }
+}
+
+export function landscape (random, dx, dz, landmarks, start) {
+  const lands = makeLands(random,dx,dz,hills,start), ground = country(random,dx,dz,landmarks,lands)
+  // Large-scale masks are sampled in world space. Smaller noise breaks up
+  // their edges without changing the forest or mountain at chunk seams.
+  function hills (x,z) {
+    const X = x+dx, Z = z+dz
+    const rolling = 9 + 5*simplex2(X/57,Z/57) + 2*simplex2(X/21,Z/21)
+    // Blend out of the original village terrain into broader regions.
+    const blend = smooth((Math.hypot(x-12,z-15)-48)/72)
+    const ranges = (1-blend)*simplex2(X/106+8,Z/106) + blend*simplex2(X/330+8,Z/330)
+    const foothills = smooth((Math.hypot(x-12,z-15)-22)/17)
+    const massif = Math.max(smooth((ranges-.12)/.52), smooth(1-Math.hypot(x+31,z+18)/24))
+    const spine = 1-Math.abs(simplex2(X/32,Z/32))
+    const rib = 1-Math.abs(simplex2(X/15+7,Z/15))
+    const peak = 19 + 10*spine + 2*simplex2(X/12,Z/12) +
+      blend*(14*spine*spine + 9*rib + 3*simplex2(X/7,Z/7))
+    return Math.max(4, Math.min(60, rolling + (peak*1.12-rolling)*massif*foothills))
   }
 
   function woodland (x,z) {
@@ -65,7 +81,7 @@ export function landscape (random, dx, dz, landmarks, start) {
     const d = entranceDistance(cave,x,z)
     return d<9 ? Math.round(8+(h-8)*smooth((d-4)/5)) : h
   }
-  return { lands, relief, ridge, river, banks, woodland, flower, bank }
+  return { ...ground, lands, woodland, flower, bank }
 }
 
 export function entranceDistance (cave,x,z) {

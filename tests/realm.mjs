@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
+import { slotY } from '../libs/height.js'
 import { createWorld } from '../libs/world.js'
 import { makeBlast } from '../libs/blast.js'
 import { makePlayer } from '../libs/player.js'
@@ -46,13 +47,44 @@ for (const seed of ['craft','lantern','8494d654']) {
     assert.equal(kindAt(data,x,y,z),null)
     assert.equal(kindAt(data,x,y+1,z),null)
   }
-  // A lake deep enough to drown in is never far from where anyone lands.
+  // Water deep enough to drown in is never far from where anyone lands.
   for (let k=0;k<12;k++) {
-    const x = across(k*211), z = k*97
+    const [x,,z] = gen.arrive(across(k*211),k*97)
     let best = Infinity
-    for (let i=-6;i<=6;i++) for (let j=-6;j<=6;j++) for (const p of gen.lakes(x+i*16,z+j*16)) best = Math.min(best,Math.hypot(p.x-x,p.z-z))
-    assert.ok(best<90,'nearest pool '+best)
+    for (let i=-9;i<=9;i++) for (let j=-9;j<=9;j++) {
+      const far = Math.hypot(i,j)*16
+      if (far>=best) continue
+      const pool = [], sea = [], data = gen((x>>4)+i,(z>>4)+j,pool,[],[],[],sea)
+      const deep = new Set([...pool,...sea].filter(s=>!data[s]))
+      if ([...deep].some(s=>deep.has(s+256))) best = far
+    }
+    assert.ok(best<130,seed+' nearest deep water '+best)
   }
+  // Rivers and the sea run through it. Every river keeps to its bed, stepping
+  // down only into more water, and lava never touches water.
+  const cells = new Map(), kinds = [0,0,0]
+  const key = (x,y,z) => (x*4096+z)*512+y+64
+  for (let i=0;i<24;i++) for (let j=0;j<24;j++) {
+    const pool = [], lava = [], run = [], sea = [], data = gen((realmX>>4)+i,j,pool,[],lava,run,sea)
+    for (let s=0;s<data.length;s++) if (data[s] && slotY(s)>=0) cells.set(key(i*16+(s&15),slotY(s),j*16+(s>>4&15)),0)
+    for (const [k,list] of [pool,lava,sea].entries()) for (const s of list) if (!data[s] && slotY(s)>=0) cells.set(key(i*16+(s&15),slotY(s),j*16+(s>>4&15)),k+1)
+    kinds[0] += run.length; kinds[1] += lava.length; kinds[2] += sea.length
+  }
+  assert.ok(kinds[0]>2000 && kinds[1]>100,'rivers of both kinds '+kinds)
+  let spills = 0, meets = 0
+  for (const [id,kind] of cells) if (kind) {
+    const y = id%512-64, xz = Math.floor(id/512), x = Math.floor(xz/4096), z = xz%4096
+    if (!x || !z || x===383 || z===383) continue
+    for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      let h = y, to
+      while (h>=0 && h>y-9 && (to = cells.get(key(x+a,h,z+b)))===undefined) h--
+      if (h<0) continue
+      if (!to && h<y) spills++
+      if (to && (to===2)!==(kind===2)) meets++
+    }
+  }
+  assert.ok(spills<20,seed+' spills '+spills)
+  assert.equal(meets,0,seed+' lava meets water')
   // Glowing lakes at home: some, not all.
   let glowing = 0
   for (let i=-20;i<20;i++) for (let j=-20;j<20;j++) glowing += gen.lakes(i*16,j*16).length
@@ -122,7 +154,7 @@ assert.deepEqual(t.game.gear.snapshot().record.shore,shore)
 // Drowning in a pool there leads home, in day or night.
 t.game.night = false
 let pool
-for (let r=0;!pool;r+=16) pool = gen.lakes(Math.floor(t.player.feet[0])+r,Math.floor(t.player.feet[2])).find(p=>p.r>3.5)
+for (let r=0;!pool;r+=16) pool = gen.lakes(Math.floor(t.player.feet[0])+r,Math.floor(t.player.feet[2])).find(p=>p.away(p.x,p.z)<p.size-3)
 Object.assign(t.player.feet,[pool.x+.5,pool.y-3,pool.z+.5])
 Object.assign(t.player.eye,[pool.x+.5,pool.y-3+1.62,pool.z+.5])
 t.run(11,{sink:true})

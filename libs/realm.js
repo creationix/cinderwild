@@ -1,24 +1,28 @@
 import { simplex2, grid, compass } from './noise.js'
 import { ceiling, floorY, index, layers } from './height.js'
+import { seaLevel } from './relief.js'
+import { shapePond, dip } from './waters.js'
 import { realmBiomes } from './realm-biomes.js'
 import { geology } from './geology.js'
 import { cavePlanner, carve } from './caves.js'
-import { entranceDistance } from './landscape.js'
+import { country, entranceDistance } from './landscape.js'
 
-// Five lands under one long night, over caves as deep as those at home.
+// Five lands under one long night, over caves as deep as those at home. They
+// stand on the same kind of country: highlands, rivers, lakes and a sea.
 // Everything is decided from the seed and the position alone, so a feature
 // can cross a chunk border without its neighbor being built.
 const reach = 6
-const forest = 0, spires = 1, ember = 2, frost = 3
+const forest = 0, spires = 1, ember = 2, frost = 3, reef = 4
 export function realmTerrain (random,tile,dx,dz) {
   const caps = [tile.blueCap,tile.pinkCap,tile.goldCap]
   const corals = [tile.pink,tile.tangerine,tile.violet,tile.lemon,tile.teal,tile.ruby]
-  const { at,biome } = realmBiomes(random,dx,dz)
+  const lands = realmBiomes(random,dx,dz), { land,biome } = lands
+  const { relief,river,ridge,banks,sunk,hold } = country(random,dx,dz,()=>[],lands)
   // The same folded rock as at home, and the same caves, timbered in moonwood.
   const strata = geology(tile,dx,dz)
   const wood = { ...tile,oakLog:tile.moonwood,oakPlanks:tile.moonwood }
   const cavesNear = cavePlanner((i,j,n)=>random(i,j,n+9000),(x,z) =>
-    at(x,z).h<=24 && !pools(x-8,z-8).some(p=>Math.hypot(x-p.x,z-p.z)<24))
+    ridge(x,z)<=20 && !banks(x,z,18) && !pools(x-8,z-8).some(p=>Math.hypot(x-p.x,z-p.z)<24))
   // What grows on a cave floor and hangs from its roof, by the land above.
   const lush = [[caps,tile.glowLeaves],[[tile.violet,tile.quartz],tile.quartz],[[tile.ruby,tile.basalt],tile.basalt],[[tile.ice],tile.ice],[corals,tile.lime]]
   // At most one pool in each 48-block square, and at most one hidden chest.
@@ -30,32 +34,42 @@ export function realmTerrain (random,tile,dx,dz) {
     }
   }
   // Most pools in the cinder waste hold lava. Those neither glow nor lead home.
+  const found = new Map()
   function pools (left,back) {
     const list = []
-    spread(left,back,13,700,.6,(x,z,n)=>{
-      const { h,n:land } = at(x,z), hot = land===ember && n<.7
-      list.push({x,z,y:h,r:3.4+n*1.9,stretch:.82+n*.17,glow:!hot,hot})
+    spread(left,back,18,700,.8,(x,z,n)=>{
+      const id = x+','+z
+      if (!found.has(id)) {
+        if (found.size>400) found.clear()
+        const hot = land(x,z).n===ember && n<.7
+        found.set(id,!banks(x,z,13) && shapePond({ x,z,y:Math.round(ridge(x,z)),r:3.4+n*1.9,glow:!hot,hot },random))
+      }
+      if (found.get(id)) list.push(found.get(id))
     })
     return list
   }
+  // The ground here, and the water or lava on it: `depth` blocks of it, and
+  // `under` blocks of sea. Nothing grows on a `shore`.
   function ground (x,z,ponds,caves=cavesNear(x,z)) {
-    const { n,h:high } = at(x,z)
-    let h = high, depth = 0, shore = false, hot = false
-    for (const p of ponds) {
-      const d = Math.hypot((x-p.x)*p.stretch,z-p.z)
-      if (d>=11) continue
-      const t = Math.max(0,(d-6.5)/4.5)
-      if (d<p.r+2) { shore = true; hot = p.hot }
-      depth = Math.min(4,Math.max(0,Math.ceil(p.r-d)))
-      h = Math.round(p.y+(h-p.y)*t*t*(3-2*t))-depth
+    const { n,edge } = land(x,z), r = river(x,z), low = dip(ponds,x,z,Math.round(ridge(x,z)))
+    let { h,depth } = low, shore = !!low.pond, hot = low.pond?.hot
+    if (r?.s<1.6) {
+      shore = true
+      // Rivers in the cinder waste are of lava. Where one would meet water,
+      // it runs under a causeway of basalt.
+      hot = n===ember
+      depth = hot && (edge<9 || relief.at(x,z).shore<14) ? 0 : r.depth
+      h = depth ? r.level-depth : Math.max(h,r.bank)
     }
+    if (!depth) h = hold(h,x,z,ponds)
     // The land dips to the mouth of a cave.
     const mouth = caves ? entranceDistance(caves,x,z) : Infinity
     if (mouth<18) {
       const t = Math.max(0,(mouth-4)/14)
       h = Math.round(8+(h-8)*t*t*(3-2*t))
     }
-    return {n,h,depth,shore,hot,mouth}
+    const under = sunk(h,x,z)
+    return { n,h,depth,under,hot,mouth,runs:!!r,shore:shore || under>0 || relief.at(x,z).shore<9 && h<=seaLevel+1 }
   }
   // The one large feature rooted here, if any: its field value is the lowest around.
   function plant (x,z) {
@@ -74,31 +88,44 @@ export function realmTerrain (random,tile,dx,dz) {
     return [tile.sand,tile.sandstone]
   }
 
-  function build (cx,cz,water,lava) {
+  function build (cx,cz,water,lava,running,still) {
     const data = new Uint16Array(layers*256)
     const left = cx*16, back = cz*16
     const ponds = pools(left,back), caves = cavesNear(left,back)
+    // How high the water stands in each column. Nothing hangs down into it.
+    const brim = new Int16Array(256).fill(floorY)
     const put = (x,y,z,value,over) => {
-      if (x<left || x>=left+16 || z<back || z>=back+16 || y<1 || y>62) return
+      if (x<left || x>=left+16 || z<back || z>=back+16 || y<=floorY || y>=ceiling) return
       const at = index(x,y,z)
-      if (over || !data[at]) data[at] = value
+      if (over || !data[at] && y>brim[at&255]) data[at] = value
     }
-    const dig = (x,y,z,value) => {
-      if (x>=left && x<left+16 && z>=back && z<back+16 && y>=floorY && y<ceiling) data[index(x,y,z)] = value
-    }
+    const dig = (x,y,z,value) => put(x,y,z,value,true)
     const pour = lava && ((x,y,z) => lava.push(index(x,y,z)))
     for (let z=back;z<back+16;z++) for (let x=left;x<left+16;x++) {
       strata(data,x,z)
-      const {n,h,depth,shore,hot,mouth} = ground(x,z,ponds,caves)
-      const [top,under] = soil(n,x,z,h)
+      const {n,h,depth,under,shore,hot,mouth,runs} = ground(x,z,ponds,caves)
+      const [top,below] = soil(n,x,z,h)
       const beach = hot ? tile.basalt : tile.sand
-      for (let y=0;y<=h;y++) data[index(x,y,z)] = y===h ? depth ? beach : top : y<h-2 ? tile.stone : under
+      for (let y=Math.min(0,h);y<=h;y++) data[index(x,y,z)] = y===h ? depth || under ? beach : top : y<h-2 ? tile.stone : below
+      for (let y=h+1;y<=h+under;y++) {
+        if (y<0) data[index(x,y,z)] = 0
+        still?.push(index(x,y,z))
+      }
       if (depth) {
-        const into = hot ? lava : water
-        if (into) for (let y=h+1;y<=h+depth;y++) into.push(index(x,y,z))
-      } else if (!shore && mouth>6) sprig(n,x,h,z)
+        const into = hot ? lava : water, floe = n===frost && simplex2((x+dx)/9,(z+dz)/9)>.05 &&
+          // Never where a fall comes down.
+          compass.every(([p,q]) => (river(x+p,z+q)?.bank ?? 0)<=h+depth)
+        brim[x-left+(z-back)*16] = h+depth
+        for (let y=h+1;y<=h+depth;y++) {
+          if (floe && y===h+depth) put(x,y,z,tile.ice,true)
+          else {
+            into?.push(index(x,y,z))
+            if (runs && !hot) running?.push(index(x,y,z))
+          }
+        }
+      } else if (under>2 || !shore && mouth>6) sprig(under ? reef : n,x,h,z)
       if (!caves) continue
-      carve(x,z,caves,dig,wood,pour,water)
+      carve(x,z,caves,dig,wood,pour,water,under ? h : undefined)
       const s = caves.slot(x,z), high = caves.clearance[s]
       if (high<5 || caves.kind[s] || caves.vault || mouth<14) continue
       const [floors,roof] = lush[n], pick = random(x,z,750)
@@ -108,8 +135,10 @@ export function realmTerrain (random,tile,dx,dz) {
     for (let x=left-reach;x<left+16+reach;x++) for (let z=back-reach;z<back+16+reach;z++) {
       const kind = plant(x,z)
       if (kind===undefined) continue
-      const {n,h,depth,shore,mouth} = ground(x,z,pools(x-8,z-8))
-      if (depth || shore || mouth<13) continue
+      const {h,depth,under,shore,mouth,n:above} = ground(x,z,pools(x-8,z-8))
+      // Corals grow on the sea bed, whatever the land beside it.
+      const n = under ? reef : above
+      if (under ? under<9 : depth || shore || mouth<13) continue
       const size = random(x,z,713)
       if (n===spires) spire(x,h,z,size,kind)
       else if (n===ember) kind<.3 ? vent(x,h,z,size) : kind<.7 ? columns(x,h,z,size) : snag(x,h,z,size)
@@ -273,9 +302,9 @@ export function realmTerrain (random,tile,dx,dz) {
 
   // The nearest open ground to a point: dry, with nothing growing on it.
   function arrive (x,z) {
-    for (let ring=0;ring<40;ring++) for (let k=0;k<Math.max(1,ring*4);k++) {
-      const angle = k*Math.PI*2/Math.max(1,ring*4)
-      const a = Math.floor(x+Math.sin(angle)*ring*1.5), b = Math.floor(z+Math.cos(angle)*ring*1.5)
+    for (let ring=0;ring<90;ring++) for (let k=0,most=Math.max(1,Math.min(48,ring*4));k<most;k++) {
+      const angle = k*Math.PI*2/most, far = ring*(1.5+ring/16)
+      const a = Math.floor(x+Math.sin(angle)*far), b = Math.floor(z+Math.cos(angle)*far)
       const {h,shore,mouth} = ground(a,b,pools(a-8,b-8))
       if (shore || mouth<20 || random(a,b,711)<.028) continue
       let clear = true
@@ -285,5 +314,5 @@ export function realmTerrain (random,tile,dx,dz) {
     }
     return [Math.floor(x),50,Math.floor(z)]
   }
-  return {build,pools,arrive,biome,caves:cavesNear,level:(x,z)=>at(x,z).h}
+  return {build,pools,arrive,biome,caves:cavesNear,level:(x,z)=>Math.round(ridge(x,z))}
 }

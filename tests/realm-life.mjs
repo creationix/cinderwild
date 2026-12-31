@@ -31,14 +31,15 @@ for (const seed of ['craft','lantern']) {
     for (let i=-1;i<2;i++) for (let j=-1;j<2;j++) for (const v of gen((at[0]>>4)+i,(at[1]>>4)+j,[],[],lava)) if (v) found.add(names[(v>>5)-1])
     assert.ok(found.has(signs[id]),id+' '+[...found])
   }
-  // Bare ground meets across borders. Only mouths and terraces step far.
+  // Bare ground meets across borders. Only mouths, terraces and the sides of
+  // the tall mountains step far, about as often as at home.
   let steep = 0, count = 0
   for (let x=realmX;x<realmX+800;x++) for (const z of [40,240]) {
     const d = Math.abs(gen.realm.level(x+1,z)-gen.realm.level(x,z))
     count++
     if (d>4) steep++
   }
-  assert.ok(steep<count*.02,steep+' steep of '+count)
+  assert.ok(steep<count*.05,steep+' steep of '+count)
   // Tunnels below are dry, deep and hold treasure and lava, as at home.
   let open = 0, chests = 0, lit = 0
   const lava = []
