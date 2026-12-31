@@ -16,6 +16,7 @@ import { keepAwake, preventBrowserZoom, watchUpdates } from '../phone.js'
 preventBrowserZoom()
 keepAwake()
 watchUpdates()
+document.getElementById('top').prepend(document.getElementById('update'))
 setBusy(() => document.visibilityState === 'visible' || !!document.querySelector('#players:not([hidden])'))
 
 const canvas = document.createElement('canvas')
@@ -161,6 +162,10 @@ makeScene(gl).then(scene => {
       change.catch(() => { fullscreen.textContent = 'Fullscreen unavailable' })
     }
     document.addEventListener('fullscreenchange',syncFullscreen)
+    // Android keeps an app as it was installed, so an older one still has its
+    // status bar. The first touch puts it away.
+    if (!('standalone' in navigator) && matchMedia('(display-mode: standalone) and (pointer: coarse)').matches)
+      window.addEventListener('pointerup',() => document.documentElement.requestFullscreen().catch(() => {}),{ once:true })
   }
 
   const sprintLabel = document.getElementById('sprint')

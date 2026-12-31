@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#2f2f2f">
   <meta name="app-update" content="manual">
   <meta name="release" content="dev">
@@ -267,24 +268,32 @@
     .steering *:not(canvas) { pointer-events:none!important }
     .steering canvas { pointer-events:auto; cursor:none!important }
     #mouse-mode[aria-pressed=true] { color:#9fffd6; border-color:#7dcba8; }
+    /* Read by the hearts' panel, which is drawn on the canvas. */
+    body { --left:env(safe-area-inset-left); --top:env(safe-area-inset-top) }
+    /* One row in the corner, two on a phone held upright. */
+    #top {
+      position:absolute; z-index:121; top:max(8px,env(safe-area-inset-top)); right:max(10px,env(safe-area-inset-right));
+      display:flex; justify-content:flex-end; gap:6px; pointer-events:none;
+    }
+    #top > * { pointer-events:auto }
+    #players {
+      position:fixed; right:10px; bottom:8px; background:#142332; color:#afffce; padding:6px 10px;
+      border-radius:8px; font:bold 15px system-ui; text-decoration:none;
+    }
+    /* What comes and goes sits below, so Pause never moves. */
+    .touch #top { flex-wrap:wrap; max-width:240px }
+    .touch #players { position:static }
+    .touch :is(#update,#players) { order:1 }
+    @media (max-width:600px) { .touch #top { max-width:130px } }
     #camera {
-      position:absolute; right:max(12px,env(safe-area-inset-right)); top:max(9px,env(safe-area-inset-top));
-      z-index:121; background:#142332ed; color:white; cursor:pointer;
+      background:#142332ed; color:white; cursor:pointer;
       border:1px solid #ffffff70; padding:6px 9px; border-radius:9px;
     }
     #camera[aria-pressed=true] { color:#9fffd6; }
     #camera svg { display:block; }
-    .playground #camera { right:142px; }
-    @media (max-width:560px) {
-      .playground #camera { right:128px; }
-    }
     #craft, #pack, #update { display: none; }
     .playground :is(#craft,#pack,#update) {
       display: block;
-      position: absolute;
-      top: max(8px, env(safe-area-inset-top));
-      right: max(10px, env(safe-area-inset-right));
-      z-index: 121;
       background: #162632f5;
       border: 2px solid #ffda75;
       color: #ffdf92;
@@ -293,14 +302,8 @@
       padding: 7px 14px;
       border-radius: 10px;
     }
-    .playground #pack { right:193px; padding-inline:8px }
-    .touch.playground #pack { right:150px; min-height:44px }
-    /* A new version joins the row, or goes under it where that's full. */
-    .playground #update { right:265px }
+    .playground #pack { padding-inline:8px }
     .playground #update[hidden] { display:none }
-    .touch.playground #update { min-height:44px }
-    @media (max-width:760px) { .playground #update { top:112px; right:10px } }
-    @media (max-width:550px) { .playground #pack,.touch.playground #pack { top:60px; right:10px } }
     .speaking > :not(canvas, #dialogue) { visibility:hidden!important }
     #dialogue {
       position:fixed; inset:auto 0 max(16px,env(safe-area-inset-bottom)); margin:0 auto;
@@ -502,7 +505,7 @@
     .touch.calm-bar #tools,.touch.calm-top :is(#camera,#craft,#pack,#update,#players,#touch-pause) { opacity:.3; transition-duration:.6s }
     .touch.calm-bar #tool-hint { opacity:0 }
     body:is(.photo,.defeated) > :not(canvas):not(dialog):not(#defeat) { visibility:hidden }
-    body:is(.photo,.defeated) #touch-controls #touch-pause { visibility:visible; opacity:.35 }
+    body:is(.photo,.defeated) #touch-pause { visibility:visible; opacity:.35 }
     #share-words { display:block; margin:6px 4px 2px; color:#b4c6d6; font-size:12px; line-height:1.35 }
     #pause #resume { background: #326d4c; }
     #pause #update-now { background: #7a5a16; border-color: #ffd75e; }
@@ -584,38 +587,42 @@
     .flight #touch-controls #touch-jump b:last-child { bottom:5px }
     #touch-controls button.held, #touch-sneak[aria-pressed=true] { color:#112233; background:#bfffdcdd }
     #touch-controls button.held.fast { background:#ffcd62dd; border-color:#ffdb67; box-shadow:0 0 0 5px #ffc83f55 }
-    #touch-controls #touch-pause { position:absolute; top:max(10px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); border-radius:10px; width:46px; height:42px; font-size:22px }
-    .touch #camera,.touch #craft { min-height:44px }
+    #touch-pause { display:none; width:46px; padding:0; border-radius:10px; border:2px solid #ffffffaa; background:#112233aa; color:white; font:bold 22px system-ui }
+    .touch #touch-pause { display:block }
+    .touch #top > button { min-height:44px }
     .touch #craft { font-size:0 }
     .touch #craft::after { content:'Craft'; font-size:16px }
-    .touch.playground #camera { right:100px }
     .touch.playground #tools {
       top:auto; bottom:max(10px,env(safe-area-inset-bottom)); display:flex;
-      padding:5px; gap:4px; font-size:12px; max-width:98vw;
+      padding:0; gap:4px; font-size:12px; max-width:98vw; border:0; background:none; box-shadow:none;
     }
+    /* As light as the round buttons: the world shows through. */
+    .touch #tools>button { background:#112233aa; border:1px solid #ffffff80 }
+    .touch #tools>button[aria-pressed=true] { background:#68401bcc; border-color:#ffdc65; box-shadow:0 0 0 1px #ffdc65 }
     .touch #tools>button { width:clamp(44px,6vw,68px); min-width:0; padding:4px 1px; font-size:clamp(10px,1.3vw,13px); overflow:hidden }
     .touch #tools>button>span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
     .touch #tools>button svg,.touch #tools>button .tile { width:clamp(24px,4vw,36px); height:clamp(24px,4vw,36px) }
 
     @media(max-height:510px), (max-width:700px) {
       .stick { top:64% }
-      .touch #tools>button { width:min(8vw,calc((100vw - 180px) / 9)); font-size:0; padding:3px 0 }
+      /* Sneak keeps the corner beside them. */
+      .touch #tools>button { width:min(44px,calc((100vw - 180px - env(safe-area-inset-left) - env(safe-area-inset-right)) / 9)); height:44px; align-content:center; font-size:0; padding:0 }
       .touch #tools>button .empty-slot { line-height:24px; font-size:20px }
       .touch #tools>button[data-count]::after { font-size:10px }
     }
     @media(max-width:600px) {
-      #move-stick { left:18% }
-      .playground #touch-controls #touch-jump { bottom:132px }
-      #touch-controls #touch-pause { top:62px; left:auto; right:10px; transform:none }
-      /* Pack is in that corner on the narrowest screens. */
-      @media(max-width:550px) { #touch-controls #touch-pause { right:76px } }
-      .touch.playground #tools { gap:2px; padding:3px; bottom:calc(68px + env(safe-area-inset-bottom)) }
-      .touch #tools>button { width:9.6vw }
+      /* Upright there's height to spare: two rows of slots a thumb can hit, and the rest above them. */
+      .touch.playground #tools { flex-wrap:wrap; justify-content:center; width:252px }
+      .touch #tools>button { width:47px }
+      .playground #touch-actions { bottom:calc(max(10px,env(safe-area-inset-bottom)) + 102px) }
+      .playground #touch-controls #touch-jump { right:14px; bottom:24px }
+      #move-stick { left:20%; top:calc(100% - max(10px,env(safe-area-inset-bottom)) - 222px) }
+      #rate { top:calc(180px + env(safe-area-inset-top)) }
       .touch #tools #palette { max-height:calc(100dvh - 100% - 145px - env(safe-area-inset-bottom)) }
     }
 
     /* A line of the story. Before the first, the player's eyes are closed. */
-    #story { position:fixed; inset:0; z-index:90; pointer-events:none; display:flex; align-items:flex-start; justify-content:center; padding:max(17vh,110px) 24px 0 }
+    #story { position:fixed; inset:0; z-index:90; pointer-events:none; display:flex; align-items:flex-start; justify-content:center; padding:calc(max(12vh,110px) + env(safe-area-inset-top)) 24px 0 }
     #story i { position:absolute; inset:0; background:#08040a; opacity:0; transition:opacity 1.6s }
     #story.dark i { opacity:1; transition:none }
     #story p { position:relative; margin:0; max-width:26em; padding:.5em 1em; border-radius:14px; background:#120a1cb8; color:#fff3dc; text-align:center; text-wrap:balance;
@@ -623,7 +630,7 @@
     #story.shown p { opacity:1 }
     #story small { display:block; margin-top:.5em; font-size:.68em; color:#ffc359 }
     #story small[hidden] { display:none }
-    #story.call { padding-top:max(9vh,72px) }
+    #story.call { padding-top:calc(max(9vh,72px) + env(safe-area-inset-top)) }
     #story.call p { font-size:clamp(20px,4.4vmin,40px); font-weight:800; transition-duration:.12s; box-shadow:0 0 0 3px #ffc359 }
     #defeat { position:fixed; inset:0; z-index:100; pointer-events:none; opacity:0; transition:opacity .6s; text-align:center; color:white;
       display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:16vh 20px 0; text-shadow:0 2px 12px #000;
@@ -639,18 +646,21 @@
 </head>
 
 <body>
-  <a id="players" href="/app/" hidden style="position:fixed;z-index:125;right:10px;bottom:8px;background:#142332;color:#afffce;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;text-decoration:none" title="Leave world">Joining…</a>
   <div id="story" role="status"><i></i><p><span></span><small hidden></small></p></div>
   <div id="defeat" role="status" hidden><strong></strong><span></span></div>
   <script type="module" src="app.js"></script>
   <button type="button" hidden id="mouse-mode" aria-keyshortcuts="M">Capture mouse · M</button>
-  <button id="camera" aria-label="Third-person camera" title="Switch camera · V or F5" aria-keyshortcuts="V F5">
-    <svg width="23" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M2 6h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="12" r="4"/>
-    </svg>
-  </button>
-  <button type="button" id="pack" aria-keyshortcuts="E" aria-controls="palette">Pack</button>
-  <button type="button" id="craft" aria-keyshortcuts="C">Craft · C</button>
+  <nav id="top" aria-label="Game">
+    <button type="button" id="pack" aria-keyshortcuts="E" aria-controls="palette">Pack</button>
+    <button id="camera" aria-label="Third-person camera" title="Switch camera · V or F5" aria-keyshortcuts="V F5">
+      <svg width="23" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 6h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="12" r="4"/>
+      </svg>
+    </button>
+    <button type="button" id="craft" aria-keyshortcuts="C">Craft · C</button>
+    <button type="button" id="touch-pause" aria-label="Pause or return to menu">Ⅱ</button>
+    <a id="players" href="/app/" hidden title="Leave world">Joining…</a>
+  </nav>
   <dialog id="dialogue" aria-labelledby="speaker">
     <div>
       <header><strong id="speaker"></strong><span></span><button hidden>Earlier</button></header>
@@ -724,7 +734,6 @@
     <span class="double-jump">Double-tap jump to toggle flight</span>
   </aside>
   <div id="touch-controls">
-    <button type="button" id="touch-pause" aria-label="Pause or return to menu">Ⅱ</button>
     <div id="move-stick" class="stick"><i>Move</i></div>
     <div id="look-stick" class="stick"><i>Aim</i></div>
     <div id="touch-actions">

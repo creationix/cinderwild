@@ -188,7 +188,7 @@ export function makeCombatView (gl, game, seed) {
   const stats = game.mobs.stats
   const gear = game.gear
   const faded = makeFade()
-  let menu, last
+  let menu, last, left, top
   function draw ({ hud, avatar, wake }) {
     const dead = !!stats.respawn
     const hurt = stats.hit > game.now
@@ -212,9 +212,15 @@ export function makeCombatView (gl, game, seed) {
     }
     const [x,y,z] = avatar.feet
     const bx = Math.floor(x)-(inRealm(x) ? realmX : 0), by = Math.floor(y), bz = Math.floor(z)
-    const key = [bx,by,bz,alert?.text,gear.version, reward?.id, gems, gear.healed, gear.equipped.size, air, dead, hurt, healed, stats.hearts, stats.gems, notice, gear.open, gear.cursor, gear.reading,gear.line,gear.earlier,gear.page,gear.result, stats.wood, stats.stone, gear.selected].join()
+    const key = [bx,by,bz,alert?.text,gear.version, reward?.id, gems, gear.healed, gear.equipped.size, air, dead, hurt, healed, stats.hearts, stats.gems, notice, gear.open, gear.cursor, gear.reading,gear.line,gear.earlier,gear.page,gear.result, stats.wood, stats.stone, gear.selected, hud || window.innerWidth].join()
     if (key !== last) {
       last = key
+      if (!hud) {
+        // Clear of a notch, on whichever side it is now.
+        const page = getComputedStyle(document.body), edge = window.innerWidth<600 ? 10 : 20
+        left = Math.max(edge,parseFloat(page.getPropertyValue('--left')) || 0)
+        top = Math.max(edge,parseFloat(page.getPropertyValue('--top')) || 0)
+      }
       const badges = !dead && gear.equipped.size > 0 && !reward
       const height = (dead ? 74 : 158) + (alert ? 48 : 0) + (gear.selected ? 46 : 0) + (air >= 0 ? 46 : 0) +
         (reward ? 106 : badges ? 44 : 0) + (gems ? 58 : 0) + (notice ? 48 : 0)
@@ -342,8 +348,8 @@ export function makeCombatView (gl, game, seed) {
       const w = Math.min((reward || gems ? 296 : 210)*(1+pop)*hudScale, gl.drawingBufferWidth*.52)
       const h = w*ctx.canvas.height/420
       const sx = w/gl.drawingBufferWidth, sy = h/gl.drawingBufferHeight
-      panel.draw(screen, -1+sx+20*scale/gl.drawingBufferWidth,
-        1-sy-20*scale/gl.drawingBufferHeight, sx*2, sy*2, fade)
+      panel.draw(screen, -1+sx+2*left*scale/gl.drawingBufferWidth,
+        1-sy-2*top*scale/gl.drawingBufferHeight, sx*2, sy*2, fade)
     }
   }
   return { draw, dispose: panel.dispose }
