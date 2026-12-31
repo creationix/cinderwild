@@ -87,14 +87,16 @@ the meadow and among the giants, a feast hall in the snows, an arena on the
 steppe and by the pillars, a ruined abbey on the moor and a foundry in the
 cinders. `tests/monuments.mjs` walks into each and climbs its stairs.
 
-New and rebuilt worlds use layout 4: eleven lands, each a few hundred blocks
+A world is made of eleven lands, each a few hundred blocks
 across, with lakes, brooks, marshes, uneven ponds, rivers and falls.
 `libs/lands.js` lists the lands with their ground, trees and shape, and says
 which one a spot is in. `libs/waters.js` lays the water. In the cinder land
-magma runs down a volcano with a lake of lava in its crater. The layout is
-saved per seed (`libs/world-seed.js`), so every older world keeps its ground.
+magma runs down a volcano with a lake of lava in its crater. A world's
+number, saved per seed (`libs/world-seed.js`), says where it starts. Worlds from
+before the 256-block height open on new ground once, and the player wakes at the
+new home with everything they carry.
 
-New worlds since then start at a home, and stand 256 blocks tall, from Y=−96
+Each world starts at a home, and stands 256 blocks tall, from Y=−96
 to Y=159. `libs/relief.js` lifts the country by up to 64 blocks and lays the
 seas, `libs/underworld.js` digs the passages and lava rivers and says where the
 cities lie, `libs/cities.js` builds them, and `libs/height.js` says how tall a world is. The sea is not kept
@@ -131,11 +133,10 @@ Pet it with a pumpkin or a gem in your pack and it fights monsters beside you fo
 ten minutes. Every third bite throws back all of them around it.
 Each home has one thing to do on the first morning and a keepsake in its chest
 (`libs/morning.js`), which the first villager you talk to asks about. Monsters keep away from it, and you wake there unless a
-village you know is nearer. Older worlds start as they always did.
+village you know is nearer.
 
 The story starts where you land. The arrow under your
-hearts points to the nearest village, about 120 blocks away. Worlds made
-before villages spread out keep their village at X 13, Z 15. Shelter, exploration and
+hearts points to the nearest village, about 120 blocks away. Shelter, exploration and
 five guardian battles lead to a final encounter after three observatories
 are lit. Victory unlocks free Survival flight in that world. Gear can be
 toggled in the journal after purchase.
@@ -184,8 +185,7 @@ Run `node tests/campaign.mjs` for a scripted progression check.
 
 Each land has about one village, near its middle, so they lie some 600 blocks
 apart and rarely closer than 300. The first is a short walk from the start. Each has a
-paved square, up to sixteen houses and six named residents. Older worlds keep
-smaller ones, 100 to 200 blocks apart. Run `node tests/village-spacing.mjs`. Walking into a square adds the
+paved square, up to sixteen houses and six named residents. Run `node tests/village-spacing.mjs`. Walking into a square adds the
 village to Town. In Survival, walk up to the smith in any village.
 Aim at them and use either Mine or Use to start The Hollow Bell. Choose
 a reply, review the last 16 exchanges with Earlier, or say Goodbye.
@@ -214,11 +214,8 @@ the same spot. Run `node tests/homes.mjs`.
 A home is abandoned when its person dies or its ground is gone. A village
 empties when a blast reaches its square or its last resident dies. Story,
 the arrow and any letter then move to the next such place further out.
-The starter village of an older world survives blasts in its square.
 
-A world records its layout on the device that made it. Worlds from before
-this change keep Hearthvale at spawn, with Bran at the market. Rebuild
-world moves a solo world to the open layout. Guests follow the host.
+A world records its layout on the device that made it. Guests follow the host.
 
 Each speaker’s observation has its own follow-up. Story characters ask for
 help until their objective is met, then offer a decision. Change the subject
@@ -261,8 +258,7 @@ View in a WebXR capable browser (such as Oculus Browser) for an immersive view a
 Open `/fly/?seed=meadow` or `/xr/?seed=meadow` to visit the same terrain.
 Play starts a random seed on first use. Continue reopens it and New world rolls another seed. The HUD shows the seed beneath the coordinates. Double-tap Space to toggle flight when available. Hold Space to climb or Shift to descend.
 
-The world extends horizontally and spans 256 layers from Y=−96 to Y=159, or
-96 from Y=−32 to Y=63 in older worlds.
+The world extends horizontally and spans 256 layers from Y=−96 to Y=159.
 A worker meshes the nonempty 16³ chunks with a one-block neighbor border and
 transfers the vertices to the renderer. Columns load nearest first within
 five columns of the camera. With sustained fast frames this expands to
@@ -613,20 +609,22 @@ control to swim toward the surface. Breathing air refills the meter.
 About a third of the ponds glow at night, always including the one near
 where you start, at X −9, Z −7. Run out of air in one while it glows and you
 wake somewhere else instead of losing hearts. It is always night there. The
-only ways back are to drown in one of its pools, which returns you to the
-shore you left, or to die, which returns you to the cottage. By day a glowing
+only ways back are to drown in deep water there, which returns you to the
+shore you left, or to die, which returns you home. By day a glowing
 pond is only a pond.
 
-Five lands blend into each other, each about 140 blocks across, with its own
+Five lands blend into each other, each about 200 blocks across, on the same
+kind of country as home (`country` in `libs/landscape.js`): highlands, rivers,
+lakes, falls and a sea. Rivers in the cinder waste are of lava. Each land has its own
 ground, plants, sky and creatures:
 
 | Land | What grows there | Friendly | Hostile |
 | --- | --- | --- | --- |
 | The glowing forest | Giant mushrooms, moonwood | Moth | Sporeling: splits in two when beaten |
 | The singing spires | Leaning violet needles on terraces | Stilt, moth | Shardback: small hits glance off until it opens |
-| The cinder waste | Lava lakes, vents, basalt columns | Newt | Cinderling: lava can't hurt it, and it bursts into stinging sparks |
+| The cinder waste | Lava rivers and lakes, vents, basalt columns | Newt | Cinderling: lava can't hurt it, and it bursts into stinging sparks |
 | The hushed peaks | Ice spikes, snowy pines | Puff | Howler: its breath throws you back |
-| The dry reef | Coral in every color | Crab, stilt | Drifter: floats over walls and water |
+| The coral reef | Coral in every color | Crab, stilt | Drifter: floats over walls and water |
 
 **Nothing explodes there.** Magic from home doesn't obey its owner. TNT, a
 long fall or a crash at comet speed makes flowers and a shape of light
@@ -657,7 +655,7 @@ at 3,072 cells. Unloaded terrain keeps its water as it was until it streams back
 
 ### Villages and clock
 
-Older worlds have ten wooden cottages around the starter meadow. A day lasts 12 real
+A day lasts 12 real
 minutes (two game minutes per second of play), starting at 08:00. Use
 /fly/?hour=17.9 for a sunset in three seconds or /xr/?hour=21
 for immediate night. Shared worlds follow the host's clock.
