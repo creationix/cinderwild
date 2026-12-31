@@ -15,11 +15,13 @@ export const depths = { rock:[8,3],dusk:[2,-14] }
 // The air for an eye at height `y`. Down in the ground the day's bright haze and
 // its weather give way to a dim blue dusk, just light enough to show outlines.
 // `roof` is 0 in a hole that is open to the sky and 1 under the ground.
-const gloomy = [.085,.10,.18], haunted = [.10,.035,.045]
+const gloomy = [.085,.10,.18]
+// The lairs have an air of their own, and a little more of it.
+export const haunts = { hollow:[.10,.035,.045],court:[.11,.03,.085] }
 export function airAt (day,y,roof = 1) {
   const deep = day.realm ? 0 : roof*Math.max(0,Math.min(1,(depths.dusk[0]-y)/(depths.dusk[0]-depths.dusk[1]))), up = 1-deep
   if (!deep) return day
-  return { ...day,deep,fog:(day.haunted ? haunted : gloomy).map((n,i) => day.fog[i]*up+n*deep),ember:Array.from(day.ember,n => n*up),damp:day.damp*up,thick:(day.thick || 0)*up+(day.haunted ? .004*deep : 0) }
+  return { ...day,deep,fog:(day.haunted ?? gloomy).map((n,i) => day.fog[i]*up+n*deep),ember:Array.from(day.ember,n => n*up),damp:day.damp*up,thick:(day.thick || 0)*up+(day.haunted ? .004*deep : 0) }
 }
 // Eyes open slowly in the dark and close quickly in the light. `deep` is how far
 // underground they are, from 0 to 1. Lamps don't count, or the whole screen

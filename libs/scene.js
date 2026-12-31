@@ -9,7 +9,7 @@ import { resumeCharacter } from './character-save.js'
 import { checkpoint } from './checkpoint.js'
 import { saveStore } from './save-store.js'
 import { buildPrefix, buildSave } from './build-save.js'
-import { makeDay, makeEyes, airAt, depths } from './day.js'
+import { makeDay, makeEyes, airAt, depths, haunts } from './day.js'
 import { makeFeedback } from './feedback.js'
 import { playLog } from './play-log.js'
 import { maxHearts } from './mobs.js'
@@ -329,7 +329,7 @@ export default async function makeScene (gl, observer) {
       day.fires = level.lean ? fires.fill(0) : gatherFires(blast,positions.avatar,positions.eyePos,performance.now(),fires,{ dark,count:level.fires })
       // Under water, everything fades into it a little way off.
       const sunk = blast.liquids.underwater(positions.eyePos)
-      day.haunted = positions.eyePos[1]<0 && blast.city?.(positions.eyePos[0],positions.eyePos[2])?.kind==='hollow'
+      day.haunted = positions.eyePos[1]<0 ? haunts[blast.city?.(positions.eyePos[0],positions.eyePos[2])?.kind] : undefined
       let seen = airAt(day,positions.eyePos[1],overhead(positions.eyePos))
       seen = { ...seen,pupil:eyes.update(performance.now(),seen.deep || 0) }
       // No sky shows through the far side of a deep cavern, only its dusk.

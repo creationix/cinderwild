@@ -12,10 +12,12 @@ export const cities = [
   { id:'lamps',name:'The city of lamps',icon:'🏮' }, { id:'roots',name:'The city in the roots',icon:'🌿' },
   { id:'kiln',name:'The city of kilns',icon:'🏺' }, { id:'rime',name:'The city on the ice',icon:'🧊' }
 ]
-// Where Harrison comes from. It is laid out like a city, but nobody lives there,
-// it lies under no other world, and the list of beginnings never mentions it.
-export const lair = { id:'hollow',name:'The hollow',icon:'👁️' }
-export const underground = [...cities,lair]
+// Where some names come from. They are laid out like cities, but nobody lives
+// there, they lie under no other world, and the list of beginnings never
+// mentions them. `land` is what lies on top, where it matters.
+export const lairs = [{ id:'hollow',who:'harrison' },{ id:'court',who:'jess',land:'dunes' }]
+export const empty = kind => lairs.some(l => l.id===kind)
+export const underground = [...cities,...lairs]
 // From the square to the middle of the whole cave, and how far that reaches.
 export const middle = 55, span = 128
 const { abs, hypot, floor, round, min, max, sqrt, sin, atan2 } = Math
@@ -45,7 +47,10 @@ export function makeCities ({ random,t }) {
       core:[t.marble,t.ice,t.aquaLamp],rim:t.quartz },
     hollow:{ ground:[t.slateBrick,t.basalt],wild:[t.ash,t.basalt],rock:[t.basalt,t.slateBrick],vein:t.ruby,bed:t.gabbro,spike:0,tall:0,
       pillar:[t.marble,t.basalt,t.quartz],drip:[t.basalt,t.marble],lamp:t.lantern,plank:t.spruce,post:t.basalt,hull:t.spruce,trim:t.basalt,sail:t.ash,
-      core:[t.marble,t.quartz,t.gabbro],bridge:t.basalt,rim:t.basalt }
+      core:[],bridge:t.basalt },
+    court:{ ground:[t.checker,t.marble],wild:[t.redSand,t.sand],rock:[t.redRock,t.sandstone],vein:t.gold,bed:t.redSand,spike:0,tall:0,
+      pillar:[t.basalt,t.gold,t.ruby],drip:[t.basalt,t.lantern],lamp:t.lantern,plank:t.slateBrick,post:t.gold,hull:t.basalt,trim:t.gold,sail:t.ruby,
+      core:[],bridge:t.marble }
   }
   // Plan each skyline in lot order, independent of which chunks load first.
   // Step down to the quay, leaving gaps through which to see the rear towers.
@@ -60,7 +65,7 @@ export function makeCities ({ random,t }) {
       // Leave the square, the starter house and the lava basin clear.
       if (hypot(x,z)>52 || !a && (!b || c.kind==='kiln' && b===-2) ||
         c.home && x===homeLot[0] && z===homeLot[1] || distance(c.stair.x,c.stair.z)<8 ||
-        pillars.some(([p,q]) => distance(c.x+p,c.z+q)<8) || c.kind===lair.id && random(X,Z,846)<.45) continue
+        pillars.some(([p,q]) => distance(c.x+p,c.z+q)<8) || c.kind==='hollow' && random(X,Z,846)<.45) continue
       const n = random(X,Z,847)
       const floors = b===-2 ? a===side ? 5 : 3+floor(n*3) :
         b===-1 ? (a===-side ? 4 : 2)+floor(n*2) :
@@ -84,8 +89,8 @@ export function makeCities ({ random,t }) {
   }
   // The cottages and houses of a city, for its people.
   function lots (c) {
-    // Every lamp in the hollow is lit, and nobody is home.
-    return c.kind===lair.id ? [] : Array.from(layout(c).values(),s => ({
+    // Every lamp in a lair is lit, and nobody is home.
+    return empty(c.kind) ? [] : Array.from(layout(c).values(),s => ({
       x:c.x+s.x,y:street,z:c.z+s.z,turn:s.turn,type:0,village:true,plan:s.plan,paint:s.paint
     }))
   }
@@ -98,7 +103,7 @@ export function makeCities ({ random,t }) {
     const edge = max(size-d,(1-e)*hall.a)
     if (edge<=-3) return
     const mix = ([p,q],y = 0) => simplex2(x/7+y/9,z/7-y/9)>.25 ? q : p
-    const lining = y => kind===lair.id && edge<=1 && watched(u,v,y) ? t.lantern : random(x,z,y+900)<.012 ? look.vein : mix(look.rock,y)
+    const lining = y => kind==='hollow' && edge<=1 && watched(u,v,y) ? t.lantern : random(x,z,y+900)<.012 ? look.vein : mix(look.rock,y)
     const dome = max(42*sqrt(max(0,1-(d/size)**2)),32*sqrt(max(0,1-e*e)))
     // Reserve the entire lot, including the eaves at the rim of the dome.
     const lot = lotAt(c,u,v)
@@ -133,7 +138,8 @@ export function makeCities ({ random,t }) {
       // Falls that froze on their way down.
       if (!lot && stair>9 && (edge<6 && simplex2(u/9,v/9+c.x)>.35 || hypot(u-30,v-34)<2.5)) for (let y=bed+1;y<=roof;y++) put(x,y,z,random(x,z,y)<.03 ? t.aquaLamp : t.ice)
     } else if (roof<-36 && lake && (u===30 && v===38 || kind==='roots' && u===-26 && v===50)) { put(x,roof+1,z,0); water?.push(index(x,roof+1,z)) }
-    if (kind===lair.id) haunt(c,u,v,bed,(lot || stair<=9 || pillar<8),(y,value) => put(x,y,z,value))
+    const set = { hollow:haunt,court:ball }[kind]
+    set?.(c,u,v,bed,roof,(lot || stair<=9 || pillar<8),(y,value) => put(x,y,z,value))
     if (basin) return fall(u,v,roof,(y,value) => put(x,y,z,value),y => lava?.(x,y,z))
     docks(u,v,bed,look,kind,(y,value) => put(x,y,z,value))
     if (isles.some(([p,q],i) => i && u===p && v===q)) put(x,bed+1,z,t.treasure)
@@ -145,7 +151,7 @@ export function makeCities ({ random,t }) {
     return up>4 && up%7===3 && random(i,floor(up/7),far ? 881 : 882)<.3 && (a-i*11===3 || a-i*11===(random(i,up,883)<.3 ? 8 : 6))
   }
   // What stands about in the hollow. `taken` leaves room for houses and ways up.
-  function haunt (c,u,v,bed,taken,place) {
+  function haunt (c,u,v,bed,roof,taken,place) {
     // The ribs of something enormous close over the pier, and hang from its spine.
     if (v>=20 && v<=66) {
       const n = floor((v-20)/9), wide = 27-abs(n-2)*2, high = 25-abs(n-2)*2, y0 = street+27
@@ -190,6 +196,45 @@ export function makeCities ({ random,t }) {
       for (let y=1;y<=2;y++) place(bed+y,t.basalt)
       place(bed+3,t.quartz)
     }
+  }
+  // A ball was going on in the court when the desert came down on it.
+  function ball (c,u,v,bed,roof,taken,place) {
+    // A blood moon hangs over the lake on a chain.
+    const far = hypot(u,v-84)
+    if (far<10) for (let y=street+13;y<=roof;y++) {
+      const d = hypot(far,y-street-23)
+      if (d<=9.5) place(y,d>8 && simplex2(u/4+y/5,v/4-y/5)>.15 ? t.magma : t.ruby)
+      else if (far<=1 && y>street+23) place(y,t.basalt)
+    }
+    // The sand is still coming in.
+    if (min(hypot(u-44,v-104),hypot(u-6,v-140))<1.6) for (let y=bed+1;y<=roof;y++) place(y,t.sand)
+    // Pointed arches over the pier, each with a lamp on a chain.
+    const row = v-20
+    if (row>=0 && row<=28 && row%9<2) for (let y=bed+1;y<=street+20;y++) {
+      const up = y-street
+      if (up<=0 ? abs(abs(u)-12)<=1 : abs(hypot(abs(u)+8,up)-20)<1.3) place(y,up>0 && up%5===0 ? t.gold : t.marble)
+      else if (!u && !(row%9) && up>=12 && up<18) place(y,up===12 ? t.lantern : t.basalt)
+    }
+    if (bed<street || taken) return
+    // An open coffin stands at the head of the dance floor, lined in red.
+    const s = v+8, a = abs(u)
+    if (a<=4 && s>=-6 && s<=-2) {
+      place(street+1,t.slateBrick)
+      if (a===4 && s===-3) { for (let y=2;y<4;y++) place(street+y,t.quartz); place(street+4,t.lantern) }
+      for (let y=2;y<=11;y++) {
+        const wide = y<=8 ? 1.3+y*.24 : 3.2-(y-8)*.6, rim = a>wide-1 || y===11
+        if (a<=wide && (s===-5 || s===-4 && rim)) place(street+y,rim ? s===-5 ? t.basalt : t.gold : t.ruby)
+      }
+      return
+    }
+    // The guests never left. They turned to stone in each other's arms.
+    for (const [p,q] of [[-6,0],[5,0],[-5,4],[4,4]]) if (s-q===u-p && (u===p || u===p+1)) {
+      for (let y=1;y<4;y++) place(street+y,y===3 ? t.quartz : u===p ? t.gabbro : y===1 ? t.ruby : t.marble)
+    }
+    if (hypot(u,s)<10 || hypot(u-homeLot[0],v-homeLot[1])<17 || v>9) return
+    dead(c,u,v,bed,place)
+    // The rose garden has done very well without any sun.
+    if (random(u,v,886)<.06 && a%17!==0) { place(bed+1,t.fir); place(bed+2,t.scarletLeaves) }
   }
   // Trees that died a long time ago, each with one arm still up. All of a
   // tree needs room, or part of it would be left hanging.
@@ -241,7 +286,7 @@ export function makeCities ({ random,t }) {
       if (side===1 && v%16===8) { place(y+1,look.post); place(y+2,look.lamp) }
       return
     }
-    if (kind!==lair.id) boats.forEach(([p,q],i) => boat(u-p,v-q,i,look,kind,place))
+    if (kind!=='hollow') boats.forEach(([p,q],i) => boat(u-p,v-q,i,look,kind,place))
   }
   // Every boat has its bow to the open water. Those on the ice stand on runners.
   function boat (b,l,i,look,kind,place) {
@@ -259,7 +304,7 @@ export function makeCities ({ random,t }) {
     // The square, with a ring of light and what the city is proudest of.
     if (abs(u)<=7 && v>=-15 && v<=-1) {
       const r = hypot(u,v+8), [core,cap,glow] = look.core
-      if (c.kind===lair.id) return place(0,floor(r)%3 ? look.ground[0] : t.marble)
+      if (empty(c.kind)) return place(0,floor(r)%3 ? look.ground[0] : t.marble)
       place(0,r<3.6 ? glow : (abs(u)+abs(v+8))%4 ? look.ground[0] : look.ground[1])
       if (r>=2.6 && r<3.6) place(1,look.rim)
       if (r<1.5) for (let y=1;y<=(r<1 ? 8 : 4);y++) place(y,y>5 ? cap : core)

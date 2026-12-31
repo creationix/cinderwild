@@ -63,7 +63,14 @@ export function findTrail (world,liquids,p) {
 // the tail around its feet after a landing.
 // A nap is lower, with its legs tucked in. `m.small` is something to eat in
 // its mouth.
-export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within,[ginger,cream,dark,ears] = coats.meadow) {
+export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within,[ginger,cream,dark,ears,size] = coats.meadow) {
+  // A fennec is small, and mostly ears and eyes, with a dark tip to its tail.
+  const wide = size ? 2 : 1, stare = size ? 1.45 : 1
+  if (size) {
+    const flat = box, lie = within
+    box = (x,y,z,w,h,d,...rest) => flat(x*size,y*size,z*size,w*size,h*size,d*size,...rest)
+    within = lie && ((p,...rest) => lie(p.map(n => n*size),...rest))
+  }
   if (m.still) {
     gaze = { yaw:.7,pitch:.3,perk:0,settle:1 }
     blink = true
@@ -78,7 +85,7 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
   box(0,.44,.34,.42,.4,.2,cream)
   const tail = () => {
     box(0,.5,-.6,.26,.26,.49,ginger)
-    box(0,.5,-.93,.245,.25,.24,cream)
+    box(0,.5,-.93,.245,.25,.24,size ? dark : cream)
   }
   if (within) within([0,.5,-.38],lift,wag,0,tail)
   else tail()
@@ -89,9 +96,10 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
     if (m.small) box(0,.6,.8,.34,.13,.13,0xf0a040)
     for (const side of [-1,1]) {
       const h = (.15+.09*perk)*ears, out = .045*(1-perk)
-      box(side*(.21+out),.915+h/2,.3,.16,h,.13,dark)
-      box(side*(.21+out),.905+h*.38,.38,.112,h*.62,.05,0xffb483)
-      box(side*.177,.762,.619,.071,blink ? .015 : .085+.02*perk,.025,dark)
+      box(side*(.21+out),.915+h/2,.3,.16*wide,h,.13,size ? ginger : dark)
+      if (size) box(side*(.25+out),.915+h*1.2,.3,.19,h*.45,.11,ginger)
+      box(side*(.21+out),.905+h*.38,.38,.112*wide,h*.62,.05,0xffb483)
+      box(side*.177,.762,.619,.071*stare,blink ? .015 : (.085+.02*perk)*stare,.025,dark)
       box(side*.219,.636,.606,.159,.092,.055,cream)
     }
   }

@@ -1,8 +1,9 @@
-// The hollow: Harrison's own beginning, that nobody else ever comes across.
+// The lairs: Harrison's and Jess's own beginnings, that nobody else ever comes across.
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
+import { spawn } from 'node:child_process'
 import terrain from '../libs/chunk-data.js'
-import { cities, lair, underground, street, middle } from '../libs/cities.js'
+import { cities, lairs, underground, street, middle } from '../libs/cities.js'
 import { lands } from '../libs/lands.js'
 import { blocks } from '../libs/blocks.js'
 import { index } from '../libs/height.js'
@@ -11,8 +12,15 @@ import { makeMorning } from '../libs/morning.js'
 import { coats } from '../libs/friend.js'
 import { lastSeed, worldSeed, openLayout, beginnings } from '../libs/world-seed.js'
 
-const first = 5+(3+underground.indexOf(lair))*lands.length
-for (const [seed,land] of [['valley',0],['q7',6],['oak',9]]) {
+// Each lair takes a while to walk, so they are walked at the same time.
+const only = process.argv[2]
+if (!only) {
+  const codes = await Promise.all(lairs.map(({ id }) => new Promise(done => spawn(process.execPath,[process.argv[1],id],{ stdio:'inherit' }).on('close',done))))
+  assert.ok(codes.every(c => c===0))
+}
+
+for (const lair of lairs.filter(l => l.id===only)) for (const [seed,land] of [['valley',0],['q7',6],['oak',9]]) {
+  const first = 5+(3+underground.indexOf(lair))*lands.length
   const gen = terrain(seed,first+land), { home } = gen, columns = new Map(), city = home.city(), edits = new Set()
   assert.ok(home.id===lair.id && city.kind===lair.id && coats[lair.id])
   assert.equal(gen.land(12,15).id,lands[land].id)
@@ -37,10 +45,18 @@ for (const [seed,land] of [['valley',0],['q7',6],['oak',9]]) {
     if (!solid(p[0],p[1]-1,p[2]) && adrift(...p)) loose.push([u,y,v,name].join())
   }
   assert.deepEqual(loose.slice(0,8),[],seed+' '+loose.length)
-  assert.ok(count[blocks.lantern.index]>60,'eyes in the walls')
-  for (const side of [-5,5]) assert.ok([-6,-5,-4,-3].some(b => kindAt(...at(side,15,84+b))===blocks.magma.index),'the skull is awake')
-  assert.equal(kindAt(...at(0,2,-10)),blocks.ruby.index,'a chair in the square')
-  assert.ok([20,29,38].every(v => [22,23,24,25,26,27,28].some(u => solid(...at(u,3,v)) && solid(...at(-u,3,v)))),'ribs over the pier')
+  if (lair.id==='hollow') {
+    assert.ok(count[blocks.lantern.index]>60,'eyes in the walls')
+    for (const side of [-5,5]) assert.ok([-6,-5,-4,-3].some(b => kindAt(...at(side,15,84+b))===blocks.magma.index),'the skull is awake')
+    assert.equal(kindAt(...at(0,2,-10)),blocks.ruby.index,'a chair in the square')
+    assert.ok([20,29,38].every(v => [22,23,24,25,26,27,28].some(u => solid(...at(u,3,v)) && solid(...at(-u,3,v)))),'ribs over the pier')
+  } else {
+    assert.equal(kindAt(...at(0,23,84)),blocks.ruby.index,'a blood moon over the lake')
+    assert.ok(solid(...at(0,34,84)),'on a chain')
+    assert.equal(kindAt(...at(0,5,-13)),blocks.ruby.index,'an open coffin')
+    assert.equal(kindAt(...at(5,3,-8)),blocks.quartz.index,'guests on the dance floor')
+    assert.equal(kindAt(...at(0,12,20)),blocks.lantern.index,'lamps over the pier')
+  }
 
   // From bed to the chair, the end of the pier and out under the sky.
   const stand = (x,y,z) => solid(x,y-1,z) && !solid(x,y,z) && !solid(x,y+1,z)
@@ -77,7 +93,9 @@ for (const [seed,land] of [['valley',0],['q7',6],['oak',9]]) {
   assert.equal(morning.line,story.outside[0])
 }
 
-// Only Harrison begins here, every time, and never loses anybody else's world.
+if (only) process.exit()
+
+// Only they begin there, every time, and nobody loses a world of their own.
 globalThis.crypto ??= webcrypto
 const store = {}
 globalThis.localStorage = { getItem:k => store[k] ?? null,setItem:(k,v) => { store[k] = v } }
@@ -86,18 +104,23 @@ globalThis.location = { hash:'' }
 globalThis.history = { replaceState () {} }
 const play = name => { store['craft.guest-roster'] = JSON.stringify({ migrated:true,players:[{ name }] }) }
 const open = query => worldSeed(new URLSearchParams(query)), kind = seed => terrain(seed,openLayout(seed,false)).home.id
-assert.ok(!beginnings.includes(lair) && !cities.includes(lair))
+assert.ok(lairs.every(l => !beginnings.includes(l) && !cities.includes(l)))
 play('Pip')
 const theirs = open('')
-for (let k=0;k<30;k++) assert.notEqual(kind(open('new')),lair.id)
+for (let k=0;k<30;k++) assert.ok(!lairs.some(l => l.id===kind(open('new'))))
 const pip = lastSeed()
-play('Harrison')
-assert.ok(!lastSeed())
-const his = open('')
-assert.equal(kind(his),lair.id)
-assert.equal(open(''),his,'and goes back to the same one')
-assert.equal(kind(open('new&land=meadow')),lair.id)
+const own = {}
+for (const [name,id] of [['Harrison','hollow'],['Jess','court']]) {
+  play(name)
+  assert.ok(!lastSeed())
+  own[name] = open('')
+  assert.equal(kind(own[name]),id)
+  assert.equal(open(''),own[name],'and goes back to the same one')
+  const next = open('new&land=meadow')
+  assert.equal(kind(next),id)
+  if (id==='court') assert.equal(terrain(next,openLayout(next,false)).land(12,15).id,'dunes','the desert is on top')
+}
 play('Pip')
 assert.equal(lastSeed(),pip)
 assert.ok(theirs)
-console.log('Something is awake in the hollow, and nothing there hangs in the air')
+console.log('Harrison and Jess both wake up at home, and nothing there hangs in the air')

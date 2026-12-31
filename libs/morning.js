@@ -107,6 +107,15 @@ const stories = {
     said:'Please put that away. It’s looking at me. You came up the long stair? Nobody comes up the long stair.',
     alone:true, outside:['So much light. It hurts a little.','They all have faces here, and every one of them is warm.','The fox is smiling. You didn’t know it could.']
   },
+  // Nor this one, but for Jess.
+  court:{
+    open:['Four hundred years ago the desert swallowed a palace in one night, in the middle of the last dance.','The guests turned to stone. You only fell asleep. When you woke up it was very quiet, and you had wings.','You learned to like the dark, and you kept the lamps lit in case anybody came back.','Last night somebody did. A fennec heard you humming, with those ears, and dug all the way down.'],
+    task:'Follow the fennec to the end of the pier · It has found the moon', reach:[10,28],
+    done:['It’s the last lamp of the ball. It has only ever burned while you were awake.','The fennec isn’t impressed. It has seen a bigger one, at the top of the long stair.'],
+    keep:['🥀','A rose that opens at night','You’ve watered it for four hundred years'], gifts:[['Log',8],['Leaves',6],lanterns],
+    said:'A black rose! My grandmother sang about a court under the dunes. She said that if you put your ear to the sand, you can still hear them dancing.',
+    alone:true, outside:['The sky is so much bigger than the ceiling was.','All this sand used to be a garden. You remember where the gate stood.','The fennec was born up here. It runs ahead, and looks back to see if you’re coming.']
+  },
   rime:{
     open:['One night a light came down and melted a hole in the lake. You climbed out of it.','It was the first open water in a thousand years. People brought their children to see it.','A pale blue fox came up behind you, shook itself, and stayed.','The hole froze over again. Since then the ice has been creeping up the streets.'],
     task:'Cross the ice with the fox · Find where you came up', reach:[18,32],

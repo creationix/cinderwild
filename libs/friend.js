@@ -141,7 +141,7 @@ export function companion (game,world,liquids,add) {
 }
 
 // Its coat, by the land it lives in: body, chest, ears and paws, and how big
-// its ears are.
+// its ears are. A size of its own makes it a fennec.
 export const coats = {
   meadow:[0xe96823,0xffedc9,0x342434,1],
   giants:[0x6b4a3c,0xd8b48c,0x241a22,1],
@@ -158,5 +158,6 @@ export const coats = {
   roots:[0x7d8f4e,0xe6e8b8,0x3a3320,1.2],
   kiln:[0x8c4a34,0xffb45e,0x241c20,1.1],
   hollow:[0x0d0b12,0x1c1822,0xf4f0e0,1.3],
+  court:[0xf0d3a0,0xfff8e8,0x2e2024,2,.8],
   rime:[0xbfe0f2,0xffffff,0x4a7ba6,1.1]
 }

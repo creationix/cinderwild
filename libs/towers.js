@@ -15,6 +15,7 @@ const colors = {
   roots:[palette('oakPlanks','oakLog','spruce','mossBrick','jadeTile','spruce','fir'),palette('limestone','spruce','oakLog','mossBrick','thatch','oakLog','leaves')],
   kiln:[palette('redBrick','basalt','copper','slateBrick','slateTile','copper','magma'),palette('sandstone','slateBrick','redBrick','basalt','clayTile','copper','magma')],
   hollow:[palette('basalt','slateBrick','marble','basalt','slateTile','marble','ash'),palette('slateBrick','basalt','marble','basalt','slateTile','basalt','ash')],
+  court:[palette('basalt','marble','gold','slateBrick','roseTile','gold','scarletLeaves'),palette('slateBrick','basalt','marble','basalt','roseTile','basalt','scarletLeaves')],
   rime:[palette('marble','spruce','slateBrick','limestone','slateTile','snow','fir'),palette('limestone','spruce','ice','stoneBrick','snow','slateBrick','fir')]
 }
 const goods = ['barrel','bookshelf','loom','craftingTable','barrel','hay']

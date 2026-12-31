@@ -203,6 +203,12 @@ const homes = {
     room:{ ...cavern,wall:'slateBrick',post:'marble',floor:'slateBrick',roof:'basalt',blanket:'ruby',
       extra:[...steps('basalt',[[5,-18,-9],[3,-16,-11]]),...[-4,4].map(u => [u,u,street+7,street+10,-9,-9,'marble'])] }
   },
+  // Jess's own.
+  court:{
+    below:true,
+    room:{ ...cavern,wall:'basalt',post:'gold',floor:'checker',roof:'slateBrick',blanket:'ruby',
+      extra:[...steps('roseTile',[[6,-19,-8],[4,-17,-10],[2,-15,-12],[1,-14,-13]]),[0,0,street+10,street+13,-13,-13,'gold']] }
+  },
   rime:{
     below:true,
     room:{ ...cavern,wall:'marble',post:'spruce',floor:'spruce',roof:'spruce',blanket:'blue',

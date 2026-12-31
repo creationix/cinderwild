@@ -591,7 +591,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
       const face = bird ? .68 : sheep ? .94 : .72
       const front = bird ? .35 : sheep ? .71 : .66
       const fur = sheep ? 0x714b43 : pink
-      if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,m.kin && !kins[m.kin]?.land ? 0x1d1a2c : 0x596044)
+      if (m.grounded) box(0,.009,0,m.r*1.55,.01,m.r*1.6,m.p[1]<0 || m.kin && !kins[m.kin]?.land ? 0x1d1a2c : 0x596044)
       y += bob
       if (kins[m.kin]) drawKin(box,m,game.now,wave,m.hurt>game.now,false)
       else if (m.type === 'villager') person(m,wave)

@@ -1,16 +1,16 @@
 import { hearths } from './hearths.js'
 import { lands } from './lands.js'
-import { cities, lair, underground } from './cities.js'
+import { cities, lairs, underground } from './cities.js'
 import { lastLook, special } from './profile.js'
 
-// Harrison comes from somewhere else, and keeps worlds apart from everybody's.
-const creepy = () => special(lastLook())==='harrison'
-const last = () => 'craft.lastSeed'+(creepy() ? '.hollow' : '')
+// Some come from somewhere else, and keep worlds apart from everybody's.
+const lair = () => { const who = special(lastLook()); return lairs.find(l => l.who===who) }
+const last = () => { const own = lair(); return 'craft.lastSeed'+(own ? '.'+own.id : '') }
 
 export function lastSeed () {
   try {
     const saved = localStorage.getItem(last())
-    if (saved || creepy()) return saved
+    if (saved || lair()) return saved
     // Before random worlds, Play always opened the craft seed.
     if (Object.keys(localStorage).some(k=>k.startsWith('craft.player.1.["craft","solo"') ||
       k.startsWith('craft.build.1.["craft",false]'))) return 'craft'
@@ -39,9 +39,9 @@ export function markOpen (seed,shared,start = pickStart()) {
 }
 
 function pickStart (id) {
-  const pick = creepy() ? lair : beginnings.find(l => l.id===id) ?? beginnings[Math.floor(Math.random()*beginnings.length)]
+  const pick = lair() ?? beginnings.find(l => l.id===id) ?? beginnings[Math.floor(Math.random()*beginnings.length)]
   const city = underground.indexOf(pick)
-  return city<0 ? lands.indexOf(pick) : (city+1)*lands.length+Math.floor(Math.random()*lands.length)
+  return city<0 ? lands.indexOf(pick) : (city+1)*lands.length+(pick.land ? lands.findIndex(l => l.id===pick.land) : Math.floor(Math.random()*lands.length))
 }
 
 export function worldSeed (params) {
