@@ -21,34 +21,31 @@ header { position:sticky; top:0; border-bottom:1px solid var(--line) }
 header a,.strip a,.play { text-decoration:none }
 nav a { color:#e4e0f5; padding:.45em 0 }
 .play { background:var(--fire); color:#3a1206; display:inline-block; padding:.8em 1.4em; border-radius:6px; box-shadow:0 4px #b5400f,0 6px 26px #ff7a2440; font-weight:850 }
+.scene .play { text-shadow:none }
 .play:hover { filter:brightness(1.1); color:#3a1206 }
 header .play { padding:.58em 1em }
 section { width:min(90%,68rem); margin:auto; padding:3.8rem 0; border-bottom:2px solid; border-image:linear-gradient(90deg,transparent,#8b3f9a,var(--ember),#8b3f9a,transparent) 1 }
 /* A picture from edge to edge, with the words over its dark lower corner. */
 .wide { width:min(94%,86rem) }
 .scene { width:100%; padding:0; position:relative; border:none }
-.scene img { height:min(56.25vw,96vh); object-fit:cover; border-radius:0; -webkit-mask:linear-gradient(transparent,#000 12%,#000 84%,transparent); mask:linear-gradient(transparent,#000 12%,#000 84%,transparent) }
+.scene video { height:min(56.25vw,100dvh - 4rem); object-fit:cover; border-radius:0; -webkit-mask:linear-gradient(#000 84%,transparent); mask:linear-gradient(#000 84%,transparent) }
 .scene>div { position:absolute; inset:auto auto 0 0; box-sizing:content-box; width:34rem; padding:9rem 6rem 3.4rem max(5vw,(100vw - 68rem)/2); background:radial-gradient(ellipse at 20% 85%,#0a0620e0,#0a062099 45%,transparent 72%); color:#efecfa; text-shadow:0 1px 8px #0a0620 }
-.after { padding-top:1.6rem }
+.first h1 { font-size:clamp(2.7rem,5.6vw,5.2rem); margin:0 0 .3em; text-wrap:balance }
+.first .play,.last .play { font-size:1.35rem; padding:.75em 1.7em }
+p.small { font-size:.9rem; margin:1.1rem 0 0 }
+h2 small { display:inline-block; vertical-align:middle; margin-left:.4em; padding:.35em .7em; border:1px solid; border-radius:2em; letter-spacing:.06em }
+figcaption { margin-top:.6em }
+.wide>figure { margin-top:1.8rem }
 .homes { display:grid; grid-template-columns:repeat(5,1fr); gap:1.4rem 1.1rem; margin:1.8rem 0 }
 .homes a,.wide .grid a { color:#d6d1ec; font-weight:400; font-size:.9rem; line-height:1.4; text-decoration:none }
-.homes b { display:block; margin:.6em 0 .15em; font-size:1.08rem }
+.homes img { margin-bottom:.5em }
 .homes img,.wide .grid img { box-shadow:0 0 0 2px #4a3c8c; transition:.2s }
 .homes a:hover img,.wide .grid a:hover img { box-shadow:0 0 0 3px var(--sun) }
 .wide .grid a { font-weight:750 }
 .wide .grid figure { margin-bottom:.6em }
-img { display:block; width:100%; height:auto; border-radius:.6rem }
-figure img { box-shadow:0 0 0 2px #4a3c8c,0 12px 34px #05031699 }
+img,video { display:block; width:100%; height:auto; border-radius:.6rem }
+figure img,figure video { box-shadow:0 0 0 2px #4a3c8c,0 12px 34px #05031699 }
 .logo { width:2.3rem; height:2.3rem; border-radius:0 }
-/* The picture runs edge to edge. On a short window it loses a little sky or
-   grass, from the side away from the name, so no letter is ever cut off. */
-.hero { width:100%; padding:0 0 2.6rem; position:relative; isolation:isolate; overflow:hidden; text-align:center }
-.hero:before { content:''; position:absolute; inset:auto -4rem -2rem; height:26rem; z-index:-1; background:var(--art,none) center bottom/cover; filter:blur(48px); opacity:.55; -webkit-mask:linear-gradient(#000 35%,transparent 85%); mask:linear-gradient(#000 35%,transparent 85%) }
-.hero img { height:clamp(44vw,100dvh - 4rem,56.25vw); object-fit:cover; object-position:top; border-radius:0; -webkit-mask:linear-gradient(#000 88%,transparent); mask:linear-gradient(#000 88%,transparent) }
-.hero img.flame { min-height:52vw; object-position:bottom; -webkit-mask:linear-gradient(#000 94%,transparent); mask:linear-gradient(#000 94%,transparent) }
-.hero h1 { font-size:clamp(2.5rem,5vw,4.6rem); margin:.2em 5% .2em; text-wrap:balance; text-shadow:0 2px 18px #0a0620 }
-.hero p { width:90%; max-width:36rem; margin:0 auto 1.1rem; color:#efecfa; text-shadow:0 1px 8px #0a0620 }
-.hero a+a { margin-left:1em; color:white }
 .strip { padding:1.25rem 0; flex-wrap:wrap; gap:.55rem; justify-content:flex-start }
 .strip h2 { font-size:1.25rem; margin:0 .6rem 0 0 }
 .strip a { padding:.65em .95em; border:1px solid #54469a; border-radius:6px; background:var(--panel) }
@@ -80,7 +77,7 @@ dt+dd { color:var(--sun) }
 }
 @media(max-width:860px) {
   .homes { grid-template-columns:repeat(3,1fr) }
-  .scene img { height:62vw }
+  .scene video { height:66vw }
   .scene>div { position:static; box-sizing:border-box; width:auto; max-width:none; padding:0 5% 2.4rem; background:none }
   :root { scroll-padding-top:7rem }
   header { flex-wrap:wrap; gap:.55rem; padding:.55rem 4% }
@@ -92,12 +89,11 @@ dt+dd { color:var(--sun) }
   .strip a { font-size:.9rem }
 }
 @media(max-width:650px) {
-  .homes { grid-template-columns:1fr 1fr; gap:1.1rem .8rem }
+  .homes { grid-template-columns:repeat(3,1fr); gap:.9rem .6rem }
+  .homes a { font-size:.78rem }
   header { position:static }
   :root { scroll-padding-top:1rem }
   h1 { font-size:clamp(3.5rem,14vw,5rem) }
-  .hero .play { padding:.8em 1em }
-  .hero a+a { display:block; margin:1rem 0 0 }
   .grid,.grid.two { grid-template-columns:1fr }
   .strip a { padding:.7em .48em }
   dl { grid-template-columns:1fr auto }

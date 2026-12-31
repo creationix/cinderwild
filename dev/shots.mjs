@@ -2,9 +2,11 @@
 // their frames. Run on ryze against a live preview:
 //   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--scenes=page] [--time] [--paced] [--query=view=8&graphics=classic]
 // The pictures on the main page are the scenes in page.json. A scene names the
-// `land` or city its world starts in.
-import { readFileSync, mkdirSync } from 'node:fs'
+// `land` or city its world starts in. With --clip the scenes that have a `clip`
+// are filmed for that many seconds instead, at 1080p and 60 frames a second.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
+import { mp4 } from './mp4.mjs'
 
 const flags = process.argv.slice(2).filter(a => a.startsWith('--'))
 const [url,folder,only] = process.argv.slice(2).filter(a => !a.startsWith('--'))
@@ -17,7 +19,8 @@ const scenes = JSON.parse(readFileSync(new URL('./'+file+'.json',import.meta.url
 // As in libs/world-seed.js.
 const lands = ['dunes','mesas','steppe','pillars','blossom','snows','moor','giants','amber','cinder','meadow'], cities = ['lamps','roots','kiln','rime']
 const layout = land => String(27+(cities.includes(land) ? cities.indexOf(land)*11+21 : lands.indexOf(land)))
-const names = only ? only.split(',') : Object.keys(scenes)
+const clips = flags.includes('--clip')
+const names = only ? only.split(',') : Object.keys(scenes).filter(n => !clips === !scenes[n].clip)
 mkdirSync(folder,{recursive:true})
 
 const browser = await chromium.launch({ channel:'chrome', args:['--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist',
@@ -36,16 +39,95 @@ const hooks = [
     }\n`],
   ['hideHud: photo',() => 'hideHud: true']
 ]
+// Film a scene from the game's canvas. The game's clock moves one frame at a
+// time and waits for each to be encoded, so the film is smooth on any machine.
+const sizes = [{ width:1920,height:1080,rate:18e6,as:'' },{ width:1280,height:720,rate:2.6e6,as:'-small' },{ width:640,height:360,rate:1e6,as:'-tile' }]
+async function film (page,s,name) {
+  const chunks = sizes.map(() => []), configs = []
+  await page.exposeFunction('keep',(i,data,key,config) => {
+    chunks[i].push({ data:Buffer.from(data,'base64'),long:1,key })
+    if (config) configs[i] = Buffer.from(config,'base64')
+  })
+  await page.evaluate(async ([s,sizes]) => {
+    const canvas = document.querySelector('canvas'), { player } = pilot, { blast } = scene
+    const text = b => { const a = new Uint8Array(b); let t = ''; for (let i=0;i<a.length;i+=8192) t += String.fromCharCode(...a.subarray(i,i+8192)); return btoa(t) }
+    const kept = [], encoders = sizes.map(({ width,height,rate },i) => {
+      const e = new VideoEncoder({ error:e => { throw e },output:(chunk,{ decoderConfig:c } = {}) => {
+        const data = new Uint8Array(chunk.byteLength)
+        chunk.copyTo(data)
+        kept.push(keep(i,text(data),chunk.type==='key',c?.description && text(c.description)))
+      } })
+      e.configure({ codec:'avc1.64002a',width,height,bitrate:rate,framerate:60,avc:{ format:'avc' } })
+      const c = new OffscreenCanvas(width,height), draw = c.getContext('2d')
+      draw.imageSmoothingQuality = 'high'
+      return { e,c,draw }
+    })
+    await clock.stop()
+    const from = [...player.feet]
+    window.loose = !!s.loose
+    // A volcano rumbles for a minute before it opens.
+    if (s.erupt) {
+      blast.volcano.struck(...s.erupt,blast.now)
+      for (let i=0;i<s.wait*20;i++) { clock.step(50); await new Promise(r => setTimeout(r)) }
+    }
+    const todo = [...s.does || []], frames = Math.round(s.clip*60)
+    for (let i=0;i<frames;i++) {
+      const t = i/60, began = clock.real()
+      while (todo[0]?.at<=t) {
+        const d = todo.shift()
+        if (d.drop) pilot.flying = false
+        if (d.boom) blast.explode(d.boom.slice(0,3),blast.now,d.boom[3],true,undefined,d.boom[4] || 'fire')
+      }
+      if (s.path) player.feet.forEach((v,k) => { player.feet[k] = from[k]+t*s.path[k]; player.eye[k] = player.feet[k]+(k===1 ? 1.62 : 0) })
+      // The camera stays beside the player and looks at them. Near the `ground`
+      // it draws back to `out`. Or it goes from place to place.
+      if (s.beside) {
+        const near = s.out ? Math.max(0,Math.min(1,1.15-(player.eye[1]-s.ground)/60)) : 0, k = near*near*(3-2*near)
+        const at = player.eye.map((v,n) => (n===1 && s.out ? Math.max(v,s.ground) : v)+s.beside[n]+(s.out ? (s.out[n]-s.beside[n])*k : 0))
+        const [a,b,c] = at.map((v,n) => v-(n===1 && s.out ? Math.max(player.eye[1],s.ground) : player.eye[n])-(s.aside?.[n] || 0))
+        window.cam = { at,yaw:Math.atan2(a,c)*180/Math.PI,pitch:-Math.atan2(b,Math.hypot(a,c))*180/Math.PI }
+      }
+      if (s.to) {
+        const u = t/s.clip, k = s.ease===false ? u : u*u*(3-2*u), mix = (a,b) => a+(b-a)*k
+        window.cam = { at:s.camera.at.map((v,n) => mix(v,s.to.at[n])),yaw:mix(s.camera.yaw,s.to.yaw),pitch:mix(s.camera.pitch,s.to.pitch) }
+      }
+      if (window.pet) Object.assign(pet,{ moving:false,yaw:petAt[3] }).p.splice(0,3,...petAt.slice(0,3))
+      clock.step(1000/60)
+      for (const { e,c,draw } of encoders) {
+        draw.drawImage(canvas,0,0,c.width,c.height)
+        const frame = new VideoFrame(c,{ timestamp:Math.round(i*1e6/60),duration:16667 })
+        e.encode(frame,{ keyFrame:i%120===0 })
+        frame.close()
+      }
+      // Workers build what changed in real time, so give them at least as long.
+      do await new Promise(r => setTimeout(r,4)); while (clock.real()-began<(s.slow || 24) || encoders.some(x => x.e.encodeQueueSize>3))
+    }
+    for (const { e } of encoders) await e.flush()
+    await Promise.all(kept)
+  },[s,sizes])
+  sizes.forEach(({ width,height,as },i) => writeFileSync(folder+'/'+name+as+'.mp4',mp4([{ kind:'video',config:configs[i],scale:60,width,height,samples:chunks[i] }])))
+}
 let failed = false
 async function take (name) {
   const s = scenes[name]
-  const page = await browser.newPage({ viewport:{ width:size[0], height:size[1] }, serviceWorkers:'block' })
+  const page = await browser.newPage({ viewport:s.clip ? { width:1920,height:1080 } : { width:size[0], height:size[1] }, serviceWorkers:'block' })
   page.on('pageerror',e => { failed = true; console.log(name,'error:',e.message); if (/compiled/.test(e.message)) process.exit(1) })
   page.on('console',m => { if (['error','warning'].includes(m.type()) && !m.text().includes('Service Worker')) console.log(name,m.type(),m.text().slice(0,300)) })
   await page.addInitScript(([seed,layout]) => {
     Object.defineProperty(navigator,'getGamepads',{ value:() => [] })
     localStorage.setItem('craft.layout.'+JSON.stringify([seed,false]),layout)
   },[s.seed,layout(s.land || 'meadow')])
+  if (s.clip) await page.addInitScript(() => {
+    const now = performance.now.bind(performance), frame = requestAnimationFrame.bind(window)
+    let still, queue = []
+    performance.now = () => still ?? now()
+    window.requestAnimationFrame = f => still===undefined ? frame(f) : queue.push(f)
+    window.clock = {
+      real:now,
+      async stop () { still = now(); await new Promise(r => frame(() => frame(r))) },
+      step (ms) { still += ms; const q = queue; queue = []; for (const f of q) f(still) }
+    }
+  })
   await page.route('**/libs/scene.js',async route => {
     const response = await route.fetch()
     await route.fulfill({ response,body:(await response.text()).replace('    wake, tour, blast,','    columns: world.columns, wake, tour, blast,') })
@@ -106,6 +188,8 @@ async function take (name) {
         m.p.splice(0,3,x+.5,y,z+.5)
         m.x = x
         m.z = z
+        window.pet = m
+        window.petAt = [...m.p,m.yaw]
       }
     }
     // One of each named creature, standing in a row across the view.
@@ -133,7 +217,7 @@ async function take (name) {
       if (!weather.twister) throw Error('No tornado came')
       const hold = () => {
         const t = weather.twister
-        if (!t) return
+        if (!t || window.loose) return
         t.p.splice(0,3,...s.twister)
         t.born = scene.blast.now-(s.age ?? 9000)
       }
@@ -193,7 +277,8 @@ async function take (name) {
     if (s.torch) scene.blast.gear.torch = true
     if (s.chase) window.cam = null
     // First person takes the aim's heading at once, and third person keeps it.
-    if (s.fly) move.rotateY = Math.atan2(-s.fly[0],-s.fly[2])*180/Math.PI
+    const way = s.fly || s.path
+    if (way) move.rotateY = Math.atan2(-way[0],-way[2])*180/Math.PI
     pilot.third = false
     await wait(80)
     pilot.third = true
@@ -214,6 +299,11 @@ async function take (name) {
     }
     await wait(700)
   },s)
+  if (s.clip) {
+    await film(page,s,name)
+    await page.close()
+    return
+  }
   if (timing) {
     const ms = await page.evaluate(() => new Promise(done => {
       const times = []
@@ -232,10 +322,10 @@ async function take (name) {
 }
 // Timings run alone. Pictures can share the machine.
 const queue = names.slice()
-await Promise.all(Array.from({ length:timing ? 1 : 4 },async () => {
+await Promise.all(Array.from({ length:timing || clips ? 1 : 4 },async () => {
   while (queue.length) await take(queue.shift())
 }))
-if (!timing) {
+if (!timing && !clips) {
   const sheet = await browser.newPage({ viewport:{ width:1640, height:Math.ceil(names.length/2)*466 } })
   const pictures = names.map(n => `<img src="data:image/jpeg;base64,${readFileSync(folder+'/'+n+'.jpg','base64')}">`)
   await sheet.setContent('<style>body{margin:0;background:#222}img{width:816px;margin:2px;float:left}</style>'+pictures.join(''))

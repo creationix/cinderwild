@@ -9,9 +9,9 @@
   <meta name="release" content="dev">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/180.png">
-  <meta name="description" content="One night a star fell, and it was you. A fox dug you out. Fly like a comet, find the cities under the ground and mend a broken sky. Free in your browser.">
+  <meta name="description" content="A free block world that you fall into, on fire. Fly over it, blow craters in it, knock down towers and outrun tornadoes. It runs in your browser, with nothing to download.">
   <meta property="og:title" content="Cinderwild">
-  <meta property="og:description" content="One night a star fell, and it was you. A fox dug you out. The rest is up to you.">
+  <meta property="og:description" content="A free block world that you fall into, on fire. Nothing to download.">
   <meta property="og:url" content="https://cinderwild.com/">
   <meta property="og:image" content="https://cinderwild.com/landing/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -26,131 +26,91 @@
 <body>
   <header>
     <a class="brand" href="#top"><img class="logo" src="/icons/logo.svg" width="40" height="40" alt="">Cinderwild</a>
-    <nav aria-label="Main"><a href="#story">Story</a><a href="#homes">Homes</a><a href="#world">World</a><a href="#friends">Friends</a><a href="/app/guide/">Guide</a><a href="#install">Install</a></nav>
+    <nav aria-label="Main"><a href="#fall">Falling</a><a href="#temper">Weather</a><a href="#homes">Homes</a><a href="#friends">Friends</a><a href="#story">Story</a><a href="/app/guide/">Guide</a></nav>
     <a class="play" href="/app/">Play free →</a>
   </header>
   <main id="top">
-    <section class="hero">
-      <script>
-        // The two title pictures take turns, an hour each, for everyone at once.
-        // The flame has its name at the bottom, which a wide, short window would hide.
-        // Adding the image here, not swapping it, avoids a flicker and a second download.
-        {
-          const [picture, alt] = [
-            ['comet', 'Cinderwild. Pip dives through the evening sky trailing fire while the fox looks up'],
-            ['flame', 'Cinderwild. Pip holds up a flame beside the fox as a comet crosses the sky']
-          ][innerWidth * .52 > innerHeight ? 0 : Math.floor(Date.now() / 3600000) % 2]
-          const src = `/landing/title-${picture}.webp`, script = document.currentScript
-          script.parentNode.style.setProperty('--art', `url(${src})`)
-          script.after(Object.assign(new Image(1664, 936), {fetchPriority:'high', alt, src, className:picture}))
-        }
-      </script>
-      <noscript><img src="/landing/title-comet.webp" width="1664" height="936" alt="Cinderwild"></noscript>
-      <h1>A star fell, and it was you<span>.</span></h1>
-      <p>You wake up in a wild world made of blocks, with a fox who won’t leave your side. Everything can be dug up, built, burned or flown over.</p>
-      <a class="play" href="/app/">Play free in your browser →</a> <a href="#story">Read the story ↓</a>
+    <section class="scene first">
+      <video poster="/landing/clip-dive.webp" width="1280" height="720" muted loop playsinline preload="none" data-src="/landing/clips/dive-small.mp4" data-small="/landing/clips/dive-tile.mp4" role="img" aria-label="A small figure drops from high above pink hills, catches fire on the way down and leaves a smoking crater among burning trees"></video>
+      <div><h1>A star fell, and it was you<span>.</span></h1>
+      <p>Cinderwild is a block world you fall into, on fire. Fly over it, blow holes in it and try to stay out of the weather. The fox will dig you out.</p>
+      <a class="play" href="/app/">Play now →</a>
+      <p class="small">Free, in your browser. Nothing to download.</p></div>
     </section>
 
-    <section id="story">
-      <div class="split">
-        <figure><img src="/landing/fall.webp" width="1600" height="900" loading="lazy" decoding="async" alt="A small figure and a fox stand in a crater full of flowers at night. Behind them a lit house is built into the crater’s rim, under green northern lights"></figure>
-        <div><h2>A fox dug you out</h2>
-        <p>You came down in the clover one night, hard enough to leave a crater. By the time you could stand, flowers were growing in it. You made a home in the rim.</p>
-        <p>Your hands have been warm ever since. Nobody has ever told you why.</p>
-        <p>The fox stayed. It sleeps by your bed, follows you over the hills and growls when something is hunting you. This morning it has run off with your breakfast.</p></div>
+    <section id="fall" class="wide">
+      <h2>Go home the way you came</h2>
+      <p>You arrived by falling out of the sky. It’s still the best way to get around.</p>
+      <figure><video poster="/landing/clip-flight.webp" width="1280" height="720" muted loop playsinline preload="none" data-src="/landing/clips/flight-small.mp4" data-small="/landing/clips/flight-tile.mp4" role="img" aria-label="A flier trailing fire races low over cherry trees and a river at sunset"></video></figure>
+      <div class="grid">
+        <article><figure><img src="/landing/fall-climb.webp" width="960" height="540" loading="lazy" decoding="async" alt="A small figure hangs in the evening sky, far above the hills"></figure><h3>Climb</h3><p>Go up until the hills are small. In Creative you can fly from the first minute. In Survival you earn the boots for it.</p></article>
+        <article><figure><img src="/landing/fall-burn.webp" width="960" height="540" loading="lazy" decoding="async" alt="The falling figure burns like a comet just above the treetops"></figure><h3>Let go</h3><p>You keep whatever speed you had. After about a hundred blocks of falling, you catch fire.</p></article>
+        <article><figure><img src="/landing/fall-crater.webp" width="960" height="540" loading="lazy" decoding="async" alt="A deep stone crater smokes among pink trees, some of them on fire"></figure><h3>Land</h3><p>The further you fall, the bigger the hole. Leave it alone for a while and grass and flowers grow in it.</p></article>
+      </div>
+    </section>
+
+    <section id="temper" class="wide">
+      <h2>The world has a temper</h2>
+      <div class="grid two">
+        <article><figure><video poster="/landing/clip-tower.webp" width="640" height="360" muted loop playsinline preload="none" data-src="/landing/clips/tower-tile.mp4" role="img" aria-label="An explosion knocks out the bottom of a stone tower, which tips over and hits the ground"></video></figure><h3>What you cut loose comes down</h3><p>Knock out the bottom of a tower and the rest tips over. Trees too. Some towers have TNT stored inside, so stand further back than you think.</p></article>
+        <article><figure><video poster="/landing/clip-storm.webp" width="640" height="360" muted loop playsinline preload="none" data-src="/landing/clips/storm-tile.mp4" role="img" aria-label="A tornado turns behind a village under a dark green sky"></video></figure><h3>If the sky turns green, run</h3><p>Tornadoes tear up trees and roofs, and they’ll take you too. The snows have blizzards and the dunes have dust storms.</p></article>
+        <article><figure><video poster="/landing/clip-volcano.webp" width="640" height="360" muted loop playsinline preload="none" data-src="/landing/clips/volcano-tile.mp4" role="img" aria-label="A volcano erupts at dusk, with rivers of lava down its sides"></video></figure><h3>Mountains wake up</h3><p>The ground shakes for a minute first. Then lava creeps downhill and sets fire to what it touches. Where it meets water it turns to stone you can stand on.</p></article>
+        <article><figure><video poster="/landing/clip-blasts.webp" width="640" height="360" muted loop playsinline preload="none" data-src="/landing/clips/blasts-tile.mp4" role="img" aria-label="Explosions go off one after another behind a figure standing in long grass"></video></figure><h3>Some of this is your fault</h3><p>You start with fire in your hands. TNT, cannons and fire wands come later.</p></article>
       </div>
     </section>
 
     <section id="homes" class="wide">
-      <h2>Where did you fall?</h2>
-      <p>That was the meadow. There are fourteen other places to land, and each has its own home, its own fox and its own first morning. Look in the chest by your bed before you leave. The first villager you meet will want to know where you got what’s inside.</p>
+      <h2>Where did you land?</h2>
+      <p>Fifteen places to start, each with its own home and its own fox. Pick one, or <a href="/fly/?new">let the sky decide</a>.</p>
       <div class="homes">
-        <a href="/fly/?new&amp;land=meadow"><img src="/landing/home-meadow.webp" width="640" height="360" loading="lazy" decoding="async" alt="Flowers fill the crater in front of a house with grass on its roof"><b>The home meadows</b>A warm hole in a flowery crater. The easiest start</a>
-        <a href="/fly/?new&amp;land=giants"><img src="/landing/home-giants.webp" width="640" height="360" loading="lazy" decoding="async" alt="A door in the trunk of an enormous tree"><b>The old giants</b>Inside the tallest tree in the forest</a>
-        <a href="/fly/?new&amp;land=amber"><img src="/landing/home-amber.webp" width="640" height="360" loading="lazy" decoding="async" alt="A birch lean-to among orange and red trees"><b>The amber woods</b>A lean-to where the leaves never fall</a>
-        <a href="/fly/?new&amp;land=blossom"><img src="/landing/home-blossom.webp" width="640" height="360" loading="lazy" decoding="async" alt="A hut with a red roof between pink cherry trees"><b>The blossom hills</b>An orchard hut that somebody left behind</a>
-        <a href="/fly/?new&amp;land=moor"><img src="/landing/home-moor.webp" width="640" height="360" loading="lazy" decoding="async" alt="A thatched hut among pools and purple heather"><b>The heather moor</b>A stone hut in the middle of a marsh</a>
-        <a href="/fly/?new&amp;land=pillars"><img src="/landing/home-pillars.webp" width="640" height="360" loading="lazy" decoding="async" alt="A house high in a pillar of rock above a stone circle"><b>The standing stones</b>A ledge above a ring of old stones</a>
-        <a href="/fly/?new&amp;land=steppe"><img src="/landing/home-steppe.webp" width="640" height="360" loading="lazy" decoding="async" alt="A round straw house on black ground, with bison in the long grass"><b>The golden steppe</b>A round tent on burned ground</a>
-        <a href="/fly/?new&amp;land=dunes"><img src="/landing/home-dunes.webp" width="640" height="360" loading="lazy" decoding="async" alt="A house in the sand beside a crater of glass, with a camel"><b>The long dunes</b>A cave by a bowl of glass</a>
-        <a href="/fly/?new&amp;land=mesas"><img src="/landing/home-mesas.webp" width="640" height="360" loading="lazy" decoding="async" alt="A tall brick house built into red cliffs"><b>The red mesas</b>A cliff house, and nobody else home</a>
-        <a href="/fly/?new&amp;land=snows"><img src="/landing/home-snows.webp" width="640" height="360" loading="lazy" decoding="async" alt="A stone burrow beside a green hollow in the snow"><b>The white reach</b>A snow burrow around a hot spring</a>
-        <a href="/fly/?new&amp;land=cinder"><img src="/landing/home-cinder.webp" width="640" height="360" loading="lazy" decoding="async" alt="A black stone burrow with lava running past the door"><b>The cinder land</b>A lava tube below a volcano. The hardest start</a>
-        <a href="/fly/?new&amp;land=lamps"><img src="/landing/home-lamps.webp" width="640" height="360" loading="lazy" decoding="async" alt="A lit house on a paved street under a roof of crystals"><b>The city of lamps</b>A city that has never seen the sky</a>
-        <a href="/fly/?new&amp;land=roots"><img src="/landing/home-roots.webp" width="640" height="360" loading="lazy" decoding="async" alt="Wooden houses hung with leaves in a dark cavern"><b>The city in the roots</b>A green city under a giant tree</a>
-        <a href="/fly/?new&amp;land=kiln"><img src="/landing/home-kiln.webp" width="640" height="360" loading="lazy" decoding="async" alt="Brick houses lit by glowing ovens"><b>The city of kilns</b>Glassmakers, and a fall of lava</a>
-        <a href="/fly/?new&amp;land=rime"><img src="/landing/home-rime.webp" width="640" height="360" loading="lazy" decoding="async" alt="Snowy houses under blue walls of ice"><b>The city on the ice</b>Beside a lake that froze under the ground</a>
-      </div>
-      <p><a href="/fly/?new">Or let the sky decide →</a></p>
-    </section>
-
-    <section id="world" class="scene">
-      <img src="/landing/comet.webp" width="1600" height="900" loading="lazy" decoding="async" alt="A flier trailing fire dives over hills of pink cherry trees at sunset, past a tall pagoda">
-      <div><h2>Go home the way you came</h2>
-      <p>Climb until the clouds are below you, then let go. Fall far enough and you catch fire. Where you land there’s a crater, and if you leave it alone, grass and flowers grow in it. You’ve seen that happen before.</p></div>
-    </section>
-
-    <section>
-      <div class="split">
-        <div><h2>Somebody left a light on</h2>
-        <p>Follow the compass and you’ll reach a village. The people there have names, jobs, letters they need carried and opinions about you. Help them build a granary, then a watchtower, and one day there’s a lantern festival.</p>
-        <p>Or knock down a house. They’ll know who did it, and they’ll tell their neighbors. Build it back and they might forgive you.</p>
-        <a href="/fly/?village=snows&amp;at=street">Walk through this village →</a></div>
-        <figure><img src="/landing/village.webp" width="1600" height="900" loading="lazy" decoding="async" alt="A figure and a white fox walk across the snow toward a village market, its stalls and houses lit by lanterns"></figure>
-      </div>
-    </section>
-
-    <section class="scene">
-      <img src="/landing/city-lamps.webp" width="1600" height="900" loading="lazy" decoding="async" alt="A city of tall houses with green roofs around a lit square, in a cavern studded with blue crystals">
-      <div><h2>There are cities down there</h2>
-      <p>Some stairs go a long way down. At the bottom there’s a street, then lamps, then a whole city beside a dark lake, with people who have never seen the sky. You’ll have to tell them what fell out of it.</p>
-      <a href="/fly/?village=underground&amp;view=7&amp;at=street">Look around the city of lamps →</a></div>
-    </section>
-    <section class="wide after">
-      <div class="grid">
-        <a href="/fly/?village=underground&amp;view=7&amp;at=street&amp;visit=2"><figure><img src="/landing/city-roots.webp" width="960" height="540" loading="lazy" decoding="async" alt="Wooden houses with green roofs climb the walls of a cavern beside a waterfall"></figure>The city in the roots</a>
-        <a href="/fly/?village=underground&amp;view=7&amp;at=street&amp;visit=3"><figure><img src="/landing/city-kiln.webp" width="960" height="540" loading="lazy" decoding="async" alt="Orange brick towers and chimneys glow around a square lit by lava"></figure>The city of kilns</a>
-        <a href="/fly/?village=underground&amp;view=7&amp;at=street&amp;visit=4"><figure><img src="/landing/city-rime.webp" width="960" height="540" loading="lazy" decoding="async" alt="Snowy houses with lit windows stand under pale blue walls of ice"></figure>The city on the ice</a>
-      </div>
-    </section>
-
-    <section>
-      <h2>The world has a temper</h2>
-      <div class="grid">
-        <article><figure><img src="/landing/storm.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A tornado reaches down behind a village under a dark green sky"></figure><h3>If the sky turns green, run</h3><p>Tornadoes tear up trees and roofs, and they’ll take you too. The snows have blizzards and the dunes have dust storms.</p></article>
-        <article><figure><img src="/landing/volcano.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Rivers of lava run down a black mountain at night"></figure><h3>Mountains wake up</h3><p>Volcanoes erupt, and lava creeps downhill, setting fire to what it touches. Where it meets water it turns to stone you can stand on.</p></article>
-        <article><figure><img src="/landing/boom.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A figure and a fox walk away from an explosion throwing blocks into the air"></figure><h3>Some of this is your fault</h3><p>TNT, cannons, fire wands. Knock out the bottom of a tower and the rest comes down. Trees too.</p></article>
-      </div>
-    </section>
-
-    <section id="quest">
-      <div class="split">
-        <figure><img src="/landing/guardian.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A small figure faces a huge glowing guardian of rock and fire in a cave with lava in the floor"></figure>
-        <div><h2>You weren’t the only thing that fell</h2>
-        <p>A broken star dial came down near your home. Three observatories on the mountains have gone dark. Five guardians each hold a piece of what’s missing, and none of them will hand it over.</p>
-        <p>Bring a pickaxe, some water and the fox. If you give it a pumpkin first, it fights beside you.</p>
-        <p>You can follow this story, or ignore it and build a castle. The sky will wait.</p></div>
+        <a href="/fly/?new&amp;land=meadow"><img src="/landing/home-meadow.webp" width="640" height="360" loading="lazy" decoding="async" alt="Flowers fill the crater in front of a house with grass on its roof">The home meadows</a>
+        <a href="/fly/?new&amp;land=giants"><img src="/landing/home-giants.webp" width="640" height="360" loading="lazy" decoding="async" alt="A door in the trunk of an enormous tree">The old giants</a>
+        <a href="/fly/?new&amp;land=amber"><img src="/landing/home-amber.webp" width="640" height="360" loading="lazy" decoding="async" alt="A birch lean-to among orange and red trees">The amber woods</a>
+        <a href="/fly/?new&amp;land=blossom"><img src="/landing/home-blossom.webp" width="640" height="360" loading="lazy" decoding="async" alt="A hut with a red roof between pink cherry trees">The blossom hills</a>
+        <a href="/fly/?new&amp;land=moor"><img src="/landing/home-moor.webp" width="640" height="360" loading="lazy" decoding="async" alt="A thatched hut among pools and purple heather">The heather moor</a>
+        <a href="/fly/?new&amp;land=pillars"><img src="/landing/home-pillars.webp" width="640" height="360" loading="lazy" decoding="async" alt="A house high in a pillar of rock above a stone circle">The standing stones</a>
+        <a href="/fly/?new&amp;land=steppe"><img src="/landing/home-steppe.webp" width="640" height="360" loading="lazy" decoding="async" alt="A round straw house on black ground, with bison in the long grass">The golden steppe</a>
+        <a href="/fly/?new&amp;land=dunes"><img src="/landing/home-dunes.webp" width="640" height="360" loading="lazy" decoding="async" alt="A house in the sand beside a crater of glass, with a camel">The long dunes</a>
+        <a href="/fly/?new&amp;land=mesas"><img src="/landing/home-mesas.webp" width="640" height="360" loading="lazy" decoding="async" alt="A tall brick house built into red cliffs">The red mesas</a>
+        <a href="/fly/?new&amp;land=snows"><img src="/landing/home-snows.webp" width="640" height="360" loading="lazy" decoding="async" alt="A stone burrow beside a green hollow in the snow">The white reach</a>
+        <a href="/fly/?new&amp;land=cinder"><img src="/landing/home-cinder.webp" width="640" height="360" loading="lazy" decoding="async" alt="A black stone burrow with lava running past the door">The cinder land</a>
+        <a href="/fly/?new&amp;land=lamps"><img src="/landing/home-lamps.webp" width="640" height="360" loading="lazy" decoding="async" alt="A lit house on a paved street under a roof of crystals">The city of lamps</a>
+        <a href="/fly/?new&amp;land=roots"><img src="/landing/home-roots.webp" width="640" height="360" loading="lazy" decoding="async" alt="Wooden houses hung with leaves in a dark cavern">The city in the roots</a>
+        <a href="/fly/?new&amp;land=kiln"><img src="/landing/home-kiln.webp" width="640" height="360" loading="lazy" decoding="async" alt="Brick houses lit by glowing ovens">The city of kilns</a>
+        <a href="/fly/?new&amp;land=rime"><img src="/landing/home-rime.webp" width="640" height="360" loading="lazy" decoding="async" alt="Snowy houses under blue walls of ice">The city on the ice</a>
       </div>
     </section>
 
     <section id="friends">
       <div class="split">
         <div><h2>Bring somebody</h2>
-        <p>Give a friend your game code and they’re in your world, on whatever they have: a phone, a tablet, a computer, a TV or a VR headset. Build together, or just watch from the sofa while a camera follows the action.</p>
-        <p>Make yourself look how you like first. Capes, crowns, bunny ears and jetpacks all go together.</p></div>
+        <p>Give a friend your game code and they’re in your world, on whatever they have: a phone, a tablet, a computer, a TV or a VR headset. Build together, or watch from the sofa while a camera follows the action.</p></div>
         <figure><img src="/landing/friends.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Three players in different outfits and a fox meet at a village market at sunset"></figure>
       </div>
     </section>
 
-    <section id="install">
-      <h2>Your first morning is ready</h2>
-      <p>Cinderwild is free, in your browser, with nothing to download first. To keep it, choose <b>Install Cinderwild</b> in the lobby, or on an iPad use Share → Add to Home Screen in Safari. After that you can play alone without a connection.</p>
-      <p><a class="play" href="/app/">Play free →</a></p>
+    <section id="story" class="wide">
+      <h2>There’s a story down here too <small>Early</small></h2>
+      <p>The sky, the fire and the explosions are ready. The villages, the cities and the story came later, and they’re still a bit wonky.</p>
+      <p>What’s there so far: a fox that dug you out, stayed, and this morning ran off with your breakfast. Villagers who remember who broke their house. A broken star dial, and five guardians who won’t give back the pieces. You can mend it, or ignore it and build a castle. The sky will wait.</p>
+      <div class="grid">
+        <a href="/fly/?village=snows&amp;at=street"><figure><img src="/landing/village.webp" width="1600" height="900" loading="lazy" decoding="async" alt="A figure and a white fox walk across the snow toward a village market lit by lanterns"></figure>Walk through a village →</a>
+        <a href="/fly/?village=underground&amp;view=7&amp;at=street"><figure><img src="/landing/city-lamps.webp" width="1600" height="900" loading="lazy" decoding="async" alt="A city of tall houses around a lit square, in a cavern studded with blue crystals"></figure>Visit a city under the ground →</a>
+        <figure><img src="/landing/guardian.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A small figure faces a huge guardian of rock and fire in a cave"><figcaption>Annoy a guardian. You’ll have to find it first.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="install" class="last">
+      <h2>The fox is waiting</h2>
+      <p><a class="play" href="/app/">Play now →</a></p>
+      <p>Cinderwild is free and there’s nothing to download. To keep it, choose <b>Install Cinderwild</b> in the lobby, or on an iPad use Share → Add to Home Screen in Safari. After that you can play alone without a connection.</p>
+      <p>It’s at its best on a laptop or iPad class graphics chip, or anything faster. Smaller devices get simpler graphics so they can keep up.</p>
       <div class="strip"><h2>How to play</h2><a href="/app/guide/touch.html">Touch</a><a href="/app/guide/gamepad.html">Gamepad</a><a href="/app/guide/keyboard.html">Keyboard &amp; mouse</a><a href="/app/guide/vr.html">VR</a><a href="/app/guide/#gear">Recipes</a><a href="/app/guide/#mobs">Creatures</a></div>
       <div class="strip"><h2>How we made it</h2><a href="/blog/building-houses/">Teaching a game to build a house</a><a href="/blog/moving-the-floor/">Why the windows came every six blocks</a><a href="/blog/turn-left-at-the-bell/">Turn left at the bell</a></div>
     </section>
   </main>
   <footer>Cinderwild <a href="/app/guide/">Guide</a> <a href="/privacy">Privacy</a> <a href="#top">Back to top ↑</a></footer>
   <script src="/landing/guide.js"></script>
+  <script src="/landing/clips.js"></script>
 </body>
 </html>
