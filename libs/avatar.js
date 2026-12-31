@@ -1,6 +1,6 @@
 import { heldTool } from './held-tool.js'
 import { colors, skinColors, special } from './profile.js'
-import { creatures, dressed, limb } from './creatures.js'
+import { creatures, dressed, limb, pairs } from './creatures.js'
 
 // Draw the explorer in the same instanced box batch as the creatures.
 // Body coordinates are in blocks, with +Z forward and +X to the left.
@@ -194,7 +194,7 @@ export function scarf (box,scarves,yaw,look) {
 
 function head (box,look,y,coat,trim,skin) {
   const creature = creatures[special(look)], hair = look?.hair, hat = look?.hat || 0
-  if (creature) return creature.head(box,y)
+  if (creature) return creature.head(box,y,pairs(box,y),performance.now()*.001)
   const dye = colors[look?.dye] ?? 0x48291f
   const pair = (x,dy,z,w,h,d,c) => {
     box(-x,y+dy,z,w,h,d,c)

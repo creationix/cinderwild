@@ -1,3 +1,4 @@
+import { sides } from './roof.js'
 import { sides as near } from './height.js'
 import { blocks } from './blocks.js'
 import { grid } from './noise.js'
@@ -5,7 +6,6 @@ import { grid } from './noise.js'
 // Trees and branches as lists of [x,y,z,block,turn], wood before leaves.
 // Whoever plants one leaves out the cells that are taken.
 const { oakLog,strippedOak,birch,cactus,spruce,moonwood,leaves,fir,glowLeaves,amberLeaves,scarletLeaves,blossom,lantern } = blocks
-const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 // The turn that lays a log along a direction, in the order orientation.js makes them.
 const lying = ([a,b,c]) => a ? (a>0 ? 0 : 4) : b ? 24 : c>0 ? 16 : 20
 const soft = [leaves,fir,glowLeaves,amberLeaves,scarletLeaves,blossom,lantern]

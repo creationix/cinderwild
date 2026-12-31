@@ -1,5 +1,6 @@
-import { mill, lodge, observatory, chalet, plaza } from './regional.js'
+import { mill, lodge, observatory, chalet } from './regional.js'
 import { grid } from './noise.js'
+import { turned } from './orientation.js'
 
 // Where people live. Each kind of place is home to one kind of person,
 // so a quest can ask for "a farmer" and accept any mill in the world.
@@ -21,12 +22,12 @@ export function hash (text) {
 // Local +V points out of each doorway. Stand a few steps outside it.
 const doorstep = { tower:[0,5,1], mill:[0,6,1], lodge:[2,3,5] }
 function fromSite (s) {
-  const kind = s.build===plaza ? 'village' : s.type===1 ? 'tower' : s.build===mill ? 'mill' :
+  const kind = s.type===-2 ? 'village' : s.type===1 ? 'tower' : s.build===mill ? 'mill' :
     s.build===lodge ? 'lodge' : s.build===observatory || s.build===chalet ? 'peak' : null
   if (!kind) return
   const [u,v,h] = kind==='village' ? [0,0,1] : doorstep[kind] || [0,s.build===chalet ? 6 : 7,1]
-  const x = s.x+[u,v,-u,-v][s.turn], z = s.z+[v,-u,-v,u][s.turn]
-  return {kind,x:s.x,y:s.y+1,z:s.z,stand:[x,s.y+h,z],key:kind+':'+s.x+','+s.z}
+  const [a,b] = turned(u,v,s.turn)
+  return {kind,x:s.x,y:s.y+1,z:s.z,stand:[s.x+a,s.y+h,s.z+b],key:kind+':'+s.x+','+s.z}
 }
 
 const tile = 64, district = 112

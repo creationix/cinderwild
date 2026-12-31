@@ -59,6 +59,9 @@ export function findTrail (world,liquids,p) {
   return best
 }
 
+// Draws everything `by` nearer the ground.
+const lower = (box,within,by) => [(x,y,...rest) => box(x,y-by,...rest),within && (([x,y,z],...rest) => within([x,y-by,z],...rest))]
+
 // `gaze` turns the head, `perk` raises the ears and tail, and `settle` lays
 // the tail around its feet after a landing.
 // A nap is lower, with its legs tucked in. `m.small` is something to eat in
@@ -67,9 +70,7 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
   if (m.still) {
     gaze = { yaw:.7,pitch:.3,perk:0,settle:1 }
     blink = true
-    const flat = box, lie = within
-    box = (x,y,...rest) => flat(x,y-.22,...rest)
-    within = lie && (([x,y,z],...rest) => lie([x,y-.22,z],...rest))
+    ;[box,within] = lower(box,within,.22)
   }
   if (!ears) return fennec(box,m,wave,blink,now,gaze,within,ginger,cream,dark)
   const { perk,settle } = gaze
@@ -111,9 +112,7 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
 // Jess's friend is all ears: a slim little body on long thin legs, a small
 // pointed face and a brush of a tail.
 function fennec (box,m,wave,blink,now,{ yaw,pitch,perk,settle },within,sand,cream,dark) {
-  const tall = box, lie = within
-  box = (x,y,...rest) => tall(x,y-.07,...rest)
-  within = lie && (([x,y,z],...rest) => lie([x,y-.07,z],...rest))
+  ;[box,within] = lower(box,within,.07)
   const wag = Math.sin(now*(m.petUntil>now ? .021 : .004)+m.x)*.22*(1-settle)+.95*settle
   box(0,.44,-.04,.27,.27,.6,sand)
   box(0,.36,-.02,.2,.14,.5,cream)

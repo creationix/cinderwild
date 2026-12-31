@@ -1,6 +1,6 @@
 import { skyMap } from './sky-map.js'
 import { geology } from './geology.js'
-import { stairRotation } from './orientation.js'
+import { stairRotation, turned } from './orientation.js'
 import { cavePlanner, carve } from './caves.js'
 import { seededRandom, simplex2, grid } from './noise.js'
 import { index, floorY, ceiling, layers } from './height.js'
@@ -125,7 +125,7 @@ export default function terrain (seed, open) {
   generate.sky = skyMap(random,height,woodland,landmark,sites,pondsNear,banks,(x,z) => {
     // Where a trail shouldn't go: home, a village, a building or water.
     const town = clusterAt(x,z), site = landmark(x,z)
-    return home.span(x,z)<4 || town && Math.hypot(x-town.x,z-town.z)<(town.road ? 79 : 42) || Math.hypot(x-site.x,z-site.z)<16 ||
+    return home.span(x,z)<4 || town && Math.hypot(x-town.x,z-town.z)<79 || Math.hypot(x-site.x,z-site.z)<16 ||
       banks(x,z,3) || pondsNear(x-8,z-8).some(p => Math.hypot(p.x-x,p.z-z)<12)
   },reserved)
 
@@ -196,16 +196,7 @@ export default function terrain (seed, open) {
   }
   function stock (site,add) {
     const {x,y,z,type} = site
-    if (site.village && x===8 && z===8) {
-      // Approach and two stacks on either side of the starter cottage aisle.
-      add(x,y+1,z+7)
-      add(x,y+1,z+4)
-      for (const side of [-3,3]) add(x+side,y+1,z+4)
-      for (const row of [2,0]) for (const side of [-2,2]) {
-        add(x+side,y+1,z+row)
-        add(x+side,y+2,z+row)
-      }
-    } else if (type===5) {
+    if (type===5) {
       // The fixed central line survives a direct impact. Side crates can fly.
       for (let h=targetHeight-4;h>0;h-=5) {
         add(x,y+h,z,true)
@@ -224,12 +215,12 @@ export default function terrain (seed, open) {
       }
     } else if (type===1) {
       for (const a of [-3,3]) for (const b of [0,1]) {
-        add(x+[a,b,-a,-b][site.turn],y+12,z+[b,-a,-b,a][site.turn])
+        const [p,q] = turned(a,b,site.turn)
+        add(x+p,y+12,z+q)
       }
     } else if (site.powder) {
-      const a = x+[-2,1,2,-1][site.turn], b = z+[1,2,-1,-2][site.turn]
-      add(a,y+1,b)
-      add(a,y+2,b)
+      const [a,b] = turned(-2,1,site.turn)
+      for (const h of [1,2]) add(x+a,y+h,z+b)
     }
   }
   // What a distant hill needs to know, without building any blocks.
@@ -249,9 +240,9 @@ export default function terrain (seed, open) {
       tree (x,z) {
         const t = treeAt(x,z,caves,ponds)
         if (!t) return
-        if (t.shape && t.shape!=='round' && t.shape!=='fir') return { h:t.h, top:t.h+shapeTop[t.shape], ...t }
+        if (shapeTop[t.shape]) return { h:t.h, top:t.h+shapeTop[t.shape], ...t }
         if (t.giant) return { h:t.h, top:t.h+28+Math.floor(random(x,z,94)*12), giant:true, fir:true }
-        return { h:t.h, top:t.h+(t.density>.28 ? 7 : 5)+Math.floor(random(x,z,7)*5), fir:t.shape ? t.shape==='fir' : t.density>.28 && random(x,z,85)<.62, leaf:t.leaf }
+        return { h:t.h, top:t.h+(t.density>.28 ? 7 : 5)+Math.floor(random(x,z,7)*5), fir:t.shape==='fir', leaf:t.leaf }
       }
     }
   }
@@ -281,7 +272,7 @@ export default function terrain (seed, open) {
     if (sparse ? !lands.sparse(n,rank,nearWater) || !dominant(x,z,rank,4) : !giant && (rank>Math.max(.00035,.115*(cover+.09)) || !dominant(x,z,rank,2))) return
     if (caves && entranceDistance(caves,x,z)<10) return
     const site = landmark(x,z)
-    const gap = site.type>=3 ? 21 : site.build ? 11 : site.plan ? site.plan.r+3 : 9
+    const gap = site.type>=3 ? 21 : site.build || site.type===-2 ? 11 : site.plan ? site.plan.r+3 : 9
     if (aside(site,x,z)<gap+(giant || every[n].spread ? 4 : 0)) return
     if (home.span(x,z)<4 || lane(x,z)) return
     if (generate.sky.trail(x,z,4) || deep.mouth(x,z,11)) return
@@ -345,9 +336,7 @@ export default function terrain (seed, open) {
         }
         // The volcano holds a lake of lava.
         if (lands.volcano(x,z)<crater) pool?.(x,h+1,z)
-        const a = x - site.x, b = z - site.z
-        const u = site.turn === 1 ? -b : site.turn === 2 ? -a : site.turn === 3 ? b : a
-        const v = site.turn === 1 ? a : site.turn === 2 ? -b : site.turn === 3 ? -a : b
+        const [u,v] = turned(x-site.x,z-site.z,-site.turn)
         const path = paved || (!site.village && site.type===0 && v>=3 && v<14 &&
           Math.abs(u-Math.round(Math.sin((v-3)/3)))<=1)
         const { n } = lands.land(x,z), kinds = lands.soil(n,x,z)
@@ -372,18 +361,17 @@ export default function terrain (seed, open) {
           put(x,grade+2,z,tile.spruce)
           put(x,grade+3,z,tile.lantern)
         }
-        const extent = site.type>=3 ? 18 : site.type===-2 && site.land ? 8 : site.build ? 7 : site.plan?.r ?? 6
+        const extent = site.type>=3 ? 18 : site.type===-2 ? 8 : site.build ? 7 : site.plan?.r ?? 6
         if (Math.abs(u)<=extent && Math.abs(v)<=extent) {
           const stack = (y, value, du=0, dv=-1) => {
             if (value===tile.stair) {
-              const turn = site.turn
-              value = (value & ~31) | stairRotation([du,dv,-du,-dv][turn],[dv,-du,-dv,du][turn])
+              value = (value & ~31) | stairRotation(...turned(du,dv,site.turn))
             }
             put(x, site.y + y, z, value)
           }
           const kit = palettes[lands.land(site.x,site.z).n]
           if (site.plan) placeHouse(site,u,v,stack,tile,path)
-          else if (site.type===-2 && site.land) market(site.land,u,v,stack,tile)
+          else if (site.type===-2) market(site.land,u,v,stack,tile)
           else if (site.build) site.build(u,v,stack,kit)
           else if (site.type === 0) cottage(u, v, stack, kit, site.variant)
           else if (site.type === 1) tower(u,v,stack,kit)
@@ -407,9 +395,9 @@ export default function terrain (seed, open) {
     for (let x=left-6;x<=left+21;x++) {
       for (let z=back-6;z<=back+21;z++) {
         const tree = treeAt(x,z,caves,ponds)
-        if (!tree || (!tree.giant && !tree.shape && (x<left-2 || x>left+17 || z<back-2 || z>back+17))) continue
+        if (!tree) continue
         const { h,giant,density,shape } = tree
-        if (shape && shape!=='round' && shape!=='fir') {
+        if (shapeTop[shape]) {
           plant(shape,tree,h,random(x,z,7),Math.floor(random(x,z,94)*4),(a,y,b,value) => {
             const at = x+a>=left && x+a<left+16 && z+b>=back && z+b<back+16 && index(x+a,y,z+b)
             if (at!==false && y<ceiling && (!data[at] || value===tree.log)) data[at] = value
@@ -433,7 +421,7 @@ export default function terrain (seed, open) {
           }
           continue
         }
-        const fir = shape ? shape==='fir' : density > .28 && random(x,z,85) < .62
+        const fir = shape==='fir'
         const top = h + (density > .28 ? 7 : 5) + Math.floor(random(x,z,7) * 5)
         for (let y = h + 1; y <= top; y++) {
           const r = y < h+3 ? -1 : y === top ? 0 : y >= top-2 ? 1 :

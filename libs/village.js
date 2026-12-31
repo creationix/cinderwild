@@ -1,11 +1,12 @@
 import { localStyles } from './house-styles.js'
 import { villagePlans } from '../schematics/village-plans.js'
+import { turned } from './orientation.js'
 import { grid } from './noise.js'
 
 // Distances are in world blocks. A street is a string of centre points with
 // links back towards the market, so residents can walk the same curves.
 const gap=(p,x,z)=>Math.max(Math.abs(p.x-x),Math.abs(p.z-z))
-const axis=(i,u,v)=>[[u,v],[v,-u],[-u,-v],[-v,u]][i]
+const axis=(i,u,v)=>turned(u,v,i)
 const span=160, half=span/2
 
 export function village (square,land,random,clear) {

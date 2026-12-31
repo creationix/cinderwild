@@ -1,6 +1,7 @@
 import { blockNames } from './blocks.js'
 import { floorY, sides as near } from './height.js'
-import { light, makeRuins, swing, treasure, ways } from './ruins.js'
+import { light, makeRuins, swing, treasure } from './ruins.js'
+import { sides as ways } from './roof.js'
 import { radius, sway, tall } from './twister.js'
 import { beside } from './noise.js'
 

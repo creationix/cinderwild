@@ -63,6 +63,23 @@ export const layoutOf = n => n>=first ? n : first+(n>=5 ? (n-5)%lands.length : l
 export const crater = 11, craterFloor = 44
 const size = 600, soft = 75
 
+// Where several lands meet, each counts for more the nearer its middle is.
+// `near` is a list of distances and middles, and `best` the shortest distance.
+export function blend (near,best,soft,landOf,height) {
+  let sum = 0, h = 0, wet = 0, bog = 0, bank = 0
+  for (let k=0;k<near.length;k+=2) {
+    const c = near[k+1], w = Math.max(0,1-(near[k]-best)/soft)**2
+    if (!w) continue
+    const land = landOf(c)
+    sum += w
+    h += w*height(c)
+    wet += w*land.wet
+    bog += w*land.bog
+    bank += w*land.bank
+  }
+  return { h:h/sum,wet:wet/sum,bog:bog/sum,bank:bank/sum }
+}
+
 // `start` is the land around the start: the meadow, unless the world says otherwise.
 export function makeLands (random,dx,dz,hills,start = meadow) {
   // Each seed turns the pattern its own way round.
@@ -98,23 +115,13 @@ export function makeLands (random,dx,dz,hills,start = meadow) {
       const far = Math.hypot(x-c.x,z-c.z)
       if (far<volcano) { volcano = far; fire = c }
     }
-    let sum = 0, h = 0, wet = 0, bog = 0, bank = 0
-    for (let k=0;k<near.length;k+=2) {
-      const c = near[k+1], w = Math.max(0,1-(near[k]-best)/soft)**2
-      if (!w) continue
-      const land = lands[c.n]
-      sum += w
-      wet += w*land.wet
-      bog += w*land.bog
-      bank += w*land.bank
-      h += w*(land.height ? land.height(X,Z,x,z,c) : hills(x,z))
-    }
+    const mix = blend(near,best,soft,c => lands[c.n],c => lands[c.n].height?.(X,Z,x,z,c) ?? hills(x,z))
     // The border is feathered block by block instead of a clean line.
     const { n } = second-best<11*random(x,z,804) ? other : first
     // `of` is the one patch of land that the place is in, and `edge` grows
     // towards the middle of it.
     // `volcano` is how far the middle of the nearest one is, and `fire` where.
-    return { n,of:first,edge:second-best,volcano,fire,h:Math.max(4,Math.min(60,h/sum)),wet:wet/sum,bog:bog/sum,bank:bank/sum }
+    return { n,of:first,edge:second-best,volcano,fire,...mix,h:Math.max(4,Math.min(60,mix.h)) }
   }
   const land = remembered(find)
   const volcano = (x,z) => land(x,z).volcano
@@ -173,7 +180,7 @@ export function plant (shape,{log,leaf},h,size,turn,put) {
     for (let k=1;k<=tall;k++) put(lean(k)*a,h+k,lean(k)*b,log)
     const x = 2*a, z = 2*b, y = h+tall+1
     put(x,y,z,leaf)
-    for (const [p,q] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]) {
+    for (const [p,q] of [...compass,[1,1],[-1,-1],[1,-1],[-1,1]]) {
       const far = p && q ? 2 : 3
       for (let k=1;k<=far;k++) put(x+p*k,y-(k===far ? 1 : 0),z+q*k,leaf)
     }

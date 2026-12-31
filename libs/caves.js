@@ -1,3 +1,4 @@
+import { sides } from './roof.js'
 import { deepCave, carveDeep, escapeRoute } from './deep-caves.js'
 import { shelf } from './height.js'
 import { stairRotation } from './orientation.js'
@@ -6,7 +7,6 @@ import { grid } from './noise.js'
 // once, then sample the same floor and roof from either side of a chunk seam.
 const size = 112
 const rock = 0, stair = 1, crystal = 2, copper = 3, lavaPit = 4, chest = 5
-const directions = [[1,0],[-1,0],[0,1],[0,-1]]
 
 export function cavePlanner (random, suitable) {
   const cache = new Map()
@@ -30,7 +30,7 @@ function plan (left,back,rand,suitable) {
     z:back+11+15*Math.floor(id/7)+pick([-1,0,1])
   }))
   function neighbors ({i,j}) {
-    return directions.map(([a,b]) => i+a<0 || i+a>=7 ? null : nodes[(j+b)*7+i+a])
+    return sides.map(([a,b]) => i+a<0 || i+a>=7 ? null : nodes[(j+b)*7+i+a])
       .filter(n => n && n.depth===undefined)
   }
   // Try each mouth in random order. Reserve a straight descent until

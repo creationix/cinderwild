@@ -1,3 +1,4 @@
+import { turned } from './orientation.js'
 import { simplex2 } from './noise.js'
 import { index } from './height.js'
 import { smooth } from './noise.js'
@@ -189,7 +190,7 @@ export function makeCities ({ random,t }) {
       for (let y=1;y<=max(spine || 0,arm,seat);y++) place(street+y,y===2 && seat && !arm ? t.ruby : t.marble)
       return
     }
-    if (hypot(u,s)<10 || hypot(u-homeLot[0],v-homeLot[1])<17 || v>9) return
+    if (crowded(u,v)) return
     dead(c,u,v,bed,place)
     // Pale figures, all standing perfectly still.
     if (random(u,v,884)<.013 && abs(u)%17!==0) {
@@ -231,11 +232,13 @@ export function makeCities ({ random,t }) {
     for (const [p,q] of [[-6,0],[5,0],[-5,4],[4,4]]) if (s-q===u-p && (u===p || u===p+1)) {
       for (let y=1;y<4;y++) place(street+y,y===3 ? t.quartz : u===p ? t.gabbro : y===1 ? t.ruby : t.marble)
     }
-    if (hypot(u,s)<10 || hypot(u-homeLot[0],v-homeLot[1])<17 || v>9) return
+    if (crowded(u,v)) return
     dead(c,u,v,bed,place)
     // The rose garden has done very well without any sun.
     if (random(u,v,886)<.06 && a%17!==0) { place(bed+1,t.fir); place(bed+2,t.scarletLeaves) }
   }
+  // Too near the square, the player's home or the lake for anything to stand.
+  const crowded = (u,v) => v>9 || hypot(u,v+8)<10 || hypot(u-homeLot[0],v-homeLot[1])<17
   // Trees that died a long time ago, each with one arm still up. All of a
   // tree needs room, or part of it would be left hanging.
   function dead (c,u,v,bed,place) {
@@ -247,7 +250,7 @@ export function makeCities ({ random,t }) {
     for (let y=far ? street+tall-5+far : bed+1;y<=street+tall-(far ? 4-far : 0);y++) place(y,t.spruce)
   }
   const lotAt = (c,u,v) => v<=0 && v>=-50 && abs(u)<=59 ? layout(c).get(round(u/block)+7*round((v+8)/block)) : undefined
-  const free = (c,u,v) => v<=9 && hypot(u,v)<size-9 && !lotAt(c,u,v) && hypot(u,v+8)>10 && hypot(u-homeLot[0],v-homeLot[1])>17 &&
+  const free = (c,u,v) => !crowded(u,v) && hypot(u,v)<size-9 && !lotAt(c,u,v) &&
     pillars.every(([p,q]) => hypot(u-p,v-q)>9) && hypot(c.x+u-c.stair.x,c.z+v-c.stair.z)>10
   function wilds (x,z,bed,look,put) {
     const n = random(x,z,856)
@@ -314,8 +317,7 @@ export function makeCities ({ random,t }) {
     if (!s) return
     const a = u-s.x, b = v-s.z
     if (a===8 && b===8) return post(look,place)
-    const p = [a,-b,-a,b][s.turn], q = [b,a,-b,-a][s.turn]
-    placeTower(c.kind,s,p,q,t,place)
+    placeTower(c.kind,s,...turned(a,b,-s.turn),t,place)
   }
   function post (look,place) {
     for (let y=1;y<=3;y++) place(y,look.post)

@@ -6,8 +6,6 @@ import { simplex2, smooth, remembered } from './noise.js'
 // they already agree. Each place says how far the shore is (`s`, negative in
 // the water), how deep it is, its level, the level of its bank and how much
 // the land around gives way to it.
-const steps = [6,9,12]
-const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
 // The start and the three landmarks that always stand in the same place.
 const dryland = [[12,15,46],[-376,8,60],[392,8,60],[8,392,60]]
 
@@ -35,7 +33,7 @@ export function waters (dx,dz,landmarks,lands,relief) {
     // Lakes and marshes keep clear of the falls between levels, and of castles.
     let clear = reach
     for (const [a,b] of landmarks(x,z)) clear = Math.min(clear,smooth((Math.hypot(x-a,z-b)-34)/20))
-    const calm = clear*(stand ? smooth((stand.room-.4)/.35) : smooth((Math.min(Math.abs(fall-.3),Math.abs(fall+.3))-.1)/.08))
+    const calm = clear*smooth((stand.room-.4)/.35)
     let s = Infinity, pull = 0, deep = 3, soft = false, isle = 0
     const main = line(river,X,Z,.42)
     if (main<62) {
@@ -65,7 +63,7 @@ export function waters (dx,dz,landmarks,lands,relief) {
       }
     }
     if (!pull || s>40) return
-    return { s, pull, level:stand ? stand.level : level(fall), bank:stand ? stand.bank : level(fall+.075), isle, soft, wide:soft ? Math.min(14,wide) : wide,
+    return { s, pull, level:stand.level, bank:stand.bank, isle, soft, wide:soft ? Math.min(14,wide) : wide,
       depth:s>=0 ? 0 : Math.min(deep,s<-7 ? 3 : s<-1.6 ? 2 : 1) }
   }
   // Heights, trees, houses and caves all ask about the same places.

@@ -11,7 +11,7 @@
   ],
   "exclude": [
     "libs/gl-matrix",
-    "libs/noise.js"
+    "libs/simplex.js"
   ],
   "tokens": 311000,
   "decisions": 11300

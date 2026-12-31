@@ -1,3 +1,4 @@
+import { sides as ways } from './roof.js'
 import { blocks, foliage, turf, ofKind as set } from './blocks.js'
 import { ceiling, floorY } from './height.js'
 import { lopsided, rotations } from './orientation.js'
@@ -13,7 +14,6 @@ const brittle = set('glass ice lantern aquaLamp roseTile starTile pumpkin')
 const ground = set(turf+' moonGrass dirt sand redSand snow ash')
 const standing = set('oakLog spruce birch cactus')
 export const near = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]
-export const ways = [[1,0],[-1,0],[0,1],[0,-1]]
 export const treasure = blocks.treasure.index
 const flat = Math.PI/2, tile = 4
 

@@ -1,5 +1,5 @@
 import { surfaceSchematic } from '../schematics/build-field.js'
-import { stairRotation } from './orientation.js'
+import { stairRotation, turned } from './orientation.js'
 import { localStyles } from './house-styles.js'
 import { section } from './roof.js'
 
@@ -50,7 +50,7 @@ export function placeHouse (site,u,v,put,tile,path) {
         const fit=plan.fittings.find(([a,b])=>u===a && v===b)
         const [a,b]=fit?.length===4 ? fit.slice(2) : [0,1]
         const sign=block===tile.furnaceOn?-1:1
-        block=(block&~31)|stairRotation(sign*[a,b,-a,-b][site.turn],sign*[b,-a,-b,a][site.turn])
+        block=(block&~31)|stairRotation(...turned(sign*a,sign*b,site.turn))
       }
       put(col[i],block)
     }

@@ -1,3 +1,4 @@
+import { blend } from './lands.js'
 import { simplex2, remembered } from './noise.js'
 
 // The lands beyond the glowing lakes. `tint` and `fog` color the sky there and
@@ -47,18 +48,8 @@ export function realmBiomes (random,dx,dz) {
       if (d<best) { edge = best; best = d; n = c.n }
       else edge = Math.min(edge,d)
     }
-    let sum = 0, h = 0, wet = 0, bog = 0, bank = 0
-    for (let k=0;k<near.length;k+=2) {
-      const w = Math.max(0,1-(near[k]-best)/soft)**2
-      if (!w) continue
-      const land = biomes[near[k+1]]
-      sum += w
-      wet += w*land.wet
-      bog += w*land.bog
-      bank += w*land.bank
-      h += w*heights[near[k+1]](X,Z)
-    }
-    return { n,edge:edge-best,volcano:Infinity,h:clamp(h/sum,5,46),wet:wet/sum,bog:bog/sum,bank:bank/sum }
+    const mix = blend(near,best,soft,n => biomes[n],n => heights[n](X,Z))
+    return { n,edge:edge-best,volcano:Infinity,...mix,h:clamp(mix.h,5,46) }
   }
   const land = remembered(find)
   return { land,volcano:()=>Infinity,biome:(x,z)=>biomes[land(Math.floor(x),Math.floor(z)).n] }

@@ -1,11 +1,10 @@
-import { mill, lodge, observatory, chalet, plaza } from './regional.js'
+import { mill, lodge, observatory, chalet } from './regional.js'
 import { simplex2, grid } from './noise.js'
 import { village as marketVillage } from './village.js'
 import { fade } from './hearths.js'
 
 const empty = { x:Infinity, z:Infinity, type:-1 }
 const distance = (s,x,z) => Math.max(Math.abs(x-s.x),Math.abs(z-s.z))
-const face = (x,z) => Math.abs(x)>Math.abs(z) ? x>0 ? 1 : 3 : z>0 ? 0 : 2
 
 // Districts only index candidates. Lots compete across district boundaries,
 // even if their neighbor hasn't streamed in yet.
@@ -30,7 +29,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,banks,home,ba
   }
   function plan (x,y,z) {
     const a=Math.floor(x/cell),b=Math.floor(z/cell)
-    const square={x,z,y,type:-2,turn:0,village:true,build:plaza}
+    const square={x,z,y,type:-2,turn:0,village:true}
     let grade=y
     const clear=(u,v,r)=>{
       const p=u-a*cell,q=v-b*cell
@@ -183,7 +182,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,banks,home,ba
   function spacingFrom (s) {
     if (s.type>=3) return 39
     if (s.plan) return s.plan.r+12
-    if (s.type===-2 && s.land) return 64
+    if (s.type===-2) return 64
     return 19
   }
   function localLots (i,j) {
@@ -246,7 +245,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,banks,home,ba
   function landmark (x,z) {
     let best=21, result=empty
     for (const s of nearby(x,z)) {
-      const d=distance(s,x,z)-(s.type>=3 ? 12 : s.plan ? s.plan.r-6 : s.type===-2 && s.land ? 2 : 0)
+      const d=distance(s,x,z)-(s.type>=3 ? 12 : s.plan ? s.plan.r-6 : s.type===-2 ? 2 : 0)
       if (d<best) { best=d; result=s }
     }
     return result
@@ -272,7 +271,7 @@ export function settlements (random,ridge,woodland,grand,pondsNear,banks,home,ba
     const t = Math.min(1,(spawn-14)/fade)
     sum = 8+(sum-8)*t*t*(3-2*t)
     for (const s of nearby(x,z)) {
-      const gap = distance(s,x,z)-(s.build===plaza ? 11 : s.type>=3 ? 18 : s.build ? 8 : s.plan?.r ?? 6)
+      const gap = distance(s,x,z)-(s.type===-2 ? 11 : s.type>=3 ? 18 : s.build ? 8 : s.plan?.r ?? 6)
       if (gap<=0) return s.y
       if (gap>=13) continue
       const w = ((13-gap)/gap)**2

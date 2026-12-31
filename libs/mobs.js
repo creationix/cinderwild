@@ -3,7 +3,7 @@ import { blastHarm, blastRadius } from './crater.js'
 import { aim } from './ray.js'
 import { dying } from './defeat.js'
 import { defuse, pursue, strike, provoke, foeOf, knock } from './combat.js'
-import { seededRandom, grid, beside, compass } from './noise.js'
+import { seededRandom, grid, rings, beside, compass } from './noise.js'
 import { findTrail } from './fox.js'
 import { ceiling, index, surface as groundHeight, placeOf } from './height.js'
 import { makeGear, harm, slack } from './gear.js'
@@ -360,20 +360,15 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       if (animals.length>=limit) return
     }
     // Visit nearer columns first. Stable home IDs survive remeshing and border crossings.
-    for (let ring = 0; ring <= 2 && animals.length < limit; ring++) {
-      for (let i = -ring; i <= ring; i++) {
-        for (let j = -ring; j <= ring && animals.length < limit; j++) {
-          if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue
-          const x = cx + i, z = cz + j
-          if (x === 0 && (z === 0 || z === 1)) continue
-          const [h,a,b] = den(x,z)
-          // Each land has animals of its own, and some have hunters too.
-          const own = wildlife[api.game?.land?.(a,b)?.id]?.[night ? 1 : 0]
-          const group = own && !(night && (h >>> 4) % 5 > 2) ? own : night ? predators : species
-          const name = group[(h >>> 16) % group.length], kin = kins[name] && name
-          spawn(a, b, kin ? kins[kin].base : name, (night ? 'night' : 'day') + x + ',' + z, eye, now, undefined, false, kin)
-        }
-      }
+    for (const [x,z] of rings(2,cx,cz)) {
+      if (animals.length >= limit) return
+      if (x === 0 && (z === 0 || z === 1)) continue
+      const [h,a,b] = den(x,z)
+      // Each land has animals of its own, and some have hunters too.
+      const own = wildlife[api.game?.land?.(a,b)?.id]?.[night ? 1 : 0]
+      const group = own && !(night && (h >>> 4) % 5 > 2) ? own : night ? predators : species
+      const name = group[(h >>> 16) % group.length], kin = kins[name] && name
+      spawn(a, b, kin ? kins[kin].base : name, (night ? 'night' : 'day') + x + ',' + z, eye, now, undefined, false, kin)
     }
   }
 
@@ -407,9 +402,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       }
       return
     }
-    for (let ring=0;ring<=2;ring++) for (let i=-ring;i<=ring;i++) for (let j=-ring;j<=ring;j++) {
-      if (Math.max(Math.abs(i),Math.abs(j))!==ring) continue
-      const x = cx+i, z = cz+j
+    for (const [x,z] of rings(2,cx,cz)) {
       const [h,a,b] = den(x,z), kin = native(realm.biome(a,b).id,false,h>>>16)
       if (room(kin)) spawn(a,b,kins[kin].base,'realm'+x+','+z,eye,now,undefined,false,kin)
     }

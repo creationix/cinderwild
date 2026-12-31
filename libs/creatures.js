@@ -13,15 +13,15 @@ export function limb (box, x,y,z, a,b,d, width, color) {
 }
 
 // The same box on the left and the right.
-const pairs = (box,y) => (x,dy,z,...rest) => { for (const d of [-x,x]) box(d,y+dy,z,...rest) }
+export const pairs = (box,y) => (x,dy,z,...rest) => { for (const d of [-x,x]) box(d,y+dy,z,...rest) }
 
 // Ben is a lumberjack: a head taller than anyone, twice as broad, with red
 // hair, a beard to match and the sleeves rolled up.
 const tan = 0xf2b48c, flannel = 0xc62f2f, soot = 0x2a1518, ginger = 0xd2491c, flame = 0xe8682a
 const ben = {
   look:{ coat:10,trim:18,outfit:3,pack:2 },skin:tan,forearm:tan,thick:1.6,wide:.13,
-  head (box,y) {
-    const pair = pairs(box,y), t = performance.now()*.001, open = t%4.7<.13 ? .15 : 1
+  head (box,y,pair,t) {
+    const open = t%4.7<.13 ? .15 : 1
     box(0,y-.25,-.01,.34,.2,.32,tan)
     box(0,y,0,.51,.45,.47,tan)
     pair(.115,.03,.24,.075,.08*open,.02,0x24445c)
@@ -63,8 +63,7 @@ const ben = {
 }
 const norah = {
   look:{ coat:4,trim:2,outfit:5,pack:2 },skin:blue,dark:purple,
-  head (box,y) {
-    const pair = pairs(box,y)
+  head (box,y,pair,t) {
     box(0,y,0,.51,.45,.47,blue)
     // A long snout, bright eyes, swept horns and a crest down the back.
     box(0,y-.07,.34,.37,.2,.3,blue)
@@ -158,8 +157,8 @@ const harrison = {
 const jade = 0x8be08f, moss = 0x4fae62, shell = 0x1f8f86, foam = 0x9ff0e6, cream = 0xf6f3cf
 const molly = {
   look:{ outfit:5,pack:2 },coat:jade,trim:jade,skin:jade,dark:jade,boot:moss,stride:.4,hop:.24,
-  head (box,y) {
-    const t = performance.now()*.001, pair = pairs(box,y), open = t%3.7<.14 ? .12 : 1
+  head (box,y,pair,t) {
+    const open = t%3.7<.14 ? .12 : 1
     box(0,y+.12,0,.74,.58,.6,jade)
     box(0,y+.12,0,.8,.42,.5,jade)
     box(0,y+.12,0,.6,.66,.48,jade)
@@ -221,8 +220,8 @@ const molly = {
 const lilac = 0xb58cff, pale = 0xdcc4ff, violet = 0x6a3fd0, gold = 0xffe26b
 const lily = {
   look:{ coat:2,trim:12,outfit:1,pack:2 },skin:0xffdcc8,dark:pale,boot:violet,stride:.25,hover:.2,
-  head (box,y) {
-    const t = performance.now()*.001, pair = pairs(box,y), open = t%4.3<.13 ? .12 : 1
+  head (box,y,pair,t) {
+    const open = t%4.3<.13 ? .12 : 1
     box(0,y,0,.5,.45,.46,0xffdcc8)
     pair(.115,.005,.235,.1,.15*open,.02,0x4a2a86)
     pair(.1,.04,.248,.035,.05*open,.02,0xffffff)
@@ -275,8 +274,8 @@ const lily = {
 const sun = 0xffcf33, straw = 0xf2b01e, leather = 0x8a5230, strap = 0x5d3620, iron = 0xb9c4cf, wood = 0x9c6a3c
 const peter = {
   look:{ outfit:0,pack:2,trim:1 },coat:sun,trim:0xe8761f,skin:0xf4bf95,dark:0xc98f2a,boot:strap,
-  head (box,y) {
-    const t = performance.now()*.001, pair = pairs(box,y), open = t%4.1<.13 ? .12 : 1
+  head (box,y,pair,t) {
+    const open = t%4.1<.13 ? .12 : 1
     box(0,y,0,.51,.45,.47,0xf4bf95)
     pair(.12,.015,.24,.085,.115*open,.02,0x3b2a20)
     pair(.105,.045,.252,.03,.04*open,.02,0xffffff)
@@ -340,8 +339,8 @@ const peter = {
 const pallor = 0xd8d3e6, night = 0x17111f, blood = 0xa80f26, glare = 0xff2338, membrane = 0x4a1026
 const jess = {
   look:{ coat:9,trim:10,outfit:4,pack:2 },skin:pallor,dark:night,boot:night,stride:.12,hover:.45,reach:.92,
-  head (box,y) {
-    const t = performance.now()*.001, pair = pairs(box,y), open = t%6.7<.16 ? .1 : 1
+  head (box,y,pair,t) {
+    const open = t%6.7<.16 ? .1 : 1
     box(0,y,0,.48,.47,.45,pallor)
     // Sunken eyes that burn, under brows like knives.
     pair(.115,.02,.228,.14,.13,.02,0x5b3550)
