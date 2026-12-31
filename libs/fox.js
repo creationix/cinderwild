@@ -63,14 +63,7 @@ export function findTrail (world,liquids,p) {
 // the tail around its feet after a landing.
 // A nap is lower, with its legs tucked in. `m.small` is something to eat in
 // its mouth.
-export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within,[ginger,cream,dark,ears,size] = coats.meadow) {
-  // A fennec is small, and mostly ears and eyes, with a dark tip to its tail.
-  const wide = size ? 2 : 1, stare = size ? 1.45 : 1
-  if (size) {
-    const flat = box, lie = within
-    box = (x,y,z,w,h,d,...rest) => flat(x*size,y*size,z*size,w*size,h*size,d*size,...rest)
-    within = lie && ((p,...rest) => lie(p.map(n => n*size),...rest))
-  }
+export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0 },within,[ginger,cream,dark,ears] = coats.meadow) {
   if (m.still) {
     gaze = { yaw:.7,pitch:.3,perk:0,settle:1 }
     blink = true
@@ -78,6 +71,7 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
     box = (x,y,...rest) => flat(x,y-.22,...rest)
     within = lie && (([x,y,z],...rest) => lie([x,y-.22,z],...rest))
   }
+  if (!ears) return fennec(box,m,wave,blink,now,gaze,within,ginger,cream,dark)
   const { perk,settle } = gaze
   const wag = Math.sin(now*(m.petUntil>now ? .021 : .005+.003*perk)+m.x)*.26*(1-settle)+.95*settle
   const lift = .42+.75*perk*(1-settle)-.2*settle
@@ -85,7 +79,7 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
   box(0,.44,.34,.42,.4,.2,cream)
   const tail = () => {
     box(0,.5,-.6,.26,.26,.49,ginger)
-    box(0,.5,-.93,.245,.25,.24,size ? dark : cream)
+    box(0,.5,-.93,.245,.25,.24,cream)
   }
   if (within) within([0,.5,-.38],lift,wag,0,tail)
   else tail()
@@ -96,10 +90,9 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
     if (m.small) box(0,.6,.8,.34,.13,.13,0xf0a040)
     for (const side of [-1,1]) {
       const h = (.15+.09*perk)*ears, out = .045*(1-perk)
-      box(side*(.21+out),.915+h/2,.3,.16*wide,h,.13,size ? ginger : dark)
-      if (size) box(side*(.25+out),.915+h*1.2,.3,.19,h*.45,.11,ginger)
-      box(side*(.21+out),.905+h*.38,.38,.112*wide,h*.62,.05,0xffb483)
-      box(side*.177,.762,.619,.071*stare,blink ? .015 : (.085+.02*perk)*stare,.025,dark)
+      box(side*(.21+out),.915+h/2,.3,.16,h,.13,dark)
+      box(side*(.21+out),.905+h*.38,.38,.112,h*.62,.05,0xffb483)
+      box(side*.177,.762,.619,.071,blink ? .015 : .085+.02*perk,.025,dark)
       box(side*.219,.636,.606,.159,.092,.055,cream)
     }
   }
@@ -112,5 +105,49 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
       box(side*.16,.258+lift,end*.24+.105*step,.133,.255,.135,ginger)
       box(side*.16,.091+lift,end*.24+.105*step,.145,.167,.16,dark)
     }
+  }
+}
+
+// Jess's friend is all ears: a slim little body on long thin legs, a small
+// pointed face and a brush of a tail.
+function fennec (box,m,wave,blink,now,{ yaw,pitch,perk,settle },within,sand,cream,dark) {
+  const tall = box, lie = within
+  box = (x,y,...rest) => tall(x,y-.07,...rest)
+  within = lie && (([x,y,z],...rest) => lie([x,y-.07,z],...rest))
+  const wag = Math.sin(now*(m.petUntil>now ? .021 : .004)+m.x)*.22*(1-settle)+.95*settle
+  box(0,.44,-.04,.27,.27,.6,sand)
+  box(0,.36,-.02,.2,.14,.5,cream)
+  box(0,.5,.24,.2,.3,.16,cream)
+  const tail = () => {
+    box(0,.47,-.42,.13,.13,.24,sand)
+    box(0,.47,-.62,.21,.21,.3,sand)
+    box(0,.47,-.8,.15,.15,.18,dark)
+  }
+  const head = () => {
+    box(0,.72,.32,.36,.29,.3,sand)
+    box(0,.65,.45,.24,.13,.14,cream)
+    box(0,.645,.55,.13,.09,.14,cream)
+    box(0,.675,.625,.06,.055,.04,dark)
+    if (m.small) box(0,.6,.6,.24,.09,.09,0xf0a040)
+    for (const side of [-1,1]) {
+      // Each ear is a tall leaf that leans outwards, pink inside.
+      for (let k=0;k<5;k++) {
+        const w = [.2,.25,.23,.16,.08][k], x = side*(.135+(.03-.012*perk)*k), y = .87+.068*k
+        box(x,y,.27,w,.095,.07,sand)
+        if (k<4) box(x,y,.308,w*.6,.085,.02,0xf2a68c)
+      }
+      box(side*.135,.735,.475,.075,blink ? .015 : .1+.02*perk,.03,dark)
+      if (!blink) box(side*.12,.765,.492,.022,.025,.01,0xffffff)
+      box(side*.15,.66,.44,.09,.08,.08,cream)
+    }
+  }
+  if (within) {
+    within([0,.46,-.32],.5+.6*perk*(1-settle)-.35*settle,wag,0,tail)
+    within([0,.6,.22],pitch,yaw,0,head)
+  } else { tail(); head() }
+  if (!m.still) for (const side of [-1,1]) for (const end of [-1,1]) {
+    const step = side*end*wave, up = .08*Math.max(0,step), z = end*.2+.03+.1*step
+    tall(side*.09,.19+up,z,.08,.24,.085,sand)
+    tall(side*.09,.045+up,z+.015,.085,.09,.11,cream)
   }
 }
