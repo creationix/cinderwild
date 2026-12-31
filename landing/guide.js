@@ -1,8 +1,8 @@
-// Keep one copy of the story. TV WebViews only send gamepad events to game paths.
-;(async () => {
+// The guide's pages, also shown inside the game. TV WebViews only send gamepad
+// events to game paths.
+;(() => {
   const embedded = window.frameElement?.id === 'field-guide'
   const manual = document.body.classList.contains('manual')
-  const loading = document.getElementById('loading')
   const back = () => {
     if (manual) location.href = '/app/guide/#controls'
     else if (embedded) parent.document.getElementById('close-guide').click()
@@ -11,27 +11,16 @@
   }
   window.tvBack = back
   if (embedded) document.body.classList.add('embedded')
-  if (embedded || loading || manual) document.addEventListener('keydown', e => {
+  if (document.body.className) document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.isComposing || e.key!=='Escape') return
     e.preventDefault()
     if (!e.repeat) back()
   })
-  if (loading) {
-    try {
-      const result = await fetch('/')
-      const page = new DOMParser().parseFromString(await result.text(), 'text/html')
-      if (!result.ok || !page.getElementById('story')) throw Error()
-      loading.replaceWith(...page.querySelectorAll('body > header,body > main,body > footer'))
-    } catch {
-      loading.querySelector('p').textContent = 'Guide unavailable. Reconnect and try again.'
-    }
-  }
   const header = document.querySelector('header')
   function jump () {
     const section = document.getElementById(location.hash.slice(1))
     if (section) section.scrollIntoView()
   }
-  if (loading) jump()
   window.addEventListener('hashchange',jump)
   // Vertical scrolling keeps long stretches of text reachable without a pointer.
   window.guideInput = (step, confirm, cancel) => {

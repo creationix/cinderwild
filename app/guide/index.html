@@ -10,8 +10,125 @@
   <script type="module" src="/update.js"></script>
   <title>Cinderwild · How to play</title>
 </head>
-<body>
-  <main id="loading"><section><p>Opening the field guide…</p><a href="/app/">Game lobby</a></section></main>
+<body class="guide">
+  <header>
+    <a class="brand" href="#top"><img class="logo" src="/icons/logo.svg" width="40" height="40" alt="">Guide</a>
+    <nav aria-label="Guide"><a href="#story">First day</a><a href="#gear">Crafting</a><a href="#map">Places</a><a href="#quest">Quests</a><a href="#mobs">Creatures</a><a href="#friends">Friends</a></nav>
+    <a class="play" href="/app/">Game lobby →</a>
+  </header>
+  <main id="top">
+    <section id="controls" class="strip">
+      <h2>Controls</h2>
+      <a href="/app/guide/touch.html">Touch</a><a href="/app/guide/gamepad.html">Gamepad</a><a href="/app/guide/keyboard.html">Keyboard &amp; mouse</a><a href="/app/guide/vr.html">VR</a>
+    </section>
+
+    <section id="story">
+      <h1>Your first day</h1>
+      <div class="split">
+        <figure><img src="/landing/home-meadow.webp" width="640" height="360" loading="lazy" decoding="async" alt="A house with grass on its roof beside a crater full of flowers"></figure>
+        <div><p>You wake up at home. The line under your hearts says what the fox is up to this morning. Do that first, then open the chest by your bed and take what’s inside.</p>
+        <p>Next, follow the arrow to the nearest village and talk to somebody. Aim at them and use Mine or Use. Pick a reply, or say <b>Goodbye</b> to leave.</p>
+        <p>Your fox can’t be hurt. When it growls, something is hunting you. Pet it while holding a pumpkin or a gem and it fights beside you for ten minutes.</p></div>
+      </div>
+      <div class="grid two">
+        <div><h3>Survival</h3><p>New worlds start here. Hold Mine on a block until it breaks and walk over the drop. Gather five logs or planks and three blocks of leaves, fir or hay, which count as fiber. Open <b>Craft &amp; mode</b>. Make a cord, then a handle, then a pickaxe, and choose the pickaxe in your pack to equip it. Now stone comes home with you.</p><p>If you run out of hearts, you wake up at home or in the last village you found. You keep everything.</p></div>
+        <div><h3>Creative</h3><p>Switch in <b>Craft &amp; mode</b> for endless blocks, tools that never wear out and monsters that leave you alone until you hurt them. Double-tap Jump to fly. Hold Jump to rise and Sneak to descend. Double-tap again to fall.</p></div>
+      </div>
+    </section>
+
+    <section id="gear">
+      <h2>Crafting</h2>
+      <p>Slots 1 to 8 hold blocks and tools, and slot 9 is always Fire. When the bar is full, open your pack to swap things in. In the recipe list green tiles are ready to make, and the others show what’s missing.</p>
+      <p>Copper hides in cave floors and on metal roofs. Blue crystals grow underground. Gems come from monsters and treasure. Most tools last 64 uses.</p>
+      <dl>
+        <dt>Cord</dt><dd>3 fiber</dd><dd>Bind tools or make a fuse.</dd>
+        <dt>Handle</dt><dd>1 cord + 2 wood</dd><dd>Fit a pickaxe, axe, shovel or sword.</dd>
+        <dt>Coil</dt><dd>2 copper + 1 crystal</dd><dd>Power a shield or magnet.</dd>
+        <dt>Pickaxe</dt><dd>1 handle + 3 wood</dd><dd>Mine stone and metal twice as fast and keep the drops.</dd>
+        <dt>Axe</dt><dd>1 handle + 4 stone</dd><dd>Chop wood twice as fast.</dd>
+        <dt>Shovel</dt><dd>1 handle + 2 wood</dd><dd>Dig soil, sand and snow twice as fast.</dd>
+        <dt>Shears</dt><dd>1 cord + 2 copper</dd><dd>Cut leaves and fabric five times as fast.</dd>
+        <dt>Stone sword</dt><dd>1 handle + 5 stone + 1 copper</dd><dd>Deal double damage.</dd>
+        <dt>Bucket</dt><dd>1 cord + 3 copper</dd><dd>Move a water or lava source.</dd>
+        <dt>TNT</dt><dd>1 cord + 3 sand + 1 crystal</dd><dd>Place a charge, then light it with Fire.</dd>
+        <dt>Gem shield</dt><dd>1 coil + 6 stone + 3 gems</dd><dd>Automatically block a hit every 7 seconds.</dd>
+        <dt>Loot magnet</dt><dd>2 coils + 4 gems</dd><dd>Automatically pick up loot within 5 blocks.</dd>
+      </dl>
+      <h3>Bows, cannons and spells</h3>
+      <p>Choose one from your pack, aim and use it. Hold to keep shooting. Arrows and cannonballs drop as they fly, and pure magic goes straight.</p>
+      <dl>
+        <dt>Bow</dt><dd>2 cords + 3 wood</dd><dd>Arrows arc far and break glass, ice and leaves.</dd>
+        <dt>Fire crossbow</dt><dd>2 cords + 1 handle + 1 copper</dd><dd>Burning bolts set what they hit on fire.</dd>
+        <dt>Hand cannon</dt><dd>1 handle + 4 copper + 2 sand</dd><dd>Heavy balls blast rock and dirt apart.</dd>
+        <dt>Rocket launcher</dt><dd>1 coil + 5 copper + 4 sand + 1 gem</dd><dd>A huge fiery blast. Stand well back.</dd>
+        <dt>Mud mortar</dt><dd>2 copper + 3 wood + 2 sand</dd><dd>Lobs a mound of dirt for walls and bridges.</dd>
+        <dt>Drill gun</dt><dd>1 handle + 1 coil + 4 copper</dd><dd>Bores a tunnel ten blocks deep.</dd>
+        <dt>Fireball wand</dt><dd>1 handle + 2 crystals + 1 gem</dd><dd>Bursts into flames and burns what is near.</dd>
+        <dt>Magic missile</dt><dd>1 handle + 2 crystals + 2 gems</dd><dd>Flies straight and chases monsters.</dd>
+        <dt>Frost wand</dt><dd>1 handle + 3 crystals</dd><dd>Freezes water, lava, fire and monsters.</dd>
+        <dt>Blizzard staff</dt><dd>1 handle + 1 coil + 3 crystals + 1 gem</dd><dd>A big ice blast that leaves a frozen crater.</dd>
+        <dt>Lava staff</dt><dd>1 handle + 1 coil + 2 copper + 4 stone</dd><dd>Pours lava that creeps downhill and cools to rock.</dd>
+        <dt>Water staff</dt><dd>1 handle + 2 crystals + 3 fiber</dd><dd>Drops three blocks of water where it lands.</dd>
+        <dt>Gust wand</dt><dd>1 handle + 6 fiber + 1 gem</dd><dd>Throws monsters. Aim at your feet to leap.</dd>
+        <dt>Rainbow wand</dt><dd>1 handle + 1 crystal + 2 gems</dd><dd>Paints the world in stripes of color.</dd>
+        <dt>Tree wand</dt><dd>1 handle + 4 fiber + 4 wood</dd><dd>Grows a tree that suits the land where it lands, or a branch from a wall, trunk or ceiling.</dd>
+        <dt>Meteor staff</dt><dd>1 handle + 2 coils + 3 crystals + 4 gems</dd><dd>Calls a meteor down on what it touches.</dd>
+      </dl>
+    </section>
+
+    <section id="map">
+      <h2>Finding your way</h2>
+      <div class="grid two">
+        <div><h3>On the ground</h3><p>Windmills, forest lodges, castles, observatories and ruins stand out in the country between villages, and each land has a great building of its own. Look for chests inside.</p><p>Wild foxes know where treasure is buried. Pet one and follow the gold sparks to a gold <b>X</b>, then dig down four to seven blocks. The trail lasts a minute.</p></div>
+        <div><h3>Under it</h3><p>Look for a timber arch with two blue crystals, or a stair that keeps going down. Bring a pickaxe and leave a bright block at every fork. Get close before you mine near lava, and hold Sneak to stay on a ledge.</p><p>There’s always one underground city within a few minutes of where you start.</p></div>
+        <div><h3>Falling</h3><p>Three blocks are safe. From 18 up you blast a crater, and a bigger fall makes a bigger one. After about 100 blocks fire streams up from your boots. Water cushions a landing. In Survival, buy Comet Boots under <b>Quests → Gear</b> in a village to fly and land safely.</p></div>
+        <div><h3>Weather</h3><p>A countdown under your hearts warns you a minute before a storm. Get under a roof when the wind starts to push. If the sky turns green, that’s a tornado: find a cave or a solid house. After lightning, look at where it struck.</p></div>
+        <div><h3>Water and lava</h3><p>Use an empty bucket on a source to fill it, and again to pour. Water runs downhill and settles level. Lava creeps, sets fire to what it touches and turns to stone where it meets water. Hold Jump to swim up. You can hold your breath for ten seconds.</p></div>
+        <div><h3>Fire and TNT</h3><p>Place TNT, then use <b>Fire in slot 9</b> on it and stand well back. Fire spreads through wood and leaves, and burning wood can set off TNT. Mine a charge you haven’t lit to get it back.</p></div>
+      </div>
+    </section>
+
+    <section id="quest">
+      <h2>Quests</h2>
+      <p>Open <b>Quests</b> in the crafting menu or press <b>J</b>, and follow the arrow under your hearts. In a shared world everyone in Survival helps with the same story, and you can keep building after it ends.</p>
+      <div class="grid">
+        <article><h3>The Shattered Sky</h3><p>Craft a pickaxe, meet a villager and spend a night under your own roof. Then go down to Y −17 for a crystal, and on to five guardians and three observatories.</p></article>
+        <article><h3>Guardians</h3><p>Get off the red marks and jump the wave. Crack each shell with Fire, a pickaxe or water, and strike the heart when it turns turquoise. Your fox faces the safe way out.</p></article>
+        <article><h3>The Hollow Bell</h3><p>A bell rings at night, and it has no clapper. Ask the smith in the nearest village. What you answer changes the next clue.</p></article>
+        <article><h3>Favors</h3><p>Tell somebody <b>I’m looking for work</b>. A promise kept earns two gems, and so does a letter delivered to another village.</p></article>
+        <article><h3>Towns</h3><p><b>Quests → Town</b> shows what a village needs next: a granary, a watchtower, a guild hall, then a star beacon and a lantern festival. Every delivery earns a gem.</p></article>
+        <article><h3>Making enemies</h3><p>People remember who wrecked their home, and they tell others. Say you’re sorry, or put walls and a roof back on the same spot.</p></article>
+      </div>
+    </section>
+
+    <section id="mobs">
+      <h2>Creatures</h2>
+      <p>A day lasts 12 minutes. In daylight, use Mine to pet an animal and recover up to half a heart, once a minute for each. Hold Grass to lead farm animals. Every land has animals of its own.</p>
+      <h3>After dark</h3>
+      <p>In Survival, monsters chase you on sight. Every swing shoves them back, and the third quick one in a row sends them flying. An orange <b>!</b> means a blow is coming: dodge, or strike just before it lands to parry. A <b>green target</b> means double damage. If you’re surrounded, stand where they’ll hit each other, because a monster hurt by another turns on it. Sunlight burns them. Choose Easy, Normal or Hard under <b>Monsters</b> in the pause menu.</p>
+      <dl class="keys">
+        <dt>Archer</dt><dd>Step off the orange line before the arrow flies, or put a wall or another monster in the way.</dd>
+        <dt>Shaman</dt><dd>Hit it while the purple staff glows to stop it healing others or calling a hopper.</dd>
+        <dt>Hopper</dt><dd>Step out of the landing ring and leave somebody else standing in it.</dd>
+        <dt>Ram</dt><dd>Step sideways out of the charge. A lucky drop gives two gems and a gold chest.</dd>
+        <dt>Bandit</dt><dd>Strike from behind during the windup. A wounded one runs, then comes back.</dd>
+        <dt>Snapper</dt><dd>Swim sideways so it can’t drag you under. It can’t follow you onto land.</dd>
+        <dt>Ember beetle</dt><dd>When it hisses, get out of the ring, or slip behind it and hit the green latch.</dd>
+        <dt>Streak beetle</dt><dd>Sidestep the orange lane. Its fuse lights when it stops. Water stops either beetle.</dd>
+      </dl>
+    </section>
+
+    <section id="friends">
+      <h2>Playing together</h2>
+      <div class="grid two">
+        <div><h3>Join in</h3><p>Friends’ games show up under <b>Family &amp; friends</b> in the lobby when you’re signed in. Choose <b>Play</b> to build together or <b>Watch</b> to follow along. Anyone else can enter the game code under <b>Join with a code</b>, so share it only with people you trust. Everyone picks their own mode.</p></div>
+        <div><h3>Your look</h3><p>Open <b>Edit avatar</b> to change your name, face, hair, clothes, hat and what’s on your back, then pick colors under Recolor. <b>Switch player</b> lets several people share a device.</p></div>
+        <div><h3>On a TV or tablet</h3><p>Choose <b>Sign in with a phone</b> and scan the code with a phone that’s signed in. The TV becomes a guest: it can play as anyone in the family, and lasts 30 days after it was last used.</p></div>
+        <div><h3>What’s saved</h3><p>A world you play alone is saved on this device. A shared world stays on its host’s device, which has to stay open and online. Rebuild world or clearing the site’s data can erase what you built.</p></div>
+      </div>
+    </section>
+  </main>
+  <footer>Cinderwild guide <a href="#controls">Controls ↑</a></footer>
   <script src="/fly/tv.js"></script>
   <script src="/landing/guide.js"></script>
 </body>

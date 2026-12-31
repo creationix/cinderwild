@@ -1,6 +1,8 @@
 // Take the saved scenes as screenshots, always from the same spot, or time
 // their frames. Run on ryze against a live preview:
-//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--time] [--paced] [--query=view=8&graphics=classic]
+//   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--scenes=page] [--time] [--paced] [--query=view=8&graphics=classic]
+// The pictures on the main page are the scenes in page.json. A scene names the
+// `land` or city its world starts in.
 import { readFileSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
@@ -10,7 +12,11 @@ const origin = new URL(url).origin
 const paced = flags.includes('--paced'), timing = paced || flags.includes('--time')
 const query = flags.find(f => f.startsWith('--query='))?.slice(8) || ''
 const size = flags.find(f => f.startsWith('--size='))?.slice(7).split('x').map(Number) || [1280,720]
-const scenes = JSON.parse(readFileSync(new URL('./scenes.json',import.meta.url),'utf8'))
+const file = flags.find(f => f.startsWith('--scenes='))?.slice(9) || 'scenes'
+const scenes = JSON.parse(readFileSync(new URL('./'+file+'.json',import.meta.url),'utf8'))
+// As in libs/world-seed.js.
+const lands = ['dunes','mesas','steppe','pillars','blossom','snows','moor','giants','amber','cinder','meadow'], cities = ['lamps','roots','kiln','rime']
+const layout = land => String(27+(cities.includes(land) ? cities.indexOf(land)*11+21 : lands.indexOf(land)))
 const names = only ? only.split(',') : Object.keys(scenes)
 mkdirSync(folder,{recursive:true})
 
@@ -28,7 +34,7 @@ const hooks = [
       mat4.fromQuat(V,Q)
       position = cam.at
     }\n`],
-  [/eyePos: position(, screen: true)?(, hideHud: photo)? }\)/,(m,screen='') => `eyePos: position${screen}, hideHud: true })`]
+  ['hideHud: photo',() => 'hideHud: true']
 ]
 let failed = false
 async function take (name) {
@@ -39,10 +45,16 @@ async function take (name) {
   await page.addInitScript(([seed,layout]) => {
     Object.defineProperty(navigator,'getGamepads',{ value:() => [] })
     localStorage.setItem('craft.layout.'+JSON.stringify([seed,false]),layout)
-  },[s.seed,s.layout || '2'])
+  },[s.seed,layout(s.land || 'meadow')])
   await page.route('**/libs/scene.js',async route => {
     const response = await route.fetch()
-    await route.fulfill({ response,body:(await response.text()).replace('solid: world.solid,','solid: world.solid, columns: world.columns,') })
+    await route.fulfill({ response,body:(await response.text()).replace('    wake, tour, blast,','    columns: world.columns, wake, tour, blast,') })
+  })
+  // Other players, standing where the scene says.
+  if (s.crowd) await page.route('**/libs/mob-view.js',async route => {
+    const response = await route.fetch(), body = await response.text(), at = '    if (game.volley && !casting) {'
+    if (!body.includes(at)) throw Error('Update the hook at '+at)
+    await route.fulfill({ response,body:body.replace(at,'    for (const [id,b] of window.crowd || []) player(id,{...b},false)\n'+at) })
   })
   await page.route('**/fly/app.js',async route => {
     const response = await route.fetch()
@@ -77,10 +89,10 @@ async function take (name) {
     scene.blast.weather.reset()
     const wait = ms => new Promise(r => setTimeout(r,ms))
     // Every column within view has to be meshed before the picture.
-    for (let last=-1,n=0,i=0;i<160 && n<6;i++) {
+    for (let last=-1,n=0,i=0;i<160 && n<8;i++) {
       await wait(250)
       const now = scene.columns.size
-      n = now===last ? n+1 : 0
+      n = now===last && now>440 ? n+1 : 0
       last = now
     }
     if (s.fox) {
@@ -88,7 +100,7 @@ async function take (name) {
       let m = animals.find(a => a.type==='fox') || animals.find(a => !a.hostile && a.role==null)
       if (m) {
         const [x,z] = s.fox
-        let y = 60
+        let y = Math.floor(s.feet[1])+4
         while (!scene.solid(x,y-1,z)) y--
         Object.assign(m,{ type:'fox',height:.95,yaw:Math.atan2(pilot.player.feet[0]-x,pilot.player.feet[2]-z)-.9,moving:false,speed:0,think:Infinity,departing:false })
         m.p.splice(0,3,x+.5,y,z+.5)
@@ -170,6 +182,14 @@ async function take (name) {
     // A pool of lava at the player's feet, or wherever `lava` says.
     if (s.lava) { scene.blast.liquids.lava.add(...s.lava); await wait(1500) }
     if (s.heat) Object.defineProperty(scene.blast,'heat',{ get:() => s.heat })
+    if (s.crowd) window.crowd = s.crowd.map(([x,y,z,yaw,look,more],i) => ['friend'+i,{ feet:[x,y,z],eye:[x,y+1.62,z],yaw:yaw*Math.PI/180,look,...more }])
+    // The guardian whose turn it is, awake in its lair.
+    if (s.guardian!=null) {
+      const { quest } = scene.blast.gear
+      quest.receive({ tasks:511,towers:7,wins:s.guardian,hp:40 },true)
+      scene.blast.gear.toggleMode(0)
+      await wait(s.after || 2500)
+    }
     if (s.torch) scene.blast.gear.torch = true
     if (s.chase) window.cam = null
     // First person takes the aim's heading at once, and third person keeps it.
@@ -212,7 +232,7 @@ async function take (name) {
 }
 // Timings run alone. Pictures can share the machine.
 const queue = names.slice()
-await Promise.all(Array.from({ length:timing ? 1 : 8 },async () => {
+await Promise.all(Array.from({ length:timing ? 1 : 4 },async () => {
   while (queue.length) await take(queue.shift())
 }))
 if (!timing) {
