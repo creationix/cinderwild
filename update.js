@@ -1,5 +1,12 @@
 const updates = window.appUpdate
-navigator.serviceWorker?.register('/_revision/sw.js?skip=tests/,schematics/weights/,landing/clips/', { scope: '/' }).catch(() => {})
+const keep = () => navigator.serviceWorker?.register('/_revision/sw.js?skip=tests/,schematics/weights/,landing/clips/', { scope: '/' }).catch(() => {})
+// Keeping the game for offline play fetches hundreds of files. In Safari the
+// main page's first clip would wait behind them all, so it goes first.
+const clip = document.querySelector('.first video')
+if (clip) {
+  clip.addEventListener('canplaythrough', keep, { once: true })
+  setTimeout(keep, 8000)
+} else keep()
 
 /** Whether someone is in the middle of something a reload would interrupt. The app says. */
 let busy = () => false

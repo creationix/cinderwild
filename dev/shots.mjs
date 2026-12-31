@@ -67,6 +67,8 @@ async function film (page,s,name) {
     })
     await clock.stop()
     if (canvas.width<sizes[0].width) console.warn('drawn at '+canvas.width+'x'+canvas.height)
+    // The same `luck` makes nearly the same film again, at another size.
+    if (s.luck) { let n = s.luck; Math.random = () => (n = n*48271%2147483647)/2147483647 }
     const from = [...player.feet]
     window.loose = !!s.loose
     // A volcano rumbles for a minute before it opens.
@@ -74,7 +76,8 @@ async function film (page,s,name) {
       blast.volcano.struck(...s.erupt,blast.now)
       for (let i=0;i<s.wait*20;i++) { clock.step(50); await new Promise(r => setTimeout(r)) }
     }
-    const todo = [...s.does || []], frames = Math.round(s.clip*60)
+    const todo = [...s.does || []], skip = Math.round((s.skip || 0)*60), frames = skip+Math.round(s.clip*60)
+    // The first `skip` seconds happen without being filmed.
     for (let i=0;i<frames;i++) {
       const t = i/60, began = clock.real()
       while (todo[0]?.at<=t) {
@@ -82,7 +85,10 @@ async function film (page,s,name) {
         if (d.drop) pilot.flying = false
         if (d.boom) blast.explode(d.boom.slice(0,3),blast.now,d.boom[3],true,undefined,d.boom[4] || 'fire')
       }
-      if (s.path) player.feet.forEach((v,k) => { player.feet[k] = from[k]+t*s.path[k]; player.eye[k] = player.feet[k]+(k===1 ? 1.62 : 0) })
+      // The tornado goes its own way, or this many blocks a second.
+      if (s.roam && blast.weather.twister) s.roam.forEach((v,k) => { blast.weather.twister.p[k] = s.twister[k]+t*v })
+      const way = s.path || s.roam && [0,0,0]
+      if (way) player.feet.forEach((v,k) => { player.feet[k] = from[k]+t*way[k]; player.eye[k] = player.feet[k]+(k===1 ? 1.62 : 0) })
       // The camera stays beside the player and looks at them. Near the `ground`
       // it draws back to `out`. Or it goes from place to place.
       if (s.beside) {
@@ -92,17 +98,17 @@ async function film (page,s,name) {
         window.cam = { at,yaw:Math.atan2(a,c)*180/Math.PI,pitch:-Math.atan2(b,Math.hypot(a,c))*180/Math.PI }
       }
       if (s.to) {
-        const u = t/s.clip, k = s.ease===false ? u : u*u*(3-2*u), mix = (a,b) => a+(b-a)*k
+        const u = i/frames, k = s.ease===false ? u : u*u*(3-2*u), mix = (a,b) => a+(b-a)*k
         window.cam = { at:s.camera.at.map((v,n) => mix(v,s.to.at[n])),yaw:mix(s.camera.yaw,s.to.yaw),pitch:mix(s.camera.pitch,s.to.pitch) }
       }
       // The fox keeps its place, though the game may swap it for another.
       const fox = window.petAt && blast.mobs.animals.find(a => a.type==='fox')
       if (fox) Object.assign(fox,{ moving:false,speed:0,yaw:petAt[3] }).p.splice(0,3,...petAt.slice(0,3))
       clock.step(1000/60)
-      for (const { e,c,draw } of encoders) {
+      if (i>=skip) for (const { e,c,draw } of encoders) {
         draw.drawImage(canvas,0,0,c.width,c.height)
-        const frame = new VideoFrame(c,{ timestamp:Math.round(i*1e6/60),duration:16667 })
-        e.encode(frame,{ keyFrame:i%120===0 })
+        const frame = new VideoFrame(c,{ timestamp:Math.round((i-skip)*1e6/60),duration:16667 })
+        e.encode(frame,{ keyFrame:(i-skip)%120===0 })
         frame.close()
       }
       // Workers build what changed in real time, so give them at least as long.
@@ -225,7 +231,14 @@ async function take (name) {
         if (!t || window.loose) return
         t.p.splice(0,3,...s.twister)
         t.born = scene.blast.now-(s.age ?? 9000)
+        // Nor may it carry off the player, or anything else, before the film.
+        if (!s.roam) return
+        scene.blast.wreck.wrecks.length = 0
+        s.feet.forEach((v,k) => { pilot.player.feet[k] = v; pilot.player.eye[k] = v+(k===1 ? 1.62 : 0) })
       }
+      // With a `roam` it starts to tear things up only once it's filmed.
+      const { wreck } = scene.blast, tear = wreck.update
+      if (s.roam) wreck.update = (...now) => { if (window.loose) tear(...now) }
       hold()
       setInterval(hold,15)
       await wait(1500)

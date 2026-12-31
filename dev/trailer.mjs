@@ -1,11 +1,12 @@
-// Cut the trailer from the clips that dev/shots.mjs films. On ryze, with the
-// repository served at <url> and the clips inside it:
-//   node dev/trailer.mjs <url> <clip folder> <output> [--size=3840x2160] [--sound=trailer.aac]
+// Cut the trailer from the clips that dev/shots.mjs films. On ryze,
+// against a live preview, as for the clips:
+//   node dev/trailer.mjs <preview URL> <clip folder> <output> [--size=3840x2160] [--sound=trailer.aac] [--rate=<megabits>]
 // With --wav it writes <output>.wav, the sound, instead. Chrome on Linux can't
 // make AAC, so turn it into trailer.aac on a Mac first:
 //   afconvert -f adts -d aac -b 256000 trailer.wav trailer.aac
 // The sounds are the game's own and the music is below.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { mp4 } from './mp4.mjs'
 
@@ -23,18 +24,20 @@ const shots = [
   { to:22.5,clip:'chase',from:1.5 },
   { to:27,clip:'tower',from:.3,words:['Knock things over.',23.8,26.6] },
   { to:32,clip:'blasts',from:.2,words:['Blow things up.',28.8,31.6] },
-  { to:36.5,clip:'storm',from:1,words:['Mind the weather.',32.5,36] },
-  { to:41.5,clip:'volcano',from:.5 },
-  ...lands.map((land,i) => ({ to:42+i*.5,still:'home-'+land,words:['Fifteen places to land.',41.7,45.2] })),
-  { to:49,clip:'kilns',from:1,words:['Villages and cities, still early.',46,51.6] },
-  { to:52,clip:'night',from:1,words:['Villages and cities, still early.',46,51.6] },
-  { to:58,clip:'flight',from:0,dim:.62,end:true }
+  { to:38.5,clip:'storm',from:.1,words:['Mind the weather.',32.5,36] },
+  { to:43.5,clip:'volcano',from:.5 },
+  ...lands.map((land,i) => ({ to:44+i*.5,still:'home-'+land,words:['Fifteen places to land.',43.7,47.2] })),
+  { to:51,clip:'kilns',from:1,words:['Villages and cities, still early.',48,53.6] },
+  { to:54,clip:'night',from:1,words:['Villages and cities, still early.',48,53.6] },
+  { to:60,clip:'flight',from:0,dim:.62,end:true }
 ]
 shots.forEach((s,i) => { s.at = shots[i-1]?.to || 0 })
 const long = shots.at(-1).to
 const browser = await chromium.launch({ channel:'chrome',args:['--autoplay-policy=no-user-gesture-required'] })
 const open = async () => {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ serviceWorkers:'block' })
+  // The clips are too large to serve, so they come from the folder.
+  await page.route('**/filmed/*',route => route.fulfill({ path:join(folder,basename(new URL(route.request().url()).pathname)) }))
   page.on('pageerror',e => { console.log(e.message); process.exit(1) })
   await page.goto(new URL('/dev/page.json',url).href)
   return page
@@ -44,7 +47,7 @@ async function picture (part) {
   const page = await open(), samples = []
   let config
   await page.exposeFunction('keep',(data,key,c) => { samples.push({ data:Buffer.from(data,'base64'),long:1,key }); if (c) config = Buffer.from(c,'base64') })
-  await page.evaluate(async ({ part,folder,width,height,long }) => {
+  await page.evaluate(async ({ part,width,height,long,rate }) => {
     const text = b => { const a = new Uint8Array(b); let t = ''; for (let i=0;i<a.length;i+=8192) t += String.fromCharCode(...a.subarray(i,i+8192)); return btoa(t) }
     // Read back what dev/mp4.mjs wrote.
     async function read (src) {
@@ -77,7 +80,7 @@ async function picture (part) {
       chunk.copyTo(data)
       sent.push(keep(text(data),chunk.type==='key',c?.description && text(c.description)))
     } })
-    encoder.configure({ codec:height>1080 ? 'avc1.640034' : 'avc1.64002a',width,height,bitrate:width*height*(height>1080 ? 7.2 : 9.6),framerate:60,avc:{ format:'avc' } })
+    encoder.configure({ codec:height>1080 ? 'avc1.640034' : 'avc1.64002a',width,height,bitrate:rate || width*height*(height>1080 ? 7.2 : 9.6),framerate:60,avc:{ format:'avc' } })
     const ease = x => { x = Math.max(0,Math.min(1,x)); return x*x*(3-2*x) }
     function say (words,x,y,size,shown,align='left') {
       draw.save()
@@ -97,10 +100,10 @@ async function picture (part) {
       const first = Math.round(s.at*60), last = Math.round(s.to*60)
       let next = async () => null
       if (s.still) {
-        const picture = await createImageBitmap(await (await fetch(`/${folder}/${s.still}.jpg`)).blob())
+        const picture = await createImageBitmap(await (await fetch(`/filmed/${s.still}.jpg`)).blob())
         next = async () => picture
       } else if (s.clip) {
-        const { samples,config } = await read(`/${folder}/clip-${s.clip}.mp4`), ready = [], from = Math.round(s.from*60)
+        const { samples,config } = await read(`/filmed/clip-${s.clip}.mp4`), ready = [], from = Math.round(s.from*60)
         const decoder = new VideoDecoder({ error:e => { throw e },output:f => ready.push(f) })
         decoder.configure({ codec:'avc1.'+[...config.slice(1,4)].map(n => n.toString(16).padStart(2,'0')).join(''),description:config })
         let fed = 0, done = false
@@ -160,7 +163,7 @@ async function picture (part) {
     }
     await encoder.flush()
     await Promise.all(sent)
-  },{ part,folder,width,height,long })
+  },{ part,width,height,long,rate:Number(flag('rate'))*1e6 })
   await page.close()
   return { samples,config }
 }
@@ -212,28 +215,44 @@ async function sound () {
         s.start(at+delay,start,length)
       }
     }
-    // Wind, or fire, that swells: [seconds, loudness, pitch] points.
-    const noise = audio.createBuffer(1,48000*4,48000)
-    noise.getChannelData(0).forEach((_,i,d) => { d[i] = random()*2-1 })
-    function rush (points,q=.8) {
+    // Fire at speed is a low roar that flutters, with soft air over it and a
+    // crackle now and then. [seconds, loudness, pitch] points.
+    const fire = audio.createBuffer(2,48000*10,48000)
+    for (let c=0;c<2;c++) {
+      const d = fire.getChannelData(c)
+      let deep = 0, gust = 0, slow = 0
+      for (let i=0;i<d.length;i++) {
+        deep += (random()*2-1-deep)*.035
+        if (i%64===0) { gust += (random()*2-1-gust)*.05; slow += (gust-slow)*.12 }
+        d[i] = deep*4.5*Math.max(.25,1+slow*4.5)
+      }
+    }
+    function roar (points) {
       const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = gain(0)
-      s.buffer = noise
-      s.loop = true
-      f.type = 'bandpass'
-      f.Q.value = q
+      s.buffer = fire
+      f.type = 'lowpass'
+      f.Q.value = .4
       points.forEach(([t,v,hz],i) => { const how = i ? 'linearRampToValueAtTime' : 'setValueAtTime'; g.gain[how](v,t); f.frequency[how](hz,t) })
       s.connect(f).connect(g)
       s.start(points[0][0])
       s.stop(points.at(-1)[0])
+      const lit = points[1][0], out = points.at(-2)[0]
+      for (let t=lit;t<out;t+=.09+random()*.3) {
+        const c = audio.createBufferSource(), [start] = sounds.chop[0]
+        c.buffer = bank
+        c.playbackRate.value = 1.5+random()*1.4
+        c.connect(gain(.015+.05*random()**2))
+        c.start(t,start,.07)
+      }
     }
     const hit = 6.08
-    rush([[2.5,0,300],[4,.12,500],[hit-.05,.6,1600],[hit+.1,0,300]])
+    roar([[2.6,0,200],[4.6,.2,500],[hit-.05,.75,1500],[hit+.12,0,300]])
     cue(4.6,'fire',1.4)
     cue(hit,'boom',1.5)
     cue(hit+.03,'eruption',.9)
     cue(hit+.9,'fall',.5)
     cue(12,'clink',.8)
-    rush([[14.4,0,500],[14.8,.3,900],[18.4,.34,1200],[18.6,.42,1500],[22.2,.34,900],[22.5,0,500]])
+    roar([[14.3,0,300],[14.9,.3,800],[18.3,.32,900],[18.7,.4,1200],[22,.3,800],[22.6,0,300]])
     cue(14.5,'gust')
     cue(18.5,'gust',1.2)
     cue(23,'boom',1.4)
@@ -248,16 +267,18 @@ async function sound () {
     storm.buffer = howl
     wind.gain.setValueAtTime(0,31.8)
     wind.gain.linearRampToValueAtTime(.65,32.6)
-    wind.gain.setValueAtTime(.65,36)
-    wind.gain.linearRampToValueAtTime(0,36.7)
+    wind.gain.setValueAtTime(.65,38)
+    wind.gain.linearRampToValueAtTime(0,38.7)
     storm.connect(wind)
     storm.start(31.8)
-    storm.stop(36.8)
-    cue(34,'thunder',.9)
-    cue(36.5,'quake',1.4)
-    cue(37.05,'eruption',1.5)
-    cue(37.05,'boom',.8)
-    cue(38.8,'quake',1.2)
+    storm.stop(38.8)
+    cue(32.55,'thunder',.9)
+    cue(34.3,'fall',.8)
+    cue(37.6,'fall',.6)
+    cue(38.5,'quake',1.4)
+    cue(39.05,'eruption',1.5)
+    cue(39.05,'boom',.8)
+    cue(40.8,'quake',1.2)
 
     const band = gain(1.35)
     // The music: a slow tune over four chords, two beats to a second. It stops
@@ -294,17 +315,17 @@ async function sound () {
     note(38,.2,3.4,.16,'sawtooth',240,1.2)
     for (const n of [50,57,62,69]) note(n,9.6,5,.05,'triangle',1500,1)
     ;[74,69,65,62,65,69].forEach((n,i) => note(n,10.5+i*.5,.9,.1,'triangle',2600,.01,i%2 ? .4 : -.4))
-    for (let bar=0;bar<19;bar++) {
-      const at = 14.5+bar*2, chord = chords[bar%4], full = at<41 ? Math.min(1,.55+bar*.06) : .8
-      const storming = at>=32 && at<41, ending = at>=51.5
+    for (let bar=0;bar<20;bar++) {
+      const at = 14.5+bar*2, chord = chords[bar%4], full = at<43 ? Math.min(1,.55+bar*.06) : .8
+      const storming = at>=32 && at<43, ending = at>=53.5
       for (const [i,n] of chord.entries()) note(n,at,2.1,.034*full,'sawtooth',500+bar*70,.25,(i-2)*.3)
       note(chord[0]-12,at,1.9,.15*full,'triangle',400,.02)
       if (!ending) for (let i=0;i<8;i++) note(chord[1+[0,2,3,1,2,3,1,2][i]]+12,at+i*.25,.3,.045*full,'triangle',3200,.005,i%2 ? .5 : -.5)
       if (!ending) { drum(at,.6*full); drum(at+1,.5*full); if (bar>3) drum(at+1.75,.35*full); if (storming) drum(at+.75,.4) }
     }
-    for (const round of [18.5,41.5]) for (const [n,beat,length] of tune) if (round+beat/2<51.5) note(n,round+beat/2,length*.55,.11,'triangle',3600,.02)
-    for (const n of [50,57,62,66,69,74]) note(n,52.5,5,.06,'triangle',2400,.05)
-    cue(52.5,'clink',1.2)
+    for (const round of [18.5,43.5]) for (const [n,beat,length] of tune) if (round+beat/2<53.5) note(n,round+beat/2,length*.55,.11,'triangle',3600,.02)
+    for (const n of [50,57,62,66,69,74]) note(n,54.5,5,.06,'triangle',2400,.05)
+    cue(54.5,'clink',1.2)
 
     const made = await audio.startRendering(), left = made.getChannelData(0), right = made.getChannelData(1)
     // The loudest moments are rounded off, so the rest needn't be quiet.
