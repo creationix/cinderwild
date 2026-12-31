@@ -3,6 +3,7 @@
     "fly/app.js",
     "xr/app.js",
     "libs",
+    "_server",
     "update.js",
     "phone.js",
     "index.html",
