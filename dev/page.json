@@ -37,5 +37,5 @@
   "clip-city": {"seed":"hamlet-6","land":"lamps","hour":10,"feet":[58,-64,35],"camera":{"at":[64.5,-56,42.5],"yaw":29.8,"pitch":-15.5},"flying":true,"to":{"at":[52.5,-71,36.5],"yaw":19.4,"pitch":0},"clip":7},
   "clip-kilns": {"seed":"hamlet-8","land":"kiln","hour":10,"feet":[58,-64,35],"camera":{"at":[64.5,-56,42.5],"yaw":29.8,"pitch":-15.5},"flying":true,"to":{"at":[52.5,-71,36.5],"yaw":19.4,"pitch":0},"clip":7},
   "clip-night": {"seed":"hamlet-21","land":"snows","hour":19.2,"feet":[113,11,110],"camera":{"at":[119,15,118],"yaw":23.5,"pitch":-2.3},"fox":[115,111],"to":{"at":[116,14.4,116],"yaw":18.4,"pitch":-1},"clip":6},
-  "clip-home": {"seed":"starfall","land":"meadow","hour":20.6,"feet":[13,8,17],"camera":{"at":[20,11.5,27],"yaw":31.3,"pitch":-3.5},"fox":[15,18],"to":{"at":[17.5,10.4,23.5],"yaw":25.5,"pitch":-2},"clip":6}
+  "clip-home": {"seed":"starfall","land":"meadow","hour":20.6,"feet":[13,8,17],"camera":{"at":[18.4,10.2,24],"yaw":27.1,"pitch":-6.8},"fox":[14.7,15.9],"to":{"at":[17.4,10.4,22.6],"yaw":25.3,"pitch":-7.5},"clip":6}
 }

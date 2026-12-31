@@ -13,6 +13,10 @@ const sum = list => list.reduce((a,b) => a+b,0)
 function entry (t) {
   if (t.kind==='video') return box('avc1',Buffer.alloc(6),u16(1),Buffer.alloc(16),u16(t.width,t.height),u32(0x480000,0x480000,0),u16(1),Buffer.alloc(32),u16(24,0xffff),box('avcC',t.config))
   const head = [Buffer.alloc(6),u16(1),Buffer.alloc(8),u16(t.channels,16,0,0),u32(t.rate*65536)]
+  if (t.codec==='aac') {
+    const part = (tag,...b) => { const d = Buffer.concat(b); return Buffer.concat([u8(tag,d.length),d]) }
+    return box('mp4a',...head,full('esds',0,part(3,u16(1),u8(0),part(4,u8(0x40,0x15,0,0,0),u32(320000,256000),part(5,t.config)),part(6,u8(2)))))
+  }
   // The Opus header is the one an Ogg file has, with its numbers the other way round.
   const c = t.config
   return box('Opus',...head,box('dOps',u8(0,c[9]),u16(c.readUInt16LE(10)),u32(c.readUInt32LE(12)),u16(c.readUInt16LE(16)),u8(c[18])))

@@ -3,7 +3,7 @@
 //   node dev/shots.mjs <preview URL> <output folder> [scene,scene] [--scenes=page] [--time] [--paced] [--query=view=8&graphics=classic]
 // The pictures on the main page are the scenes in page.json. A scene names the
 // `land` or city its world starts in. With --clip the scenes that have a `clip`
-// are filmed for that many seconds instead, at 1080p and 60 frames a second.
+// are filmed for that many seconds instead, at 60 frames a second and 1080p, or the --size.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { mp4 } from './mp4.mjs'
@@ -41,7 +41,10 @@ const hooks = [
 ]
 // Film a scene from the game's canvas. The game's clock moves one frame at a
 // time and waits for each to be encoded, so the film is smooth on any machine.
-const sizes = [{ width:1920,height:1080,rate:18e6,as:'' },{ width:1280,height:720,rate:2.6e6,as:'-small' },{ width:640,height:360,rate:1e6,as:'-tile' }]
+// With a --size, such as 3840x2160, there's only the one film.
+const sized = flags.some(f => f.startsWith('--size='))
+const sizes = sized ? [{ width:size[0],height:size[1],rate:size[0]*size[1]*8.7,as:'' }]
+  : [{ width:1920,height:1080,rate:18e6,as:'' },{ width:1280,height:720,rate:2.6e6,as:'-small' },{ width:640,height:360,rate:1e6,as:'-tile' }]
 async function film (page,s,name) {
   const chunks = sizes.map(() => []), configs = []
   await page.exposeFunction('keep',(i,data,key,config) => {
@@ -57,12 +60,13 @@ async function film (page,s,name) {
         chunk.copyTo(data)
         kept.push(keep(i,text(data),chunk.type==='key',c?.description && text(c.description)))
       } })
-      e.configure({ codec:'avc1.64002a',width,height,bitrate:rate,framerate:60,avc:{ format:'avc' } })
+      e.configure({ codec:height>1080 ? 'avc1.640034' : 'avc1.64002a',width,height,bitrate:rate,framerate:60,avc:{ format:'avc' } })
       const c = new OffscreenCanvas(width,height), draw = c.getContext('2d')
       draw.imageSmoothingQuality = 'high'
       return { e,c,draw }
     })
     await clock.stop()
+    if (canvas.width<sizes[0].width) console.warn('drawn at '+canvas.width+'x'+canvas.height)
     const from = [...player.feet]
     window.loose = !!s.loose
     // A volcano rumbles for a minute before it opens.
@@ -91,7 +95,9 @@ async function film (page,s,name) {
         const u = t/s.clip, k = s.ease===false ? u : u*u*(3-2*u), mix = (a,b) => a+(b-a)*k
         window.cam = { at:s.camera.at.map((v,n) => mix(v,s.to.at[n])),yaw:mix(s.camera.yaw,s.to.yaw),pitch:mix(s.camera.pitch,s.to.pitch) }
       }
-      if (window.pet) Object.assign(pet,{ moving:false,yaw:petAt[3] }).p.splice(0,3,...petAt.slice(0,3))
+      // The fox keeps its place, though the game may swap it for another.
+      const fox = window.petAt && blast.mobs.animals.find(a => a.type==='fox')
+      if (fox) Object.assign(fox,{ moving:false,speed:0,yaw:petAt[3] }).p.splice(0,3,...petAt.slice(0,3))
       clock.step(1000/60)
       for (const { e,c,draw } of encoders) {
         draw.drawImage(canvas,0,0,c.width,c.height)
@@ -110,7 +116,7 @@ async function film (page,s,name) {
 let failed = false
 async function take (name) {
   const s = scenes[name]
-  const page = await browser.newPage({ viewport:s.clip ? { width:1920,height:1080 } : { width:size[0], height:size[1] }, serviceWorkers:'block' })
+  const page = await browser.newPage({ viewport:s.clip && !sized ? { width:1920,height:1080 } : { width:size[0], height:size[1] }, serviceWorkers:'block' })
   page.on('pageerror',e => { failed = true; console.log(name,'error:',e.message); if (/compiled/.test(e.message)) process.exit(1) })
   page.on('console',m => { if (['error','warning'].includes(m.type()) && !m.text().includes('Service Worker')) console.log(name,m.type(),m.text().slice(0,300)) })
   await page.addInitScript(([seed,layout]) => {
@@ -188,7 +194,6 @@ async function take (name) {
         m.p.splice(0,3,x+.5,y,z+.5)
         m.x = x
         m.z = z
-        window.pet = m
         window.petAt = [...m.p,m.yaw]
       }
     }
