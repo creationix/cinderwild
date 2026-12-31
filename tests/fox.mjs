@@ -5,6 +5,7 @@ import {index,ceiling} from '../libs/height.js'
 import {makeBlast} from '../libs/blast.js'
 import {blocks} from '../libs/blocks.js'
 import {fox} from '../libs/fox.js'
+import {coats} from '../libs/friend.js'
 
 for (const [x,z,seed='craft'] of [[14,20],[-144,144],[48,144],[-48,48],[240,144],[-144,-144,'honey'],[144,48,'honey'],[240,-48,'honey']]) {
   const columns = new Map(), eye=[x,x===14 ? 12 : terrain(seed).height(x,z)+4,z]
@@ -58,4 +59,11 @@ for (const [x,z,seed='craft'] of [[14,20],[-144,144],[48,144],[-48,48],[240,144]
   const parts=[]
   fox((...args)=>parts.push(args),guide,.5,false,100)
   assert.ok(parts.flat().every(Number.isFinite) && parts.length<30)
+}
+// Every home's fox can be drawn, awake and asleep. One that throws leaves the
+// whole screen black.
+for (const [home,coat] of Object.entries(coats)) for (const still of [false,true]) for (const turns of [false,true]) {
+  const parts = [], within = turns ? (at,pitch,yaw,roll,draw) => { parts.push([...at,pitch,yaw,roll]); draw() } : undefined
+  fox((...args) => parts.push(args),{ x:1,still,small:1,petUntil:0 },.5,false,100,undefined,within,coat)
+  assert.ok(parts.length>8 && parts.flat().every(Number.isFinite),home)
 }

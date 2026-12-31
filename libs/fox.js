@@ -112,6 +112,8 @@ export function fox (box,m,wave,blink,now,gaze = { yaw:0,pitch:0,perk:0,settle:0
 // Jess's friend is all ears: a slim little body on long thin legs, a small
 // pointed face and a brush of a tail.
 function fennec (box,m,wave,blink,now,{ yaw,pitch,perk,settle },within,sand,cream,dark) {
+  // Its legs are longer than the rest of it is high.
+  const leg = box
   ;[box,within] = lower(box,within,.07)
   const wag = Math.sin(now*(m.petUntil>now ? .021 : .004)+m.x)*.22*(1-settle)+.95*settle
   box(0,.44,-.04,.27,.27,.6,sand)
@@ -146,7 +148,7 @@ function fennec (box,m,wave,blink,now,{ yaw,pitch,perk,settle },within,sand,crea
   } else { tail(); head() }
   if (!m.still) for (const side of [-1,1]) for (const end of [-1,1]) {
     const step = side*end*wave, up = .08*Math.max(0,step), z = end*.2+.03+.1*step
-    tall(side*.09,.19+up,z,.08,.24,.085,sand)
-    tall(side*.09,.045+up,z+.015,.085,.09,.11,cream)
+    leg(side*.09,.19+up,z,.08,.24,.085,sand)
+    leg(side*.09,.045+up,z+.015,.085,.09,.11,cream)
   }
 }
