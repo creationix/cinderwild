@@ -53,8 +53,8 @@ while (row) {
 }
 assert.equal(fragments,maxFragments)
 assert.ok(piles.reduce((n,p)=>n+p.count,0)>maxFragments)
-assert.equal(removed.get('-1,-1')[index(-1,floorY+1,-1)],0)
-assert.ok(removed.get('-1,-1')[index(-1,floorY,-1)])
+assert.equal(removed.get('-1,-1')[index(-1,-30,-1)],0)
+assert.ok(removed.get('-1,-1')[index(-1,-34,-1)])
 next([500,8,500],[],0)
 do {
   row=next(eye,[],2)

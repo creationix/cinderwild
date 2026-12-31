@@ -52,11 +52,11 @@ export function dreams (game,gen) {
     if (!gear.quest || !lit(feet[0],feet[2])) return false
     const away = inRealm(feet[0])
     if (away) {
-      gear.quest.warp = gear.record.shore || gen.home?.wake || [14,12,23]
+      gear.quest.warp = gear.record.shore || gen.home.wake
       gear.reward = {icon:'🌅',name:'You wake up',effect:'Back beside the glowing lake',quest:true}
     } else {
       gear.record.shore = dry || [Math.floor(feet[0]),Math.floor(feet[1])+5,Math.floor(feet[2])]
-      const to = gear.quest.warp = gen.arrive(across(Math.floor(feet[0])),Math.floor(feet[2])), place = gen.realm?.biome(to[0],to[2])
+      const to = gear.quest.warp = gen.arrive(across(Math.floor(feet[0])),Math.floor(feet[2])), place = gen.realm.biome(to[0],to[2])
       gear.quest.event('dream')
       gear.reward = {icon:place?.icon ?? '🌌',name:place?.name ?? 'The glowing forest',effect:'Drown or die here to wake up',quest:true}
     }

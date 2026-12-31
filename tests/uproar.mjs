@@ -12,6 +12,7 @@ import { furious } from '../libs/mobs.js'
 import { manners, cityFolk } from '../libs/manners.js'
 import { lands } from '../libs/lands.js'
 import { comet } from '../libs/comet.js'
+import { village } from './support/village.mjs'
 import { realmX } from '../libs/realm-place.js'
 
 const columns = new Map(), kinds = new Uint8Array(8192).fill(blocks.grass.index+1,8*256,9*256), occupancy = new Uint32Array(256).fill(511)
@@ -19,12 +20,14 @@ for (let i=-6;i<8;i++) for (let j=-6;j<8;j++) columns.set(i+','+j,{ kinds,occupa
 const loaded = (x,z) => columns.has((x>>4)+','+(z>>4)) || Math.abs(x-realmX)<100
 function scene () {
   const world = { columns,loaded,edits:[],rebuild () {},place () {},kindAt:() => -1,solid:(x,y) => y<=8 }
-  const game = makeBlast(world), town = game.gear.town = game.town = settlementLife(game,world,{ site:() => ({ x:1e9,z:1e9,type:-1 }),sites:() => [] })
+  const game = makeBlast(world), town = game.gear.town = game.town = settlementLife(game,world,village())
   game.look = { name:'Kit' }
   const badges = [], quest = game.quest = adventure(game,world,{ tower () {},home:() => [0,-90,0],gate () {} },() => {})
   const feet = [22.5,9,24.5], eye = [22.5,10.62,24.5], hits = []
   let now = 0
   const run = (ms,each) => { for (const end = now+ms;now<end;) { now += 50; each?.(); eye.splice(0,3,feet[0],feet[1]+1.62,feet[2]); game.update(now,null,feet,eye) } }
+  // Everybody in it has been met.
+  town.tick(0,[13,9,15],10)
   return { game,town,quest,badges,feet,eye,hits,run,get now () { return now },people:() => game.mobs.animals.filter(m => m.town && !m.dead) }
 }
 const wreck = by => ({ by,storm:false,night:false,saw:[],left:0 })

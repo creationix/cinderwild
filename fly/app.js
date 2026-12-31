@@ -139,8 +139,8 @@ makeScene(gl).then(scene => {
     get x() { return move.KeyA - move.KeyD },
     get y() { return Number(!!(move.ShiftLeft || move.ShiftRight)) - move.Space },
     // The door of a home is on the +Z side.
-    rotateY: resume?.desktop?.yaw ?? scene.tour?.yaw ?? (scene.wake ? 180 : 37),
-    rotateX: resume?.desktop?.pitch ?? scene.tour?.pitch ?? (scene.wake ? -10 : -21)
+    rotateY: resume?.desktop?.yaw ?? scene.tour?.yaw ?? 180,
+    rotateX: resume?.desktop?.pitch ?? scene.tour?.pitch ?? -10
   }
 
   const keys = Object.keys(move).filter(key => /^(Key|Shift|Space)/.test(key))
@@ -284,7 +284,7 @@ makeScene(gl).then(scene => {
   let pace = 0
 
   const seat = scene.blast.coop?.seat || 0
-  const spawn = at => at || scene.wake ? makePlayer(scene.solid,...at || scene.wake(seat),0) : makePlayer(scene.solid, 14.5 - (seat % 4)*2, 13.5 - 1.62, 23.5 - Math.floor(seat/4))
+  const spawn = at => makePlayer(scene.solid,...at || scene.wake(seat),0)
   let player = resume ? makePlayer(scene.solid,...resume.feet,resume.velocity) : spawn()
   if (scene.state) scene.state.capture = () => ({
     feet:player.feet, velocity:player.velocity, flying,
@@ -465,7 +465,7 @@ makeScene(gl).then(scene => {
       v.fill(0)
       position = player.eye
       flying = !survival()
-      const inside = scene.wake && !woke.feet
+      const inside = !woke.feet
       move.rotateY = inside ? 180 : 37
       move.rotateX = inside ? -10 : -21
     }

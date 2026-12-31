@@ -724,16 +724,7 @@ export function makeMobView (gl, game = { mobs: { animals: [] }, drops: [] }) {
           box(Math.sin(a)*6,4+(i+time)%6,Math.cos(a)*6,.36,-.5,.36,i%2?0xff7843:0xffdc4d,a)
         }
       }
-      skyView(game.quest,game.now,anchor,box,wave=>{
-        if (talking===game.mobs.merchant) {
-          const angle=Math.atan2(-x,-z)
-          c=Math.cos(angle)
-          s=Math.sin(angle)
-        } else if (!talking && x*x+y*y+z*z<225) {
-          heads.set('@market',{head:[x,y+2.9,z],look:{name:game.town.name(game.town.towns[0],0)+' · Smith'}})
-        }
-        person({type:'villager',role:0,petUntil:Infinity},wave)
-      })
+      skyView(game.quest,game.now,anchor,box)
     }
     if (!casting) {
       if (game.coop) for (const [id,p] of game.coop.players) heads.set(id,p)

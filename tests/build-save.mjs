@@ -145,7 +145,7 @@ for (const e of [[-1,8,0,4],[-1,8,0,4,'impact']]) {
   assert.equal(copy.cells.size,3)
 }
 
-// A new host or solo session must respect spent starter crates before
+// A new host or solo session must respect spent crates before
 // the first frame, even if the previous session ended during a fuse.
 for (const shared of [false,true]) {
   function restart () {
@@ -153,14 +153,14 @@ for (const shared of [false,true]) {
     world.seed = 'starter'
     world.save = save
     const game = makeBlast(world)
-    game.update(0,null,[8,9,18])
-    const crates = game.charges.filter(q=>q.store==='0,0').map(q=>q.p)
+    game.update(0,null,[-368,20,13])
+    const crates = game.charges.filter(q=>q.store==='-6,0').map(q=>q.p)
     return {game,save,crates}
   }
   const {game,save,crates} = restart()
-  assert.equal(crates.length,12)
-  game.apply('recover',[8,9,15])
-  game.apply('light',[8,9,12])
+  assert.ok(crates.length>12)
+  game.apply('recover',crates[0])
+  game.apply('light',crates[1])
   save.flush()
   const resumed = restart()
   assert.deepEqual(resumed.crates,crates.slice(2))

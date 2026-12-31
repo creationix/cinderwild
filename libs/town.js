@@ -9,7 +9,6 @@ import { empty } from './cities.js'
 const front=['Hearth','Rowan','Mist','Copper','Fox','Cloud','Star','West','Amber','Birch','Clover','Dawn',
   'Elder','Fern','Heron','Juniper','Kestrel','Linden','Maple','Otter','Quarry','Raven','Thistle','Willow']
 const back=['vale',' Ford','wick',' Hollow','glove','mere','fall','reach','brook','stead','haven','moor']
-const elders=['Bran','Tam','Wren','Pip','Odo','Fen']
 const limit=16
 const range=(t,p)=>Math.hypot(t.x-p[0],t.z-p[2],t.y-p[1])
 function remember (t,text) {
@@ -33,7 +32,6 @@ function tidy (t) {
 
 export function settlementLife (game,world,gen) {
   const gear=game.gear
-  const open=!!gen.open
   const places=gen.sites ? atlas(gen) : {near:()=>[],nearest:()=>undefined}
   let towns,lost,letter,sent,feet=[13,9,15],hour=8,next=0,persist,dirty,version=0
   let scan=0, nextGuard=0, nextDim=0
@@ -46,7 +44,6 @@ export function settlementLife (game,world,gen) {
   const gone=key=>lost.includes(key)
   function inside (t,p) {
     if (t.y<0) return Math.abs(t.y-p[1])<45 && flat(t,p)<50
-    if (!gen.market) return range(t,p)<36
     if (Math.abs(t.y-p[1])>32 || flat(t,p)>100) return false
     const square=gen.market(p[0],p[2])
     return square?.x===t.x && square.z===t.z
@@ -61,7 +58,7 @@ export function settlementLife (game,world,gen) {
     dirty=false
   }
   function reset () {
-    towns=open ? [] : [found(13,9,15,'Hearthvale')]
+    towns=[]
     lost=[]
     letter=null
     next=nextGuard=nextDim=selected=sent=0
@@ -79,7 +76,7 @@ export function settlementLife (game,world,gen) {
   const homes=makeHomes(game,world,gen,{changed:update,around(p) {
     const list=places.near(p,48).filter(v=>v.kind!=='village' && v.kind!=='cave' && !gone(v.key))
       .map(v=>({key:v.key,x:v.x,y:v.y,z:v.z,r:6,tall:16,people:[v.key]}))
-    for (const t of towns) if (alive(t) && flat(t,p)<(gen.market?110:64)) cottages(t).forEach((s,k,all)=>list.push({key:t.key+'#'+k,x:s.x,y:s.y+1,z:s.z,r:s.plan?.r??5,tall:s.plan?.h??10,
+    for (const t of towns) if (alive(t) && flat(t,p)<110) cottages(t).forEach((s,k,all)=>list.push({key:t.key+'#'+k,x:s.x,y:s.y+1,z:s.z,r:s.plan?.r??5,tall:s.plan?.h??10,
       people:households.map((_,i)=>i).filter(i=>i%all.length===k && !t.gone.includes(i)).map(i=>t.key+'/'+i)}))
     return list
   },wrecked(home,r) {
@@ -135,9 +132,7 @@ export function settlementLife (game,world,gen) {
   }
   // Names come from the place, so a village keeps its people when it is
   // found again and every player reads the same nameplate.
-  // The starter village of older worlds keeps the smith and the engineer
-  // its players already know.
-  const personAt=(key,slot)=>!open && key==='village:13,15' ? elders[slot] : nameOf(hash(key),slot)
+  const personAt=(key,slot)=>nameOf(hash(key),slot)
   const name=(t,slot=0)=>personAt(t.key,slot)
   const title=who=>villagers[who][1].toLowerCase()
   const nameAt=(place,who)=>personAt(place.key,place.kind==='village' ? households.indexOf(who) : 0)
@@ -321,7 +316,7 @@ export function settlementLife (game,world,gen) {
     let best=null
     for (const t of towns) if (alive(t) && grudge(t)!==identity() && (!best || flat(t,p)<flat(best,p))) best=t
     // Home is nearer than any village found so far.
-    return gen.home && best && flat(gen.home,p)<flat(best,p) ? null : best
+    return best && flat(gen.home,p)<flat(best,p) ? null : best
   }
   function settle (x,y,z,key,now) {
     const town=found(x,y,z,townName(key),key)
@@ -340,25 +335,13 @@ export function settlementLife (game,world,gen) {
       const peers=game.coop?.players
       const slot=peers?.size ? scan%(peers.size+1) : 0
       const visitor=slot?[...peers.values()][slot-1].feet:p
-      if ((open || visitor[1]>0 && visitor[1]<48) && !near(visitor)) {
+      if (!near(visitor)) {
         const c=gen.city?.(visitor[0],visitor[2]), id=c && 'city:'+c.x+','+c.z
         if (c && visitor[1]<c.y+45) {
           if (!empty(c.kind) && Math.hypot(visitor[0]-c.x,visitor[2]-c.z)<50 && !gone(id) && !townAt(id) && room()) settle(c.x,c.y+1,c.z,id,now)
-        } else if (open) {
-          if (gen.market) {
-            const s=gen.market(visitor[0],visitor[2]),key=s && 'village:'+s.x+','+s.z
-            if (s && Math.abs(visitor[1]-s.y-1)<32 && !gone(key) && !townAt(key) && room()) settle(s.x,s.y+1,s.z,key,now)
-          } else {
-            const s=places.near(visitor,26).find(v=>v.kind==='village' && !gone(v.key) && !townAt(v.key) && Math.abs(visitor[1]-v.y)<16)
-            if (s && room()) settle(s.x,s.y,s.z,s.key,now)
-          }
         } else {
-          const s=gen.site(Math.floor(visitor[0]),Math.floor(visitor[2]))
-          // Mills, lodges and towers belong to the people who live alone.
-          if (s && s.type===0 && !s.build && Math.abs(visitor[1]-s.y)<16 && !gone('village:'+s.x+','+s.z) &&
-              Math.hypot(visitor[0]-s.x,visitor[2]-s.z)<14 && towns.every(t=>Math.hypot(t.x-s.x,t.z-s.z)>=80) && room()) {
-            settle(s.x,s.y+1,s.z,'village:'+s.x+','+s.z,now)
-          }
+          const s=gen.market(visitor[0],visitor[2]),key=s && 'village:'+s.x+','+s.z
+          if (s && Math.abs(visitor[1]-s.y-1)<32 && !gone(key) && !townAt(key) && room()) settle(s.x,s.y+1,s.z,key,now)
         }
       }
       scan++
@@ -390,8 +373,7 @@ export function settlementLife (game,world,gen) {
   function disaster (p,r) {
     if (game.guest) return
     for (const t of towns) {
-      // The starter village of older worlds sits beside its own powder.
-      if (alive(t) && range(t,p)<r+1 && (open || t!==towns[0])) {
+      if (alive(t) && range(t,p)<r+1) {
         if (homes.cause(p,r)?.by) shaken.set(t.key,game.now)
         else lose(t.key)
       }
@@ -547,7 +529,6 @@ export function settlementLife (game,world,gen) {
   // Tall worlds once had villages wall to wall. One that isn't there any more
   // is forgotten, but the first one's story goes on in the nearest that is.
   function resettle () {
-    if (!gen.squares) return
     const there=key=>{
       const {x,z}=byKey(key)
       return key.startsWith('city') || places.near([x,0,z],1).some(p=>p.key===key)
@@ -561,10 +542,9 @@ export function settlementLife (game,world,gen) {
     if (letter && ![letter.to,letter.from].every(there)) letter=null
   }
   const api={locate,resident,name,call,find,lead,folk,fallen,gone,address,favor:localFavor,route,work,story,tick,rows,view,action,decide,complete,reset,save,disaster,victory,near,chat,homes,grudge,
-    market:open ? null : [13,9,15],
     bind(data,write) {
       persist=write
-      if (!data?.towns || !(data.towns.length || open)) return
+      if (!data?.towns) return
       towns=data.towns.map(tidy)
       lost=data.lost||[]
       letter=data.letter||null
@@ -575,7 +555,7 @@ export function settlementLife (game,world,gen) {
     },
     receive(data) {
       const list=Array.isArray(data) ? data : data?.towns
-      if (!Array.isArray(list) || list.length>limit || !(list.length || open) || !list.every(sound)) return
+      if (!Array.isArray(list) || list.length>limit || !list.every(sound)) return
       towns=list.map(tidy)
       if (!Array.isArray(data)) {
         homes.receive(data.homes)

@@ -29,7 +29,7 @@ export function landLot ({land,left,right,back,front}) {
   const dx=random(0,0,73)*10000, dz=random(0,0,91)*10000
   // Use the game's hills, soil, flower, woodland and tree rules. Grade
   // the centre for the house and shelter the camera from foreground hills.
-  const world=cave ? null : landscape(random,dx,dz,4,()=>[],n)
+  const world=cave ? null : landscape(random,dx,dz,()=>[],n)
   const natural=world?.lands, datum=natural?.land(0,0).h
   const room=(x,z)=>Math.max(0,left-x,x-right,back-z,z-front)
   const t=tiles, soil=[t.grass,t.dirt,t.stone]

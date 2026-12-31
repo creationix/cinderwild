@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as mat4 from '../vendor/gl-matrix-3.3.0/mat4.js'
-import { lands } from '../libs/lands.js'
-import { setHeight, index, word, bit, surface, maskSize, layers } from '../libs/height.js'
+import { first } from '../libs/lands.js'
+import { index, word, bit, surface, maskSize, layers } from '../libs/height.js'
 import * as height from '../libs/height.js'
 import { visible } from '../libs/gl.js'
 import { makeFar } from '../libs/far.js'
@@ -10,13 +10,10 @@ import terrain from '../libs/chunk-data.js'
 import { blocks } from '../libs/blocks.js'
 import { seaTop } from '../libs/liquid-view.js'
 
-const tall = 5+2*lands.length
-setHeight(tall)
-
 // What was built in the high country is remembered by its own kind of block.
 let sent
 globalThis.Worker = class { postMessage (m) { sent = m } terminate () {} }
-const far = makeFar({},{ seed:'valley',open:tall },400,0)
+const far = makeFar({},{ seed:'valley',open:first },400,0)
 const occupancy = new Uint32Array(maskSize), kinds = new Uint8Array(layers*256)
 for (let i=0;i<256;i++) {
   const y = i===3+5*16 ? 120 : 30, slot = index(i&15,y,i>>4)
@@ -31,7 +28,7 @@ assert.equal(sent.edits[0].kinds[0],blocks.grass.index)
 
 // A distant tile knows how tall it is, so its peaks stay when only they show.
 const edits = new Map([['0,0',{ tops:sent.edits[0].tops,kinds:sent.edits[0].kinds }]])
-const { high,vertices } = farTile(terrain('valley',tall),0,0,4,edits)
+const { high,vertices } = farTile(terrain('valley',first),0,0,4,edits)
 assert.ok(high===121 && vertices.every((v,i) => i%4!==1 || v<=high))
 const look = mat4.lookAt(mat4.create(),[0,0,0],[0,1,1],[0,1,0])
 const vp = mat4.multiply(mat4.create(),mat4.perspective(mat4.create(),.8,1,.1,900),look)

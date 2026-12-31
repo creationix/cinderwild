@@ -18,8 +18,6 @@ export function adventure (game,world,map,sound) {
   let state=fresh(), persist, feet, now=0, last=0, next=0, sheltered=0, merchantUntil=0
   let burst=0, lastBoom=0, title='', target, origin, celebration=0
   const fight = encounter(game,sound,send)
-  // Older worlds keep a market beside the starter cottage.
-  const market = () => game.town ? game.town.market : [13,9,15]
   const cooldown = new Map()
   // Six guardians, then three sky tyrants once the sky is restored.
   const final=9
@@ -151,7 +149,7 @@ export function adventure (game,world,map,sound) {
     return blocked(0,1,0) && blocked(1,0,0)+blocked(-1,0,0)+blocked(0,0,1)+blocked(0,0,-1)>=3
   }
   function marketOpen () {
-    return feet && ((market() && distance(feet,market())<6) || now<merchantUntil ||
+    return feet && (now<merchantUntil ||
       game.town?.towns.some(t=>!t.lost && distance(feet,[t.x,t.y,t.z])<8))
   }
   function trade (item,upgrade,effect) {
@@ -261,7 +259,7 @@ export function adventure (game,world,map,sound) {
     if (stage<3) {
       const i=tasks.findIndex((_,j)=>!done(state.tasks,j))
       title=i===5 ? (game.night ? 'Shelter '+Math.floor(sheltered/1000)+'/20s' : 'Find shelter at night') : tasks[i][1]
-      if (i===3) target=game.town?.find(0,p,undefined,4)?.stand || market()
+      if (i===3) target=game.town?.find(0,p,undefined,4)?.stand
     } else if (state.wins<5) {
       target=map.home(state.wins)
       title=guardians[state.wins][1]
@@ -316,7 +314,7 @@ export function adventure (game,world,map,sound) {
     fight.id=state.wins
     fight.hp=state.hp
   }
-  const api={observe,lit:[],event,tick,accept,rows,chapter,fight,marketOpen,get market () { return market() },portal,
+  const api={observe,lit:[],event,tick,accept,rows,chapter,fight,marketOpen,portal,
     get celebrating () { return celebration>now },
     get state () { return state }, get title () { return title }, get target () { return target },
     bind (saved,save) {

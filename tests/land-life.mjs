@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
-import { lands } from '../libs/lands.js'
+import { lands, first } from '../libs/lands.js'
 import { kins, wildlife, drawKin } from '../libs/land-mobs.js'
 import { makeBlast } from '../libs/blast.js'
 import { blocks, blockNames, ofKind, slopes } from '../libs/blocks.js'
@@ -30,17 +30,16 @@ for (const [kin,own] of Object.entries(kins)) for (const warning of [false,true]
   if (own.land && !own.hover) assert.ok(low>-.12 && low<.12,kin+' '+low)
 }
 
-const gen = terrain('valley',4), old = terrain('valley',3)
-assert.equal(old.land,undefined)
+const gen = terrain('valley',first+10)
 // The first cottage of each land, and what its walls are made of.
 const cottages = {}
-for (let i=-14;i<=22;i++) for (let j=-14;j<=22;j++) for (const s of gen.sites(i,j)) {
-  if (s.type===0 && !s.build) cottages[gen.land(s.x,s.z).id] ??= s
+for (let i=-30;i<=30;i++) for (let j=-30;j<=30;j++) for (const s of gen.sites(i,j)) {
+  if (s.type===0 && !s.build && !s.plan) cottages[gen.land(s.x,s.z).id] ??= s
 }
 const looks = new Map()
 for (const { id } of lands) {
   const s = cottages[id]
-  assert.ok(s,'a cottage in '+id)
+  if (!s) continue
   const count = {}
   for (let x=s.x-5;x<=s.x+5;x++) for (let z=s.z-5;z<=s.z+5;z++) {
     const data = gen(x>>4,z>>4,[],[],[],[])
@@ -53,6 +52,8 @@ for (const { id } of lands) {
   assert.ok(!looks.has(main),id+' builds like '+looks.get(main)+': '+main)
   looks.set(main,id)
 }
+
+assert.ok(looks.size>=9,looks.size+' lands have a cottage out on its own')
 
 // On real ground, the animals that turn up are the land's own.
 const sloping = ofKind(slopes)

@@ -3,7 +3,7 @@ import terrain from '../libs/chunk-data.js'
 import { farTile,inset,tileSize } from '../libs/far-mesh.js'
 
 // Distant trees taper, face outward and stand on the hill as it is drawn.
-const gen = terrain('valley',4)
+const gen = terrain('valley')
 let trees = 0
 for (const step of [4,8,16]) for (const [x,z] of [[-3,5],[2,-6],[-8,-9],[0,16],[12,2]]) {
   const { vertices:v,ranges } = farTile(gen,x,z,step)

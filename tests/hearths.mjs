@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
 import { hearths } from '../libs/hearths.js'
-import { lands } from '../libs/lands.js'
+import { lands, first } from '../libs/lands.js'
 import { blocks } from '../libs/blocks.js'
 import { slotY } from '../libs/height.js'
 import { makeMorning } from '../libs/morning.js'
@@ -13,7 +13,7 @@ const seeds = ['valley','ember','q7','maple']
 // Homes in a city have a test of their own, cities.mjs.
 for (const { id } of lands) for (const seed of seeds) {
   assert.ok(hearths.includes(id))
-  const make = terrain(seed,5+lands.length+lands.findIndex(l => l.id===id)), { home } = make, name = id+' '+seed, columns = new Map(), wet = new Set()
+  const make = terrain(seed,first+lands.findIndex(l => l.id===id)), { home } = make, name = id+' '+seed, columns = new Map(), wet = new Set()
   assert.equal(home.id,id)
   assert.ok(coats[id],name+' has a fox')
   for (const [x,z] of [[0,0],[0,40],[40,0],[-40,0]]) assert.equal(make.land(home.x+x,home.z+z).id,id,name)
@@ -95,5 +95,4 @@ for (const { id } of lands) for (const seed of seeds) {
   for (let a=-2;a<=1;a++) for (let b=-2;b<=1;b++) for (const s of make.homes(a*192+5,b*192+5)) village = Math.min(village,Math.hypot(s.x-home.x,s.z-home.z))
   assert.ok(village<200,name+' has a village at '+village)
 }
-assert.equal(terrain('valley',4).home,undefined)
 console.log('Every home has a bed, a chest, a fox, a way out, a village in reach and a first morning')

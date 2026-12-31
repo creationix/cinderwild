@@ -1,21 +1,11 @@
-import { lands } from './lands.js'
-
-// How far down and up this world goes. Worlds from the tall layouts on are
-// 256 blocks from bottom to top, 96 of them underground. Everyone who imports these sees the change,
-// so nobody may keep a copy from before a world is made.
-export let floorY = -32, ceiling = 64, layers = 96, maskSize = 768
-export const isTall = open => open>=5+2*lands.length
-export function setHeight (open) {
-  [floorY,ceiling] = isTall(open) ? [-96,160] : [-32,64]
-  layers = ceiling - floorY
-  maskSize = Math.ceil(layers/32)*256
-}
-// The bottom of the caves every world has. Older worlds end there.
+// 256 blocks from bottom to top, 96 of them underground.
+export const floorY = -96, ceiling = 160, layers = ceiling-floorY, maskSize = layers/32*256
+// The bottom of the ordinary caves. The deep country is below.
 export const shelf = -32
 export const editable = y => y > floorY && y < ceiling
 // Append underground slices in descending order, keeping rows within
 // each slice bottom-up so existing saved block addresses stay stable.
-// The heights a tall world adds come after all of those.
+// Everything from 64 up comes after all of those.
 const row = y => y>=64 ? y+96 : y>=0 ? y : 64 + ((-1-y)&~15) + (y&15)
 export const index = (x,y,z) => (x&15) + (z&15)*16 + row(y)*256
 export function slotY (slot) {

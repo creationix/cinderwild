@@ -318,10 +318,8 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
     const town=life?.near(eye)
     // It's always the same hour in a city underground.
     if (town && (!night || town.y<0 || life.grudge(town))) {
-      // In older worlds the smith stays at the market.
-      const fixed=life.market && town===life.towns[0]
       for (let i=0;i<6;i++) {
-        if (town.gone.includes(i) || (fixed && !i)) continue
+        if (town.gone.includes(i)) continue
         const route=life.route?.(town,i)
         const spots=route ? [] : [0,1,2,3].map(k=>{
           const angle=i*1.05+Math.floor(now/500)*.52+k*.6, r=5+k*2
@@ -757,12 +755,9 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
   }
 
   // Clip the aim ray against each body, stopping at the first terrain hit.
-  const merchant={type:'villager',p:[13.5,9,15.5],r:.43,height:1.89,petUntil:0,resident:0,role:0}
   function target (origin, direction, hit, limit = 24, slack = 0, only) {
     let nearest
-    for (let index=api.game?.town?.market?-1:0;index<animals.length;index++) {
-      const m=index<0?merchant:animals[index]
-      if (index<0) m.home??=api.game.town.towns[0].name+'/0'
+    for (const m of animals) {
       if (m.dead || (only && !only(m))) continue
       let enter = 0, exit = limit
       for (let axis = 0; axis < 3; axis++) {
@@ -932,7 +927,7 @@ export function makeMobs (world, liquids, solid = world.solid, reward = () => {}
       m.stunned = now+900
     })
   }
-  const api={ haunt, wound, freeze, charm, shove, merchant, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
+  const api={ haunt, wound, freeze, charm, shove, animals, hurtPlayer, reset, update, frighten, target, interact, stats, gear, collect, remoteHit,track,
     guard (m,now) {m.ward=now+350;damage(m,1,now)},
     leave:id=>visitors.delete(id) }
   return api

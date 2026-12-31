@@ -1,10 +1,11 @@
 // A wrecked home changes what its people say, and who saw it matters.
 import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
+import { first } from '../libs/lands.js'
 import { blocks } from '../libs/blocks.js'
 import { settlementLife } from '../libs/town.js'
 
-const gen = terrain('valley',4)
+const gen = terrain('valley',first+10)
 function scene () {
   const chunks = new Map(), edits = new Map(), notices = []
   const voxel = (x,y,z) => {
@@ -19,16 +20,19 @@ function scene () {
   const game = { now:1000,gear,look:{ name:'Kit' },mobs:{ animals:[] },quest:{ chapter:() => 0,state:{ tasks:0 } } }
   const town = game.town = settlementLife(game,world,gen)
   const square = town.find(0,[14,9,20])
-  const run = (ms = 3000,hour = 10,at = [square.x,square.y,square.z]) => { for (const end = game.now+ms;game.now<end;) town.tick(game.now += 500,at,hour) }
+  const run = (ms = 6000,hour = 10,at = [square.x,square.y,square.z]) => { for (const end = game.now+ms;game.now<end;) town.tick(game.now += 500,at,hour) }
   run()
   const lots = gen.homes(square.x,square.z)
   const boom = (s,r) => {
-    for (let a=-r;a<=r;a++) for (let b=-r;b<=r;b++) for (let c=-r;c<=r;c++) if (Math.hypot(a,b,c)<=r) edits.set([s.x+a,s.y+2+b,s.z+c].join(),0)
+    // Houses come in all sizes. A big enough blast takes all of any of them.
+    const { r:wide,h:tall } = r>5 && s.plan || { r,h:r }
+    for (let a=-wide;a<=wide;a++) for (let b=-r;b<=tall;b++) for (let c=-wide;c<=wide;c++) if (r>5 || Math.hypot(a,b,c)<=r) edits.set([s.x+a,s.y+2+b,s.z+c].join(),0)
     town.disaster([s.x,s.y+2,s.z],r)
     town.homes.blast([s.x,s.y+2,s.z],r)
   }
   // Someone standing up in the open, high over the roofs, so that nothing is in the way.
-  const stand = (slot,s,up = 14) => {
+  const over = s => (s.plan?.h ?? 10)+4
+  const stand = (slot,s,up = over(s)) => {
     const m = { type:'villager',resident:slot,town:town.towns[0],home:town.towns[0].name+'/'+slot,p:[s.x+12.5,s.y+up,s.z+.5],r:.3 }
     game.mobs.animals.push(m)
     return m
@@ -40,7 +44,7 @@ function scene () {
     town.chat.choose(i)
   }
   return { world,game,town,edits,notices,run,lots,boom,stand,talk,reply,line:() => town.chat.current.line,name:slot => town.name(town.towns[0],slot),
-    key:k => town.towns[0].key+'#'+k,eyes:(s,up = 14) => { game.eye = [s.x+2.5,s.y+up,s.z+.5] } }
+    key:k => town.towns[0].key+'#'+k,eyes:(s,up = over(s)) => { game.eye = [s.x+2.5,s.y+up,s.z+.5] } }
 }
 
 // Two players called Kit: nobody can say which one, so neither is accused.
@@ -89,7 +93,8 @@ function scene () {
   t.reply(/subject|yourself/)
   // Built back on the same spot, in any shape.
   t.town.homes.built([s.x,s.y+2,s.z])
-  for (let a=-4;a<=4;a++) for (let c=-4;c<=4;c++) for (let b=1;b<=9;b++) t.edits.set([s.x+a,s.y+b,s.z+c].join(),(blocks.oakPlanks.index+1)<<5|24)
+  const { r:wide,h:tall } = s.plan
+  for (let a=-wide;a<=wide;a++) for (let c=-wide;c<=wide;c++) for (let b=1;b<=tall/2;b++) t.edits.set([s.x+a,s.y+b,s.z+c].join(),(blocks.oakPlanks.index+1)<<5|24)
   t.run()
   assert.ok(r.mended)
   t.talk(1)
@@ -128,7 +133,7 @@ function scene () {
   m.p[1] = 2
   t.town.homes.deed([s.x,s.y+2,s.z])
   t.boom(s,6)
-  t.run(3000,23)
+  t.run(6000,23)
   assert.deepEqual(t.town.homes.records[t.key(3)].saw,[])
   t.talk(3)
   assert.match(t.line(),/^I woke up .* Nobody saw who did it/)
@@ -163,7 +168,7 @@ function scene () {
   t.game.mobs.animals.push({ type:'villager',place:mill,home:'@'+mill.key,p:[s.x+9.5,s.y+22,s.z+.5],r:.3 })
   t.town.homes.deed([s.x,s.y+3,s.z])
   t.boom({ ...s,y:s.y+4 },7)
-  t.run(3000,10,at)
+  t.run(6000,10,at)
   assert.ok(!t.town.gone(mill.key))
   t.town.chat.meet({ role:2,place:mill,home:'@'+mill.key })
   assert.match(t.line(),/watched you wreck my home/)

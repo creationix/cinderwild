@@ -3,7 +3,7 @@ import { guardians } from './quest-book.js'
 const gold=0xffbd41, dark=0x271d38, white=0xfff2c2, teal=0x28fff4
 
 // Draw all encounter pieces and warning marks in the existing mob batch.
-export function skyView (q,now,anchor,box,merchant) {
+export function skyView (q,now,anchor,box) {
   const time=now*.001
   for (const tower of q.lit) if (anchor(tower)) {
     box(0,14,0,.16,-12,.16,teal)
@@ -12,12 +12,6 @@ export function skyView (q,now,anchor,box,merchant) {
       const a=time+i*Math.PI/4
       box(2*Math.cos(a),19+.45*Math.sin(2*a),2*Math.sin(a),.3,-.3,.3,white,a)
     }
-  }
-  if (q.market && anchor(q.market)) {
-    merchant(Math.sin(time*3))
-    const bounce=.1*Math.sin(time*3)
-    box(0,2.45+bounce,0,.25,-.25,.25,gold,time,.78)
-    box(0,2.15+bounce,0,.08,-.08,.08,white)
   }
   if (q.gate && anchor(q.gate)) {
     for(let i=0;i<24;i++) {

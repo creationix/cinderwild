@@ -59,8 +59,6 @@ export function atlas (gen) {
       const place = fromSite(s)
       if (place) list.push(place)
     }
-    // The starter village of older worlds has no square of its own.
-    if (!gen.open && !i && !j) list.push({kind:'village',x:13,y:9,z:15,stand:[13,9,15],key:'village:13,15'})
     const left = 8+i*tile-32, back = 8+j*tile-32
     for (let a=Math.floor((left+48)/district);a<=Math.floor((left+tile+47)/district);a++) {
       for (let b=Math.floor((back+48)/district);b<=Math.floor((back+tile+47)/district);b++) {

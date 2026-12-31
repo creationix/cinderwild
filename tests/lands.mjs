@@ -1,14 +1,14 @@
 // The lands of new worlds: large, all within reach, each with its own ground.
 import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
-import { lands, crater } from '../libs/lands.js'
+import { lands, crater, first } from '../libs/lands.js'
 import { blocks, blockNames } from '../libs/blocks.js'
 import { farTile } from '../libs/far-mesh.js'
 import { layers, slotY } from '../libs/height.js'
 
 const sum = {}
 for (const seed of ['valley','ember','q7']) {
-  const make = terrain(seed,4), near = new Map()
+  const make = terrain(seed,first+10), near = new Map()
   assert.equal(make.land(12,15).id,'meadow')
   let turns = 0, last
   for (let x=-1800;x<=1800;x+=24) for (let z=-1800;z<=1800;z+=24) {
@@ -25,9 +25,9 @@ for (const seed of ['valley','ember','q7']) {
   for (const [id,{ x,z }] of near) {
     // Its middle, from the edge that was found: walk on until it is all around.
     let spot
-    for (let r=0;r<420 && !spot;r+=20) for (let a=0;a<6.28 && !spot;a+=.3) {
+    for (let r=0;r<800 && !spot;r+=20) for (let a=0;a<6.28 && !spot;a+=.3) {
       const u = Math.round(x+Math.sin(a)*r), v = Math.round(z+Math.cos(a)*r)
-      if ([[0,0],[50,0],[-50,0],[0,50],[0,-50]].every(([p,q]) => make.land(u+p,v+q).id===id)) spot = [u,v]
+      if ([[0,0],[50,0],[-50,0],[0,50],[0,-50]].every(([p,q]) => make.land(u+p,v+q).id===id && make.height(u+p,v+q)>4)) spot = [u,v]
     }
     assert.ok(spot,seed+' '+id)
     const count = {}
@@ -49,7 +49,7 @@ for (const [id,name] of [['dunes','cactus'],['mesas','redRock'],['steppe','leave
 
 // A volcano holds its lava: every cell stands on rock, with rock or lava beside it.
 {
-  const make = terrain('valley',4), lake = new Set(), columns = new Map()
+  const make = terrain('valley',first+10), lake = new Set(), columns = new Map()
   for (let i=-3;i<=3;i++) for (let j=-3;j<=3;j++) {
     const lava = [], cx = 46+i, cz = 2+j
     columns.set(cx+','+cz,make(cx,cz,[],[],lava,[]))

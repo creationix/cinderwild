@@ -1,11 +1,11 @@
-import { slotY } from './height.js'
+import { ceiling, slotY } from './height.js'
 import { observatory } from './regional.js'
 
 // Every seed has one home for each guardian. Survey small areas lazily,
 // so generating the starter village doesn't search the whole map.
 const regions = [[-104,72],[112,-64],[32,154],[112,142],[-158,-102],[0,0]]
 export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,busy,reserved) {
-  const search=reserved ? 114 : 30
+  const search=114
   const homes = []
   function home (i) {
     if (homes[i]) return homes[i]
@@ -17,16 +17,16 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
     // search instead of digging a guardian arena through somebody's home.
     // If random candidates all fell inside other places, scan a grid
     // before giving up. The region must have a home on every seed.
-    for (let k=0;k<20 || best<-150 && k<(reserved ? 200 : 80) || !homes[i] && k<200+38*38;k++) {
-      const radius=reserved && k>=20 ? search : 30
+    for (let k=0;k<20 || best<-150 && k<200 || !homes[i] && k<200+38*38;k++) {
+      const radius=k>=20 ? search : 30
       const x=a+(k<200 ? Math.floor(random(i,k,821)*2*radius) : (k-200)%38*6)-radius
       const z=b+(k<200 ? Math.floor(random(i,k,822)*2*radius) : Math.floor((k-200)/38)*6)-radius
-      if (reserved && (reserved(x,z,12) || Math.hypot(x-14,z-20)<54 ||
-          regions.some(([u,v],n)=>n!==i && Math.hypot(u-x,v-z)<Math.hypot(a-x,b-z)+25))) continue
+      if (reserved(x,z,12) || Math.hypot(x-14,z-20)<54 ||
+          regions.some(([u,v],n)=>n!==i && Math.hypot(u-x,v-z)<Math.hypot(a-x,b-z)+25)) continue
       const s=landmark(x,z), ground=height(x,z)
       const pond = pondsNear(x-8,z-8).some(p=>Math.hypot(p.x-x,p.z-z)<18) || banks(x,z,9)
       const slope = Math.max(...[[10,0],[-10,0],[0,10],[0,-10]].map(([a,b])=>Math.abs(height(x+a,z+b)-ground)))
-      const score = (pond ? -200 : 0) - slope*(busy ? 1.5 : .6) + (i===3 ? ground : i===0 ? woodland(x,z)*20-ground*.3 : -ground) -
+      const score = (pond ? -200 : 0) - slope*1.5 + (i===3 ? ground : i===0 ? woodland(x,z)*20-ground*.3 : -ground) -
         (Math.hypot(s.x-x,s.z-z)<24 ? 100 : 0)
       if (score<=best) continue
       best=score
@@ -36,7 +36,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
   }
   // The way up to each lair that stands in the open: the direction that needs
   // the least digging, and how high the trail is at every step from the ring.
-  const trails=[], open=[0,1,3], near=10, far=66
+  const trails=[], open=[0,1,3], near=10, far=96
   function survey (i) {
     if (trails[i]) return trails[i]
     const [x,y,z]=home(i)
@@ -49,7 +49,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
         // Level with the arena until it's clear of the ring.
         if (s>near+1) h=Math.max(h-1,Math.min(h+1,ground))
         gap=Math.abs(ground-h)
-        cost+=gap+(reserved?.(a,b,3) ? 10000 : busy(a,b) ? 60 : 0)
+        cost+=gap+(reserved(a,b,3) ? 10000 : busy(a,b) ? 60 : 0)
         if (cost>=least) break
         line.push(h)
       }
@@ -62,7 +62,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
   // The trail within `width` of a place, as its height there and how far along
   // and to the side that is.
   function trail (x,z,width) {
-    if (busy) for (const i of open) {
+    for (const i of open) {
       const [a,b]=regions[i]
       if (Math.abs(x-a)>search+far || Math.abs(z-b)>search+far) continue
       // The fallback search is wide. Only survey trails that can
@@ -75,10 +75,10 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
     }
   }
   // Steps cut into the hill or built up from it, with a lantern now and then.
-  function steps (left,back,put,t,water,lava,ceiling) {
+  function steps (left,back,put,t,water,lava) {
     for (let x=left;x<left+16;x++) for (let z=back;z<back+16;z++) {
       const at=trail(x,z,2.6)
-      if (!at || reserved?.(x,z,0)) continue
+      if (!at || reserved(x,z,0)) continue
       const { h,s,side }=at, edge=Math.abs(side)>1.6
       for (const sources of [water,lava]) if (sources) for (let j=sources.length-1;j>=0;j--) {
         if ((sources[j]&15)===x-left && (sources[j]>>4&15)===z-back && slotY(sources[j])>=0) sources.splice(j,1)
@@ -130,7 +130,7 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
         const depth=pit ? i===1 ? 4 : 2 : 1
         for(let h=underground ? -depth : -y;h<-depth;h++) set(h,t.stone)
         set(-depth,r===0 ? t.starTile : r===8 ? t.gold : rock)
-        for(let h=1-depth;h<(underground ? 8+Math.floor((10-r)/2) : 64-y);h++) {
+        for(let h=1-depth;h<(underground ? 8+Math.floor((10-r)/2) : ceiling-y);h++) {
           set(h,0)
           if (h<0) (i===1 ? water : lava)?.push(slot(u,y+h,v))
         }
@@ -153,10 +153,10 @@ export function skyMap (random,height,woodland,landmark,sites,pondsNear,banks,bu
     }
     return towers[i]
   }
-  // The sky tyrants hover over the three domes, well above the build limit.
+  // The sky tyrants hover over the three domes, well above their roofs.
   const roost = i => {
     const t=tower(i)
-    return t && [t[0],88,t[2]]
+    return t && [t[0],Math.max(88,t[1]+40),t[2]]
   }
   return {home,arenas,steps,trail,tower,gate,roost}
 }

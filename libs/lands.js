@@ -54,6 +54,12 @@ export const lands = [
 const at = id => lands.findIndex(l => l.id===id)
 const dunes = at('dunes'), mesas = at('mesas'), steppe = at('steppe'), blossom = at('blossom'), snows = at('snows'), moor = at('moor')
 const giants = at('giants'), amber = at('amber'), cinder = at('cinder'), meadow = at('meadow')
+// A world's number says where it starts: a land by its place in the list, then a
+// city or a lair under one, a round of lands for each kind. The lower numbers
+// belonged to worlds that no longer exist. Those now start over in the same
+// land, or in the meadow, on ground like everybody else's.
+export const first = 5+2*lands.length
+export const layoutOf = n => n>=first ? n : first+(n>=5 ? (n-5)%lands.length : lands.length-1)
 export const crater = 11, craterFloor = 44
 const size = 600, soft = 75
 

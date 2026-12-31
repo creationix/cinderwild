@@ -2,20 +2,26 @@ import assert from 'node:assert/strict'
 import terrain, { index } from '../libs/chunk-data.js'
 import { mill, lodge, observatory, chalet } from '../libs/regional.js'
 import { makePlayer } from '../libs/player.js'
+import { first } from '../libs/lands.js'
+import { ceiling } from '../libs/height.js'
 import { blocks } from '../libs/blocks.js'
 
-const generate = terrain('craft')
+const generate = terrain('craft',first+3)
 const columns = new Map()
 function kind (x,y,z) {
-  if (y>=64) return -1
+  if (y>=ceiling) return -1
   const a=x>>4, b=z>>4, id=[a,b].join()
   if (!columns.has(id)) columns.set(id,generate(a,b,[],[],[]))
   return (columns.get(id)[index(x,y,z)]>>5)-1
 }
 const solid = (x,y,z)=>kind(x,y,z)>=0
 solid.step = (x,y,z)=>kind(x,y,z)===blocks.stair.index && (columns.get([x>>4,z>>4].join())[index(x,y,z)]&31)
-const turns = new Set()
-for (const [x,z,build] of [[127,21,mill],[11,118,lodge],[-122,-58,observatory],[-109,5,lodge],[102,-41,chalet]]) {
+// One of each, and between them a door on every side.
+const lots = [], turns = new Set()
+for (let i=-20;i<=20;i++) for (let j=-20;j<=20;j++) lots.push(...generate.sites(i,j))
+const picks = [mill,lodge,observatory,chalet].map(build => lots.find(s => s.build===build))
+for (let turn=0;turn<4;turn++) if (!picks.some(s => s.turn===turn)) picks.push(lots.find(s => s.turn===turn && [mill,lodge,observatory,chalet].includes(s.build)))
+for (const { x,z,build } of picks) {
   const site = generate.site(x,z)
   assert.equal(site.build,build)
   const {y,turn} = site
@@ -32,7 +38,7 @@ for (const [x,z,build] of [[127,21,mill],[11,118,lodge],[-122,-58,observatory],[
   assert.equal(treasure,1)
 }
 assert.equal(turns.size,4)
-const again = terrain('craft')
+const again = terrain('craft',first+3)
 for (const [id,data] of [...columns].reverse()) {
   assert.deepEqual(again(...id.split(',').map(Number),[],[],[]),data)
 }

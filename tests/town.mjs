@@ -3,13 +3,16 @@ import { makeBlast } from '../libs/blast.js'
 import { settlementLife } from '../libs/town.js'
 import { bellScene, advanceBell } from '../libs/bell.js'
 import { projects, supplies, request, villagers } from '../libs/council.js'
+import { first } from '../libs/lands.js'
 import { mill, lodge, observatory } from '../libs/regional.js'
 import terrain from '../libs/chunk-data.js'
+import { village } from './support/village.mjs'
 
 let saved
 const world={solid:()=>false,loaded:()=>true}
 const game=makeBlast(world)
-// An older world: the village is at spawn and everyone else lives apart.
+// The village is at spawn and everyone else lives apart. There's another
+// village to the east.
 const lots={
   '2,0':[{x:140,y:8,z:10,type:0,turn:0,build:mill}],
   '4,0':[{x:270,y:8,z:10,type:0,turn:0,build:mill}],
@@ -17,7 +20,7 @@ const lots={
   '-2,0':[{x:-120,y:8,z:12,type:0,turn:0,build:lodge},{x:-110,y:8,z:-10,type:1,turn:0}],
   '0,-2':[{x:12,y:20,z:-120,type:0,turn:0,build:observatory}]
 }
-const gen={site:(x,z)=>Math.hypot(x-120,z-15)<20 ? {x:120,y:8,z:15,type:0} : {x:1e9,z:1e9,type:-1},sites:(i,j)=>lots[i+','+j]||[]}
+const gen=village(lots,[{x:120,y:8,z:15}])
 const town=game.town=settlementLife(game,world,gen)
 game.look={name:'Kit'}
 game.quest={chapter:()=>5,state:{tasks:511}}
@@ -26,7 +29,7 @@ game.now=0
 const square=[13,9,15]
 town.bind(null,v=>saved=structuredClone(v))
 town.tick(0,square,9)
-const t=town.towns[0]
+const t=town.towns[0],here=t.name
 assert.equal(town.story().stage,0)
 assert.match(town.decide(0,'bell',1,[100,9,15],'Pip'),/^Find \w+ the smith first$/)
 assert.match(town.action('bell',8),/next clue/)
@@ -36,7 +39,7 @@ const select=pattern=>{
   assert.ok(i>=0,pattern)
   chat.choose(i)
 }
-const meet=resident=>chat.meet({resident,home:'Hearthvale/'+resident})
+const meet=resident=>chat.meet({resident,home:here+'/'+resident})
 // Walk to wherever this kind of person lives and talk to them there.
 let clock=0
 function visit (who) {
@@ -58,7 +61,7 @@ assert.equal(chat.current.history.length,1)
 select(/Goodbye/)
 assert.equal(chat.current,null)
 // A neighbor is "here in" the village. Nobody quotes their own coordinates.
-assert.equal(town.resident(t,2),town.name(t,2)+' the baker is here in Hearthvale.')
+assert.equal(town.resident(t,2),town.name(t,2)+' the baker is here in '+here+'.')
 assert.equal(new Set([0,1,2,3,4,5].map(i=>town.name(t,i))).size,6)
 meet(2)
 assert.match(chat.current.line,/loaf.*found a clue/)
@@ -103,7 +106,7 @@ assert.equal(town.story().who,3)
 assert.equal(town.story().ready,false)
 town.tick(clock+=600,[120,9,15],9)
 assert.equal(town.towns.length,2)
-assert.notEqual(town.towns[1].name,'Hearthvale')
+assert.notEqual(town.towns[1].name,here)
 assert.equal(town.story().ready,true)
 // Any engineer will do, including the one in the new village.
 town.action('bell',6)
@@ -146,7 +149,7 @@ assert.equal(t.level,4)
 assert.equal(t.festival,6)
 // A save from before keeps its buildings and story, and drops the stores.
 const old=settlementLife(game,world,gen)
-old.bind({towns:[{x:13,y:9,z:15,name:'Hearthvale',level:2,path:[0,1],news:['Hello.'],orders:3,grain:9,mood:20,people:2,
+old.bind({towns:[{x:13,y:9,z:15,name:here,key:t.key,level:2,path:[0,1],news:['Hello.'],orders:3,grain:9,mood:20,people:2,
   trust:[['Kit',4]],memories:[],posts:[],favor:{id:2,before:0}}],lost:[]})
 const kept=old.towns[0]
 assert.deepEqual([kept.level,kept.given,kept.orders,kept.path,kept.favor,kept.gone],[2,0,3,[0,1],null,[]])
@@ -191,6 +194,7 @@ assert.equal(town.story().stage,0)
 console.log('Story choices across places, favors, persistence, buildings, older saves, co-op replies and all 32 paths passed')
 
 // Letters run between places. Each one offers a village and a hermit.
+home()
 town.tick(clock+=600,[120,9,15],9)
 assert.equal(town.towns.length,2)
 home()
@@ -228,8 +232,7 @@ chat.close()
 // A hermit who dies leaves the same gap as a blast.
 town.fallen({place:town.find(5)})
 assert.match(town.locate(5),/No keeper lives within a day’s walk/)
-// A blast in a later village's square empties it. The first village of an
-// older world is spared, because its powder store sits beside the market.
+// A blast in a village's square empties it.
 town.tick(clock+=600,[120,9,15],9)
 assert.equal(town.towns.length,2)
 const second=town.towns[1]
@@ -237,18 +240,15 @@ town.disaster([second.x,second.y,second.z],4,'blast')
 assert.equal(second.lost,true)
 assert.equal(town.near([second.x,second.y,second.z]),undefined)
 assert.match(town.rows()[0][1],/is empty/)
-town.disaster(square,4,'blast')
-assert.ok(!t.lost)
 const copy=settlementLife(game,world,gen)
 copy.receive(structuredClone(town.shared))
 assert.deepEqual(copy.shared,town.shared)
 console.log('Letters, lost homes, new leads and abandoned villages passed')
 
 // A new world starts in open country. Villages are found by walking.
-const open=terrain('craft',true)
+const open=terrain('craft',first)
 const far=settlementLife(game,world,open)
 assert.equal(far.towns.length,0)
-assert.equal(far.market,null)
 assert.equal(far.story().goal,'Find a village.')
 const firstVillage=far.find(0,[14,9,23])
 const walk=Math.round(Math.hypot(firstVillage.x-14,firstVillage.z-23))
@@ -278,7 +278,7 @@ console.log('Open country, first village, every kind of home and a second chance
 // With the smith gone the next one may be far off. The compass looks a few
 // tiles at a time, so no frame waits for the whole search.
 {
-  const real=terrain('craft',true), slowly=Object.create(real)
+  const real=terrain('craft',first), slowly=Object.create(real)
   let looks=0
   slowly.sites=(i,j)=>{ looks++; for (const until=performance.now()+1;performance.now()<until;); return real.sites(i,j) }
   const life=settlementLife(game,world,slowly), {x,y,z}=firstVillage, here=[x+3,y,z]

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { maskSize, bit, word } from '../libs/height.js'
+import { maskSize, layers, bit, word } from '../libs/height.js'
 import { makeDay, makeEyes, airAt, dayLength } from '../libs/day.js'
 import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
-import terrain, { index } from '../libs/chunk-data.js'
+import { index } from '../libs/chunk-data.js'
 
 const clock = makeDay(6)
 clock.update(0)
@@ -21,21 +21,17 @@ assert.equal(clock.hour, 6)
 clock.update(720000, 23)
 assert.equal(clock.night, true)
 
-const generate = terrain('craft')
+// A flat meadow with a round pond in the southeast.
 const columns = new Map()
-let benches = 0
 for (let x = -1; x <= 2; x++) for (let z = -1; z <= 2; z++) {
-  const pond = []
-  const data = generate(x,z,pond)
-  const kinds = data.map(n=>n>>5)
-  const occupancy = new Uint32Array(maskSize)
-  for (let i=0;i<data.length;i++) {
-    if (kinds[i] === blocks.craftingTable.index+1) benches++
-    if (data[i]) occupancy[word(i)] |= bit(i)
+  const pond = [], kinds = new Uint8Array(layers*256), occupancy = new Uint32Array(maskSize)
+  for (let slot=0;slot<256;slot++) for (let y=0;y<=8;y++) {
+    const a = x*16+(slot&15), b = z*16+(slot>>4), i = index(a,y,b)
+    if (y>4 && Math.hypot(a-23,b-23)<5) pond.push(i)
+    else { kinds[i] = blocks.grass.index+1; occupancy[word(i)] |= bit(i) }
   }
   columns.set([x,z].join(),{ occupancy,kinds,pond })
 }
-assert.equal(benches,generate.sites(0,0).filter(s=>s.village).length)
 const world = {
   columns, edits: [], loaded: (x,z)=>columns.has([x>>4,z>>4].join()),
   solid: (x,y,z)=>!!columns.get([x>>4,z>>4].join())?.kinds[index(x,y,z)]
@@ -83,7 +79,7 @@ greet(villagers[1],781000)
 assert.equal(stats.hearts,4)
 assert.equal(stats.gems,0)
 
-// Use the real starter pond, then follow a swimmer under the surface and back to land.
+// Follow a swimmer under the surface and back to land.
 game.mobs.reset()
 const {pond} = columns.get('1,1')
 game.columnReady(1,1,797000,pond)

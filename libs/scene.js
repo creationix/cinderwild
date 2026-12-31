@@ -2,7 +2,7 @@ import { settlementLife } from './town.js'
 import { adventure } from './quest.js'
 import terrain from './chunk-data.js'
 import { villageTour } from './village-tour.js'
-import { worldSeed, openLayout, markOpen } from './world-seed.js'
+import { worldSeed, openLayout } from './world-seed.js'
 import { identity } from './profile.js'
 import { showJoinError } from './room-code.js'
 import { resumeCharacter } from './character-save.js'
@@ -54,7 +54,7 @@ export default async function makeScene (gl, observer) {
   let day = makeDay(hour >= 0 && hour < 24 ? hour : 8)
   let seed = observer?.seed ?? tour?.seed ?? worldSeed(params)
   let coop = observer
-  let open = tour?.open ?? (!observer && openLayout(seed,params.has('coop')))
+  let { open,moved } = tour || observer || openLayout(seed,params.has('coop'))
   if (!observer && params.has('coop')) {
     try {
       const { connect } = await import('./coop.js')
@@ -71,9 +71,9 @@ export default async function makeScene (gl, observer) {
   const blast = makeBlast(world, audio?.play)
   const gen=terrain(seed,open)
   const town=blast.town=blast.gear.town=settlementLife(blast,world,gen)
-  const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:open ? [11,gen.height(11,18)+1,18] : null},audio?.play || (()=>{}))
+  const quest=blast.quest=adventure(blast,world,{...gen.sky,site:gen.site,cave:gen.cave,portal:[11,gen.height(11,18)+1,18]},audio?.play || (()=>{}))
   blast.home=gen.home
-  const morning=blast.morning=gen.home && !tour ? makeMorning(blast,world,gen.home) : null
+  const morning=blast.morning=!tour ? makeMorning(blast,world,gen.home) : null
   if (morning) blast.gear.keepsake=morning.open
   blast.realm=gen.realm
   blast.land=gen.land
@@ -164,6 +164,8 @@ export default async function makeScene (gl, observer) {
     }
     try {
       state = checkpoint(storage,playerKey,blast,saveFailed,remote)
+      // The ground isn't where they left it, so they wake up at home.
+      if (moved && state.resume) Object.assign(state.resume,{ feet:gen.home.wake.map((n,i) => i===1 ? n : n+.5),velocity:0 })
       if (!params.has('hour') && Number.isFinite(state.resume?.hour)) day = makeDay(state.resume.hour)
     } catch { saveFailed() }
     try {
@@ -208,12 +210,11 @@ export default async function makeScene (gl, observer) {
   const feedback = !observer && makeFeedback(gl, blast)
   const log = observer || tour ? null : playLog({quest,gear:blast.gear,town,mobs:blast.mobs,seed,open,
     page:location.protocol==='file:' ? 'package' : location.pathname.split('/')[1],get coop () { return coop },picture:graphics()})
-  // Where a player starts and wakes: at home, or out in the open in a world
-  // older than homes.
-  const wake=tour ? ()=>tour.feet : gen.home && (seat => {
+  // Where a player starts and wakes.
+  const wake=tour ? ()=>tour.feet : seat => {
     const [x,y,z]=gen.home.wake
     return [x+.5+[0,1,-1][seat%3],y,z+.5-Math.floor(seat/3)]
-  })
+  }
   const eyes = makeEyes()
   // Whether the ground closes over the eye. It changes over a second, so
   // stepping in and out of an open shaft doesn't blink.
@@ -266,13 +267,6 @@ export default async function makeScene (gl, observer) {
         regrow.reset()
         topple.reset()
         blast.rebuild()
-        if (!open) {
-          // An older world moves to the open layout. Let the erased save
-          // commit, then load the new ground.
-          markOpen(seed,params.has('coop'))
-          syncNotice('Building a new world…')
-          setTimeout(()=>location.reload(),700)
-        }
         return true
       }
       const landed = world.loaded(feet[0],feet[2]), ready = state && landed

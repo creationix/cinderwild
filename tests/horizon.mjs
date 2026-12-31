@@ -9,7 +9,7 @@ import { blocks } from '../libs/blocks.js'
 // Plants come from the seed, and leave with the block they grow on.
 const mesh = fill => { fill(new Uint16Array(18*18*18)); return new Float32Array(4) }
 const load = edits => {
-  const next = createWorld('valley',mesh,new Map(),true)
+  const next = createWorld('valley',mesh,new Map())
   let c = next([300,20,306],null,5)
   while (c.x!==18 || c.z!==19) c = next([300,20,306],null,5)
   if (!edits) return c
@@ -29,7 +29,7 @@ const covered = load(() => [[at[0],at[1]+1,at[2],0,blocks.stone.index]])
 assert.ok(!covered.growth.some((s,i) => i%2===0 && s===slot))
 
 // Distant ground stands at the height the real blocks will have.
-const generate = terrain('valley',true)
+const generate = terrain('valley')
 for (const step of [4,8,16]) {
   const { vertices,ranges } = farTile(generate,4,4,step)
   assert.equal(ranges.length,32)

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { appearance, special, tallness, tallest as benTall } from '../libs/profile.js'
 import { explorer } from '../libs/avatar.js'
 
+// They blink now and then. Here nobody does.
+performance.now = () => 1000
+
 for (const name of ['ben','Ben','BEN',' Ben ']) assert.ok(special(appearance({ name }))==='ben',name)
 for (const name of ['Benny','Reuben','Be n','']) assert.ok(special(appearance({ name }))!=='ben',name)
 assert.ok(special(undefined)!=='ben')

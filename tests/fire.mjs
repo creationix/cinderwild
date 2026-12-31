@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { makeBlast } from '../libs/blast.js'
 import { createWorld } from '../libs/world.js'
+import { blockNames } from '../libs/blocks.js'
+import { index, word, bit } from '../libs/height.js'
 import { blastSize } from '../libs/crater.js'
 
 const wood = new Set(['15,9,0', '16,9,0', '17,9,0', '19,9,0'])
@@ -43,9 +45,14 @@ game.update(8000, input)
 game.rebuild()
 assert.equal(game.flames.size, 0)
 const next = createWorld('craft', () => null)
-const c = next([8,10,8], [])
-assert.ok(c.fuel[11 * 16 + 11] & (1 << 10)) // plank
-assert.ok(!(c.fuel[11 * 16 + 10] & (1 << 10))) // window
+// A house by the village: its planks burn, and its windows don't.
+const c = next([36,14,74], []), found = { planks:0,glass:0 }
+for (let y=11;y<22;y++) for (let slot=0;slot<256;slot++) {
+  const i = index(slot&15,y,slot>>4), name = blockNames[c.kinds[i]-1], burns = !!(c.fuel[word(i)] & bit(i))
+  if (/anks$/.test(name)) { found.planks++; assert.ok(burns,name) }
+  if (/lass$/.test(name)) { found.glass++; assert.ok(!burns,name) }
+}
+assert.ok(found.planks>5 && found.glass>0,JSON.stringify(found))
 console.log('Wood and glass, spread, fire to TNT, burnout, mining and reset passed')
 
 world.loaded = x => x < 16

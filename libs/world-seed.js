@@ -1,5 +1,5 @@
 import { hearths } from './hearths.js'
-import { lands } from './lands.js'
+import { lands, first, layoutOf } from './lands.js'
 import { cities, lairs, underground } from './cities.js'
 import { lastLook, special } from './profile.js'
 
@@ -17,22 +17,16 @@ export function lastSeed () {
   } catch {}
 }
 
-// Worlds made before villages spread out keep their village at spawn, so
-// saved builds still fit the ground. The second layout
-// is `true` everywhere. The third is 3, and adds rivers and higher peaks. The
-// fourth is 4, and adds lakes, brooks and marshes, much nearer the start. The
-// fifth adds a home, in any land. New and rebuilt worlds get it, and no other
-// world ever changes.
-// From 5 on, the number says which land the world starts in, by its place in
-// lands.js. Only lands with a home of their own can be picked.
-// Worlds from the first of them have no trails to the lairs, so new ones count on from there.
-// The third round of them stands 256 blocks tall, with seas and cities. Four more
-// rounds start in a city, one for each kind, under the land that the number says.
-const first = 5+2*lands.length
 export const beginnings = [...lands.filter(l => hearths.includes(l.id)),...cities]
 const layout = (seed,shared) => 'craft.layout.'+JSON.stringify([seed,shared])
+// Where this world starts. One from before all that is moved to new ground, once,
+// and `moved` says so.
 export function openLayout (seed,shared) {
-  try { const kept = localStorage.getItem(layout(seed,shared)); return Number(kept)>=3 ? Number(kept) : kept==='2' } catch { return false }
+  let kept = 0
+  try { kept = Number(localStorage.getItem(layout(seed,shared))) } catch {}
+  const open = layoutOf(kept), moved = open!==kept
+  if (moved && seed) markOpen(seed,shared,open-first)
+  return { open,moved }
 }
 export function markOpen (seed,shared,start = pickStart()) {
   try { localStorage.setItem(layout(seed,shared),String(first+start)) } catch {}

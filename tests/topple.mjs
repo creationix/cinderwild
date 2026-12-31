@@ -169,7 +169,7 @@ s.run(.3)
 for (let y=12;y<18;y++) assert.ok(s.at(Math.floor((y-10)/3),y,0)<0)
 
 // Digging in real ground leaves the land standing, and doesn't take long.
-const made = terrain('craft',true), columns = new Map()
+const made = terrain('craft'), columns = new Map()
 for (let x=-3;x<3;x++) for (let z=-3;z<3;z++) columns.set(x+','+z,made(x,z,[],[],[],[]))
 s = stage((x,y,z)=>{ const c = columns.get((x>>4)+','+(z>>4)), k = c?.[index(x,y,z)]; return k ? (k>>5)-1 : -1 })
 let worst = 0, dice = 3

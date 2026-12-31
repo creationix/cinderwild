@@ -24,7 +24,7 @@ const grassy = ofKind(turf)
 const regrown = ((blocks.grass.index+1)<<5)|24
 const key = (x, z) => x + ',' + z
 
-export function createWorld (seed, mesh, changes = new Map(), open = false, lot = false) {
+export function createWorld (seed, mesh, changes = new Map(), open, lot = false) {
   const generate = !lot ? terrain(seed, open) : lot===true ? lotColumn : landLot(lot), random = seededRandom(seed)
   // Each column keeps sparse slot maps interleaved with impact records.
   // Both live and restored columns use this history after eviction.

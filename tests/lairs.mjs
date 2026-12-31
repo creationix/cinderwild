@@ -103,7 +103,7 @@ globalThis.sessionStorage = { getItem:() => null,setItem () {} }
 globalThis.location = { hash:'' }
 globalThis.history = { replaceState () {} }
 const play = name => { store['craft.guest-roster'] = JSON.stringify({ migrated:true,players:[{ name }] }) }
-const open = query => worldSeed(new URLSearchParams(query)), kind = seed => terrain(seed,openLayout(seed,false)).home.id
+const open = query => worldSeed(new URLSearchParams(query)), kind = seed => terrain(seed,openLayout(seed,false).open).home.id
 assert.ok(lairs.every(l => !beginnings.includes(l) && !cities.includes(l)))
 play('Pip')
 const theirs = open('')
@@ -118,7 +118,7 @@ for (const [name,id] of [['Harrison','hollow'],['Jess','court']]) {
   assert.equal(open(''),own[name],'and goes back to the same one')
   const next = open('new&land=meadow')
   assert.equal(kind(next),id)
-  if (id==='court') assert.equal(terrain(next,openLayout(next,false)).land(12,15).id,'dunes','the desert is on top')
+  if (id==='court') assert.equal(terrain(next,openLayout(next,false).open).land(12,15).id,'dunes','the desert is on top')
 }
 play('Pip')
 assert.equal(lastSeed(),pip)

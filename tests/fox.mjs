@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import {createWorld} from '../libs/world.js'
-import {index} from '../libs/height.js'
+import terrain from '../libs/chunk-data.js'
+import {index,ceiling} from '../libs/height.js'
 import {makeBlast} from '../libs/blast.js'
 import {blocks} from '../libs/blocks.js'
 import {fox} from '../libs/fox.js'
 
-for (const [x,z,seed='craft'] of [[14,20],[-49,27],[64,-61],[-25,-72],[26,130],[33,-33,'honey'],[-67,-32,'marigold'],[-49,66,'cinder']]) {
-  const columns = new Map(), eye=[x,12,z]
+for (const [x,z,seed='craft'] of [[14,20],[-144,144],[48,144],[-48,48],[240,144],[-144,-144,'honey'],[144,48,'honey'],[240,-48,'honey']]) {
+  const columns = new Map(), eye=[x,x===14 ? 12 : terrain(seed).height(x,z)+4,z]
   const next=createWorld(seed,()=>null)
   const at = (a,b)=>columns.get([a>>4,b>>4].join())
-  const kindAt=(a,y,b)=>y>=64 ? -1 : at(a,b)?.kinds[index(a,y,b)]-1
+  const kindAt=(a,y,b)=>y>=ceiling ? -1 : at(a,b)?.kinds[index(a,y,b)]-1
   const solid=(a,y,b)=>!at(a,b) || kindAt(a,y,b)>=0
   const game=makeBlast({seed,columns,kindAt,solid,loaded:(a,b)=>!!at(a,b),edits:[]})
   for (;;) {

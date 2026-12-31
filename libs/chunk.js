@@ -1,4 +1,4 @@
-import { floorY, ceiling, editable, index, bit, word, surface, setHeight } from './height.js'
+import { floorY, ceiling, editable, index, bit, word, surface } from './height.js'
 import { cracks, openFloor } from './crater.js'
 import { blocks as kindsByName, ofKind, slopes } from './blocks.js'
 import { makeFlowers } from './flowers.js'
@@ -268,8 +268,7 @@ const frag = `#version 300 es
 /** Block textures image */
 const img = loadImage('../imgs/minecraft-block-textures.webp')
 
-export default async function makeWorld (gl, seed, open = false, lot = false) {
-  setHeight(open)
+export default async function makeWorld (gl, seed, open, lot = false) {
   const shadows = makeShadows(gl), xr = location.pathname.startsWith('/xr/')
   const having = (text,word) => text.replace('#version 300 es','#version 300 es\n#define '+word)
   // `styled` says whether this is a slow television (LEAN); the shadow map is known here.

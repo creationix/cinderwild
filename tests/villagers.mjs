@@ -3,8 +3,10 @@ import { makeBlast } from '../libs/blast.js'
 import { blocks } from '../libs/blocks.js'
 import { settlementLife } from '../libs/town.js'
 import { openLayout, markOpen } from '../libs/world-seed.js'
+import { first } from '../libs/lands.js'
+import { village } from './support/village.mjs'
 
-// Flat ground with an older world's village at spawn and a watchtower
+// Flat ground with a village at spawn and a watchtower
 // a short walk to the southeast.
 const columns = new Map()
 const kinds = new Uint8Array(8192)
@@ -18,7 +20,7 @@ const world = {
   solid: (x,y,z) => !loaded(x,z) || y <= (pit && Math.hypot(x-30,z-35)<8 ? -20 : 8)
 }
 const tower = {x:30,y:8,z:30,type:1,turn:0}
-const gen = {site:()=>({x:1e9,z:1e9,type:-1}),sites:(i,j)=>!i && !j ? [tower] : []}
+const gen = village({'0,0':[tower]})
 const game = makeBlast(world)
 const town = game.gear.town = game.town = settlementLife(game,world,gen)
 game.quest = {chapter:()=>0,state:{tasks:0},fight:{attack:()=>false},event(){}}
@@ -26,15 +28,15 @@ const { animals } = game.mobs
 const eye = [22.5,10.6,24.5], feet = [22.5,9,24.5]
 let now = 0
 const run = (ms=1600) => { for (const end=now+ms;now<end;now+=100) game.update(now,null,feet,eye) }
+town.tick(0,feet,9)
 run()
 const people = animals.filter(m=>m.type==='villager')
 const t = town.towns[0]
-// Five neighbors walk the village. The smith keeps the market stall.
+// Six neighbors walk the village.
 const residents = people.filter(m=>m.town)
-assert.deepEqual(residents.map(m=>m.resident).sort(),[1,2,3,4,5])
-assert.deepEqual(residents.map(m=>m.role).sort((a,b)=>a-b),[3,7,8,9,10])
+assert.deepEqual(residents.map(m=>m.resident).sort(),[0,1,2,3,4,5])
+assert.deepEqual(residents.map(m=>m.role).sort((a,b)=>a-b),[0,3,7,8,9,10])
 for (const m of residents) assert.equal(m.name,town.name(t,m.resident))
-assert.equal(town.name(t,0),'Bran')
 // The scout stands at the tower door and stays there.
 const scout = people.find(m=>m.place)
 assert.equal(scout.place.kind,'tower')
@@ -52,7 +54,7 @@ animals.splice(animals.indexOf(victim),1)
 run(40000)
 assert.deepEqual(t.gone,[3])
 assert.ok(!animals.some(m=>m.town && m.resident===3))
-assert.equal(animals.filter(m=>m.town).length,4)
+assert.equal(animals.filter(m=>m.town).length,5)
 assert.match(town.locate(3),/^No engineer lives within a day’s walk/)
 
 // With the doorstep blown away, the scout has nowhere to stand. The home
@@ -66,10 +68,9 @@ assert.match(town.locate(1),/^No scout lives within a day’s walk/)
 
 // The layout is remembered per world and per shared copy.
 globalThis.localStorage = {getItem:k=>localStorage[k],setItem:(k,v)=>{localStorage[k]=v}}
-assert.equal(openLayout('craft',false),false)
 markOpen('craft',false)
-assert.ok(openLayout('craft',false)>=16,'a new world starts at a home')
+assert.ok(openLayout('craft',false).open>=first,'a new world starts at a home')
 markOpen('craft',false,2)
-assert.equal(openLayout('craft',false),29)
-assert.equal(openLayout('craft',true),false)
+assert.deepEqual(openLayout('craft',false),{open:first+2,moved:false})
+assert.ok(openLayout('craft',true).moved,'a shared copy is its own')
 console.log('Named residents, hermits at their doors, empty households, lost doorsteps and layout markers passed')

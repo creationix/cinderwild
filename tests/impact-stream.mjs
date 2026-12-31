@@ -8,7 +8,7 @@ const replies=[]
 globalThis.self={postMessage:(reply,transfer)=>replies.push(structuredClone(reply,{transfer}))}
 globalThis.fetch=async url=>new Response(await readFile(url))
 await import('../libs/terrain-worker.js')
-const impact=[12,8,23,39,'impact']
+const impact=[12,6,23,39,'impact']
 const request=async (edits=[],prediction,salvage=false)=>{
   replies.length=0
   await self.onmessage({data:{seed:'dive',eye:[12,10,23],edits,radius:3,prediction,salvage}})
@@ -19,7 +19,7 @@ const request=async (edits=[],prediction,salvage=false)=>{
 const original=await request()
 assert.equal(original.x,0)
 assert.equal(original.z,1)
-assert.ok(original.kinds[index(12,8,23)])
+assert.ok(original.kinds[index(12,6,23)])
 while (replies.at(-1).result.more) {
   await request()
   assert.equal(replies.length,1,'ordinary streaming stays one column per request')
@@ -39,7 +39,7 @@ while (replies.at(-1).result.more) await request()
 // must match that mask. Replaying the preview must never consume salvage.
 const second=await request([],impact)
 openFloor(second,impact)
-assert.equal(second.kinds[index(12,8,23)],0)
+assert.equal(second.kinds[index(12,6,23)],0)
 const confirmed=await request([impact],undefined,true)
 assert.deepEqual(confirmed.occupancy,second.occupancy)
 assert.deepEqual(confirmed.meshes,second.meshes)

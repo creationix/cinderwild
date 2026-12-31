@@ -36,6 +36,8 @@ assert.equal(placed.length, 1)
 game.update(1300, null, feet, eye)
 assert.equal(game.drops.length, 0, 'nearby items are picked up after landing')
 
+// Two jumps in a second would count as flight. Time stands still here instead.
+performance.now = () => 0
 const next = createWorld('craft', () => null)
 const home = [3, 28, 3]
 const far = [400, 28, 400]

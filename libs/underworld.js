@@ -5,7 +5,7 @@ import { underground, makeCities, middle, span, street } from './cities.js'
 // cities lie. `start` puts one of them under the start, for people who live there.
 const cell = 640
 
-export function underworld ({ random,dx,dz,t,relief,height,clear,start }) {
+export function underworld ({ random,dx,dz,t,relief,height,clear,start,trail }) {
   const known = new Map(), { cavern,lots,soil } = makeCities({ random,t })
   // The stair needs dry, open, level ground above it. `slack` lets it go.
   function found (x,z,n,slack = 0) {
@@ -67,9 +67,11 @@ export function underworld ({ random,dx,dz,t,relief,height,clear,start }) {
     const up = Math.max(0,Math.min(1,.5+.62*simplex2(X/430+k*50,Z/430)))
     const y = Math.round(street+(relief.at(x,z).base+92)*up)
     // Round the start there are lairs and caves already.
-    if (y>h+1 || y>-36 && Math.hypot(x-12,z-15)<240 || y+7>h && !clear(x,z,4)) return
+    if (y>h+1 || y>-36 && Math.hypot(x-12,z-15)<240 || y+12>h && !clear(x,z,4)) return
     const top = y+(d<1.3 ? 5 : 4)
-    for (let b=y+1;b<=top;b++) put(x,b,z,0)
+    // A path through the caves above crosses on a bridge.
+    const path = trail(x,z)
+    for (let b=y+1;b<=top;b++) if (b!==path && b!==path-1) put(x,b,z,0)
     // What grows in a city spreads down the tunnels around it.
     const c = near(x,z,span+110)
     if (c && y<h && y<0 && random(x,z,858)<.6) put(x,y,z,soil(c.kind)[random(x,z,859)<.7 ? 0 : 1])

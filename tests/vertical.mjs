@@ -3,13 +3,19 @@ import { blocks } from '../libs/blocks.js'
 import { createWorld } from '../libs/world.js'
 import { index, slotY, bit, word, floorY, ceiling, surface } from '../libs/height.js'
 import terrain from '../libs/chunk-data.js'
+import { lands, first } from '../libs/lands.js'
 
-const generate = terrain('craft')
-const mountain = generate(-10,-10,[],[],[])
-assert.ok(mountain.subarray(48*256,64*256).some(b=>b>>5===blocks.snow.index+1))
-const forest = generate(-13,8,[],[],[])
-assert.deepEqual(forest,generate(-13,8,[],[],[]))
-for (let y=15;y<=40;y++) assert.equal(forest[index(-198,y,130)]>>5,blocks.oakLog.index+1)
+// Somewhere in the giants' land a trunk stands 26 blocks tall, the same each time.
+const generate = terrain('craft',first+lands.findIndex(l => l.id==='giants'))
+let tallest = 0
+for (let i=-4;i<=4;i++) for (let j=-4;j<=4;j++) {
+  const chunk = generate(i,j,[],[],[],[])
+  for (let slot=0;slot<256;slot++) for (let y=0,run=0;y<ceiling;y++) {
+    run = chunk[index(slot&15,y,slot>>4)]>>5===blocks.oakLog.index+1 ? run+1 : 0
+    tallest = Math.max(tallest,run)
+  }
+}
+assert.ok(tallest>=26,'the tallest trunk is '+tallest)
 
 const edits = new Map()
 const mesh = fill => {
@@ -20,8 +26,8 @@ const mesh = fill => {
 const next = createWorld('craft',mesh,edits)
 const load = changes => next([5,9,5],changes,0)
 const before = load([])
-assert.equal(before.meshes.length,6)
-assert.equal(before.meshes[5],null)
+assert.equal(before.meshes.length,(ceiling-floorY)/16)
+assert.equal(before.meshes.at(-1),null)
 const top = ceiling-1
 const c = load([[4,-27,5,0],[4,-27,5,0,blocks.marble.index],[5,top,5,0,blocks.oakLog.index],[5,-12,5,2,'impact'],[11,-12,5,2],[5,floorY,12,3]])
 const kind = (x,y)=>c.kinds[index(x,y,5)]-1
@@ -29,7 +35,6 @@ assert.equal(kind(5,-12),-1)
 assert.equal(kind(5,-15),blocks.cobblestone.index)
 assert.equal(kind(11,-15),before.kinds[index(11,-15,5)]-1)
 assert.equal(kind(4,-27),blocks.marble.index)
-assert.equal(floorY,-32)
 assert.equal(c.kinds[index(5,floorY,12)]-1,blocks.stone.index)
 assert.equal(kind(5,top),blocks.oakLog.index)
 assert.equal(surface(c.occupancy,index(5,0,5)),ceiling)
@@ -41,4 +46,4 @@ for(let y=floorY;y<ceiling;y++) {
 }
 const reload = createWorld('craft',mesh,edits)([5,9,5],[],0)
 assert.deepEqual(reload.kinds,c.kinds)
-console.log('Giant firs, high ridges, vertical masks, crater rims and floor passed')
+console.log('Giant trunks, vertical masks, crater rims and floor passed')

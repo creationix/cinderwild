@@ -37,7 +37,7 @@ function explore (seed,i,j) {
     columns.set([cx,cz].join(),data)
     const pos = s => [cx*16+(s&15),slotY(s),cz*16+((s>>4)&15)]
     for (const s of pool) lava.add(pos(s).join())
-    for (let s=64*256;s<data.length;s++) {
+    for (let s=64*256;s<96*256;s++) {
       if (data[s]>>5!==blocks.treasure.index+1) continue
       const [x,y,z] = pos(s)
       // Fox caches are buried under solid cover.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { bit, word, floorY } from '../libs/height.js'
 import { blocks, blockNames } from '../libs/blocks.js'
 import { aim, blastGravity, makeBlast, maxFragments } from '../libs/blast.js'
-import terrain, { index } from '../libs/chunk-data.js'
+import { index } from '../libs/chunk-data.js'
 import { createWorld } from '../libs/world.js'
 import { blastEdit } from '../libs/crater.js'
 
@@ -14,19 +14,11 @@ const world = {
 }
 const game = makeBlast(world)
 game.gear.toggleMode(0) // Creative supplies
-const generate = terrain('craft')
-const cottage = generate(0, 0)
-function stockCottage () {
-  generate.powder(0,0,(...p)=>game.apply('plant',p))
+const crates = [[8,9,15],[8,9,12],[5,9,12],[11,9,12],[6,9,10],[6,10,10],[10,9,10],[10,10,10],[6,9,8],[6,10,8],[10,9,8],[10,10,8]]
+function stock () {
+  for (const p of crates) game.apply('plant',p)
 }
-stockCottage()
-const inside = game.charges.filter(c => c.p[2] < 11)
-assert.equal(inside.length, 8)
-assert.equal(new Set(inside.map(c => c.p.join(','))).size, 8)
-for (const { p: [x, y, z] } of inside) {
-  assert.ok(x > 4 && x < 12 && x !== 8 && z > 5)
-  assert.equal(cottage[index(x, y, z)], 0)
-}
+stock()
 const mine = { origin: [15.5, 12, 16.5], direction: [0, -1, 0], mine: true }
 assert.deepEqual(aim([-0.5, 12, 0], mine.direction, world.solid), { p: [-1, 8, 0], near: [-1, 9, 0] })
 game.update(0, mine)
@@ -93,7 +85,7 @@ ranges.forEach((range, i) => assert.ok(Math.abs(range - 2 * previousRanges[i]) <
 console.log('Travel from gaps 1–4:', ranges.map(n => n.toFixed(1)))
 
 // The center crate bounces off the wall while both outer crates light in place.
-stockCottage()
+stock()
 game.charges.splice(4) // Isolate the four outdoor charges for the wall test.
 world.solid = (x, y, z) => y < 9 || z === 10
 game.update(63000, { origin: [8.5, 9.5, 20], direction: [0, 0, -1], ignite: true })
@@ -115,7 +107,8 @@ assert.equal(game.charges.length, 0)
 assert.equal(game.debris.length, 0)
 
 const next = createWorld('craft', () => null)
-const eye = [15, 10, 16]
+// Level ground at Y 8 where four chunks meet.
+const X = -176, Z = 240, eye = [X+15, 10, Z+16]
 const columns = new Map()
 function drain (edits) {
   let result
@@ -127,16 +120,16 @@ function drain (edits) {
   } while (result.more && columns.size < 13)
 }
 drain()
-const solid = (x, y, z) => !!(columns.get((x >> 4) + ',' + (z >> 4))[word(index(x,y,z))] & bit(index(x,y,z)))
+const solid = (x, y, z) => !!(columns.get(((X+x) >> 4) + ',' + ((Z+z) >> 4))[word(index(x,y,z))] & bit(index(x,y,z)))
 assert.ok(solid(15, 8, 16))
 columns.clear()
-drain([[15, 8, 16, 0]])
+drain([[X+15, 8, Z+16, 0]])
 assert.ok(!solid(15, 8, 16))
 assert.ok(solid(16, 8, 16))
 columns.clear()
 assert.equal(game.fragments.length, 0)
-drain([[15, 3, 16, 4], [15, 3, 16, 4]])
-const removed = new Set(game.fragments.map(d => d.p.join(',')))
+drain([[X+15, 3, Z+16, 4], [X+15, 3, Z+16, 4]])
+const removed = new Set(game.fragments.map(({ p }) => [p[0]-X,p[1],p[2]-Z].join(',')))
 assert.equal(removed.size, game.fragments.length)
 assert.ok(removed.has('15,3,16') && removed.has('16,3,15'))
 assert.ok(game.fragments.some(d => d.kind === blocks.stone.index))

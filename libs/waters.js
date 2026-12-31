@@ -1,7 +1,6 @@
 import { simplex2, smooth, remembered } from './noise.js'
 
-
-// The fourth layout's water: rivers that widen into lakes with bays and
+// Water: rivers that widen into lakes with bays and
 // islands, brooks that rise in the hills and wind down to them, and marshes.
 // All of it takes its level from one slow field, so wherever two waters meet
 // they already agree. Each place says how far the shore is (`s`, negative in
@@ -13,9 +12,9 @@ const level = t => steps[t>.3 ? 2 : t>-.3 ? 1 : 0]
 const dryland = [[12,15,46],[-376,8,60],[392,8,60],[8,392,60]]
 
 // Rivers follow the zero line of a slow, bent field.
-export const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
+const river = (x,z) => simplex2(x/430+31,z/430)+.10*simplex2(x/74,z/74+53)
 // How near a place is to what must stay dry, from 0 to 1 over `soft` blocks.
-export const dry = (land,x,z,soft) => land.reduce((reach,[a,b,r]) => Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/soft)),1)
+const dry = (land,x,z,soft) => land.reduce((reach,[a,b,r]) => Math.min(reach,smooth((Math.hypot(x-a,z-b)-r)/soft)),1)
 
 export function waters (dx,dz,landmarks,lands,relief) {
   const brook = (x,z) => simplex2(x/210+5,z/210+71)+.17*simplex2(x/46+11,z/46)+.035*simplex2(x/15,z/15+3)
@@ -29,10 +28,10 @@ export function waters (dx,dz,landmarks,lands,relief) {
     let reach = dry(dryland,x,z,34)
     if (!reach) return
     reach *= smooth((lands.volcano(x,z)-120)/50)
-    if (!reach || relief && relief.at(x,z).shore<0) return
+    if (!reach || relief.at(x,z).shore<0) return
     const { wet,bog:boggy,bank:wide } = lands.land(x,z)
     const X = x+dx, Z = z+dz, fall = simplex2(X/230+7,Z/230+91)
-    const stand = relief && relief.water(x,z,fall)
+    const stand = relief.water(x,z,fall)
     // Lakes and marshes keep clear of the falls between levels, and of castles.
     let clear = reach
     for (const [a,b] of landmarks(x,z)) clear = Math.min(clear,smooth((Math.hypot(x-a,z-b)-34)/20))
